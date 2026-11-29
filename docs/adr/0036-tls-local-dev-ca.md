@@ -1,6 +1,6 @@
 # 0036 — TLS in transit with a local dev CA
 
-- Status: Proposed
+- Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-11
 - Deciders: project owner
 - Brief reference: §3.7 (encryption in transit, including locally via a dev CA)

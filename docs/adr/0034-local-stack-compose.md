@@ -1,6 +1,6 @@
 # 0034 — Local stack: compose networks, least privilege and memory limits
 
-- Status: Proposed
+- Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-07
 - Deciders: project owner
 - Brief reference: §1 Containers, §2, §8; scale-estimates §6

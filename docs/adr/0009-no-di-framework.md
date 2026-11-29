@@ -1,6 +1,6 @@
 # 0009 — No DI framework: constructor injection in composition roots
 
-- Status: Proposed
+- Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-08
 - Deciders: project owner
 - Brief reference: §2

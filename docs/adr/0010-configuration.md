@@ -1,6 +1,6 @@
 # 0010 — Configuration via pydantic-settings, environment only
 
-- Status: Proposed
+- Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-08
 - Deciders: project owner
 - Brief reference: §1 (12-factor), §2

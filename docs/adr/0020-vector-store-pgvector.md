@@ -1,6 +1,6 @@
 # 0020 — Vector store: pgvector HNSW (cosine) behind `VectorStore`, iterative scans for repository filters
 
-- Status: Proposed
+- Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-10
 - Deciders: project owner
 - Brief reference: §3.2, §3.4.6, §3.4.7

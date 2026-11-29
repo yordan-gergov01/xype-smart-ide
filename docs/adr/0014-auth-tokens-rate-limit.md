@@ -1,6 +1,6 @@
 # 0014 — Auth: admin-issued client credentials, short-lived access tokens, rotating refresh tokens, per-user rate limit
 
-- Status: Proposed
+- Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-10
 - Deciders: project owner
 - Brief reference: §3.3 (`POST api/login`), §3.4.3, §3.8, §3.9

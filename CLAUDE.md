@@ -1,6 +1,6 @@
 # XYPE IDE
 
-XYPE IDE is an AI-native IDE: a Code-OSS fork (branding + UX only) plus the built-in `xype-ai` extension, backed by a Python server (FastAPI + gRPC + RabbitMQ workers, Postgres/pgvector, Redis). The AI layer works only on registered repositories, templates, project context and conventions.
+XYPE IDE is an AI-native IDE: a Code-OSS fork (branding + UX only) plus the built-in `xype-ai` extension, backed by a Python server (FastAPI + gRPC + RabbitMQ workers, Postgres/pgvector, Redis). The AI layer works only on registered repositories, templates, project context and conventions, plus the decision knowledge base and, when enabled, the web research tool (ADR-0039).
 
 Requirements: [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md) · Plan: [docs/plan.md](docs/plan.md) · ADRs: [docs/adr/](docs/adr/README.md) · Interfaces: [docs/interfaces.md](docs/interfaces.md) · Glossary: [docs/glossary.md](docs/glossary.md) · Traceability: [docs/traceability.md](docs/traceability.md)
 

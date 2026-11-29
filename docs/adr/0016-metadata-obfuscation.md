@@ -1,6 +1,6 @@
 # 0016 — Metadata obfuscation: keyed HMAC-SHA256 per repository for file ids, symbols and chunk hashes
 
-- Status: Proposed
+- Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-10
 - Deciders: project owner
 - Brief reference: §3.3 (obfuscated metadata), §3.4.2, §3.7

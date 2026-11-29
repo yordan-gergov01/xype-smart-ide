@@ -1,6 +1,6 @@
 # 0017 — AST chunking with web-tree-sitter: all grammars built to WebAssembly from pinned sources
 
-- Status: Proposed
+- Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-10
 - Deciders: project owner
 - Brief reference: §1 (web-tree-sitter), §3.4.2 (AST chunking for Python, TypeScript/TSX, JS, SQL, YAML, Dockerfile, Markdown)
@@ -105,7 +105,7 @@ These rules are part of the shared index: two client versions that cut different
 - **Symbols.** `prefix:Outer.inner` (ADR-0016). A name is taken from the tree with its whitespace collapsed and capped at 200 characters. An unnamed chunk has the empty symbol, and its `occurrence` is its ordinal among the chunks of its kind (ADR-0018).
 - **Traversal.** Trees are walked with explicit stacks, never recursion over the tree, and deleted after use (WebAssembly memory). Children are pushed one by one, since spreading 200 000 children into one call throws. Definitions nest at most 32 levels (deeper ones are windows of the unit that holds them), and a whole symbol is capped at 1 000 characters. A parser that throws gives line windows, as a parse with no tree does.
 - **Call graph** (`src/context/callGraph.ts`). Calls (`call` in Python; `call_expression`, `new` and capitalised JSX elements in TypeScript, TSX and JavaScript) are resolved by simple name within a language family. A name defined in the caller's own file resolves only there. Otherwise it resolves to every definition of the name in the family, unless there are more than 8 of them. `dependents(chunk, depth)` returns the callers, nearest first. It lives on the client. Whether its edges go to the server's `chunk_edges` (keyed `symbol` ids) is decided when completion and chat use dependents.
-- **Slice 11a.** A parse has a time budget (`PARSE_BUDGET_MS`, 2 s per file, through web-tree-sitter's progress callback); past it the file is cut into line windows and the parser is reset. `loadParsers` returns the languages whose grammar did not load (`failed`), so the extension can report them instead of silently windowing. `chunkFile` accepts only `ScrubbedText` (ADR-0019). Open: a chunker and grammar version the client announces, so two versions that cut differently are detected; it needs a `Hello` field and server handling (slice 11b).
+- **Slice 11a.** A parse has a time budget (`PARSE_BUDGET_MS`, 2 s per file, through web-tree-sitter's progress callback); past it the file is cut into line windows and the parser is reset. `loadParsers` returns the languages whose grammar did not load (`failed`), so the extension can report them instead of silently windowing. `chunkFile` accepts only `ScrubbedText` (ADR-0019). Open: a chunker and grammar version the client announces, so two versions that cut differently are detected; it needs a `Hello` field and server handling (slice 11b2). On a mismatch the server refuses the sync, and there is one index per repository (owner, 2026-11-29).
 
 ### Consequences
 

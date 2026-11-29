@@ -1,6 +1,6 @@
 # 0037 — Fine-tuning by weight-space programming only, gated on provider terms
 
-- Status: Proposed (deviation from brief §1, §7 and §9, and from the Phase 10 rule for paid model use; needs the owner's approval)
+- Status: Accepted (deviation from brief §1, §7 and §9, and from the Phase 10 rule for paid model use; approved by the project owner on 2026-11-29). The gates below still apply: the terms check and the spend approval are separate, per-session decisions. This acceptance is not a spend approval and adds no paid host to `tools/paid_api_hosts.txt` or the guard; until gate 2 is recorded, rule 07 and the Phase 10 rule hold unchanged
 - Date: 2026-11-25
 - Deciders: project owner
 - Brief reference: §7 (fine-tuning experiment track), §1 (local LLMs), §0 and §5 (no paid API without approval)

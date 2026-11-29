@@ -1,6 +1,6 @@
 # 0035 — Schema migrations: Alembic from the models, owner and runtime roles, a migrate job
 
-- Status: Proposed
+- Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-08
 - Deciders: project owner
 - Brief reference: §1 Database, §3.6, §3.8
