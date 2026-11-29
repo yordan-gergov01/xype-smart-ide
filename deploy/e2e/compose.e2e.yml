@@ -1,6 +1,6 @@
 # Overrides for the throwaway end-to-end stack (Phase 2 slice 12, docs/runbooks/e2e.md).
 # A separate compose project with its own volumes and port, so the developer's stack is
-# untouched; only the downloaded models are shared (read-only for the serving container).
+# untouched; only the downloaded models are shared (an external volume, never removed here).
 name: xype-e2e
 
 services:
@@ -10,5 +10,9 @@ services:
       - ./e2e/collector.yaml:/etc/otelcol/config.yaml:ro
 
 volumes:
+  # External, so `down -v` of this project can never delete it (a named volume that is
+  # not external belongs to whichever project removes it). Create it once by starting
+  # the developer's stack, or with `docker volume create xype_ollama_data`.
   ollama_data:
     name: xype_ollama_data
+    external: true

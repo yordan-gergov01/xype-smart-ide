@@ -64,7 +64,7 @@ Slice 12 is cut in two (2026-11-27):
     - a one-line edit re-embeds exactly one chunk;
     - the privacy scan finds nothing (`docs/runbooks/e2e.md`);
     - a positive control shows that the scan reads each kind of place.
-  - The server scrubber's budget is now CPU time of its thread. A scan that did not finish (a timeout, or the child died) is retried, and it settles as `unscannable` only on the last delivery. Before this fix, a clean chunk was rejected that way in 3 of about 15 runs (ADR-0019).
+  - The server scrubber's budget is now CPU time of its thread. A scan that did not finish (a timeout, or the child died) is retried, and it settles as `unscannable` only on the last delivery. Before this fix, a clean chunk was rejected that way in 3 of 16 runs (ADR-0019).
 - 12b: `docs/reports/phase-2.md`, which maps each acceptance item to its proof, plus the traceability check and the open owner decisions.
 
 Slice 8 is cut in three, and its sync settles through Postgres (owner, 2026-11-14):
