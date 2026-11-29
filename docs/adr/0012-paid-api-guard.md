@@ -1,8 +1,8 @@
 # 0012 — Paid-API guard: network guard in tests, hooks and CI checks
 
-- Status: Proposed
+- Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-10
-- Deciders: project owner (pending), Claude Code
+- Deciders: project owner, Claude Code
 - Brief reference: §0 Cost rule, §1, §3.7, §5
 
 ## Context and problem statement

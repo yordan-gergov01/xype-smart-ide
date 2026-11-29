@@ -1,6 +1,6 @@
 # 0038 — Client protobuf and gRPC: protobuf-es and Connect-ES
 
-- Status: Proposed
+- Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-26
 - Deciders: project owner
 - Brief reference: §3.3, §3.5

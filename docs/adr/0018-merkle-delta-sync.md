@@ -1,6 +1,6 @@
 # 0018 — Merkle tree over the directory structure, level-by-level delta sync
 
-- Status: Proposed
+- Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-10
 - Deciders: project owner
 - Brief reference: §3.3 (`GET api/{codebase}/merkle-tree`), §3.4.2, §3.5 (Merkle sync)
@@ -68,11 +68,11 @@ These arrive in slice 6 (`Hello`) and slice 7 (index messages). They are additiv
 
 ### Amendment (slice 7c): leaf line ranges in the inner hash
 
-As first written, no hash covered a leaf's line range: the leaf hash is over the scrubbed content and a `chunk-pos` id has no line numbers. Inserting lines above a function then changed no hash, the roots stayed equal, no sync ran, and the stored range went stale, so this ADR's own confirmation case ("inserting lines above a function updates its stored range") could not pass. A leaf child's `line_start ‖ line_end` is therefore part of its parent's inner hash, not of the leaf hash: a moved chunk changes the hashes on its path, the sync finds it, and only its stored range is updated (no re-embed). The owner approved this amendment on 2026-11-13 (the ADR as a whole stays Proposed). The server computes the hash from slice 7d to verify each reported level; the client (slice 9) follows the same shared vectors.
+As first written, no hash covered a leaf's line range: the leaf hash is over the scrubbed content and a `chunk-pos` id has no line numbers. Inserting lines above a function then changed no hash, the roots stayed equal, no sync ran, and the stored range went stale, so this ADR's own confirmation case ("inserting lines above a function updates its stored range") could not pass. A leaf child's `line_start ‖ line_end` is therefore part of its parent's inner hash, not of the leaf hash: a moved chunk changes the hashes on its path, the sync finds it, and only its stored range is updated (no re-embed). The owner approved this amendment on 2026-11-13. The server computes the hash from slice 7d to verify each reported level; the client (slice 9) follows the same shared vectors.
 
 ### Amendment (slice 8c2): pending leaves are persisted
 
-As first written, step 5 held a sync's update in the stream's memory until every uploaded chunk settled. An initial index can take hours (R7), and a dropped stream or a second replica would lose it. The owner decided on 2026-11-14 that leaves needing a vector are persisted instead (the ADR as a whole stays Proposed):
+As first written, step 5 held a sync's update in the stream's memory until every uploaded chunk settled. An initial index can take hours (R7), and a dropped stream or a second replica would lose it. The owner decided on 2026-11-14 that leaves needing a vector are persisted instead:
 
 - `merkle_nodes` leaves carry their line range and a state (Alembic `0006`): a new leaf, or one whose hash changed, is stored `pending` by `apply` and loses any old vector, so old content is never served under the new lines; a leaf with an unchanged hash keeps its state and only its range moves. Inner nodes have no state. `pending_since` and `request_attempts` are kept for the re-request of stale pending leaves (slice 8c3), with a partial index on pending leaves. The unused `chunk_id` column is gone.
 - `MerkleIndex.settle` settles one leaf with the indexer's result, in one transaction ordered against `apply` by the repository row: `apply` holds it for update, `settle` holds it shared and locks the leaf row. It stores the vector (through the same upsert statement as `VectorStore`, inside this transaction) and marks the leaf `indexed`, or marks it `rejected` with its fixed reason; a leaf settled before answers `already_settled`. A leaf that is unknown, deleted, replaced, under another file or in another repository is `not_pending` and nothing is written, so a late vector for deleted content is dropped.

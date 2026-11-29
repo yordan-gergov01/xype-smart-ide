@@ -1,6 +1,6 @@
 # 0013 — Single bidirectional gRPC `Session` stream with oneof envelopes
 
-- Status: Proposed
+- Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-08
 - Deciders: project owner
 - Brief reference: §3.3, §3.5

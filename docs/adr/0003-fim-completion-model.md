@@ -1,6 +1,6 @@
 # 0003 — Local FIM completion model: qwen2.5-coder 1.5B on Ollama
 
-- Status: Proposed
+- Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-07
 - Brief reference: §1 Local LLMs, §3.1 (P99 < 200 ms), §5 lever 5
 

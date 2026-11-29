@@ -1,6 +1,6 @@
 # 0019 — Secret and PII scrubbing: path exclusion, then whole-file regex and entropy rules from one shared file, re-checked on the server
 
-- Status: Proposed
+- Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-10
 - Deciders: project owner
 - Brief reference: §3.4.2, §3.7

@@ -1,6 +1,6 @@
 # 0002 — Local embedding model: Qwen3-Embedding-0.6B (Ollama locally, TEI hosted)
 
-- Status: Proposed
+- Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-07
 - Brief reference: §1 Embeddings, §3.4.7, §5
 

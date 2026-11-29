@@ -88,10 +88,10 @@ ADRs:
 | Item | Where |
 |---|---|
 | A clean chunk was rejected as `unscannable` in 3 of 16 end-to-end runs. Fixed by retrying an interrupted scan (#35), but the root cause was not reproduced in isolation; the indexer now logs a fixed cause | ADR-0019 |
-| The end-to-end test and the smoke test run locally only, not in CI (needs Docker and the models) | Owner decision |
+| The end-to-end test and the smoke test run locally only. The owner chose a scheduled and on-demand CI job (2026-11-29); not built yet | Follow-up |
 | Sign-out only deletes the stored credentials; a server route that revokes the token family is missing | Spec, slice 11 notes |
 | The client tree keeps every chunk's scrubbed content in memory (strings cannot be wiped); a large repository may need re-reading instead | Spec, slice 11 notes |
-| 11b2: the client does not announce its chunker and grammar version, so two clients that cut differently are not detected | Spec, owner decision |
+| 11b2: the client does not announce its chunker and grammar version, so two clients that cut differently are not detected. The owner chose to refuse the sync on a mismatch (2026-11-29); not built yet | Spec, follow-up |
 | The client's scrubber measures wall time (the server now measures CPU time); a timed-out file waits for the next walk | ADR-0019 |
 | `backend/grpc/upload.py` is at 83% unit coverage, under the 85% bar for core modules | Next slice that touches uploads |
 | The network guard covers the test process only, not containers, subprocesses or native sockets | ADR-0012 |
@@ -106,3 +106,12 @@ ADRs:
 4. Should CI run the end-to-end test and the smoke test? Either needs Docker, about 1.6 GB of models, and a few minutes per run.
 5. The volume `xype_ollama_data` was deleted by mistake during the slice 12a clean-up (#35's override did not mark it external; fixed in this commit). Re-download the two models (≈ 1.6 GB): `docker compose -f deploy/docker-compose.yml --env-file deploy/env/.env up -d ollama-pull` recreates the volume and downloads `OLLAMA_PULL_MODELS`. Or should I do it?
 6. Old volumes: `xype-s5_*` and `xype-s5b_*` from earlier temporary projects can be removed.
+
+## 8. The owner's answers (2026-11-29)
+
+1. Every Proposed ADR is accepted, the deviations ADR-0037 and ADR-0039 included. ADR-0037's gates still apply per session. Rule 03 and `CLAUDE.md` now name the decision knowledge base and the web research tool.
+2. The 11a/11b/11c cut is confirmed.
+3. On a chunker version mismatch the server refuses the sync; one index per repository.
+4. The end-to-end and smoke tests run in CI on a schedule and on demand, not on every pull request.
+5. Claude Code re-downloaded the models on 2026-11-29 into `xype_ollama_data` (`qwen2.5-coder:1.5b`, `qwen3-embedding:0.6b`).
+6. The volumes `xype-s5_*` and `xype-s5b_*` were removed.

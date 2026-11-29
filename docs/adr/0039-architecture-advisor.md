@@ -1,6 +1,6 @@
 # 0039 — Architecture advisor with a decision knowledge base and a web research tool
 
-- Status: Proposed (deviation from brief §4 point 5, rule 03 and `CLAUDE.md`: retrieval outside registered repositories and templates, and web search in v1; needs the owner's approval)
+- Status: Accepted (deviation from brief §4 point 5, rule 03 and `CLAUDE.md`: retrieval outside registered repositories and templates, and web search in v1; approved by the project owner on 2026-11-29; rule 03 and `CLAUDE.md` amended)
 - Date: 2026-11-27
 - Deciders: project owner
 - Brief reference: §3.4 (chat, agents), §4 points 2 and 5 (rules packs, scope), §5 (cost)
@@ -73,7 +73,7 @@ Once the owner approves, rule 03 and `CLAUDE.md` get the same amendment: "plus t
 |---|---|
 | Decision knowledge base (first entries) and the advisor in chat | Phase 4 (chat) |
 | Proactive advice in agent tasks | Phase 5 (agents) |
-| Web research tool | Phase 5, after this ADR is approved |
+| Web research tool | Phase 5 (ADR approved 2026-11-29) |
 | Decision-quality evals: fixed scenarios with expected options and a scoring rubric | Phase 7 |
 
 A third part of the owner's idea, an agent in a sandbox that watches the chosen small model and improves its context and reasoning, comes later. Without weight changes it is prompt, retrieval and example tuning measured by the Phase 7 evals. With weight changes it is ADR-0037's weight-space programming, under that ADR's gates.

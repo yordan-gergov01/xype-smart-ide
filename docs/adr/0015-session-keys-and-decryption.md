@@ -1,6 +1,6 @@
 # 0015 — Client-side crypto: AES-256-GCM per-session keys, X25519 key exchange, KEK-wrapped keys, decryption in the indexer
 
-- Status: Proposed
+- Status: Accepted (deviation from brief §3.4.3 for the indexing path, approved by the project owner on 2026-11-29)
 - Date: 2026-11-10
 - Deciders: project owner
 - Brief reference: §3.4.2, §3.4.3, §3.4.7, §3.7
@@ -14,7 +14,7 @@ Constraints:
 - Workers have no database access (ADR-0006).
 - The first index of a large workspace takes hours on CPU (R7), so it must be queued and resumable.
 
-The owner chose decryption in the indexer worker (2026-11-10). This **deviates from brief §3.4.3** ("in-memory decryption" at the gateway) for the indexing path only: the gateway still decrypts in memory for completion and chat (Phases 3–4), while chunks being indexed are decrypted by the embedding engine (brief §3.4.7). The ADR stays Proposed until the owner approves the deviation.
+The owner chose decryption in the indexer worker (2026-11-10). This **deviates from brief §3.4.3** ("in-memory decryption" at the gateway) for the indexing path only: the gateway still decrypts in memory for completion and chat (Phases 3–4), while chunks being indexed are decrypted by the embedding engine (brief §3.4.7). The owner approved the deviation on 2026-11-29.
 
 ## Decision drivers
 
