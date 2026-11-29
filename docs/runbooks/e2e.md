@@ -33,7 +33,7 @@ docker compose -f deploy/docker-compose.yml -f deploy/e2e/compose.e2e.yml \
 rm -r "$SCRATCH"
 ```
 
-`down -v` keeps the shared model volume, because the override names it, and compose removes only the volumes it created for the project. Each test run registers a new team, client and repository, so the run can be repeated on the same stack.
+`down -v` keeps the shared model volume because the override declares it `external`; a named volume that is not external is removed with the project that declares it. The volume must exist before the first run: start your own stack once (its `ollama-pull` downloads the models), or `docker volume create xype_ollama_data`, in which case the e2e stack's `ollama-pull` downloads them. Each test run registers a new team, client and repository, so the run can be repeated on the same stack.
 
 ## What the scan covers
 
