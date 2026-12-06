@@ -1,7 +1,8 @@
 // The Extension Development Host smoke test (slice 11c): starts a local VS Code with the
 // built extension (`npm run build` first) and runs scripts/smoke-suite.cjs inside it.
-// It uses an installed VS Code, never a download: set XYPE_VSCODE_EXECUTABLE to its
+// It uses an installed VS Code and downloads none itself: set XYPE_VSCODE_EXECUTABLE to its
 // executable, or have `code` on the PATH (Windows). A VS Code window opens while it runs.
+// CI downloads a pinned VS Code and runs this under xvfb (.github/workflows/e2e.yml).
 
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';

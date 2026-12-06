@@ -88,7 +88,7 @@ ADRs:
 | Item | Where |
 |---|---|
 | A clean chunk was rejected as `unscannable` in 3 of 16 end-to-end runs. Fixed by retrying an interrupted scan (#35), but the root cause was not reproduced in isolation; the indexer now logs a fixed cause | ADR-0019 |
-| The end-to-end test and the smoke test run locally only. The owner chose a scheduled and on-demand CI job (2026-11-29); not built yet | Follow-up |
+| The end-to-end test and the smoke test run locally only. The owner chose a scheduled and on-demand CI job (2026-11-29); built after this report (`.github/workflows/e2e.yml`) | `docs/runbooks/e2e.md` |
 | Sign-out only deletes the stored credentials; a server route that revokes the token family is missing | Spec, slice 11 notes |
 | The client tree keeps every chunk's scrubbed content in memory (strings cannot be wiped); a large repository may need re-reading instead | Spec, slice 11 notes |
 | 11b2: the client does not announce its chunker and grammar version, so two clients that cut differently are not detected. The owner chose to refuse the sync on a mismatch (2026-11-29); built after this report (slice 11b2) | ADR-0017 |
