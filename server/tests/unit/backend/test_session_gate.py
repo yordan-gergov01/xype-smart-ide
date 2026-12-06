@@ -17,6 +17,7 @@ from backend.core.auth import auth_service, client_admin, session_key_service
 from backend.core.session import session_gate
 from backend.services.session import HelloRequest, RefusedError, SessionGate
 from common_lib.auth import AccessClaims, Credential, NewClient, RateLimitedError
+from common_lib.merkle import CHUNKER_VERSION
 from common_lib.secret_bytes import SecretBytes
 
 
@@ -56,7 +57,7 @@ class World:
 
 
 def hello(key_id: str, *repositories: uuid.UUID, **roots: str) -> HelloRequest:
-    return HelloRequest(key_id, tuple(str(r) for r in repositories), roots)
+    return HelloRequest(key_id, tuple(str(r) for r in repositories), roots, CHUNKER_VERSION)
 
 
 @pytest.fixture
@@ -122,14 +123,34 @@ async def test_refuses_a_malformed_hello(case: str) -> None:
     a, b, c = (world.repositories.register(team) for _ in range(3))
     key_id = await world.key(claims)
     request = {
-        "bad-id": HelloRequest(key_id, ("not-a-uuid",), {}),
-        "duplicate": HelloRequest(key_id, (str(a), str(a)), {}),
-        "root-not-listed": HelloRequest(key_id, (str(a),), {str(b): "0" * 64}),
-        "root-not-hex": HelloRequest(key_id, (str(a),), {str(a): "Z" * 64}),
+        "bad-id": HelloRequest(key_id, ("not-a-uuid",), {}, CHUNKER_VERSION),
+        "duplicate": HelloRequest(key_id, (str(a), str(a)), {}, CHUNKER_VERSION),
+        "root-not-listed": HelloRequest(key_id, (str(a),), {str(b): "0" * 64}, CHUNKER_VERSION),
+        "root-not-hex": HelloRequest(key_id, (str(a),), {str(a): "Z" * 64}, CHUNKER_VERSION),
         "too-many": hello(key_id, a, b, c),
     }[case]
     with pytest.raises(RefusedError, match="malformed"):
         await world.gate.hello(claims, request, "s-1")
+
+
+@pytest.mark.parametrize("version", [0, CHUNKER_VERSION + 1], ids=["predates-the-field", "other"])
+async def test_refuses_a_hello_whose_chunker_differs_from_the_index(
+    world: World, version: int
+) -> None:
+    """One index per repository (ADR-0017): a client that cuts code differently would
+    rewrite it, so it may not sync. Proto3 reads a missing field as 0, also refused."""
+    claims = await world.claims()
+    repository = world.repositories.register(claims.principal.team_id)
+    key_id = await world.key(claims)
+    request = HelloRequest(key_id, (str(repository),), {}, version)
+    with pytest.raises(RefusedError, match="chunker version not supported"):
+        await world.gate.hello(claims, request, "s-1")
+
+
+async def test_a_hello_without_repositories_needs_no_chunker_version(world: World) -> None:
+    claims = await world.claims()
+    key_id = await world.key(claims)
+    await world.gate.hello(claims, HelloRequest(key_id, (), {}, 0), "s-1")
 
 
 async def test_roots_of_listed_repositories_are_accepted(world: World) -> None:

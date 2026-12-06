@@ -40,6 +40,8 @@ _Avoid_: shared rules (means the scrub rules in `packages/scrub-rules/`)
 
 **Settle window**: how long a pending leaf may wait for the indexer's result after it was asked for or published before it is asked for again (`INDEX_SETTLE_WINDOW_S`, 900 s).
 
+**Chunker version**: the number that names how a client cuts and scrubs code (the chunker, its grammars and the scrub rules); the server indexes one version and refuses a Hello naming repositories with any other (ADR-0017).
+
 **Chunk upload**: a `ChunkUpload` the gateway accepts: only chunks of pending leaves with the same hash and file go to the indexer, each after its nonce counter advanced; `IndexAck` then means accepted, not indexed (ADR-0015, slice 8c3b).
 _Avoid_: snippet (reserved for the code around the cursor), fragment
 

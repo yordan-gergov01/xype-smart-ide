@@ -27,6 +27,7 @@ from backend.services.indexing import ChunkUploads
 from backend.services.session import SessionGate, StreamRegistry, listen_for_revocations
 from common_lib.auth import AccessClaims, Credential, NewClient
 from common_lib.clock import Clock
+from common_lib.merkle import CHUNKER_VERSION
 from common_lib.secret_bytes import SecretBytes
 from support.backend import FakeAuth, make_settings
 from support.merkle import FakeMerkleIndex
@@ -162,6 +163,7 @@ def hello(key_id: str, *repositories: uuid.UUID, **roots: str) -> session_pb2.Se
             session_key_id=key_id,
             repository_ids=[str(r) for r in repositories],
             repository_roots=roots,
+            chunker_version=CHUNKER_VERSION,
         )
     )
 

@@ -70,6 +70,10 @@ message Hello {
   // Merkle root hash (64 lowercase hex) per repository id, a subset of repository_ids;
   // the server compares it with its own root to start a delta sync (ADR-0018).
   map<string, string> repository_roots = 6;
+  // How the client cuts and scrubs code (ADR-0017): the chunker, its grammars and the
+  // scrub rules. The server indexes one version; a Hello naming repositories with any
+  // other (0 included, from a client that predates the field) is refused.
+  uint32 chunker_version = 7;
 }
 
 message HelloAck {

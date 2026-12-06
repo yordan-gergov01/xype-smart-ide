@@ -17,6 +17,7 @@ from common_lib.auth import AccessClaims
 from common_lib.clock import Clock
 from common_lib.domain import is_hmac_hex
 from common_lib.errors import XypeError
+from common_lib.merkle import CHUNKER_VERSION
 from common_lib.security import (
     DecryptionError,
     KeyBoundElsewhereError,
@@ -48,6 +49,7 @@ UNSUPPORTED = "message not supported yet"
 NO_ACCESS = "repository not accessible"
 KEY_UNUSABLE = "session key unknown, expired or not yours"
 KEY_IN_USE = "session key belongs to another stream"
+CHUNKER_OUTDATED = "chunker version not supported"
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +57,7 @@ class HelloRequest:
     session_key_id: str
     repository_ids: tuple[str, ...]
     repository_roots: Mapping[str, str]
+    chunker_version: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,6 +148,15 @@ class SessionGate:
             is_hmac_hex(value) for value in roots.values()
         ):
             raise RefusedError(MALFORMED)
+        # One index per repository: a client that cuts code differently would rewrite it.
+        if ids and hello.chunker_version != CHUNKER_VERSION:
+            # The claimed version is one integer: drift across a team shows in the logs.
+            logger.warning(
+                "session.hello.chunker_outdated",
+                user_id=str(claims.principal.user_id),
+                chunker_version=hello.chunker_version,
+            )
+            raise RefusedError(CHUNKER_OUTDATED)
         if ids and await self._repositories.accessible(claims.principal.team_id, ids) != ids:
             logger.warning("session.repository.refused", user_id=str(claims.principal.user_id))
             raise RefusedError(NO_ACCESS)

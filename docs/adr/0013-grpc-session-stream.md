@@ -54,6 +54,7 @@ Chosen option: **1**.
 - **Hello first,** within `STREAM_HELLO_TIMEOUT_S` (10 s). The gate checks the following, in order:
   - the repository ids: unique UUIDs, at most `STREAM_MAX_REPOSITORIES`;
   - `repository_roots` (new field 6): a subset of `repository_ids`, each 64 hex characters; validated now, compared with the server's roots in slice 7;
+  - `chunker_version` (field 7, slice 11b2): when repositories are named, it must be the one the server indexes (ADR-0017);
   - that every repository belongs to the caller's team;
   - that the session key exists and belongs to the caller's user **and token family**, so a key from another IDE window is refused;
   - that the key is younger than 12 h (`check_key_age`);

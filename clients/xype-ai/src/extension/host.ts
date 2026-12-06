@@ -28,6 +28,8 @@ const STOP_NOTICES: Partial<Record<EngineStop, string>> = {
   credentials_rejected: 'XYPE: sign in again; the server refused the client credentials.',
   too_many_windows: 'XYPE: too many windows are open; close one and reload this window.',
   hello_refused: 'XYPE: the server refused a repository of this window; check xype.repositoryId.',
+  outdated:
+    'XYPE: this version and the server index code differently; update XYPE, or ask your admin if it is current.',
   failed: 'XYPE: indexing stopped on an error; reload the window to retry.',
 };
 

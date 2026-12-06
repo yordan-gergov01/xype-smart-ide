@@ -2,6 +2,7 @@
 session key and repositories, per-message checks and the stream's timers."""
 
 from backend.services.session.gate import (
+    CHUNKER_OUTDATED,
     HELLO_FIRST,
     HELLO_TWICE,
     KEY_UNUSABLE,
@@ -23,6 +24,7 @@ from backend.services.session.registry import (
 from backend.services.session.timers import Due, StreamPolicy, StreamTimers
 
 __all__ = [
+    "CHUNKER_OUTDATED",
     "HELLO_FIRST",
     "HELLO_TWICE",
     "KEY_UNUSABLE",
