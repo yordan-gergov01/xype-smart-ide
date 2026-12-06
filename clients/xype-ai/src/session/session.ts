@@ -33,17 +33,25 @@ import {
 /** The server's fixed refusal for a key it does not know (`KEY_UNUSABLE` in
  * `server/backend/services/session/gate.py`); a change there must change this. */
 export const KEY_UNUSABLE = 'session key unknown, expired or not yours';
+/** The refusal of a Hello whose chunker version the server does not index
+ * (`CHUNKER_OUTDATED` there). */
+export const CHUNKER_OUTDATED = 'chunker version not supported';
 export const BACKOFF_BASE_MS = 1000;
 export const BACKOFF_MAX_MS = 60_000;
 
 /**
  * Why the session ended. All but `stopped` need the user: no stored credentials, more
  * windows than the key cap,
- * client credentials the server refuses, or a Hello it refuses (a repository the team no
- * longer has, or too many).
+ * client credentials the server refuses, a Hello it refuses (a repository the team no
+ * longer has, or too many), or a chunker version it does not index (update XYPE).
  */
 export type StopReason =
-  'stopped' | 'signed_out' | 'too_many_windows' | 'credentials_rejected' | 'hello_refused';
+  | 'stopped'
+  | 'signed_out'
+  | 'too_many_windows'
+  | 'credentials_rejected'
+  | 'hello_refused'
+  | 'outdated';
 
 export interface SessionOptions {
   readonly api: KeyApi;
@@ -61,6 +69,7 @@ type Outcome =
   | { readonly kind: 'refresh' }
   | { readonly kind: 'key_unusable' }
   | { readonly kind: 'hello_refused' }
+  | { readonly kind: 'outdated' }
   | { readonly kind: 'signed_out' }
   | { readonly kind: 'backoff'; readonly retryAfterMs: number }
   | { readonly kind: 'stopped' };
@@ -71,6 +80,7 @@ const BACKOFF: Outcome = { kind: 'backoff', retryAfterMs: 0 };
 const STOPS: Partial<Record<Outcome['kind'], StopReason>> = {
   stopped: 'stopped',
   hello_refused: 'hello_refused',
+  outdated: 'outdated',
   signed_out: 'signed_out',
 };
 
@@ -339,7 +349,7 @@ export class SessionClient {
   #refused(live: Live, error: StreamError, correlationId: string): Outcome | null {
     const outcome = errorOutcome(error);
     if (outcome === null && !live.accepted && error.code === StreamError_Code.INVALID_REQUEST) {
-      return { kind: 'hello_refused' };
+      return { kind: error.message === CHUNKER_OUTDATED ? 'outdated' : 'hello_refused' };
     }
     const repositoryId = live.reports.get(correlationId);
     if (outcome === null && repositoryId !== undefined) {

@@ -91,7 +91,7 @@ ADRs:
 | The end-to-end test and the smoke test run locally only. The owner chose a scheduled and on-demand CI job (2026-11-29); not built yet | Follow-up |
 | Sign-out only deletes the stored credentials; a server route that revokes the token family is missing | Spec, slice 11 notes |
 | The client tree keeps every chunk's scrubbed content in memory (strings cannot be wiped); a large repository may need re-reading instead | Spec, slice 11 notes |
-| 11b2: the client does not announce its chunker and grammar version, so two clients that cut differently are not detected. The owner chose to refuse the sync on a mismatch (2026-11-29); not built yet | Spec, follow-up |
+| 11b2: the client does not announce its chunker and grammar version, so two clients that cut differently are not detected. The owner chose to refuse the sync on a mismatch (2026-11-29); built after this report (slice 11b2) | ADR-0017 |
 | The client's scrubber measures wall time (the server now measures CPU time); a timed-out file waits for the next walk | ADR-0019 |
 | `backend/grpc/upload.py` is at 83% unit coverage, under the 85% bar for core modules | Next slice that touches uploads |
 | The network guard covers the test process only, not containers, subprocesses or native sockets | ADR-0012 |

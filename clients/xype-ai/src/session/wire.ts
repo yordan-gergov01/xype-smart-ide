@@ -27,6 +27,8 @@ import type {
   OutgoingUpload,
 } from '@/sync/messages';
 
+import { CHUNKER_VERSION } from '@/context/version';
+
 type Body = SessionRequest['body'];
 
 export interface HelloFields {
@@ -54,6 +56,7 @@ export function helloRequest(hello: HelloFields): SessionRequest {
       repositoryIds: [...hello.repositoryIds],
       repositoryRoots: Object.fromEntries(hello.repositoryRoots),
       maxParallelTools: 0,
+      chunkerVersion: CHUNKER_VERSION,
     }),
   });
 }

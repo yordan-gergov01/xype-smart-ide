@@ -26,6 +26,7 @@ def hello_request(hello: session_pb2.Hello) -> HelloRequest:
         session_key_id=hello.session_key_id,
         repository_ids=tuple(hello.repository_ids),
         repository_roots=dict(hello.repository_roots),
+        chunker_version=hello.chunker_version,
     )
 
 

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { planChunks } from '@/context/chunkPlan';
 import { buildTree } from '@/context/merkle';
+import { CHUNKER_VERSION } from '@/context/version';
 import { MerkleDeltaSchema, MerkleSyncRequestSchema } from '@/gen/xype/v1/index_pb';
 import {
   HelloAckSchema,
@@ -28,7 +29,7 @@ import {
   type Script,
   scriptedServer,
 } from './testing/fakes';
-import { KEY_UNUSABLE, SessionClient, type StopReason } from './session';
+import { CHUNKER_OUTDATED, KEY_UNUSABLE, SessionClient, type StopReason } from './session';
 import { CredentialsMissingError, TokenSource } from './tokens';
 
 const REPO = '0b9e6f1e-3f4a-4c7e-9a51-7d2c8e1f0a42';
@@ -154,6 +155,7 @@ describe('SessionClient', () => {
     expect(hello.value.sessionKeyId).toBe('key-1');
     expect(hello.value.repositoryIds).toEqual([REPO]);
     expect(hello.value.repositoryRoots).toEqual({ [REPO]: h.responder.rootReport()?.rootHash });
+    expect(hello.value.chunkerVersion).toBe(CHUNKER_VERSION);
     expect(h.tokens[0]).toBe('Bearer access-login-1');
     await h.session.stop();
     expect(await h.started).toBe('stopped');
@@ -286,6 +288,17 @@ describe('SessionClient', () => {
           : [],
     );
     expect(await h.started).toBe('hello_refused');
+  });
+
+  it('stops for good, without reconnecting, when its chunker version is refused', async () => {
+    let hellos = 0;
+    const h = harness(() => (request) => {
+      if (request.body.case !== 'hello') return [];
+      hellos += 1;
+      return [streamError(StreamError_Code.INVALID_REQUEST, CHUNKER_OUTDATED)];
+    });
+    expect(await h.started).toBe('outdated');
+    expect(hellos).toBe(1);
   });
 
   it('waits before a second reopen without a wait, whatever its kind', async () => {

@@ -99,6 +99,21 @@ async def test_another_teams_repository_ends_the_stream() -> None:
     assert str(foreign) not in refused.SerializeToString().decode("latin-1")
 
 
+async def test_a_client_that_predates_the_chunker_version_is_refused() -> None:
+    """Proto3 reads the missing field as 0; the stream ends with a fixed reason the
+    client recognises, so it stops and asks for an update instead of reconnecting."""
+    async with stream_server() as world:
+        token, key_id, repository = await _ready(world)
+        old = hello(key_id, repository)
+        old.hello.ClearField("chunker_version")
+        async with world.stream(token) as call:
+            await call.write(old)
+            refused = await _read(call)
+            assert await call.read() is aio.EOF
+    assert refused.error.code == Code.CODE_INVALID_REQUEST
+    assert refused.error.message == "chunker version not supported"
+
+
 async def test_unsupported_messages_are_refused_and_the_stream_goes_on() -> None:
     async with stream_server() as world:
         token, key_id, repository = await _ready(world)
