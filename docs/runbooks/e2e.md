@@ -35,6 +35,16 @@ rm -r "$SCRATCH"
 
 `down -v` keeps the shared model volume because the override declares it `external`; a named volume that is not external is removed with the project that declares it. The volume must exist before the first run: start your own stack once (its `ollama-pull` downloads the models), or `docker volume create xype_ollama_data`, in which case the e2e stack's `ollama-pull` downloads them. Each test run registers a new team, client and repository, so the run can be repeated on the same stack.
 
+## In CI
+
+`.github/workflows/e2e.yml` runs these steps nightly (03:17 UTC), on demand (Actions → e2e → Run workflow) and on a pull request that changes the workflow. The configuration goes to `$RUNNER_TEMP`, outside the workspace, and the stack is removed even when the test fails. The job uploads no artifacts: the configuration holds keys, and a failed scan's logs are what must not be published. A second job runs the smoke test (`npm run smoke`) under `xvfb-run` in VS Code 1.110.0, the oldest version the extension supports, downloaded and checked against the update server's SHA-256.
+
+Notes on the CI run:
+- Each run starts on a fresh runner, so it downloads the models (about 1.6 GB) and builds the images again. The model tags are not pinned by digest yet; a re-pushed tag changes what runs.
+- GitHub pauses scheduled workflows after 60 days without repository activity, and mails a scheduled run's failure only to whoever last changed its `cron` line.
+- The smoke test had one unexplained exit in five local runs, so an occasional red nightly smoke run may be that flake; re-run it before digging in.
+- Pull requests from forks do not run this workflow.
+
 ## What the scan covers
 
 | Place | How |
