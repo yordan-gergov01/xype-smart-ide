@@ -47,6 +47,7 @@ jobs:
           path: clients/xype-ai/grammars
           key: grammars-${{ runner.os }}-${{ hashFiles('clients/xype-ai/grammars.json', 'clients/xype-ai/scripts/build-grammars.mjs', 'package-lock.json') }}
       - run: npm run grammars -w xype-ai
+      - run: npm run gen
       - run: npm run build -w xype-ai
       - name: Install pinned, hash-checked server dependencies
         working-directory: server
@@ -77,9 +78,10 @@ jobs:
       # Container states and health only, never logs: which service did not come up.
       - name: Show the stack's state
         if: failure()
-        run: >
-          docker compose -f deploy/docker-compose.yml -f deploy/e2e/compose.e2e.yml
-          --env-file "$RUNNER_TEMP/e2e/stack.vars" ps -a
+        run: |
+          if [ -f "$RUNNER_TEMP/e2e/stack.vars" ]; then
+            docker compose -f deploy/docker-compose.yml -f deploy/e2e/compose.e2e.yml               --env-file "$RUNNER_TEMP/e2e/stack.vars" ps -a
+          fi
       - name: Remove the stack and its configuration
         if: always()
         run: |
@@ -109,6 +111,7 @@ jobs:
           path: clients/xype-ai/grammars
           key: grammars-${{ runner.os }}-${{ hashFiles('clients/xype-ai/grammars.json', 'clients/xype-ai/scripts/build-grammars.mjs', 'package-lock.json') }}
       - run: npm run grammars -w xype-ai
+      - run: npm run gen
       - run: npm run build -w xype-ai
       # The oldest VS Code the extension supports (engines.vscode); the download is
       # checked against the SHA-256 the update server sends.

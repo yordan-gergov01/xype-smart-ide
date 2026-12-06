@@ -15,7 +15,7 @@ Needs Docker, Node 24 and the server venv. `docker compose` and `docker exec` ru
 ```bash
 # 1. The dev CA (once) and the built extension
 python tools/server_tool.py python -m devtools.dev_ca
-npm run build -w clients/xype-ai
+npm run gen && npm run build -w clients/xype-ai
 
 # 2. Fresh configuration for the throwaway stack (new values on every run)
 python tools/server_tool.py python -m devtools.e2e_stack --out "$SCRATCH"
