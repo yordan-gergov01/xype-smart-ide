@@ -22,6 +22,7 @@ Chosen option: **qwen2.5-coder 1.5B base**, through Ollama `/api/generate` with 
 
 - Good: free, fast enough to have a chance at 200 ms on CPU, permissive licence, good FIM support.
 - Bad: quality ceiling of a 1.5B model; reported Ollama FIM quirks with instruct variants — use the base variant and verify the FIM template in Phase 3.
+- Neutral: the Ollama tag is pinned to its content (weights, template, parameters, licence) in `OLLAMA_PULL_MODELS` (2026-12-06); moving to a new release means updating the pin on purpose.
 
 ### Confirmation
 

@@ -43,6 +43,7 @@ Serving, behind the same `Embedder` interface:
 - Good: upgrade path to 4B via `halfvec` (≤ 4 000 dims) without touching the core.
 - Bad: ~4× more compute per chunk than a 161M model; initial indexing on CPU is slow (≈ 4 h estimate for 300k chunks).
 - Bad: 1024 dims → ~33% bigger index than 768.
+- Neutral: the Ollama tag is pinned to its content (weights, template, parameters, licence) in `OLLAMA_PULL_MODELS` (2026-12-06); moving to a new release means updating the pin on purpose.
 
 ### Confirmation
 
