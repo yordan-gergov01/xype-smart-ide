@@ -40,7 +40,7 @@ rm -r "$SCRATCH"
 `.github/workflows/e2e.yml` runs these steps nightly (03:17 UTC), on demand (Actions → e2e → Run workflow) and on a pull request that changes the workflow. The configuration goes to `$RUNNER_TEMP`, outside the workspace, and the stack is removed even when the test fails. The job uploads no artifacts: the configuration holds keys, and a failed scan's logs are what must not be published. A second job runs the smoke test (`npm run smoke`) under `xvfb-run` in VS Code 1.110.0, the oldest version the extension supports, downloaded and checked against the update server's SHA-256.
 
 Notes on the CI run:
-- Each run starts on a fresh runner, so it downloads the models (about 1.6 GB) and builds the images again. The model tags are not pinned by digest yet; a re-pushed tag changes what runs.
+- Each run starts on a fresh runner, so it downloads the models (about 1.6 GB) and builds the images again. The models are pinned to their content (`.env.example`), so a re-pushed tag fails the run instead of changing the model.
 - GitHub pauses scheduled workflows after 60 days without repository activity, and mails a scheduled run's failure only to whoever last changed its `cron` line.
 - The smoke test had one unexplained exit in five local runs, so an occasional red nightly smoke run may be that flake; re-run it before digging in.
 - Pull requests from forks do not run this workflow.

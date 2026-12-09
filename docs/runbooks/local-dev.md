@@ -82,7 +82,12 @@ Check health. `ollama-pull` downloads the models with its own short-lived Ollama
 code 0; `ollama` then starts without internet, without root and with cloud models
 disabled. Prometheus and Grafana sit on the `ui` network, which also has outbound
 access; nothing that handles code does. To update the models, start once with
-`OLLAMA_REFRESH=1`.
+`OLLAMA_REFRESH=1`. Each model in `OLLAMA_PULL_MODELS` is pinned to its content
+(`name:tag@sha256:...`, see `.env.example`): weights, template, parameters and licence.
+When a tag is re-pushed, the pull fails with `does not match its pinned digest`. The old
+content cannot be fetched again by tag, so check the new release, then update the pin.
+An `.env` made before 2026-12-06 has unpinned models: copy the `OLLAMA_PULL_MODELS`
+line from `.env.example`.
 
 ```bash
 docker compose -f deploy/docker-compose.yml --env-file deploy/env/.env ps -a

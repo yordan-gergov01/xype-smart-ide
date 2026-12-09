@@ -98,6 +98,12 @@ def test_ollama_never_uses_cloud_models() -> None:
     assert "cloud" not in ENV_EXAMPLE.split("OLLAMA_PULL_MODELS=")[1].splitlines()[0]
 
 
+def test_every_pulled_model_is_pinned_to_its_weights() -> None:
+    models = ENV_EXAMPLE.split("OLLAMA_PULL_MODELS=")[1].splitlines()[0].split()
+    assert models
+    assert all(re.fullmatch(r"[a-z0-9.-]+:[a-z0-9.-]+@sha256:[0-9a-f]{64}", m) for m in models)
+
+
 def test_collector_debug_exporter_logs_no_span_contents() -> None:
     collector = yaml.safe_load((DEPLOY / "otel" / "collector.yaml").read_text("utf-8"))
     assert collector["exporters"]["debug"]["verbosity"] == "basic"
