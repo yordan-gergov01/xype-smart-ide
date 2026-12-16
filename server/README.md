@@ -1,16 +1,15 @@
-# XYPE server
+# XYPE hub
 
-Backend (gateway), workers and the shared library, in the layout of the template_core template
-(ADR-0006). The LLM worker has its provider seam; its process and the indexer arrive with
-later phases in `docs/plan.md`.
+The hub's backend and its shared library, in the layout of the template_core template
+(ADR-0006). The hub stores metadata only: accounts, tokens and, in later phases, job
+states (`docs/plan.md`). It never stores code, file names, specs, reviews or transcripts.
 
 | Path | Responsibility |
 |---|---|
-| `backend/` | The API: `main.py` (composition root), `api/` (routes, middleware), `services/`, `dal/`, `messaging/`, `core/` (settings, clients); `Dockerfile` |
-| `llm/` | LLM worker: `providers/` with the `LLMProvider` Protocol and `MockLLMProvider`; no database or cache access |
-| `common_lib/` | Code every service imports: errors, domain types, settings, logging, tracing, correlation ids, clock, `SecretBytes`, LLM value types, ORM models (`models/`, backend and migrations only), the embedder (`embeddings/`, with its HTTP client), security (`security/`: payload encryption, key handling, obfuscated ids, scrubbing; ADR-0015, ADR-0016, ADR-0019) and the Redis key store (`keystore/`, Redis only) |
+| `backend/` | The API: `main.py` (composition root), `api/` (routes, middleware), `services/`, `dal/`, `core/` (settings, clients); `Dockerfile` |
+| `common_lib/` | Code every service imports: errors, settings, logging, tracing, correlation ids, clock, `SecretBytes`, auth values and the ORM models (`models/`, backend and migrations only) |
 | `tests/unit/<package>/` | Unit tests, no I/O |
-| `tests/integration/` | Real Postgres, Redis, RabbitMQ and Ollama through testcontainers (Docker needed). The embedder test uses the models in the `xype_ollama_data` volume: start `deploy/docker-compose.yml` once to download them |
+| `tests/integration/` | Real Postgres and Redis through testcontainers (Docker needed) |
 | `tests/support/` | Fakes and contract suites shared by unit and integration tests (importable as `support`) |
 | `tests/architecture/` | Runs the import-linter contracts from `pyproject.toml` |
 | `migrations/` | Alembic revisions generated from `common_lib.models` and reviewed by hand (ADR-0035) |
@@ -39,13 +38,6 @@ python -m pip install --require-hashes -r requirements/dev.txt
 python -m pip install -e . --no-deps
 ```
 
-Generate the protobuf modules into `server/gen/` (not committed; mypy and the tests import
-them; pre-commit regenerates them when `proto/` changes):
-
-```bash
-python -m devtools.gen_proto
-```
-
 Create the local dev CA once from the repository root for the compose stack (ADR-0036;
 Git ignores `deploy/certs/`; the integration tests issue their own throwaway CA):
 
@@ -71,8 +63,7 @@ pytest --cov
 
 From the repository root without activating it: `python tools/server_tool.py <tool> [args]`.
 Unit tests run by default; `pytest -m integration` runs the testcontainers tests (they pull
-the images pinned in `deploy/docker-compose.yml`). CI runs `-m "integration and not models"`:
-tests marked `models` need the model volume compose downloads. A network guard refuses every
+the images pinned in `deploy/docker-compose.yml`). A network guard refuses every
 connection from the test process to another machine (`tests/support/network_guard.py`, ADR-0012).
 Coverage must stay at 85% or more.
 
@@ -94,8 +85,8 @@ pinned version change the hash list), recompile and commit the result.
 ## Changing the database schema
 
 Change a model in `common_lib/models`, then generate a revision against an empty
-database (for example a throwaway `pgvector` container with `CREATE EXTENSION vector;
-CREATE SCHEMA migrations;`, or one that mounts `deploy/docker/postgres/initdb/`)
+database (for example a throwaway `postgres` container with `CREATE SCHEMA migrations;`,
+or one that mounts `deploy/docker/postgres/initdb/`)
 and review it by hand before committing:
 
 ```bash

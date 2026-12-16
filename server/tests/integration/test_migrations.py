@@ -71,30 +71,14 @@ def test_app_role_reads_and_writes_rows_but_cannot_change_the_schema(
         team = connection.execute(
             text("INSERT INTO teams (name) VALUES (gen_random_uuid()::text) RETURNING id")
         ).scalar_one()
-        user = connection.execute(
+        connection.execute(
             text(
                 "INSERT INTO users (team_id, email, display_name, client_id, client_secret_hash)"
                 " VALUES (:t, gen_random_uuid()::text, 'u', gen_random_uuid()::text, 'h')"
-                " RETURNING id"
             ),
             {"t": team},
-        ).scalar_one()
-        connection.execute(
-            text(
-                "INSERT INTO llm_models (id, name, provider, model_version, max_context_length)"
-                " VALUES ('mock', 'Mock', 'mock', '1', 4096) ON CONFLICT DO NOTHING"
-            )
         )
-        # BIGSERIAL: needs the sequence privileges from the default privileges.
-        return int(
-            connection.execute(
-                text(
-                    "INSERT INTO cost_ledger (user_id, model_id, task_type, request_id, is_peak)"
-                    " VALUES (:u, 'mock', 'chat', 'r', false) RETURNING id"
-                ),
-                {"u": user},
-            ).scalar_one()
-        )
+        return int(connection.execute(text("SELECT count(*) FROM users")).scalar_one())
 
     assert _with_connection(app, write_and_read) >= 1
     for ddl in (
@@ -110,51 +94,37 @@ def test_app_role_reads_and_writes_rows_but_cannot_change_the_schema(
             _with_connection(app, lambda c, sql=ddl: c.execute(text(sql)))
 
 
-def test_checks_reject_plaintext_ids_and_credentials_in_urls(database: Database) -> None:
+def test_checks_reject_a_plaintext_token(database: Database) -> None:
     _alembic(database, ("upgrade", "head"))
     app = _url(database, ROLES["POSTGRES_APP_USER"], ROLES["POSTGRES_APP_PASSWORD"])
 
-    def insert(sql: str, url: str | None = None) -> Callable[[Connection], Any]:
+    def insert(token_hash: str) -> Callable[[Connection], Any]:
         def run(connection: Connection) -> Any:  # reason: any statement result
             team = connection.execute(
                 text("INSERT INTO teams (name) VALUES (gen_random_uuid()::text) RETURNING id")
             ).scalar_one()
-            return connection.execute(text(sql), {"t": team, "u": url})
+            user = connection.execute(
+                text(
+                    "INSERT INTO users (team_id, email, display_name, client_id,"
+                    " client_secret_hash) VALUES (:t, gen_random_uuid()::text, 'u',"
+                    " gen_random_uuid()::text, 'h') RETURNING id"
+                ),
+                {"t": team},
+            ).scalar_one()
+            return connection.execute(
+                text(
+                    "INSERT INTO refresh_tokens (user_id, token_hash, family_id,"
+                    " family_expires_at, expires_at) VALUES (:u, :h, gen_random_uuid(),"
+                    " now(), now())"
+                ),
+                {"u": user, "h": token_hash},
+            )
 
         return run
 
-    with_url = (
-        "INSERT INTO repositories (team_id, name, hmac_key_id, remote_url)"
-        " VALUES (:t, 'r', 'k', :u)"
-    )
-    refused = [
-        insert(
-            "INSERT INTO repositories (team_id, name, hmac_key_id, merkle_root_hash)"
-            " VALUES (:t, 'r', 'k', 'src/billing/invoice.py')"
-        ),
-        *(
-            insert(with_url, url)
-            for url in (
-                "https://user:token@git.example.com/x.git",
-                "https://u:p/ss@git.example.com/x",
-                "https://user:pa#ss@git.example.com/x",
-                "https://deploy:12345",
-                "https://git.example.com/x.git?private_token=t",
-                "tok@git.example.com/x.git",
-                "C:/Users/someone/x",
-                "../local/x.git",
-            )
-        ),
-    ]
-    for statement in refused:
-        with pytest.raises(IntegrityError, match="violates check constraint"):
-            _with_connection(app, statement)
-    ok = (
-        "INSERT INTO repositories (team_id, name, hmac_key_id, remote_url, merkle_root_hash)"
-        " VALUES (:t, 'r', 'k', 'https://git.example.com/x.git', repeat('a', 64))"
-    )
-    _with_connection(app, insert(ok))
-    _with_connection(app, insert(with_url, "git@git.example.com:web/x.git"))
+    with pytest.raises(IntegrityError, match="violates check constraint"):
+        _with_connection(app, insert("xrt_" + "A" * 60))
+    _with_connection(app, insert("a" * 64))
 
 
 def test_downgrade_and_upgrade_again(database: Database) -> None:

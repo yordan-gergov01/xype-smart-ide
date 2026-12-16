@@ -2,7 +2,6 @@
 paths:
   - "server/**/*.py"
   - "tools/**/*.py"
-  - "finetune/**/*.py"
 ---
 
 # 04 — Python
@@ -18,20 +17,16 @@ paths:
 - Never create fire-and-forget tasks without keeping a reference and handling their errors.
 
 ## Errors
-- Do define one base error per module (`XypeError` → `LLMError` → `LLMTimeoutError`).
+- Do define one base error per module (`XypeError` → `AuthError` → `InvalidTokenError`).
 - Do translate adapter exceptions into domain errors at the adapter boundary.
 
 ## Logging
-- Do use `structlog` with keyword fields (`log.info("chat.done", model=..., tokens_out=...)`).
-- Never log bodies, code, prompts, queries, answers, file names or secrets (see 08-observability).
+- Do use `structlog` with keyword fields (`log.info("auth.login.succeeded", user_id=..., duration_ms=...)`).
+- Never log bodies, code, prompts, specs, reviews, transcripts, file names or secrets (see 08-observability).
 
 ## FastAPI
 - Do version routes under `/api/v1`. Do use Pydantic models for every request/response.
 - Do keep route handlers thin: parse → call service via interface → map result.
-
-## gRPC (`grpc.aio`)
-- Do implement servicers as thin adapters over services. Do propagate deadlines and metadata (correlation id, traceparent).
-- Do drain streams on shutdown (graceful stop with grace period).
 
 ## SQLAlchemy 2 (async)
 - Do use the 2.0 style (`select()`, `Mapped[...]`, `mapped_column`). Never use the legacy `Query` API.

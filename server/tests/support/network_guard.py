@@ -20,9 +20,8 @@ error. Every refusal is recorded: a test that swallows the error still fails, an
 does the session (tests/conftest.py).
 
 Limits, the guard covers this Python process only:
-- containers started by tests have their own network (test_ollama_embedder.py), and a
-  model server already running on this machine is reachable on loopback (run it with
-  cloud models off, as compose does);
+- containers started by tests have their own network, and any server already running
+  on this machine is reachable on loopback;
 - native code that opens sockets without the `socket` module (a future grpcio), direct
   use of `_socket`, and subprocesses are not covered;
 - reverse lookups (`gethostbyaddr`, `getnameinfo`) are not guarded, and a lookup of a

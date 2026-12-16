@@ -1,13 +1,11 @@
-"""The real readiness probes meet the probe contract against real Postgres, Redis and
-RabbitMQ, configured as in deploy/docker-compose.yml: TLS only, verified against the
-dev CA (ADR-0036). Plaintext and servers from another CA are refused."""
+"""The real readiness probes meet the probe contract against real Postgres and Redis,
+configured as in deploy/docker-compose.yml: TLS only, verified against the dev CA
+(ADR-0036). Plaintext and servers from another CA are refused."""
 
 from collections.abc import Iterator
 from contextlib import AsyncExitStack
 
-import aio_pika
 import pytest
-from aio_pika.exceptions import AMQPError
 from pydantic import SecretStr
 from redis.asyncio import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
@@ -22,7 +20,6 @@ from support.tls import other_ca_file
 from backend.core.connections import create_database, create_redis_client
 from backend.core.settings import BackendSettings
 from backend.dal.health import DatabaseProbe, RedisProbe
-from backend.messaging.health import BrokerProbe
 from common_lib.models.connection import postgres_url
 
 pytestmark = pytest.mark.integration
@@ -62,25 +59,6 @@ def redis() -> Iterator[BackendSettings]:
             redis_port=int(container.get_exposed_port(6379)),
             redis_user="backend",
             redis_password=TEST_PASSWORD,
-            readiness_timeout_seconds=5,
-        )
-
-
-@pytest.fixture(scope="module")
-def rabbitmq() -> Iterator[BackendSettings]:
-    env = {
-        "RABBITMQ_VHOST": "xype",
-        "RABBITMQ_BACKEND_USER": "backend",
-        "RABBITMQ_BACKEND_PASSWORD": TEST_PASSWORD,
-        "RABBITMQ_INDEXER_USER": "indexer",
-        "RABBITMQ_INDEXER_PASSWORD": TEST_PASSWORD,
-    }
-    with containers.rabbitmq(env) as container:
-        yield make_settings(
-            rabbitmq_host=container.get_container_host_ip(),
-            rabbitmq_port=int(container.get_exposed_port(5671)),
-            rabbitmq_user="backend",
-            rabbitmq_password=TEST_PASSWORD,
             readiness_timeout_seconds=5,
         )
 
@@ -134,27 +112,3 @@ async def test_redis_refuses_plaintext(redis: BackendSettings) -> None:
             await plain.ping()
     finally:
         await plain.aclose()
-
-
-async def test_broker_probe_meets_the_contract(rabbitmq: BackendSettings) -> None:
-    await assert_reachable(BrokerProbe(rabbitmq))
-    wrong = rabbitmq.model_copy(update={"rabbitmq_vhost": "no-such-vhost"})
-    await assert_unreachable(BrokerProbe(wrong))
-    closed = rabbitmq.model_copy(
-        update={"rabbitmq_host": CLOSED["host"], "rabbitmq_port": CLOSED["port"]}
-    )
-    await assert_unreachable(BrokerProbe(closed))
-    await assert_unreachable(BrokerProbe(_with_other_ca(rabbitmq)))
-
-
-async def test_broker_refuses_plaintext(rabbitmq: BackendSettings) -> None:
-    # A plaintext client never gets a connection object to close.
-    with pytest.raises((AMQPError, OSError)):
-        await aio_pika.connect(
-            host=rabbitmq.rabbitmq_host,
-            port=rabbitmq.rabbitmq_port,
-            virtualhost=rabbitmq.rabbitmq_vhost,
-            login=rabbitmq.rabbitmq_user,
-            password=rabbitmq.rabbitmq_password.get_secret_value(),
-            timeout=5,
-        )

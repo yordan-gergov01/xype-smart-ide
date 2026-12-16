@@ -9,7 +9,6 @@
     "**/dist/**",
     "**/coverage/**",
     "**/gen/**",
-    "**/*_pb2*.py",
     "server/migrations/versions/**",
     "fork/vscode/**",
     ".claude/skills/**"

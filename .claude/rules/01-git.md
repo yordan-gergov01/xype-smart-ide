@@ -5,7 +5,7 @@
 - Body (optional) explains **why**. Footer `Refs: XYPE-123` when a Jira ticket exists.
 - Breaking change: `type(scope)!: …` plus a `BREAKING CHANGE:` footer.
 - Types: `feat`, `fix`, `chore`, `test`, `docs`, `refactor`, `perf`, `build`, `ci`, `style`, `revert`.
-- Scopes: `gateway`, `orchestrator`, `router`, `llm`, `indexing`, `retrieval`, `cache`, `tasks`, `agents`, `connectors`, `storage`, `security`, `observability`, `evals`, `xype-ai`, `webview-ui`, `admin`, `fork`, `finetune`, `deploy`, `proto`, `design-tokens`, `claude`, `repo`, `deps`, `release`. Scope is optional for repo-wide changes.
+- Scopes: `spine`, `runner`, `pack`, `hub`, `auth`, `integrations`, `dashboard`, `xype-ai`, `fork`, `deploy`, `security`, `observability`, `evals`, `design-tokens`, `claude`, `repo`, `deps`, `release`. Scope is optional for repo-wide changes.
 
 ## Commits
 - Do keep each commit atomic: one logical change, tests in the same commit as the code they test.

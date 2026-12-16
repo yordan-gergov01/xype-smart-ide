@@ -14,9 +14,9 @@ from pathlib import Path
 
 TYPES = ("feat", "fix", "chore", "test", "docs", "refactor", "perf", "build", "ci", "style", "revert")
 SCOPES = (
-    "gateway", "orchestrator", "router", "llm", "indexing", "retrieval", "cache", "tasks", "agents",
-    "connectors", "storage", "security", "observability", "evals", "xype-ai", "webview-ui", "admin",
-    "fork", "finetune", "deploy", "proto", "design-tokens", "claude", "repo", "deps", "release",
+    "spine", "runner", "pack", "hub", "auth", "integrations", "dashboard", "xype-ai", "fork",
+    "deploy", "security", "observability", "evals", "design-tokens", "claude", "repo", "deps",
+    "release",
 )
 MAX_HEADER = 72
 HEADER = re.compile(r"^(?P<type>[a-z]+)(\((?P<scope>[a-z0-9-]+(,[a-z0-9-]+)*)\))?(?P<bang>!)?: (?P<subject>.+)$")

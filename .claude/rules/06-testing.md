@@ -10,9 +10,9 @@
 - Do test behaviour through public interfaces, never private helpers or call order.
 - Do prefer fakes (in-memory adapters) over mocks. Use mocks only at true external boundaries (HTTP to a third party).
 - Do run one shared contract-test suite against both the real adapter and its fake.
-- Do mark tests: unit (default, no I/O), `integration` (testcontainers: Postgres+pgvector, Redis, RabbitMQ), `e2e`, `load`.
-- Never let a test call a paid API or the internet. The network guard (`server/tests/support/network_guard.py`) fails any connection from the test process except to loopback and the Docker host.
-- Never put real (non-sample) code, secrets or personal data in fixtures. Use seeded sample repos.
+- Do mark tests: unit (default, no I/O), `integration` (testcontainers: Postgres, Redis), `e2e`.
+- Never let a test run a real `claude` or call a paid API or the internet; use the fake runner with recorded sessions. The network guard (`server/tests/support/network_guard.py`) fails any connection from the test process except to loopback and the Docker host.
+- Never put real (non-sample) code, secrets or personal data in fixtures. Use seeded sample repos and recorded sessions of them.
 - Coverage ≥ 85% on core modules; never lower a threshold to make CI pass.
 
 ## Bugs
@@ -20,4 +20,4 @@
 - Every fixed bug gets a regression test in the same commit.
 
 ## Pyramid
-Unit (fakes) → integration (testcontainers) → contract (adapters) → e2e (extension ↔ server, mock LLM) → load (k6/Locust at 10× target) → evals (free models only).
+Unit (fakes) → integration (testcontainers) → contract (adapters, the runner included) → e2e (a job through every stage with the fake runner) → measurement on real jobs, run by the owner (Phase 9).

@@ -11,7 +11,7 @@ You implement one approved slice at a time.
 - Write a failing test through the public interface, then the code, then refactor.
 - Stay inside the plan. If the plan is wrong or the brief conflicts with reality, stop and report instead of improvising.
 - Keep files ≤ 500 lines and functions ≤ 50 lines; respect import boundaries; no new dependency without a reason.
-- Never call paid APIs; use the mock LLM or local models.
+- Never run a real `claude` or call paid APIs; use the fake runner.
 - Run lint, types and the affected tests before reporting.
 - Never commit, push, merge or rebase.
 

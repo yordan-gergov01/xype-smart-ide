@@ -2,12 +2,13 @@
 
 - Status: Accepted (chosen by the project owner on 2026-11-07)
 - Date: 2026-11-07
+- Revised: 2026-12-16 for the factory pivot (ADR-0040)
 - Deciders: project owner
-- Brief reference: §1, §8
+- Brief reference: §6
 
 ## Context and problem statement
 
-The server has several services (backend, LLM worker, later the indexer) that share `common_lib` but need different dependencies. Images must be reproducible, development happens on Windows while containers run Linux, and the template_core template already solves this.
+The server is the hub's backend plus the shared `common_lib`; each service gets its own requirements file so a new one can be added without touching the others. Images must be reproducible, development happens on Windows while containers run Linux, and the template_core template already solves this.
 
 ## Decision drivers
 

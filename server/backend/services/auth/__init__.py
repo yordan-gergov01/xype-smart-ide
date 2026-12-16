@@ -7,18 +7,9 @@ from backend.services.auth.ports import (
     CredentialVerifier,
     RateLimiter,
     RefreshTokenStore,
-    RepositoryKeySource,
-    RevocationPublisher,
-    RevocationSubscriber,
     UserStore,
 )
 from backend.services.auth.service import AuthDependencies, AuthPolicy, AuthService
-from backend.services.auth.session_keys import (
-    IssuedRepositoryKey,
-    MintedSessionKey,
-    SessionKeyPolicy,
-    SessionKeyService,
-)
 from backend.services.auth.verifier import ClientCredentialVerifier
 from common_lib.auth import (
     ROLES,
@@ -35,7 +26,6 @@ from common_lib.auth import (
     RateDecision,
     RateLimitedError,
     Reused,
-    Revocation,
     Role,
     Rotated,
     Rotation,
@@ -59,8 +49,6 @@ __all__ = [
     "CredentialVerifier",
     "InvalidCredentialsError",
     "InvalidTokenError",
-    "IssuedRepositoryKey",
-    "MintedSessionKey",
     "NewClient",
     "NewRefreshToken",
     "NotFound",
@@ -71,16 +59,10 @@ __all__ = [
     "RateLimitedError",
     "RateLimiter",
     "RefreshTokenStore",
-    "RepositoryKeySource",
     "Reused",
-    "Revocation",
-    "RevocationPublisher",
-    "RevocationSubscriber",
     "Role",
     "Rotated",
     "Rotation",
-    "SessionKeyPolicy",
-    "SessionKeyService",
     "SigningKey",
     "StoredCredentials",
     "TokenPair",

@@ -2,11 +2,12 @@
 
 - Status: Accepted
 - Date: 2026-11-07
-- Brief reference: §2 Documentation, §10
+- Revised: 2026-12-16 for the factory pivot (ADR-0040)
+- Brief reference: §7.9, §9
 
 ## Context and problem statement
 
-The brief requires an ADR for every significant decision and a traceability map from the architecture decisions in brief §3 to code. Decisions must survive across sessions and agents.
+The brief requires an ADR for every significant decision and a traceability map from the architecture decisions in brief §1–§8 to code. Decisions must survive across sessions and agents.
 
 ## Decision outcome
 

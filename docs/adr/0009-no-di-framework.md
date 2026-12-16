@@ -2,12 +2,13 @@
 
 - Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-08
+- Revised: 2026-12-16 for the factory pivot (ADR-0040)
 - Deciders: project owner
-- Brief reference: §2
+- Brief reference: §7.1
 
 ## Context and problem statement
 
-Every external dependency sits behind a Protocol with a real adapter and a fake (brief §2). Something has to choose the adapter for each run: real services in containers, fakes in unit tests.
+Every external dependency sits behind a Protocol with a real adapter and a fake (brief §7.2). Something has to choose the adapter for each run: real services in containers, fakes in unit tests.
 
 ## Decision drivers
 
@@ -26,7 +27,7 @@ Every external dependency sits behind a Protocol with a real adapter and a fake 
 Chosen option: **1**.
 
 - Services take their collaborators as constructor arguments typed by Protocols.
-- Composition roots: `backend/main.py` (`create_app`), later `llm/main.py` and `indexer/main.py`. They build every adapter and service once at startup.
+- Composition roots: `backend/main.py` (`create_app`) and `backend/admin_cli.py` on the server; the spine's CLI entry in TypeScript. They build every adapter and service once at startup.
 - Routes get services through small functions in `backend/api/dependencies/services.py` that read them from the app state. Tests pass fakes to `create_app` or override those functions.
 - `create_app` accepts optional fakes (today: readiness probes); everything else comes from settings.
 

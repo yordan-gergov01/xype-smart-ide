@@ -71,8 +71,6 @@ LIBRARY_LOG_LEVELS: Mapping[str, int] = {
     "uvicorn.access": logging.WARNING,
     "sqlalchemy": logging.WARNING,
     "asyncpg": logging.WARNING,
-    "aio_pika": logging.WARNING,
-    "aiormq": logging.WARNING,
     # Its error lines ("Task exception was never retrieved") embed repr(exception).
     "asyncio": logging.CRITICAL,
     "opentelemetry": logging.WARNING,

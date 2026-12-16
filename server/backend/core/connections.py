@@ -13,7 +13,6 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from backend.core.settings import BackendSettings
-from common_lib.keystore import connect_keystore
 from common_lib.models.connection import postgres_url
 from common_lib.tls import MINIMUM_TLS, client_context
 
@@ -62,7 +61,7 @@ def create_database(settings: BackendSettings) -> Database:
 
 
 def create_redis_client(settings: BackendSettings) -> Redis:
-    """The cache Redis (rate limits, revocations)."""
+    """The cache Redis (rate limits)."""
     return _redis(
         settings,
         host=settings.redis_host,
@@ -70,11 +69,6 @@ def create_redis_client(settings: BackendSettings) -> Redis:
         user=settings.redis_user,
         password=settings.redis_password,
     )
-
-
-def create_keystore_client(settings: BackendSettings) -> Redis:
-    """The non-evicting key store for session keys (ADR-0015)."""
-    return connect_keystore(settings)
 
 
 def _redis(

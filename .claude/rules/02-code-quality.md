@@ -22,7 +22,7 @@
 ## Errors
 - Do raise typed domain errors (subclasses of the module's base error).
 - Never use bare `except` or swallow errors; never `except Exception: pass`.
-- Do fail fast at boundaries (validate input at API/gRPC/queue edges).
+- Do fail fast at boundaries (validate input at API, CLI and file edges, including `job.json` and agent outputs).
 
 ## Dependencies
 - Do add a dependency only with a one-line reason in the commit summary.
