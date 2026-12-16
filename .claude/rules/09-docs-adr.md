@@ -8,7 +8,7 @@
 New ADRs start as *Proposed*; deviations stay *Proposed* until the owner approves.
 
 ## Always update in the same commit
-- `docs/traceability.md` when work implements or changes a brief §3 decision (`traceability-check` skill).
+- `docs/traceability.md` when work implements or changes a decision in brief §1–§8 (`traceability-check` skill).
 - `docs/glossary.md` when a new domain term appears in code, specs or commits.
 - The module README when its public interface changes.
 - Runbooks in `docs/runbooks/` when operating procedures change.

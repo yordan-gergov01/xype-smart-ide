@@ -80,8 +80,7 @@ const RULES = [
   },
   {
     test: (c) => NETWORK_TOOL.test(c) && PAID_API.some((p) => p.test(c)),
-    reason:
-      'Network call to a paid LLM API is blocked (cost rule). Use the mock provider or Ollama.',
+    reason: 'Network call to a paid LLM API is blocked (cost rule). Use the fake claude runner.',
   },
 ];
 
