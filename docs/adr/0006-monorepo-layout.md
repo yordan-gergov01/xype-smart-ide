@@ -1,13 +1,14 @@
 # 0006 — Repository layout: the server and web templates
 
-- Status: Accepted (layout chosen by the project owner on 2026-11-07; deviates from brief §8)
+- Status: Accepted (layout chosen by the project owner on 2026-11-07)
 - Date: 2026-11-07
+- Revised: 2026-12-16 for the factory pivot (ADR-0040)
 - Deciders: project owner
-- Brief reference: §8
+- Brief reference: §2
 
 ## Context and problem statement
 
-Brief §8 proposes one Python package per server module (`server/<module>/`, about 16 packages) plus composition roots in `server/apps/`. Two project templates already exist, `template_core` (Python services) and `template_web` (React + Vite), and the owner wants XYPE IDE to follow their structure so that projects built on them look the same. Phase 0 also left proto and schema drafts in `docs/drafts/` before `buf` and Alembic exist.
+The first brief proposed one Python package per server module (`server/<module>/`, about 16 packages) plus composition roots in `server/apps/`. Two project templates already exist, `template_core` (Python services) and `template_web` (React + Vite), and the owner wants XYPE IDE to follow their structure so that projects built on them look the same.
 
 ## Decision drivers
 
@@ -18,58 +19,47 @@ Brief §8 proposes one Python package per server module (`server/<module>/`, abo
 ## Considered options
 
 1. **template_core layout for `server/`, template_web layout for the React clients.**
-2. Brief §8 as written: one uv workspace package per module, `server/apps/` composition roots.
+2. One uv workspace package per module, `server/apps/` composition roots.
 
 ## Decision outcome
 
 Chosen option: **1**, because the owner chose it and it keeps the structure uniform with the templates.
 
-### Server (`server/`, one Python project)
+### Server (`server/`, one Python project: the hub)
 
 | Path | Responsibility |
 |---|---|
-| `backend/` | The only network entry point (gateway): REST `/api/v1`, gRPC `Session` stream, health. Owns the database. |
-| `backend/api/v1/<feature>/router.py`, `backend/api/dependencies/` | REST transport only: parse, call a service, map the result |
-| `backend/grpc/` | gRPC servicer, same rules as `api/` |
-| `backend/services/<feature>/service.py` | Business rules, one package per brief module: orchestrator, router, retrieval, cache, tasks, agents, connectors, prompts, security. Each declares the small `Protocol`s it needs and has a `build_<feature>_service()` |
-| `backend/dal/<feature>/repository.py` | Every Postgres (SQLAlchemy) and Redis access; returns plain records |
-| `backend/core/`, `backend/messaging/` | Database and broker connections, startup, periodic jobs; publishers and consumers |
-| `backend/main.py` | Composition root of the backend |
-| `llm/` | LLM worker: consumes jobs from RabbitMQ, calls `llm/providers/` (mock, ollama, openai_compatible), publishes results. No database access |
-| `indexer/` | Embedding and indexing worker (added in Phase 2) |
-| `common_lib/` | Imported by every service: errors, domain types, settings base, logging, request ids, ORM models, schemas, the message contract, LLM value types, and the embedder (the only `common_lib` code with an HTTP client, used by the backend and the indexer) |
-| `migrations/` | Alembic revisions |
-| `prompts/`, `evals/` | Versioned prompt templates (data) and the eval harness |
+| `backend/` | The hub's only network entry point: REST `/api/v1`, health, metrics. Owns the database |
+| `backend/api/<feature>.py` (routes under `/api/v1`), `backend/api/dependencies/` | REST transport only: parse, call a service, map the result |
+| `backend/services/<feature>/` | Business rules, one package per feature (auth, health, and from Phase 5 the run store, inbox and webhooks). Each declares the small `Protocol`s it needs |
+| `backend/dal/<feature>/` | Every Postgres (SQLAlchemy) and Redis access; returns plain records |
+| `backend/core/` | Settings, connections and the wiring shared by the composition roots |
+| `backend/main.py`, `backend/admin_cli.py` | Composition roots |
+| `common_lib/` | Imported by every service: errors, settings base, logging, tracing, correlation ids, clock, `SecretBytes`, auth values, ORM models |
+| `migrations/` | Alembic revisions (ADR-0035) |
 | `tests/unit/<package>/`, `tests/integration/`, `tests/architecture/` | Tests; the architecture tests run the import-linter contracts |
 | `requirements/` | Pinned, hashed dependencies per service (ADR-0007) |
 
-The brief's modules (§2, `docs/interfaces.md`) keep their names and interfaces; they become feature packages instead of distribution packages. Composition roots are `backend/main.py`, `llm/main.py` and `indexer/main.py`; adapters are wired there and in `backend/api/dependencies/services.py`.
+Import contracts (import-linter, run by pre-commit, CI and `tests/architecture`):
 
-Import contracts (import-linter, run by pre-commit, CI and `tests/architecture`), added as the modules appear:
-
-- `backend` and each worker do not import each other.
-- `backend.api` and `backend.grpc` → `backend.services` → `backend.dal` (layers); transports never import `dal`, models or the ORM.
-- `backend.services` never imports `backend.messaging`, transports, `fastapi`, `grpc` or `aio_pika`.
-- Workers have no database access (`common_lib.models`, `sqlalchemy` forbidden). One exception (ADR-0015): the indexer may read wrapped session keys from the `keystore` Redis through `KeyStore`.
-- `common_lib` outside `common_lib.models` imports no ORM, transport, broker, cache or HTTP client.
+- `backend.api` → `backend.services` → `backend.dal` (layers); the API never touches stores directly.
+- `backend.services` never imports transports, `fastapi` or store clients.
+- `common_lib` outside `common_lib.models` imports no web framework, cache, HTTP client or ORM; the models know no service, transport or cache.
+- No service imports the developer tools.
 
 ### TypeScript (`clients/`, `packages/`)
 
 - npm workspaces (ADR-0008).
-- `clients/webview-ui/` and `clients/admin-dashboard/` follow template_web: `src/{features,components/{ui,layout},lib,utils,config,types,providers,pages,routes}`, `@/` alias, ESLint `no-restricted-imports` rules: features never import other features; shared code never imports features, pages or routes.
-- `clients/xype-ai/` (VS Code extension) is not a web app; it takes the tooling and the boundary style, with its own folders (context engine, gRPC client, `ToolExecutor`).
+- `clients/webview-ui/` (the dashboard, ADR-0046) follows template_web: `src/{features,components/{ui,layout},lib,utils,config,types,providers,pages,routes}`, `@/` alias, ESLint `no-restricted-imports` rules: features never import other features; shared code never imports features, pages or routes.
+- `clients/xype-ai/` (VS Code extension) is not a web app; it takes the tooling and the boundary style, with its own folders.
+- `packages/factory-spine/` and `packages/factory-pack/` hold the spine and the standards pack (ADR-0042, ADR-0043).
 - `packages/design-tokens/` stays the single source of brand tokens.
-
-### Drafts
-
-The Phase 0 drafts (`xype_v1.proto`, `schema.sql`) moved to `proto/xype/v1/` (ADR-0013) and to `common_lib.models` with the first Alembic revision in `server/migrations/` (ADR-0035) in Phase 1 slice 5, and were deleted (no duplicate sources of truth).
 
 ### Consequences
 
 - Good: same structure and checks as the templates; layering is enforced; fewer packaging files.
 - Good: the layering is stricter than the brief's per-package boundaries (api → services → dal).
 - Bad: module boundaries inside `backend/services/` are import-linter contracts, not package boundaries; a contract must be added with each feature.
-- Bad: `docs/interfaces.md`, rule 03 and the module map changed from the brief.
 
 ### Confirmation
 
@@ -80,7 +70,7 @@ The Phase 0 drafts (`xype_v1.proto`, `schema.sql`) moved to `proto/xype/v1/` (AD
 ### template layout
 
 - Good: uniform with other projects built on the templates; worked example of every layer in template_core.
-- Bad: deviates from the brief's wording.
+- Bad: deviated from the first brief's wording.
 
 ### One package per module
 

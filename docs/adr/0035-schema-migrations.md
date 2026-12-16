@@ -2,12 +2,13 @@
 
 - Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-08
+- Revised: 2026-12-16 for the factory pivot (ADR-0040)
 - Deciders: project owner
-- Brief reference: §1 Database, §3.6, §3.8
+- Brief reference: §5.1, §6
 
 ## Context and problem statement
 
-The brief requires SQLAlchemy 2 and Alembic for every schema change. The backend runs as several stateless replicas and handles decrypted code in memory, so the role it connects with should not be able to change the schema.
+The brief requires SQLAlchemy 2 and Alembic for every schema change. The backend runs as several stateless replicas exposed to the network, so the role it connects with should not be able to change the schema.
 
 ## Decision drivers
 
@@ -24,16 +25,13 @@ The brief requires SQLAlchemy 2 and Alembic for every schema change. The backend
 
 Chosen option: **1**.
 
-- `common_lib.models` holds the SQLAlchemy 2 models (18 tables, `vector(1024)` with an HNSW cosine index, TIMESTAMPTZ everywhere, deterministic constraint names). Only the backend and the migrations import it (import-linter).
-- `server/migrations`: revisions are generated with `alembic revision --autogenerate` against an empty database, then reviewed and edited by hand. Revision `0001` is the Phase 0 schema.
-- Roles (`deploy/docker/postgres/initdb/`): the **owner** owns the database and the `public` schema and is used only by the migrate job; the **app** role (the backend) gets `SELECT, INSERT, UPDATE, DELETE` on tables and sequence usage through default privileges, and no `CREATE`. pgvector is created by the superuser at init; the migration's `CREATE EXTENSION IF NOT EXISTS` is a no-op that fails clearly when it is missing.
+- `common_lib.models` holds the SQLAlchemy 2 models (TIMESTAMPTZ everywhere, deterministic constraint names). Only the backend and the migrations import it (import-linter).
+- `server/migrations`: revisions are generated with `alembic revision --autogenerate` against an empty database, then reviewed and edited by hand. Revision `0001` is the hub's baseline (teams, users, refresh tokens); it replaced the old concept's revisions 0001–0007 on 2026-12-16, so existing local volumes must be recreated.
+- Roles (`deploy/docker/postgres/initdb/`): the **owner** owns the database and the `public` schema and is used only by the migrate job; the **app** role (the backend) gets `SELECT, INSERT, UPDATE, DELETE` on tables and sequence usage through default privileges, and no `CREATE`. The image is the official `postgres`; no extension is needed.
 - Alembic's version table lives in a `migrations` schema owned by the owner, with no access for the app role, so the runtime role cannot rewrite migration state. Database provisioning creates that schema (initdb locally); Alembic does not.
-- Privacy in the schema: code-derived ids are `CHAR(64)` with a `CHECK` for lowercase HMAC hex; `repositories.remote_url` has a `CHECK` against any userinfo (`ssh://git@host/...` is rejected too; the registration API stores the https form); repository and project names and remote URLs are metadata allowed in clear. `*_enc` columns hold a versioned envelope `version (1 byte) || key_id || nonce (12) || ciphertext || tag (16)`, written and read with the crypto of ADR-0015 (Phase 2). A unit test keeps a reviewed allow-list of every text and JSON column.
+- Privacy in the schema: the hub stores metadata only (ADR-0045). Hashes are `CHAR(64)` with a `CHECK` for lowercase hex, there are no byte columns, and a unit test keeps a reviewed allow-list of every text, JSON and array column.
 - Compose runs `migrate` (`alembic upgrade head` with the owner role, from the backend image) before the backend starts.
-- The backend has a write engine and a read engine (`DB_READ_HOST`, the primary when unset) with their session factories (brief §3.8).
-- Revision `0003` renames `projects.company_os_ref` to `projects.external_ref` (values kept): the project's id in the project-context system, read by the project-context connector.
-- Revision `0004` adds `repository_keys`, each repository's HMAC key wrapped under the KEK, and replaces the `remote_url` CHECK with one that allows only the forms registration stores (ADR-0016).
-- Revision `0005` adds `code_chunks.leaf_node_id` and keys chunks by `(repository_id, leaf_node_id)` (ADR-0020).
+- The backend has a write engine and a read engine (`DB_READ_HOST`, the primary when unset) with their session factories.
 
 ### Consequences
 

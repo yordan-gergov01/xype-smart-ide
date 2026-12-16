@@ -2,16 +2,17 @@
 
 - Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-08
+- Revised: 2026-12-16 for the factory pivot (ADR-0040)
 - Deciders: project owner
-- Brief reference: §1 Observability, §3.12; rules 07 and 08
+- Brief reference: §6, §7.4, §7.5; rules 07 and 08
 
 ## Context and problem statement
 
-The server handles decrypted code, prompts and answers in memory. Logs, traces and metrics must make every request traceable without ever holding that content.
+The hub handles client secrets, tokens and job metadata. Logs, traces and metrics must make every request traceable without ever holding request or response content.
 
 ## Decision drivers
 
-- One request followable across REST, gRPC, RabbitMQ and workers.
+- One request followable across every hop: the edge, the backend and its stores.
 - Privacy by construction, proved by tests, not by review.
 - Low-cardinality metrics.
 
@@ -43,4 +44,4 @@ Chosen option: **1**.
 
 ### Confirmation
 
-`tests/unit/backend/test_privacy.py` sends secrets in the body, query, path and an `Authorization` header and raises an exception with a secret message, also after the response started; none of them may appear in logs, span names, attributes, events, status descriptions or the response. `tests/integration/test_probes.py` runs the probe contract against real Postgres, Redis and RabbitMQ. Live check: a query string sent through the edge proxy appears in no container log.
+`tests/unit/backend/test_privacy.py` sends secrets in the body, query, path and an `Authorization` header and raises an exception with a secret message, also after the response started; none of them may appear in logs, span names, attributes, events, status descriptions or the response. `tests/integration/test_probes.py` runs the probe contract against real Postgres and Redis. Live check: a query string sent through the edge proxy appears in no container log.

@@ -2,8 +2,9 @@
 
 - Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-08
+- Revised: 2026-12-16 for the factory pivot (ADR-0040)
 - Deciders: project owner
-- Brief reference: §1 (12-factor), §2
+- Brief reference: §7.3
 
 ## Context and problem statement
 

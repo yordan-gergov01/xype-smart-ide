@@ -2,12 +2,13 @@
 
 - Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-10
+- Revised: 2026-12-16 for the factory pivot (ADR-0040)
 - Deciders: project owner, Claude Code
-- Brief reference: §0 Cost rule, §1, §3.7, §5
+- Brief reference: §4.6, §5.4, §5.5
 
 ## Context and problem statement
 
-Paid models (OpenRouter, DeepSeek) stay off until the owner approves Phase 10 (ADR-0005), and the repository is public. One accidental call during development, tests or CI costs money and sends code to a third party (risk R10 in `docs/plan.md`). No single check covers every path: code can name an endpoint, configuration can enable a provider, a test can open a socket, and the agent can run a shell command. This decision sets the guards in place before the first adapter for a remote service exists. It also adds the dependency scan and SBOM that rule 07 asks for.
+Tests and CI never call Claude or any other paid model; only the owner runs real factory jobs, by hand, on their own account (ADR-0041). API-key mode stays off until the owner approves it, and the repository is public. One accidental call during development, tests or CI costs money or usage and sends code to a third party (risk R8 in `docs/plan.md`). No single check covers every path: code can name an endpoint, configuration can enable a provider, a test can open a socket, and the agent can run a shell command. This decision sets the guards in place before the first adapter for a remote service exists. It also adds the dependency scan and SBOM that rule 07 asks for.
 
 ## Decision drivers
 
@@ -30,7 +31,7 @@ Chosen option: **1, layered guards**, because each layer covers a path the other
 |---|---|---|
 | Shell hook | `.claude/hooks/pre-bash-guard.mjs`, `.claude/settings.json` | Agent shell commands and WebFetch to a paid host |
 | Source check | `tools/check_paid_api.py` (pre-commit, CI) | A paid endpoint named outside docs and the guard tooling |
-| Configuration check | `tools/check_paid_config.py` (pre-commit, CI) | Tracked env templates, compose files or workflows that enable paid models: `PAID_MODELS_ENABLED` not explicitly false, a paid provider key, or `LLM_PRIMARY`/`LLM_FALLBACK` naming a paid provider, also through a compose default (`${VAR:-true}`) or a CI secret (`${{ secrets.X }}`). It reads only git-tracked files and never follows a symlink, so it never opens a real `.env` |
+| Configuration check | `tools/check_paid_config.py` (pre-commit, CI) | Tracked env templates, compose files or workflows that set a paid model credential or backend (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK`/`_VERTEX`, other providers' keys) with any non-empty value, pass-through, compose default or CI secret, and any `*_BASE_URL` that names a paid host. It reads only git-tracked files and never follows a symlink, so it never opens a real `.env` |
 | Network guard | `server/tests/support/network_guard.py`, installed by `tests/conftest.py` for the whole session | Any connection from the test process to a host that is not this machine |
 
 Network guard details:
@@ -44,19 +45,18 @@ Supply chain (rule 07):
 - **SBOM:** CycloneDX from Syft (`anchore/sbom-action`), kept as a workflow artifact. Dependency snapshots and release uploads are off, so the workflow stays `contents: read`.
 - Both actions are pinned by commit SHA. The OSV-Scanner action runs a container image pinned by tag inside that commit, and the SBOM action downloads Syft at run time; both run with a read-only token that checkouts do not keep (`persist-credentials: false`).
 
-CI also runs the testcontainers integration tests (Postgres + pgvector, probes). The embedder test needs the model volume that compose downloads, so it carries a `models` marker and runs on developer machines only.
+CI also runs the testcontainers integration tests (Postgres, Redis, migrations, probes).
 
 ### Consequences
 
 - Good: an accidental paid call fails at the earliest point on every path: shell, source, configuration and test process.
 - Good: one host list. The hooks test keeps the list and the settings denies in sync.
 - Bad: the network guard covers the Python test process only:
-  - A container a test starts has its own network; the Ollama test container sits on Docker's default bridge, with cloud models off.
-  - A model server already running on this machine is reachable on loopback.
-  - Native code that opens sockets without the `socket` module, direct `_socket` use and subprocesses are not covered. grpcio is such native code: its test servers bind `127.0.0.1` only and the test clients dial them there (`tests/support/backend.py`, `tests/support/streams.py`). No test opens a gRPC channel to anything else, and gRPC never talks to a model provider. A no-egress network for the CI test job is not needed for this.
+  - A container a test starts has its own network.
+  - A server already running on this machine is reachable on loopback.
+  - Native code that opens sockets without the `socket` module, direct `_socket` use and subprocesses are not covered. A real `claude` process is such a subprocess, so tests never start one: they use the fake runner (ADR-0041).
   - Reverse lookups are not guarded, and a `*.localhost` lookup may reach the system's DNS resolver (the name only).
-  - The configuration check reads one assignment per line; a value set inside a command line, a YAML flow collection or a block scalar is not parsed.
-- Bad: the embedder integration test is not run in CI.
+  - The configuration check reads one assignment per line; a value set inside a command line, a YAML flow collection, a block scalar or a quoted compose default is not parsed.
 - Bad: accepted vulnerabilities need a manual review when they expire.
 
 ### Confirmation
@@ -89,5 +89,5 @@ CI also runs the testcontainers integration tests (Postgres + pgvector, probes).
 
 ## More information
 
-- ADR-0005 (paid access and its enablement guard), ADR-0034 (compose networks; the backend has no egress).
+- ADR-0041 (runner, fake runner), ADR-0034 (compose networks; the backend has no egress).
 - `tools/paid_api_hosts.txt`, `.claude/rules/06-testing.md`, `.claude/rules/07-security-privacy.md`.

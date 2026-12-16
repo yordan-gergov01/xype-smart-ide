@@ -2,12 +2,13 @@
 
 - Status: Accepted (npm chosen by the project owner on 2026-11-07)
 - Date: 2026-11-07
+- Revised: 2026-12-16 for the factory pivot (ADR-0040)
 - Deciders: project owner
-- Brief reference: §1, §8
+- Brief reference: §6
 
 ## Context and problem statement
 
-The repo holds the VS Code extension, two React apps and a design-token package. They need one install, shared lint and type settings, and import boundaries. The template_web template uses npm with exact versions.
+The repo holds the VS Code extension, the factory packages (`packages/factory-*`), one React app (the dashboard) and a design-token package. They need one install, shared lint and type settings, and import boundaries. The template_web template uses npm with exact versions.
 
 ## Decision drivers
 
