@@ -55,3 +55,6 @@ finetune/data/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Factory job state, specs, reviews and logs stay on this machine (ADR-0042, rule 07)
+.factory/jobs/

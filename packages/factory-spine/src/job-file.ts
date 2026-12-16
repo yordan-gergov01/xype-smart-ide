@@ -1,0 +1,120 @@
+import { JobFileInvalidError } from '#spine/errors.ts';
+import {
+  MAX_REVIEW_ROUNDS,
+  RISK_BANDS,
+  SCHEMA_VERSION,
+  STAGES,
+  STATUSES,
+  isJobId,
+  type Job,
+} from '#spine/job.ts';
+import { EVENT_TYPES } from '#spine/transitions.ts';
+
+/** `job.json` holds metadata only; anything larger is refused unread. */
+export const MAX_JOB_FILE_BYTES = 256 * 1024;
+const MAX_HISTORY = 1000;
+const JOB_KEYS = [
+  'schemaVersion',
+  'id',
+  'issue',
+  'stage',
+  'status',
+  'reviewRound',
+  'riskBand',
+  'createdAt',
+  'updatedAt',
+  'history',
+];
+const HISTORY_KEYS = ['at', 'event', 'actor', 'from', 'to', 'status'];
+
+type Fields = Readonly<Record<string, unknown>>;
+
+function isRecord(value: unknown): value is Fields {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Unknown keys are refused, so free text can never ride along in a job file. */
+function onlyKeys(value: Fields, keys: readonly string[]): boolean {
+  return Object.keys(value).every((key) => keys.includes(key));
+}
+
+function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
+  return typeof value === 'string' && (values as readonly string[]).includes(value);
+}
+
+/** ISO 8601 in UTC exactly as `Date.toISOString` writes it. */
+function isTime(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const date = new Date(value);
+  return !Number.isNaN(date.getTime()) && date.toISOString() === value;
+}
+
+function isCount(value: unknown, max: number): value is number {
+  return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
+}
+
+function historyProblem(entry: unknown, index: number): string | undefined {
+  if (!isRecord(entry)) return `history[${String(index)}] is not an object`;
+  const ok =
+    onlyKeys(entry, HISTORY_KEYS) &&
+    isTime(entry.at) &&
+    isOneOf(EVENT_TYPES, entry.event) &&
+    isOneOf(['spine', 'human'], entry.actor) &&
+    isOneOf(STAGES, entry.from) &&
+    isOneOf(STAGES, entry.to) &&
+    isOneOf(STATUSES, entry.status);
+  return ok ? undefined : `history[${String(index)}] has a wrong field`;
+}
+
+const CHECKS: readonly (readonly [string, (v: Fields) => boolean])[] = [
+  ['schemaVersion', (v) => v.schemaVersion === SCHEMA_VERSION],
+  ['id', (v) => typeof v.id === 'string' && isJobId(v.id)],
+  ['issue', (v) => isCount(v.issue, 9_999_999_999) && v.id === `issue-${String(v.issue)}`],
+  ['stage', (v) => isOneOf(STAGES, v.stage)],
+  ['status', (v) => isOneOf(STATUSES, v.status)],
+  ['reviewRound', (v) => isCount(v.reviewRound, MAX_REVIEW_ROUNDS)],
+  ['riskBand', (v) => v.riskBand === null || isOneOf(RISK_BANDS, v.riskBand)],
+  ['createdAt', (v) => isTime(v.createdAt)],
+  ['updatedAt', (v) => isTime(v.updatedAt)],
+  ['history', (v) => Array.isArray(v.history) && v.history.length <= MAX_HISTORY],
+];
+
+/** Checks the whole shape of a job; returns the first problem found. */
+export function jobProblem(value: unknown): string | undefined {
+  if (!isRecord(value)) return 'not an object';
+  if (!onlyKeys(value, JOB_KEYS)) return 'unknown fields';
+  const failed = CHECKS.find(([, ok]) => !ok(value));
+  if (failed !== undefined) return `wrong or missing ${failed[0]}`;
+  const history = value.history as readonly unknown[];
+  for (const [index, entry] of history.entries()) {
+    const problem = historyProblem(entry, index);
+    if (problem !== undefined) return problem;
+  }
+  return undefined;
+}
+
+/** Refuses to store a job that could not be read back (rule 02: fail fast at the edge). */
+export function assertValidJob(job: Job, path: string): void {
+  const problem = jobProblem(job);
+  if (problem !== undefined) {
+    throw new JobFileInvalidError(path, problem);
+  }
+}
+
+export function parseJob(text: string, path: string): Job {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new JobFileInvalidError(path, 'not JSON');
+  }
+  const problem = jobProblem(value);
+  if (problem !== undefined) {
+    throw new JobFileInvalidError(path, problem);
+  }
+  return value as Job;
+}
+
+export function serializeJob(job: Job): string {
+  return `${JSON.stringify(job, null, 2)}\n`;
+}

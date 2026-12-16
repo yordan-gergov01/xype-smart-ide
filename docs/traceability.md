@@ -6,12 +6,12 @@ Every numbered decision in [PROJECT_BRIEF.md](PROJECT_BRIEF.md) §1–§8 has a 
 |---|---|---|---|---|
 | T1 | The user's own Claude Code and account; no reselling (1.1, 4.6) | planned (3, 4) | ADR-0041 | — |
 | T2 | Software factory from ticket to PR with evidence (1.2) | planned (3, 4) | ADR-0042 | — |
-| T3 | Human confirms proposals, approves specs, merges (1.3, 3.2, 3.9) | planned (4) | ADR-0042, ADR-0044 | — |
+| T3 | Human confirms proposals, approves specs, merges (1.3, 3.2, 3.9) | in progress (spec approval and merge are human-only events in `packages/factory-spine/src/transitions.ts`, tested in `transitions.test.ts`; UI in 4.6) | ADR-0042, ADR-0044 | — |
 | T4 | Dashboard: board, inbox, productivity, cycle time, spending (1.4, 2.6) | planned (5) | ADR-0046 | — |
-| T5 | Agents do open work, the spine owns state and order, humans decide (1.5) | planned (3) | ADR-0042 | rule: `.claude/rules/03-architecture.md` |
+| T5 | Agents do open work, the spine owns state and order, humans decide (1.5) | in progress (state, order and human-only events done; agents from 3.4) | ADR-0042 | `packages/factory-spine/src/transitions.ts`, `packages/factory-spine/src/fs-job-store.ts`; tests: `packages/factory-spine/src/transitions.test.ts`, `packages/factory-spine/src/job-store.test.ts` |
 | T6 | No own model, indexing, sync, retrieval or fine-tuning (1.6) | implemented (removed in commit d93d0a7; nothing enforces it yet) | ADR-0040 | — |
 | T7 | `xype-ai` Factory panel (2.1) | planned (4) | ADR-0042 | — |
-| T8 | Spine with CLI `xype-factory` (2.2) | planned (3) | ADR-0042 | — |
+| T8 | Spine with CLI `xype-factory` (2.2) | in progress (state, job files and CLI done; orchestrator, runner, gate and evidence in 3.4–4.5) | ADR-0042 | `packages/factory-spine/src/`; tests: `packages/factory-spine/src/cli.test.ts`, `packages/factory-spine/src/job-store.test.ts`, `packages/factory-spine/src/job-file.test.ts` |
 | T9 | Standards pack, versioned (2.3) | planned (3) | ADR-0043 | — |
 | T10 | Per-project overlay `.factory/`, `init` (2.4) | planned (3) | ADR-0043 | — |
 | T11 | Hub: auth, health, metrics (2.5) | implemented | ADR-0014, ADR-0045 | `server/backend/api/auth.py`, `server/backend/api/health.py`, `server/backend/services/auth/`, `server/backend/services/health/`, `server/backend/dal/auth/`, `server/backend/admin_cli.py`; tests: `server/tests/unit/backend/test_auth_api.py`, `test_auth_service.py`, `test_auth_contracts.py`, `test_access_tokens.py`, `test_health.py`, `server/tests/integration/test_auth_stores.py`, `test_probes.py` |
@@ -19,10 +19,10 @@ Every numbered decision in [PROJECT_BRIEF.md](PROJECT_BRIEF.md) §1–§8 has a 
 | T13 | IDE fork with `xype-ai` built in (2.7, 8.1–8.3) | planned (8) | — | — |
 | T14 | Works without the hub (2.8) | planned (3) | ADR-0042, ADR-0045 | — |
 | T15 | Runs on the developer's machine, one `claude` per stage, worktree per job (2.9, 4.5) | planned (3, 4) | ADR-0041 | — |
-| T16 | Stages and transitions in code; out-of-order steps refused (3, 3.1–3.10) | planned (3) | ADR-0042 | — |
+| T16 | Stages and transitions in code; out-of-order steps refused (3, 3.1–3.10) | implemented (evidence completeness before `pr.opened` in 4.5) | ADR-0042 | `packages/factory-spine/src/transitions.ts`; test: `packages/factory-spine/src/transitions.test.ts` |
 | T17 | Trust boundary: the `factory` label, external text as data (3.11, 5.2) | planned (4) | ADR-0042 | rule: `.claude/rules/07-security-privacy.md` |
-| T18 | Risk bands by rules, raised only by the assessor; lenses per band (3.7, 3.12) | planned (3, 4) | ADR-0044 | — |
-| T19 | Refuter and at most 2 review rounds (3.5, 3.6) | planned (4) | ADR-0044 | — |
+| T18 | Risk bands by rules, raised only by the assessor; lenses per band (3.7, 3.12) | in progress (the band can only rise, `packages/factory-spine/src/transitions.ts`; rules and lenses in 3.6 and 4.4) | ADR-0044 | — |
+| T19 | Refuter and at most 2 review rounds (3.5, 3.6) | in progress (2 rounds, then needs-human, `packages/factory-spine/src/transitions.ts`; refuter in 4.4) | ADR-0044 | — |
 | T20 | PR with evidence and required check `factory/evidence` (3.8) | planned (4) | ADR-0044 | — |
 | T21 | Browser verification with Playwright (3.10) | planned (7) | — | — |
 | T22 | Auto-merge for low risk only after opt-in (3.13) | planned (10) | ADR-0044 | — |

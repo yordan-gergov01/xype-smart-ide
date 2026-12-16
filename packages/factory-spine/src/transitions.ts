@@ -1,0 +1,172 @@
+import { TransitionRefusedError } from '#spine/errors.ts';
+import {
+  MAX_REVIEW_ROUNDS,
+  RISK_BANDS,
+  type Actor,
+  type Job,
+  type RiskBand,
+  type Stage,
+  type Status,
+} from '#spine/job.ts';
+
+export type FactoryEvent =
+  | { readonly type: 'intake.accepted' }
+  | { readonly type: 'intake.needs-info' }
+  | { readonly type: 'intake.rejected' }
+  | { readonly type: 'spec.written' }
+  | { readonly type: 'spec.approved' }
+  | { readonly type: 'spec.changes-requested' }
+  | { readonly type: 'build.done' }
+  | { readonly type: 'gate.passed' }
+  | { readonly type: 'gate.failed' }
+  | { readonly type: 'review.passed' }
+  | { readonly type: 'review.changes' }
+  | { readonly type: 'risk.assessed'; readonly band: RiskBand }
+  | { readonly type: 'pr.opened' }
+  | { readonly type: 'merge.done' }
+  | { readonly type: 'stage.failed' }
+  | { readonly type: 'resume' }
+  | { readonly type: 'cancel' };
+
+export type EventType = FactoryEvent['type'];
+
+interface Target {
+  readonly stage: Stage;
+  readonly status: Status;
+  readonly reviewRound?: number;
+  readonly riskBand?: RiskBand;
+}
+
+interface Rule {
+  readonly actor: Actor;
+  /** Undefined when the event may be sent; otherwise why it is refused. */
+  readonly refuse: (job: Job, event: FactoryEvent) => string | undefined;
+  readonly to: (job: Job, event: FactoryEvent) => Target;
+}
+
+const OPEN: readonly Status[] = ['active', 'waiting-human', 'needs-human'];
+
+function at(stage: Stage, status: Status): (job: Job) => string | undefined {
+  return (job) =>
+    job.stage === stage && job.status === status ? undefined : `needs ${stage} / ${status}`;
+}
+
+function step(from: Stage, to: Stage, actor: Actor = 'spine', status: Status = 'active'): Rule {
+  return { actor, refuse: at(from, 'active'), to: () => ({ stage: to, status }) };
+}
+
+function bandOf(event: FactoryEvent): RiskBand {
+  if (event.type !== 'risk.assessed') {
+    throw new TypeError(`no band on ${event.type}`);
+  }
+  return event.band;
+}
+
+function risesOrKeeps(job: Job, band: RiskBand): boolean {
+  return job.riskBand === null || RISK_BANDS.indexOf(band) >= RISK_BANDS.indexOf(job.riskBand);
+}
+
+const RULES: Readonly<Record<EventType, Rule>> = {
+  'intake.accepted': step('intake', 'spec'),
+  'intake.needs-info': step('intake', 'intake', 'spine', 'needs-human'),
+  'intake.rejected': step('intake', 'intake', 'spine', 'rejected'),
+  'spec.written': step('spec', 'spec-approval', 'spine', 'waiting-human'),
+  'spec.approved': {
+    actor: 'human',
+    refuse: at('spec-approval', 'waiting-human'),
+    to: () => ({ stage: 'build', status: 'active' }),
+  },
+  'spec.changes-requested': {
+    actor: 'human',
+    refuse: at('spec-approval', 'waiting-human'),
+    to: () => ({ stage: 'spec', status: 'active' }),
+  },
+  'build.done': step('build', 'gate'),
+  'gate.passed': {
+    actor: 'spine',
+    refuse: at('gate', 'active'),
+    to: (job) => ({ stage: 'review', status: 'active', reviewRound: job.reviewRound + 1 }),
+  },
+  'gate.failed': step('gate', 'build'),
+  'review.passed': step('review', 'risk'),
+  'review.changes': {
+    actor: 'spine',
+    refuse: at('review', 'active'),
+    to: (job) =>
+      job.reviewRound < MAX_REVIEW_ROUNDS
+        ? { stage: 'build', status: 'active' }
+        : { stage: 'review', status: 'needs-human' },
+  },
+  'risk.assessed': {
+    actor: 'spine',
+    refuse: (job, event) =>
+      at('risk', 'active')(job) ??
+      (risesOrKeeps(job, bandOf(event)) ? undefined : 'the risk band may only rise'),
+    to: (_job, event) => ({ stage: 'pr', status: 'active', riskBand: bandOf(event) }),
+  },
+  'pr.opened': step('pr', 'merge', 'spine', 'waiting-human'),
+  'merge.done': {
+    actor: 'human',
+    refuse: at('merge', 'waiting-human'),
+    to: () => ({ stage: 'merge', status: 'done' }),
+  },
+  'stage.failed': {
+    actor: 'spine',
+    refuse: (job) => (job.status === 'active' ? undefined : 'the job is not active'),
+    to: (job) => ({ stage: job.stage, status: 'needs-human' }),
+  },
+  resume: {
+    actor: 'human',
+    refuse: (job) => (job.status === 'needs-human' ? undefined : 'the job does not need a human'),
+    to: (job) => ({ stage: job.stage, status: 'active' }),
+  },
+  cancel: {
+    actor: 'human',
+    refuse: (job) => (OPEN.includes(job.status) ? undefined : 'the job is finished'),
+    to: (job) => ({ stage: job.stage, status: 'rejected' }),
+  },
+};
+
+export const EVENT_TYPES = Object.keys(RULES) as readonly EventType[];
+
+/** Who may send an event: the spine's own code, or a person. */
+export function actorOf(type: EventType): Actor {
+  return RULES[type].actor;
+}
+
+/**
+ * The job after `event` sent `by` the spine or a person, or `TransitionRefusedError` when
+ * the event is not allowed in the job's current stage and status, or not from that sender.
+ * Never changes `job`.
+ */
+export function applyEvent(job: Job, event: FactoryEvent, by: Actor, now: Date): Job {
+  const rule = RULES[event.type];
+  const reason =
+    rule.actor === by
+      ? rule.refuse(job, event)
+      : `only ${rule.actor === 'human' ? 'a person' : 'the spine'} may send it`;
+  if (reason !== undefined) {
+    throw new TransitionRefusedError(job, event.type, reason);
+  }
+  const target = rule.to(job, event);
+  const when = now.toISOString();
+  return {
+    ...job,
+    stage: target.stage,
+    status: target.status,
+    reviewRound: target.reviewRound ?? job.reviewRound,
+    riskBand: target.riskBand ?? job.riskBand,
+    updatedAt: when,
+    history: [
+      ...job.history,
+      {
+        at: when,
+        event: event.type,
+        actor: rule.actor,
+        from: job.stage,
+        to: target.stage,
+        status: target.status,
+      },
+    ],
+  };
+}
