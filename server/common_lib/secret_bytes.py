@@ -1,16 +1,14 @@
-"""`SecretBytes`: plaintext code held in memory only, wiped as soon as it is used.
+"""`SecretBytes`: credentials and keys held in memory only, wiped as soon as they are used.
 
 Honest limits (rule 07). Wiping zeroes this buffer only; it cannot reach:
-- the caller's original `bytes` (for example the decrypted payload), which callers
-  drop right after wrapping;
-- every `bytes` returned by `reveal()` and every `str` or JSON body built from it to
-  talk to a model server, which are dropped right after the call;
+- the caller's original `bytes` or `str` (for example a request field or a setting),
+  which callers drop right after wrapping;
+- every `bytes` returned by `reveal()`, which callers drop right after use;
 - frame locals that a traceback keeps alive while an exception lives (the logging
   pipeline renders tracebacks without locals, common_lib.logging_config);
 - copies the garbage collector has not reclaimed yet.
-Queries reach the embedder as `str` and are never wiped. Embedding-only storage is
-not a cryptographic guarantee either. Pickling and copying are refused, and a buffer
-is wiped when it is garbage-collected as a last resort.
+Pickling and copying are refused, and a buffer is wiped when it is garbage-collected
+as a last resort.
 """
 
 from typing import NoReturn

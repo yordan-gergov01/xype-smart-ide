@@ -1,10 +1,9 @@
 """In-memory fakes of the auth seams (rule 03); the shared contracts in
 support/contracts/auth.py hold them to the same behaviour as the real adapters."""
 
-import asyncio
 import math
 import uuid
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
@@ -17,7 +16,6 @@ from common_lib.auth import (
     Principal,
     RateDecision,
     Reused,
-    Revocation,
     Role,
     Rotated,
     Rotation,
@@ -30,7 +28,6 @@ from common_lib.settings import new_keyed_secret
 SIGNING_KEY = new_keyed_secret("test-signing")
 OTHER_SIGNING_KEY = new_keyed_secret("test-signing-old")
 PEPPER = new_keyed_secret("test-pepper")
-KEK = new_keyed_secret("test-kek")
 
 
 @dataclass
@@ -184,30 +181,3 @@ class FakeRateLimiter:
         if cost > 0:
             self._tat[key] = new_tat
         return RateDecision(True, 0.0)
-
-
-class FakeRevocationPublisher:
-    """Keeps what it published and, like the channel, delivers it to every subscriber."""
-
-    def __init__(self) -> None:
-        self.published: list[Revocation] = []
-        self._subscribers: list[asyncio.Queue[Revocation]] = []
-
-    async def publish(self, revocation: Revocation) -> None:
-        self.published.append(revocation)
-        for queue in self._subscribers:
-            queue.put_nowait(revocation)
-
-    def subscriber(self) -> "FakeRevocationSubscriber":
-        queue: asyncio.Queue[Revocation] = asyncio.Queue()
-        self._subscribers.append(queue)
-        return FakeRevocationSubscriber(queue)
-
-
-class FakeRevocationSubscriber:
-    def __init__(self, queue: asyncio.Queue[Revocation]) -> None:
-        self._queue = queue
-
-    async def revocations(self) -> AsyncIterator[Revocation]:
-        while True:
-            yield await self._queue.get()

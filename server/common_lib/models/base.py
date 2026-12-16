@@ -1,19 +1,16 @@
 """Declarative base and column helpers shared by every table.
 
-Privacy rules for every model (brief §3.6, §3.7; .claude/rules/07-security-privacy.md):
-no column holds plaintext code, file names, symbols, queries or answers. Content is
-`BYTEA` (`*_enc`) holding a versioned envelope (version, key id, nonce, AES-256-GCM
-ciphertext and tag; ADR-0035, implemented with the crypto in ADR-0015); identifiers
-derived from code are HMAC-SHA256 hex (`CHAR(64)`, enforced by CHECK constraints).
-Every text and JSON column is on the reviewed allow-list in
-tests/unit/common_lib/test_models_privacy.py.
+Privacy rule for every model (.claude/rules/07-security-privacy.md): the hub stores
+metadata only, never code, file names, specs, reviews or transcripts. Token hashes
+are HMAC-SHA256 hex (`CHAR(64)`, enforced by CHECK constraints). Every text and JSON
+column is on the reviewed allow-list in tests/unit/common_lib/test_models_privacy.py.
 """
 
 import uuid
 from datetime import datetime
 from typing import Annotated
 
-from sqlalchemy import CHAR, CheckConstraint, DateTime, MetaData, String, func, text
+from sqlalchemy import CheckConstraint, DateTime, MetaData, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, mapped_column
 
@@ -41,19 +38,13 @@ created_at = Annotated[datetime, mapped_column(server_default=func.now())]
 # Set on insert by the database and on every ORM update; repositories using bulk
 # `update()` statements set it themselves.
 updated_at = Annotated[datetime, mapped_column(server_default=func.now(), onupdate=func.now())]
-# HMAC-SHA256 hex of a path, symbol or content: the only form code identifiers take.
-hmac_hex = Annotated[str, mapped_column(CHAR(64))]
-
 HMAC_HEX_PATTERN = "^[0-9a-f]{64}$"
 
 
 def hmac_checks(*columns: str) -> tuple[CheckConstraint, ...]:
     """CHECK constraints that let only 64-char lowercase hex into these columns, so a
-    plaintext path or symbol cannot be stored even by mistake."""
+    plaintext token cannot be stored even by mistake."""
     return tuple(
         CheckConstraint(f"{column} ~ '{HMAC_HEX_PATTERN}'", name=f"{column}_hex")
         for column in columns
     )
-
-
-model_ref = Annotated[str, mapped_column(String)]

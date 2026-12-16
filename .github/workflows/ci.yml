@@ -58,12 +58,10 @@ jobs:
           python -m pip install -e . --no-deps
       - name: Requirements are compiled from the .in files
         run: |
-          for name in backend indexer codegen dev; do
+          for name in backend dev; do
             uv pip compile --universal --generate-hashes --python-version 3.12 --quiet "requirements/${name}.in" -o "requirements/${name}.txt"
           done
           git diff --exit-code -- requirements/
-      # Protobuf modules for mypy and the tests (server/gen, not committed; ADR-0013).
-      - run: python -m devtools.gen_proto
       - run: ruff format --check .
       - run: ruff check .
       - run: mypy
@@ -88,10 +86,8 @@ jobs:
         run: |
           python -m pip install --require-hashes -r requirements/dev.txt
           python -m pip install -e . --no-deps
-      - run: python -m devtools.gen_proto
-      # Testcontainers (Postgres + pgvector and the backend probes). The embedder test needs
-      # the local model volume from compose and runs on developer machines only (`models`).
-      - run: pytest -m "integration and not models"
+      # Testcontainers: Postgres and Redis as in deploy/docker-compose.yml.
+      - run: pytest -m integration
 
   node:
     runs-on: ubuntu-latest
@@ -106,36 +102,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Grammars are built from pinned sources (ADR-0017). The cache key covers the
-      # manifest, the build script and the lockfile, so the toolchain (wasi-sdk, binaryen)
-      # is fetched only when one of them changes.
-      # Saved right after the build, so a later failing step does not lose it.
-      - id: grammars
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: clients/xype-ai/grammars
-          key: grammars-${{ runner.os }}-${{ hashFiles('clients/xype-ai/grammars.json', 'clients/xype-ai/scripts/build-grammars.mjs', 'package-lock.json') }}
-      - run: npm run grammars -w xype-ai
-      - if: steps.grammars.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: clients/xype-ai/grammars
-          key: ${{ steps.grammars.outputs.cache-primary-key }}
       - run: npm run check
-        env:
-          XYPE_REQUIRE_GRAMMARS: '1'
-      # Contract changes must not break clients built from master (buf FILE rules).
-      # Skipped until master has the proto module.
-      - name: buf breaking against master
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          if git cat-file -e "origin/${BASE_REF}:proto/buf.yaml" 2>/dev/null; then
-            npx --no-install buf breaking proto --against ".git#ref=origin/${BASE_REF},subdir=proto"
-          else
-            echo "No proto module on ${BASE_REF} yet; nothing to compare."
-          fi
 
   # Known vulnerabilities in the locked dependencies; accepted ones live in osv-scanner.toml
   # with a reason and an expiry. The action is pinned by SHA, its image by tag.
@@ -153,7 +120,6 @@ jobs:
             source
             --config=osv-scanner.toml
             --lockfile=requirements.txt:server/requirements/backend.txt
-            --lockfile=requirements.txt:server/requirements/indexer.txt
             --lockfile=requirements.txt:server/requirements/dev.txt
             --lockfile=package-lock.json
 

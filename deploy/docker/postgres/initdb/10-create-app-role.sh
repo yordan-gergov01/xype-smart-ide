@@ -6,8 +6,7 @@
 #   app    the runtime role of the backend: read and write rows, never change the schema,
 #          and no access to the `migrations` schema (Alembic's version table).
 # Tables the owner creates later grant the app role data privileges automatically
-# (default privileges). pgvector is enabled here by the superuser, so neither role
-# needs superuser rights.
+# (default privileges).
 #
 # The official entrypoint sources *.sh files that are not executable, so this
 # script does not depend on the executable bit. Because it is sourced, it sets no
@@ -46,6 +45,4 @@ ALTER DEFAULT PRIVILEGES FOR ROLE :"owner_user" IN SCHEMA public
 
 -- Alembic's version table lives here: the owner's only, no access for the app role.
 CREATE SCHEMA migrations AUTHORIZATION :"owner_user";
-
-CREATE EXTENSION IF NOT EXISTS vector;
 SQL

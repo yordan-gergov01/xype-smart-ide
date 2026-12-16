@@ -13,24 +13,13 @@ sqlalchemy[asyncio]
 asyncpg
 # Schema migrations (brief §1); run by the one-shot migrate service.
 alembic
-# The vector(1024) column type for SQLAlchemy.
-pgvector
-# The gRPC Session stream (ADR-0013); `grpc.aio` server. Its protobuf runtime comes with
-# the OTLP exporter already.
-grpcio
-protobuf
 # Redis cache (brief §1).
 redis
-# RabbitMQ client; the readiness probe connects with it.
-aio-pika
-# AES-256-GCM, X25519, HKDF and HMAC for payload encryption and key wrapping
-# (ADR-0015, ADR-0016); the standard library has no AEAD or X25519.
+# Ed25519 keys for the access tokens (ADR-0014); the standard library has none.
 cryptography
 # Signed access tokens (EdDSA JWTs, ADR-0014): header, claims and expiry checks we would
 # otherwise hand-roll; it signs with `cryptography`.
 pyjwt[crypto]
-# HTTP client of the embedder (Ollama, TEI) and later the connectors.
-httpx
 # Metrics and traces (ADR-0011).
 prometheus-client
 opentelemetry-api

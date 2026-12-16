@@ -82,14 +82,6 @@ repos:
   # mypy and import-linter run from server/.venv, ESLint and Prettier from node_modules.
   - repo: local
     hooks:
-      # The generated protobuf modules (server/gen/, not committed) that mypy and the
-      # tests import; regenerated whenever the contract or the generator changes.
-      - id: gen-proto
-        name: protobuf modules (server/gen)
-        entry: python tools/server_tool.py python -m devtools.gen_proto
-        language: unsupported
-        files: ^(proto/.*\.proto|server/devtools/gen_proto\.py|server/pyproject\.toml)$
-        pass_filenames: false
       - id: mypy
         name: mypy (server, strict)
         entry: python tools/server_tool.py mypy
@@ -101,14 +93,6 @@ repos:
         entry: python tools/server_tool.py lint-imports
         language: unsupported
         files: ^server/(.*\.py|pyproject\.toml)$
-        pass_filenames: false
-      # The client's generated TypeScript (clients/xype-ai/src/gen/, not committed) that
-      # ESLint, tsc and the tests import; fast, so it runs on every commit (ADR-0038).
-      - id: gen-ts
-        name: protobuf modules (clients/xype-ai/src/gen)
-        entry: npm run --silent gen
-        language: unsupported
-        always_run: true
         pass_filenames: false
       - id: eslint
         name: eslint
@@ -126,12 +110,6 @@ repos:
         entry: npm run --silent typecheck
         language: unsupported
         files: \.(ts|tsx|js|mjs|cjs)$|tsconfig.*\.json$
-        pass_filenames: false
-      - id: buf
-        name: buf lint, format and build (proto)
-        entry: npm run --silent proto
-        language: unsupported
-        files: ^proto/
         pass_filenames: false
       - id: jscpd
         name: duplication (jscpd)

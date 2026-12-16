@@ -15,8 +15,6 @@ from backend.services.auth.ports import (
     CredentialVerifier,
     RateLimiter,
     RefreshTokenStore,
-    RepositoryKeySource,
-    RevocationPublisher,
     UserStore,
 )
 from common_lib.auth import (
@@ -28,12 +26,10 @@ from common_lib.auth import (
     Principal,
     RateLimitedError,
     Reused,
-    Revocation,
     Rotated,
     TokenPair,
 )
 from common_lib.clock import Clock
-from common_lib.security import KeyStore
 
 logger = structlog.get_logger(__name__)
 
@@ -56,9 +52,6 @@ class AuthDependencies:
     users: UserStore
     tokens: RefreshTokenStore
     limiter: RateLimiter
-    revocations: RevocationPublisher
-    keys: KeyStore
-    repository_keys: RepositoryKeySource
 
 
 class AuthService:
@@ -120,7 +113,7 @@ class AuthService:
 
     async def refresh(self, refresh_token: str) -> TokenPair:
         """Rotate: the presented token is revoked and a new one issued in its family.
-        Presenting a revoked token revokes the family and tells every replica."""
+        Presenting a revoked token revokes the family."""
         now = self._clock.now()
         replacement = new_refresh_token()
         outcome = await self._deps.tokens.rotate(
@@ -130,19 +123,11 @@ class AuthService:
             refresh_ttl_seconds=self._policy.refresh_ttl_seconds,
         )
         if isinstance(outcome, Reused):
-            # The family's session keys go too, and no new one is minted for it while its
-            # access tokens live (ADR-0015). The replicas hear about it even when the key
-            # store is down (that answers 503; the next reuse deletes the keys).
-            # Logged first: the audit record survives a store outage below.
             logger.warning(
                 "auth.refresh.reused",
                 user_id=str(outcome.user_id),
                 family_id=str(outcome.family_id),
             )
-            try:
-                await self._deps.keys.revoke_family(str(outcome.family_id))
-            finally:
-                await self._deps.revocations.publish(Revocation("family", outcome.family_id))
             raise InvalidTokenError
         if not isinstance(outcome, Rotated):
             raise InvalidTokenError
@@ -155,8 +140,7 @@ class AuthService:
         return claims
 
     async def count(self, claims: AccessClaims) -> None:
-        """Counts one more request of an authenticated user: a REST call or a stream
-        message share the same per-user limit (ADR-0014)."""
+        """Counts one more request of an authenticated user (ADR-0014)."""
         await self._limit(f"user:{claims.principal.user_id}", self._policy.requests_per_minute)
 
     async def _limit(self, key: str, limit: int, *, cost: int = 1, raise_: bool = True) -> None:

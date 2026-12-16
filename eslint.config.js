@@ -14,25 +14,15 @@ const limits = {
 // Import rules of the client packages (rule 03, ADR-0008); flat config replaces a rule
 // per block, so the blocks below share these.
 const CROSS_FOLDER = { group: ['../*'], message: 'Import across folders through the @/ alias.' };
-const TS_EXTENSION = { group: ['*.ts'], message: 'Only the scrub worker thread names .ts files.' };
 const FAKES = { group: ['**/testing/*'], message: 'Fakes are for tests only (rule 03).' };
 const VSCODE_BAN = {
   name: 'vscode',
-  message: 'Only src/extension imports vscode; the engine runs in a worker thread.',
+  message: 'Only src/extension imports vscode, so the rest stays testable without it.',
 };
 
 export default tseslint.config(
   {
-    ignores: [
-      '**/node_modules',
-      '**/dist',
-      '**/coverage',
-      'server',
-      'fork/vscode',
-      'clients/xype-ai/grammars',
-      'clients/xype-ai/src/gen',
-      'clients/xype-ai/.grammar-work',
-    ],
+    ignores: ['**/node_modules', '**/dist', '**/coverage', 'server', 'fork/vscode'],
   },
   {
     files: ['**/*.{ts,tsx}'],
@@ -62,7 +52,7 @@ export default tseslint.config(
         'error',
         {
           paths: [VSCODE_BAN],
-          patterns: [CROSS_FOLDER, TS_EXTENSION, FAKES],
+          patterns: [CROSS_FOLDER, FAKES],
         },
       ],
     },
@@ -71,45 +61,15 @@ export default tseslint.config(
     // Tests and the fakes themselves may use the fakes.
     files: ['clients/*/src/**/*.test.{ts,tsx}', 'clients/*/src/**/testing/**'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        { paths: [VSCODE_BAN], patterns: [CROSS_FOLDER, TS_EXTENSION] },
-      ],
+      'no-restricted-imports': ['error', { paths: [VSCODE_BAN], patterns: [CROSS_FOLDER] }],
     },
   },
   {
-    // The extension host is the only code that may import `vscode` (README, slice 11c).
+    // The extension host is the only code that may import `vscode`.
     files: ['clients/xype-ai/src/extension/**'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [CROSS_FOLDER, TS_EXTENSION, FAKES] }],
+      'no-restricted-imports': ['error', { patterns: [CROSS_FOLDER, FAKES] }],
     },
-  },
-  {
-    // ADR-0019: only the scrubber makes `ScrubbedText`, and code is sealed only as it.
-    files: ['clients/xype-ai/src/**/*.ts'],
-    ignores: [
-      'clients/xype-ai/src/**/*.test.ts',
-      'clients/xype-ai/src/security/**',
-      'clients/xype-ai/src/context/chunkPlan.ts',
-    ],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "TSAsExpression[typeAnnotation.typeName.name='ScrubbedText']",
-          message: 'Only the scrubber produces ScrubbedText (ADR-0019).',
-        },
-        {
-          selector: "CallExpression[callee.property.name='seal']",
-          message: 'Seal code with sealText, which takes only ScrubbedText (ADR-0019).',
-        },
-      ],
-    },
-  },
-  {
-    // Loaded by Node's type stripping, which needs the file extension.
-    files: ['clients/xype-ai/src/security/scrubThread.ts'],
-    rules: { 'no-restricted-imports': 'off' },
   },
   {
     files: ['**/*.test.{ts,tsx,mjs}'],

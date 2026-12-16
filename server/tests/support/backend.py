@@ -12,26 +12,19 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from backend.core.auth import peppers
 from backend.core.settings import BackendSettings
-from backend.main import Indexing, create_app
+from backend.main import create_app
 from backend.services.auth import AuthDependencies, ClientCredentialVerifier
 from backend.services.health import DependencyProbe
 from common_lib.clock import Clock, SystemClock
 from common_lib.errors import DependencyUnavailableError
-from common_lib.messaging import MessageBus
 from support.auth import (
-    KEK,
     PEPPER,
     SIGNING_KEY,
     FakeRateLimiter,
     FakeRefreshTokenStore,
-    FakeRevocationPublisher,
     FakeUserStore,
 )
-from support.bus import FakeBus
-from support.keystore import FakeKeyStore
-from support.merkle import FakeMerkleIndex
-from support.repositories import FakeRepositoryStore
-from support.tls import ca_file, service_dir
+from support.tls import ca_file
 
 
 class FakeProbe:
@@ -68,23 +61,11 @@ def make_settings(**overrides: object) -> BackendSettings:
         "redis_host": "redis.invalid",
         "redis_user": "backend",
         "redis_password": "not-a-secret-redis",
-        "keystore_host": "keystore.invalid",
-        "keystore_user": "backend",
-        "keystore_password": "not-a-secret-keystore",
-        "rabbitmq_host": "rabbitmq.invalid",
-        "rabbitmq_vhost": "xype",
-        "rabbitmq_user": "backend",
-        "rabbitmq_password": "not-a-secret-broker",
         "log_format": "json",
         "readiness_timeout_seconds": 0.2,
         "tls_ca_file": ca_file(),
         "auth_signing_key_current": SIGNING_KEY,
         "auth_pepper_current": PEPPER,
-        "kek_current": KEK,
-        # Loopback only: grpcio's native sockets are outside the network guard (ADR-0012).
-        "grpc_listen_address": "127.0.0.1:0",
-        "tls_cert_file": service_dir("backend") / "tls.crt",
-        "tls_key_file": service_dir("backend") / "tls.key",
     }
     values.update(overrides)
     return BackendSettings.model_validate(values)
@@ -97,15 +78,11 @@ class FakeAuth:
     settings: BackendSettings
     users: FakeUserStore = field(default_factory=FakeUserStore)
     limiter: FakeRateLimiter = field(default_factory=FakeRateLimiter)
-    revocations: FakeRevocationPublisher = field(default_factory=FakeRevocationPublisher)
-    repositories: FakeRepositoryStore = field(default_factory=FakeRepositoryStore)
     clock: Clock = field(default_factory=SystemClock)
     tokens: FakeRefreshTokenStore = field(init=False)
-    keys: FakeKeyStore = field(init=False)
 
     def __post_init__(self) -> None:
         self.tokens = FakeRefreshTokenStore(self.users)
-        self.keys = FakeKeyStore(self.clock)
 
     @property
     def deps(self) -> AuthDependencies:
@@ -114,9 +91,6 @@ class FakeAuth:
             users=self.users,
             tokens=self.tokens,
             limiter=self.limiter,
-            revocations=self.revocations,
-            keys=self.keys,
-            repository_keys=self.repositories,
         )
 
 
@@ -157,13 +131,3 @@ def emitted(harness: Harness) -> str:
 
 # Builds a `Harness` from probes and settings overrides (the unit conftest's fixture).
 type HarnessFactory = Callable[..., Harness]
-
-
-def fake_indexing() -> Indexing:
-    """An in-memory Merkle index, and a broker that never delivers a result: the app's
-    `index.vectors` consumer runs without leaving the process."""
-    return Indexing(merkle=FakeMerkleIndex(), bus=_idle_bus)
-
-
-async def _idle_bus() -> MessageBus:
-    return FakeBus()

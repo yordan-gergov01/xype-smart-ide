@@ -3,10 +3,10 @@
 #   docker compose -f deploy/docker-compose.yml --env-file deploy/env/.env up -d
 #   docker compose -f deploy/docker-compose.yml --env-file deploy/env/.env --profile observability up -d
 #
-# Images are pinned by tag and digest. Every service runs as a non-root user (except the
-# one-shot model download), with no capabilities, a read-only root filesystem, a memory
+# Images are pinned by tag and digest. Every service runs as a non-root user, with no
+# capabilities, a read-only root filesystem, a memory
 # limit and a healthcheck (the OTel collector image has no shell, so it has none).
-# Every connection that carries payloads uses TLS with the local dev CA (ADR-0036):
+# Every connection that carries data uses TLS with the local dev CA (ADR-0036):
 # create it once with `python tools/server_tool.py python -m devtools.dev_ca`.
 # tests/unit/deploy/test_compose.py checks these rules.
 name: xype
@@ -19,13 +19,10 @@ x-hardening: &hardening
     - no-new-privileges:true
   restart: unless-stopped
 
-# One pin for both Ollama services, so an update cannot change only one of them.
-x-ollama-image: &ollama-image ollama/ollama:0.40.14@sha256:ebaef4f4c5d93660e1f25f8ad085a112f51ccfb0e8458073e71793959dba91c9
-
 services:
   postgres:
     <<: *hardening
-    image: pgvector/pgvector:0.8.7-pg16-trixie@sha256:9cf8b511f0e9a2c209b61430fc139f1ab9c75edbb31fb1751db6617b246a897a
+    image: postgres:16.16-trixie@sha256:dd87c419ad69e8562b03fd781b009f1c3c8bc23e01aa3b95621b7397385691f8
     user: "999:999" # postgres; the named volume is seeded with its ownership
     # Copies the TLS key into the tmpfs with the mode Postgres requires.
     entrypoint: ["sh", "/opt/xype/entrypoint.sh"]
@@ -89,7 +86,6 @@ services:
     # password is never on a command line.
     entrypoint: ["sh", "/opt/xype/entrypoint.sh"]
     environment:
-      REDIS_MODE: cache
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
       REDIS_BACKEND_USER: ${REDIS_BACKEND_USER:?REDIS_BACKEND_USER must be set}
       REDIS_BACKEND_PASSWORD: ${REDIS_BACKEND_PASSWORD:?REDIS_BACKEND_PASSWORD must be set}
@@ -114,79 +110,6 @@ services:
       timeout: 3s
       retries: 10
     mem_limit: 96m
-
-  # Session keys wrapped under the KEK (ADR-0015): a separate, non-evicting Redis on its
-  # own network, so the keys never share a store or a network with the ciphertext.
-  keystore:
-    <<: *hardening
-    image: redis:8.8.4-alpine@sha256:c027ae0f677dcf73d74038256f5b88c9ba7b11ccbfae97e96a9f091208d36125
-    user: "999:1000" # redis
-    entrypoint: ["sh", "/opt/xype/entrypoint.sh"]
-    environment:
-      REDIS_MODE: keystore
-      REDIS_PASSWORD: ${KEYSTORE_PASSWORD:?KEYSTORE_PASSWORD must be set}
-      REDIS_BACKEND_USER: ${KEYSTORE_BACKEND_USER:?KEYSTORE_BACKEND_USER must be set}
-      REDIS_BACKEND_PASSWORD: ${KEYSTORE_BACKEND_PASSWORD:?KEYSTORE_BACKEND_PASSWORD must be set}
-      REDIS_INDEXER_USER: ${KEYSTORE_INDEXER_USER:?KEYSTORE_INDEXER_USER must be set}
-      REDIS_INDEXER_PASSWORD: ${KEYSTORE_INDEXER_PASSWORD:?KEYSTORE_INDEXER_PASSWORD must be set}
-      REDISCLI_AUTH: ${KEYSTORE_PASSWORD:?KEYSTORE_PASSWORD must be set}
-    volumes:
-      - ./docker/redis/entrypoint.sh:/opt/xype/entrypoint.sh:ro
-      - type: bind
-        source: ./certs/keystore
-        target: /certs
-        read_only: true
-        bind:
-          create_host_path: false
-    tmpfs:
-      - /data:uid=999,gid=1000,mode=0700
-    networks:
-      - keys
-    healthcheck:
-      test: ["CMD-SHELL", "redis-cli --tls --cacert /certs/ca.crt -h 127.0.0.1 ping | grep -q PONG"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    mem_limit: 40m
-
-  rabbitmq:
-    <<: *hardening
-    image: rabbitmq:4.4.0-management-alpine@sha256:4841f6384ef8313c3594cd3f2e9f40c10805f8a61c45f08a9a5d9ddea8199267
-    # RabbitMQ stores data per node name (rabbit@<hostname>); a fixed hostname keeps
-    # queues across container re-creation.
-    hostname: rabbitmq
-    user: "100:101" # rabbitmq; the named volume is seeded with its ownership
-    entrypoint: ["sh", "/opt/xype/entrypoint.sh"]
-    command: ["rabbitmq-server"]
-    environment:
-      RABBITMQ_VHOST: ${RABBITMQ_VHOST:?RABBITMQ_VHOST must be set}
-      RABBITMQ_BACKEND_USER: ${RABBITMQ_BACKEND_USER:?RABBITMQ_BACKEND_USER must be set}
-      RABBITMQ_BACKEND_PASSWORD: ${RABBITMQ_BACKEND_PASSWORD:?RABBITMQ_BACKEND_PASSWORD must be set}
-      RABBITMQ_INDEXER_USER: ${RABBITMQ_INDEXER_USER:?RABBITMQ_INDEXER_USER must be set}
-      RABBITMQ_INDEXER_PASSWORD: ${RABBITMQ_INDEXER_PASSWORD:?RABBITMQ_INDEXER_PASSWORD must be set}
-    volumes:
-      - rabbitmq_data:/var/lib/rabbitmq
-      - ./docker/rabbitmq/entrypoint.sh:/opt/xype/entrypoint.sh:ro
-      - ./docker/rabbitmq/conf.d/20-xype.conf:/etc/rabbitmq/conf.d/20-xype.conf:ro
-      # Fails at start when the dev CA was not created (docs/runbooks/local-dev.md).
-      - type: bind
-        source: ./certs/rabbitmq
-        target: /certs
-        read_only: true
-        bind:
-          create_host_path: false
-    tmpfs:
-      - /run/rabbitmq-definitions:uid=100,gid=101,mode=0700
-    networks:
-      - messaging
-    healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 10s
-      timeout: 10s
-      retries: 6
-      start_period: 30s
-    # The broker raises a memory alarm at 60% of this limit; it uses ~160 MiB at rest.
-    mem_limit: 384m
 
   # One-shot: applies the Alembic migrations with the schema owner role, then exits.
   # The backend starts only after it succeeded, and never holds DDL rights itself.
@@ -230,9 +153,6 @@ services:
       context: ../server
       dockerfile: backend/Dockerfile
       target: runtime
-      # The gRPC contract lives outside server/; the codegen stage reads it from here.
-      additional_contexts:
-        proto: ../proto
     image: xype-backend:dev
     user: "10001:10001"
     environment:
@@ -246,30 +166,13 @@ services:
       REDIS_HOST: redis
       REDIS_USER: ${REDIS_BACKEND_USER:?REDIS_BACKEND_USER must be set}
       REDIS_PASSWORD: ${REDIS_BACKEND_PASSWORD:?REDIS_BACKEND_PASSWORD must be set}
-      KEYSTORE_HOST: keystore
-      KEYSTORE_USER: ${KEYSTORE_BACKEND_USER:?KEYSTORE_BACKEND_USER must be set}
-      KEYSTORE_PASSWORD: ${KEYSTORE_BACKEND_PASSWORD:?KEYSTORE_BACKEND_PASSWORD must be set}
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_VHOST: ${RABBITMQ_VHOST:?RABBITMQ_VHOST must be set}
-      RABBITMQ_USER: ${RABBITMQ_BACKEND_USER:?RABBITMQ_BACKEND_USER must be set}
-      RABBITMQ_PASSWORD: ${RABBITMQ_BACKEND_PASSWORD:?RABBITMQ_BACKEND_PASSWORD must be set}
       TLS_CA_FILE: /certs/ca.crt
-      # The gRPC Session stream (ADR-0013), TLS with the backend's own certificate.
-      GRPC_LISTEN_ADDRESS: 0.0.0.0:50051
-      # The same model as the indexer: other vectors are never stored (ADR-0018).
-      EMBEDDING_MODEL_ID: ${EMBEDDING_MODEL_ID:-qwen3-embedding:0.6b}
-      EMBEDDING_MODEL_VERSION: ${EMBEDDING_MODEL_VERSION:-ollama-q8}
-      TLS_CERT_FILE: /certs/tls.crt
-      TLS_KEY_FILE: /certs/tls.key
       # Auth (ADR-0014); generate each with `backend.admin_cli new-key` (local-dev runbook).
       AUTH_SIGNING_KEY_CURRENT: ${AUTH_SIGNING_KEY_CURRENT:?generate AUTH_SIGNING_KEY_CURRENT, see docs/runbooks/local-dev.md}
       AUTH_SIGNING_KEY_PREVIOUS: ${AUTH_SIGNING_KEY_PREVIOUS:-}
       AUTH_PEPPER_CURRENT: ${AUTH_PEPPER_CURRENT:?generate AUTH_PEPPER_CURRENT, see docs/runbooks/local-dev.md}
       AUTH_PEPPER_PREVIOUS: ${AUTH_PEPPER_PREVIOUS:-}
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-200}
-      # Wraps session keys in the key store (ADR-0015); generated like the auth keys.
-      KEK_CURRENT: ${KEK_CURRENT:?generate KEK_CURRENT, see docs/runbooks/local-dev.md}
-      KEK_PREVIOUS: ${KEK_PREVIOUS:-}
     # Serves TLS with this certificate (the image's command) and verifies the stores.
     volumes:
       # Fails at start when the dev CA was not created (docs/runbooks/local-dev.md).
@@ -282,21 +185,15 @@ services:
     tmpfs:
       - /tmp:uid=10001,gid=10001,noexec,nosuid,nodev
     pids_limit: 128
-    # Internal networks only: the backend handles decrypted code and has no route out.
+    # Internal networks only: the hub has no route out.
     networks:
       - api
       - data
-      - keys
-      - messaging
       - telemetry
     depends_on:
       postgres:
         condition: service_healthy
       redis:
-        condition: service_healthy
-      keystore:
-        condition: service_healthy
-      rabbitmq:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
@@ -308,80 +205,11 @@ services:
       retries: 3
       start_period: 20s
     # Requests in flight get 10 s after SIGTERM (uvicorn --timeout-graceful-shutdown),
-    # Session streams up to 10 s (STREAM_SHUTDOWN_GRACE_S), the last spans up to 5 s, and a
-    # margin.
+    # the last spans up to 5 s, and a margin.
     stop_grace_period: 30s
     mem_limit: 256m
 
   # The only service on a network with a published port; forwards to the backend.
-  # Decrypts chunks in memory, re-checks them for secrets, embeds and wipes them
-  # (ADR-0015, ADR-0019). No database and no route out; the key store only through its
-  # GET-only ACL user.
-  indexer:
-    <<: *hardening
-    build:
-      context: ../server
-      dockerfile: indexer/Dockerfile
-      target: runtime
-      # The shared scrub rules live outside server/ (ADR-0019).
-      additional_contexts:
-        scrub_rules: ../packages/scrub-rules
-    image: xype-indexer:dev
-    user: "10001:10001"
-    environment:
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      LOG_FORMAT: ${LOG_FORMAT:-json}
-      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
-      KEYSTORE_HOST: keystore
-      KEYSTORE_USER: ${KEYSTORE_INDEXER_USER:?KEYSTORE_INDEXER_USER must be set}
-      KEYSTORE_PASSWORD: ${KEYSTORE_INDEXER_PASSWORD:?KEYSTORE_INDEXER_PASSWORD must be set}
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_VHOST: ${RABBITMQ_VHOST:?RABBITMQ_VHOST must be set}
-      RABBITMQ_USER: ${RABBITMQ_INDEXER_USER:?RABBITMQ_INDEXER_USER must be set}
-      RABBITMQ_PASSWORD: ${RABBITMQ_INDEXER_PASSWORD:?RABBITMQ_INDEXER_PASSWORD must be set}
-      TLS_CA_FILE: /certs/ca.crt
-      # Unwraps session keys from the key store (ADR-0015).
-      KEK_CURRENT: ${KEK_CURRENT:?generate KEK_CURRENT, see docs/runbooks/local-dev.md}
-      KEK_PREVIOUS: ${KEK_PREVIOUS:-}
-      OLLAMA_BASE_URL: http://ollama:11434
-      EMBEDDING_MODEL_ID: ${EMBEDDING_MODEL_ID:-qwen3-embedding:0.6b}
-      EMBEDDING_MODEL_VERSION: ${EMBEDDING_MODEL_VERSION:-ollama-q8}
-    volumes:
-      # The CA certificate only: the indexer serves no TLS.
-      - type: bind
-        source: ./certs/ca.crt
-        target: /certs/ca.crt
-        read_only: true
-        bind:
-          create_host_path: false
-    tmpfs:
-      - /tmp:uid=10001,gid=10001,noexec,nosuid,nodev
-    pids_limit: 64
-    # No core files: a crash must not write a chunk or a key to disk (ADR-0019).
-    ulimits:
-      core: 0
-    networks:
-      - keys
-      - messaging
-      - models
-      - telemetry
-    depends_on:
-      keystore:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-      ollama:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9100/healthz', timeout=3)"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
-    # A chunk in flight finishes or goes back to the queue (it is acknowledged last).
-    stop_grace_period: 15s
-    mem_limit: 192m
-
   edge:
     <<: *hardening
     image: nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
@@ -413,67 +241,6 @@ services:
       timeout: 5s
       retries: 3
     mem_limit: 32m
-
-  ollama:
-    <<: *hardening
-    image: *ollama-image
-    # Serves the models read-only, without internet and without root: blobs are
-    # world-readable, and the server's key lives in its tmpfs home.
-    user: "10001:10001"
-    environment:
-      HOME: /tmp
-      OLLAMA_MODELS: /ollama/models
-      OLLAMA_NOPRUNE: "1"
-      # Ollama's cloud models are paid remote inference; never allowed.
-      OLLAMA_NO_CLOUD: "1"
-      # One runtime serves the FIM and the embedding model (ADR-0002, ADR-0003).
-      OLLAMA_MAX_LOADED_MODELS: "2"
-      OLLAMA_NUM_PARALLEL: "1"
-      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-10m}
-      OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-4096}
-    volumes:
-      - ollama_data:/ollama:ro
-    tmpfs:
-      - /tmp:uid=10001,gid=10001
-    networks:
-      - models
-    depends_on:
-      ollama-pull:
-        condition: service_completed_successfully
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 10s
-    mem_limit: 2304m
-
-  # One-shot: runs its own Ollama server with internet access to download the models
-  # into the volume, then exits. The only service on the egress network. Root, because
-  # the volume is root-owned; no capabilities.
-  ollama-pull:
-    <<: *hardening
-    image: *ollama-image
-    entrypoint: ["sh", "/opt/xype/pull-models.sh"]
-    environment:
-      HOME: /root
-      OLLAMA_HOST: 127.0.0.1:11434
-      OLLAMA_MODELS: /ollama/models
-      OLLAMA_NO_CLOUD: "1"
-      OLLAMA_PULL_MODELS: ${OLLAMA_PULL_MODELS:?OLLAMA_PULL_MODELS must be set}
-      OLLAMA_REFRESH: ${OLLAMA_REFRESH:-0}
-    volumes:
-      - ollama_data:/ollama
-      - ./docker/ollama/pull-models.sh:/opt/xype/pull-models.sh:ro
-    tmpfs:
-      - /root
-      - /tmp
-    networks:
-      - egress
-    healthcheck:
-      disable: true
-    restart: "no"
-    mem_limit: 512m
 
   otel-collector:
     <<: *hardening
@@ -563,13 +330,6 @@ networks:
   # Internal networks have no route to the internet or the host.
   data:
     internal: true
-  # The key store and its clients only: the backend and the indexer.
-  keys:
-    internal: true
-  messaging:
-    internal: true
-  models:
-    internal: true
   # Edge proxy to backend.
   api:
     internal: true
@@ -578,14 +338,10 @@ networks:
   # Telemetry from the services to the collector and Prometheus scrapes.
   telemetry:
     internal: true
-  # Outbound access for the one-shot model download only.
-  egress: {}
   # Prometheus and Grafana publish their ports on 127.0.0.1; nothing else joins it.
   ui: {}
 
 volumes:
   postgres_data:
-  rabbitmq_data:
-  ollama_data:
   prometheus_data:
   grafana_data:

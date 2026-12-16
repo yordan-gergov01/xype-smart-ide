@@ -138,14 +138,6 @@ class RateDecision:
 
 
 @dataclass(frozen=True, slots=True)
-class Revocation:
-    """Published to every gateway replica, which closes the matching streams (slice 6)."""
-
-    kind: Literal["user", "family"]
-    subject_id: uuid.UUID
-
-
-@dataclass(frozen=True, slots=True)
 class NewClient:
     """A client created or re-keyed by an admin; the secret is shown once, never stored."""
 

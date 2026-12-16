@@ -2,7 +2,7 @@
 contract suites in tests/support (rule 03)."""
 
 import uuid
-from collections.abc import AsyncIterator, Collection, Sequence
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Protocol
 
@@ -10,13 +10,11 @@ from common_lib.auth import (
     Credential,
     NewRefreshToken,
     RateDecision,
-    Revocation,
     Role,
     Rotation,
     StoredCredentials,
     VerifiedCredential,
 )
-from common_lib.repositories import StoredRepositoryKey
 
 
 class CredentialVerifier(Protocol):
@@ -100,27 +98,3 @@ class RateLimiter(Protocol):
     async def acquire(
         self, key: str, *, limit: int, period_seconds: int, now: datetime, cost: int = 1
     ) -> RateDecision: ...
-
-
-class RevocationPublisher(Protocol):
-    """Tells every gateway replica that a user or a token family is revoked."""
-
-    async def publish(self, revocation: Revocation) -> None: ...
-
-
-class RevocationSubscriber(Protocol):
-    """Hears what `RevocationPublisher` sends, on every gateway replica. At most once:
-    callers must not rely on it alone (the stream also re-checks its session key)."""
-
-    def revocations(self) -> AsyncIterator[Revocation]:
-        """Revocations published from now on, until cancelled."""
-        ...
-
-
-class RepositoryKeySource(Protocol):
-    async def active_keys(
-        self, team_id: uuid.UUID, repository_ids: Collection[uuid.UUID]
-    ) -> Sequence[StoredRepositoryKey]:
-        """The active keys of those of `repository_ids` that belong to `team_id`; any
-        other id, unknown or another team's, is left out the same way."""
-        ...

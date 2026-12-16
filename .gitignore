@@ -36,17 +36,7 @@ coverage/
 *.tsbuildinfo
 out/
 .vite/
-# web-tree-sitter grammars built from pinned sources (ADR-0017)
-clients/xype-ai/grammars/
-# TypeScript generated from proto/ by `npm run gen` (ADR-0038)
-clients/xype-ai/src/gen/
-clients/xype-ai/.grammar-work/
 
-# Generated code (protobuf stubs are generated in CI and locally)
-gen/
-**/*_pb2.py
-**/*_pb2.pyi
-**/*_pb2_grpc.py
 
 # Models, weights, large data
 *.gguf

@@ -121,8 +121,8 @@ def test_reissues_a_leaf_from_another_ca_or_with_a_missing_key(tmp_path: Path) -
 def test_reissues_an_unreadable_leaf_or_a_missing_ca_copy(tmp_path: Path) -> None:
     generate(tmp_path, now=NOW)
     (tmp_path / "postgres" / "tls.crt").write_text("not a certificate")
-    (tmp_path / "rabbitmq" / "ca.crt").unlink()
-    assert generate(tmp_path, now=NOW) == ["postgres", "rabbitmq"]
+    (tmp_path / "redis" / "ca.crt").unlink()
+    assert generate(tmp_path, now=NOW) == ["postgres", "redis"]
 
 
 def test_reissues_a_leaf_whose_key_or_names_do_not_fit(tmp_path: Path) -> None:
@@ -172,11 +172,11 @@ def test_refuses_a_non_empty_directory_in_place_of_a_file(tmp_path: Path) -> Non
 
 def test_refuses_a_service_the_ca_does_not_cover(tmp_path: Path) -> None:
     generate(tmp_path, ("redis",), now=NOW)
-    with pytest.raises(DevCaError, match="does not cover keystore"):
-        generate(tmp_path, ("redis", "keystore"), now=NOW)
-    assert generate(tmp_path, ("redis", "keystore"), rotate_ca=True, now=NOW) == [
+    with pytest.raises(DevCaError, match="does not cover other"):
+        generate(tmp_path, ("redis", "other"), now=NOW)
+    assert generate(tmp_path, ("redis", "other"), rotate_ca=True, now=NOW) == [
         "redis",
-        "keystore",
+        "other",
     ]
 
 

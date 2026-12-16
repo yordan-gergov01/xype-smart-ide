@@ -2,14 +2,12 @@
 # of secrets and the local virtual environment.
 *
 !backend/
-!indexer/
 !migrations/
 !alembic.ini
 !common_lib/
 !requirements/
 !tests/
-# The dev CA generator (test stage) and the protobuf generator (codegen stage); the
-# runtime stage copies neither.
+# The dev CA generator (test stage); the runtime stage does not copy it.
 !devtools/
 !pyproject.toml
 

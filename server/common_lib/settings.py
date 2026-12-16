@@ -15,11 +15,10 @@ from typing import Annotated
 from pydantic import AfterValidator, Field, FilePath, SecretStr, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from common_lib.domain import MODEL_PART_PATTERN, ModelRef
 from common_lib.logging_config import LogFormat, LogLevel
 from common_lib.secret_bytes import SecretBytes
 
-# `<id>:<32 random bytes, base64url>`: signing keys, peppers and KEKs (ADR-0014, ADR-0015).
+# `<id>:<32 random bytes, base64url>`: signing keys and peppers (ADR-0014).
 _KEYED_SECRET = re.compile(r"^([a-z0-9][a-z0-9-]{0,31}):([A-Za-z0-9_-]{43}=?)$")
 KEYED_SECRET_BYTES = 32
 
@@ -103,55 +102,6 @@ class PostgresSettings(TlsSettings):
     db_name: str
     db_user: str
     db_password: SecretStr
-
-
-class RabbitMQSettings(TlsSettings):
-    """Connection to RabbitMQ with one user (`RABBITMQ_*`), AMQPS only (ADR-0036)."""
-
-    rabbitmq_host: str
-    rabbitmq_port: int = Field(default=5671, ge=1, le=65535)
-    rabbitmq_vhost: str
-    rabbitmq_user: str
-    rabbitmq_password: SecretStr
-    rabbitmq_connect_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
-
-
-class KeyStoreSettings(TlsSettings):
-    """The non-evicting `keystore` Redis (ADR-0015), TLS only, with this service's ACL
-    user: the backend reads and writes session keys, the indexer may only `GET` them."""
-
-    keystore_host: str
-    keystore_port: int = Field(default=6379, ge=1, le=65535)
-    keystore_user: str
-    keystore_password: SecretStr
-    keystore_socket_timeout_seconds: float = Field(default=2.0, gt=0, le=60)
-
-
-class EmbeddingModelSettings(ServiceSettings):
-    """The embedding model (ADR-0002): the indexer embeds with it, and the backend stores
-    only vectors of it (a vector of another model would never be found). The same forms
-    `EmbeddedChunk` accepts, so a typo stops the start, not every chunk. Set both services
-    from the same variables (deploy/docker-compose.yml)."""
-
-    embedding_model_id: str = Field(default="qwen3-embedding:0.6b", pattern=MODEL_PART_PATTERN)
-    embedding_model_version: str = Field(default="ollama-q8", pattern=MODEL_PART_PATTERN)
-
-    @property
-    def embedding_model(self) -> ModelRef:
-        return ModelRef(self.embedding_model_id, self.embedding_model_version)
-
-
-class KekSettings(ServiceSettings):
-    """The key-encryption key that wraps session and repository keys (ADR-0015). The
-    previous one only unwraps, during a rotation (docs/runbooks/key-rotation.md)."""
-
-    kek_current: KeyedSecret
-    kek_previous: KeyedSecret | None = None
-
-    @field_validator("kek_previous", mode="before")
-    @classmethod
-    def _no_previous(cls, value: object) -> object:
-        return None if value == "" else value
 
 
 def load_settings[SettingsT: ServiceSettings](settings_cls: type[SettingsT]) -> SettingsT:

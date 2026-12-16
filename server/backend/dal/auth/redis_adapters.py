@@ -1,18 +1,16 @@
-"""Redis adapters of the auth feature: the GCRA rate limiter and the revocation
-publisher (ADR-0014). Keys and messages carry ids only, never a token or secret."""
+"""Redis adapter of the auth feature: the GCRA rate limiter (ADR-0014). Keys carry ids
+only, never a token or secret."""
 
-import json
 import math
 from datetime import datetime
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from common_lib.auth import RateDecision, Revocation
+from common_lib.auth import RateDecision
 from common_lib.errors import DependencyUnavailableError
 
 KEY_PREFIX = "xype:rl:"
-REVOCATION_CHANNEL = "xype:auth:revoked"
 
 # GCRA in one atomic round trip. KEYS[1]: the bucket. ARGV: now (ms), the emission
 # interval (period / limit, ms), the burst tolerance (period, ms) and the cost (0 checks
@@ -57,15 +55,3 @@ class RedisRateLimiter:
         except (RedisError, OSError):
             raise DependencyUnavailableError("redis") from None
         return RateDecision(bool(allowed), float(retry_ms) / 1000)
-
-
-class RedisRevocationPublisher:
-    def __init__(self, redis: Redis) -> None:
-        self._redis = redis
-
-    async def publish(self, revocation: Revocation) -> None:
-        message = json.dumps({"kind": revocation.kind, "id": str(revocation.subject_id)})
-        try:
-            await self._redis.publish(REVOCATION_CHANNEL, message)
-        except (RedisError, OSError):
-            raise DependencyUnavailableError("redis") from None

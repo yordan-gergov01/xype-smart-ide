@@ -5,13 +5,7 @@ from redis.asyncio import Redis
 
 from backend.core.connections import Database
 from backend.core.settings import BackendSettings
-from backend.dal.auth import (
-    RedisRateLimiter,
-    RedisRevocationPublisher,
-    SqlRefreshTokenStore,
-    SqlUserStore,
-)
-from backend.dal.repositories import SqlRepositoryStore
+from backend.dal.auth import RedisRateLimiter, SqlRefreshTokenStore, SqlUserStore
 from backend.services.auth import (
     AccessTokenIssuer,
     AuthDependencies,
@@ -21,12 +15,9 @@ from backend.services.auth import (
     ClientCredentialVerifier,
     Pepper,
     PepperRing,
-    SessionKeyPolicy,
-    SessionKeyService,
     SigningKey,
 )
 from common_lib.clock import Clock
-from common_lib.keystore import RedisKeyStore, kek_ring
 from common_lib.settings import parse_keyed_secret
 
 
@@ -49,18 +40,14 @@ def access_token_issuer(settings: BackendSettings, clock: Clock) -> AccessTokenI
 
 
 def auth_dependencies(
-    settings: BackendSettings, database: Database, redis: Redis, keystore: Redis
+    settings: BackendSettings, database: Database, redis: Redis
 ) -> AuthDependencies:
-    """`redis` is the cache, `keystore` the non-evicting key store (ADR-0015)."""
     users = SqlUserStore(database.write_sessions)
     return AuthDependencies(
         verifier=ClientCredentialVerifier(users, peppers(settings)),
         users=users,
         tokens=SqlRefreshTokenStore(database.write_sessions),
         limiter=RedisRateLimiter(redis),
-        revocations=RedisRevocationPublisher(redis),
-        keys=RedisKeyStore(keystore, kek_ring(settings)),
-        repository_keys=SqlRepositoryStore(database.write_sessions),
     )
 
 
@@ -79,29 +66,10 @@ def auth_service(settings: BackendSettings, deps: AuthDependencies, clock: Clock
     )
 
 
-def session_key_service(
-    settings: BackendSettings, deps: AuthDependencies, clock: Clock
-) -> SessionKeyService:
-    policy = SessionKeyPolicy(
-        mints_per_minute=settings.session_keys_per_minute,
-        max_active_per_user=settings.session_keys_max_active,
-    )
-    return SessionKeyService(
-        deps.keys,
-        deps.limiter,
-        deps.repository_keys,
-        kek_ring(settings),
-        policy=policy,
-        clock=clock,
-    )
-
-
 def client_admin(settings: BackendSettings, deps: AuthDependencies, clock: Clock) -> ClientAdmin:
     return ClientAdmin(
         deps.users,
         deps.tokens,
-        deps.revocations,
-        deps.keys,
         peppers=peppers(settings),
         clock=clock,
     )
