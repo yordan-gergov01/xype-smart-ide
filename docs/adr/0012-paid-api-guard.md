@@ -47,6 +47,13 @@ Supply chain (rule 07):
 
 CI also runs the testcontainers integration tests (Postgres, Redis, migrations, probes).
 
+CI shape (revised 2026-12-16, owner's decision):
+- **One required check, `ci-ok`**, on a master ruleset (PR only, squash only, no force-push or deletion). It fails when any job failed or was cancelled; skipped jobs pass.
+- **Path-gated jobs:** on PRs the Python and integration jobs run only when `server/`, `deploy/`, `tools/` or the workflows change; the Node job always runs (prettier checks docs too). Pushes to master run everything.
+- **Dependency scan** on dependency changes, on master and weekly; **SBOM** on master only. An expired `osv-scanner.toml` entry therefore fails on master, on a dependency PR or in the weekly run, not on every PR.
+- **Workflow lint:** zizmor in pre-commit and CI, same pinned version.
+- **No release automation** before the first installer (Phase 8); it comes back then with its own decision.
+
 ### Consequences
 
 - Good: an accidental paid call fails at the earliest point on every path: shell, source, configuration and test process.
