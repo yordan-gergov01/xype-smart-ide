@@ -17,10 +17,10 @@ from check_size import glob_to_regex, long_functions  # noqa: E402
 class CommitMessageTests(unittest.TestCase):
     def test_valid_messages(self) -> None:
         for msg in (
-            "feat(llm): add mock provider",
-            "fix(gateway,security): reject expired tokens\n\nWhy: tokens outlived sessions.\n\nRefs: XYPE-12",
+            "feat(runner): add the fake runner",
+            "fix(hub,security): reject expired tokens\n\nWhy: tokens outlived sessions.\n\nRefs: XYPE-12",
             "docs: describe local setup",
-            "feat(proto)!: rename session stream\n\nBREAKING CHANGE: clients must regenerate stubs",
+            "feat(spine)!: rename the job states\n\nBREAKING CHANGE: old job files must be migrated",
             "Merge branch 'master' into feat/x",
             "chore(release): release xype-ide 0.1.0",
         ):
@@ -29,13 +29,13 @@ class CommitMessageTests(unittest.TestCase):
     def test_invalid_messages(self) -> None:
         cases = {
             "added stuff": "header must be",
-            "feature(llm): add x": "unknown type",
+            "feature(spine): add x": "unknown type",
             "feat(payments): add x": "unknown scope",
-            "feat(llm): Add x": "lowercase",
-            "feat(llm): add x.": "period",
-            "feat(llm): " + "x" * 80: "chars >",
-            "feat(llm): add x\nbody without blank line": "blank line",
-            "feat(llm)!: drop api": "BREAKING CHANGE",
+            "feat(spine): Add x": "lowercase",
+            "feat(spine): add x.": "period",
+            "feat(spine): " + "x" * 80: "chars >",
+            "feat(spine): add x\nbody without blank line": "blank line",
+            "feat(spine)!: drop api": "BREAKING CHANGE",
         }
         for msg, expected in cases.items():
             errors = check(msg)
