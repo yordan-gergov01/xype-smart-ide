@@ -13,7 +13,10 @@ const limits = {
 
 // Import rules of the client packages (rule 03, ADR-0008); flat config replaces a rule
 // per block, so the blocks below share these.
-const CROSS_FOLDER = { group: ['../*'], message: 'Import across folders through the @/ alias.' };
+const CROSS_FOLDER = {
+  group: ['../*'],
+  message: "Import across folders through the package's alias (@/ or #spine/).",
+};
 const FAKES = { group: ['**/testing/*'], message: 'Fakes are for tests only (rule 03).' };
 const VSCODE_BAN = {
   name: 'vscode',
@@ -46,7 +49,7 @@ export default tseslint.config(
   {
     // Module boundaries (rule 03, ADR-0008): code outside a folder is imported through
     // the `@/` alias, never by climbing out with `../`.
-    files: ['clients/*/src/**/*.{ts,tsx}'],
+    files: ['clients/*/src/**/*.{ts,tsx}', 'packages/*/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -59,7 +62,12 @@ export default tseslint.config(
   },
   {
     // Tests and the fakes themselves may use the fakes.
-    files: ['clients/*/src/**/*.test.{ts,tsx}', 'clients/*/src/**/testing/**'],
+    files: [
+      'clients/*/src/**/*.test.{ts,tsx}',
+      'clients/*/src/**/testing/**',
+      'packages/*/src/**/*.test.ts',
+      'packages/*/src/**/testing/**',
+    ],
     rules: {
       'no-restricted-imports': ['error', { paths: [VSCODE_BAN], patterns: [CROSS_FOLDER] }],
     },

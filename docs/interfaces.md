@@ -16,7 +16,7 @@ Conventions:
 | health | `DependencyProbe` | `backend/services/health/`; adapters in `backend/dal/health/` | implemented |
 | observability | `Metrics` | `common_lib`, with the first factory metrics (ADR-0011) | planned (5) |
 | runner | `ClaudeRunner` | `packages/factory-spine` (ADR-0041) | planned (3.4) |
-| jobs | `JobStore` | `packages/factory-spine` (ADR-0042) | planned (3.3) |
+| jobs | `JobStore`, `Clock`; `Spine` on top | `packages/factory-spine/src/` (ADR-0042); `FsJobStore` adapter, `MemoryJobStore` and `FakeClock` in `src/testing/` | implemented |
 | gate | `Gate` | `packages/factory-spine` | planned (3.6) |
 | risk | `RiskRules` | `packages/factory-spine` (ADR-0044) | planned (3.6) |
 | tickets | `TicketSource` (GitHub first) | `packages/factory-spine` | planned (4.1) |
@@ -79,6 +79,19 @@ class DependencyProbe(Protocol):
     name: str
     async def check(self) -> None: ...
 ```
+
+## jobs (ADR-0042)
+
+```ts
+interface JobStore {
+  create(job: Job): Promise<void>;          // JobExistsError
+  get(id: string): Promise<Job>;            // JobNotFoundError, JobFileInvalidError
+  list(): Promise<readonly Job[]>;          // oldest first
+  update(id: string, change: (job: Job) => Job): Promise<Job>;  // one locked step; JobLockedError
+}
+```
+
+Every method refuses an id other than `issue-<n>` (`InvalidJobIdError`) before it touches storage. `Spine.send(id, event)` is `update` with the transition table (`applyEvent`).
 
 ## runner (sketch, ADR-0041)
 

@@ -49,6 +49,12 @@ _Avoid_: orchestrator agent
 
 **Review round**: one pass of all lenses over a build; at most two, then the job needs a human.
 
+**Job status**: where a job stands within its stage: active, waiting-human (a person must decide: spec approval, merge), needs-human, done or rejected.
+
+**Job lock**: `job.lock` next to the job file, held by the spine while it changes a job, so two processes never fork it.
+
+**Human event**: a transition only a person may cause (approve or send back a spec, record the merge, resume, cancel); the CLI accepts it only at an interactive terminal.
+
 **Needs-human**: the state of a job the factory cannot finish on its own: unclear intake, failed review rounds, or an escalation.
 
 **Risk band**: low, medium or high; set by rules and raised, never lowered, by the risk-assessor.

@@ -13,7 +13,7 @@ Requirements: [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md) · Plan: [docs/plan
 
 | Path | What lives there |
 |---|---|
-| `packages/factory-spine/` | The spine and CLI `xype-factory`: state machine, orchestrator, runner seam, gate, risk, evidence (Phase 3) |
+| `packages/factory-spine/` | The spine and CLI `xype-factory`: state machine and job files now; orchestrator, runner seam, gate, risk, evidence next |
 | `packages/factory-pack/` | The standards pack: templates, agents, review lenses, risk rules, hooks (Phase 3) |
 | `server/backend/` | The hub: REST `/api/v1` in `api/` → `services/<feature>/` → `dal/<feature>/`; `main.py` and `admin_cli.py` are its composition roots |
 | `server/common_lib/` | Shared by the hub: errors, settings, logging, tracing, auth values, ORM models |
