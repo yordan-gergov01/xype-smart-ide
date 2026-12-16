@@ -7,8 +7,18 @@ export {
   JobFileInvalidError,
   JobLockedError,
   JobNotFoundError,
+  RunnerAbortedError,
+  RunnerError,
+  RunnerRefusedError,
   TransitionRefusedError,
+  UnsafePathError,
 } from '#spine/errors.ts';
+export {
+  BILLING_VARIABLES,
+  ClaudeProcessRunner,
+  type ClaudeProcessRunnerOptions,
+  type Executable,
+} from '#spine/claude-process-runner.ts';
 export { FsJobStore } from '#spine/fs-job-store.ts';
 export {
   MAX_REVIEW_ROUNDS,
@@ -24,5 +34,12 @@ export {
   type Status,
 } from '#spine/job.ts';
 export type { JobStore } from '#spine/job-store.ts';
+export {
+  PERMISSION_MODES,
+  type ClaudeRunner,
+  type PermissionMode,
+  type StageResult,
+  type StageRun,
+} from '#spine/runner.ts';
 export { Spine } from '#spine/spine.ts';
 export { actorOf, type EventType, type FactoryEvent } from '#spine/transitions.ts';

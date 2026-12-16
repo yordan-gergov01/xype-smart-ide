@@ -11,7 +11,7 @@
 - Do prefer fakes (in-memory adapters) over mocks. Use mocks only at true external boundaries (HTTP to a third party).
 - Do run one shared contract-test suite against both the real adapter and its fake.
 - Do mark tests: unit (default, no I/O), `integration` (testcontainers: Postgres, Redis), `e2e`.
-- Never let a test run a real `claude` or call a paid API or the internet; use the fake runner with recorded sessions. The network guard (`server/tests/support/network_guard.py`) fails any connection from the test process except to loopback and the Docker host.
+- Never let a test run a real `claude` or call a paid API or the internet; use the fake runner with recorded sessions. The network guards (`server/tests/support/network_guard.py`, and `tools/vitest-network-guard.mjs` in every vitest `setupFiles`) fail any connection from the test process except to this machine; the Node one also refuses to start the real `claude`.
 - Never put real (non-sample) code, secrets or personal data in fixtures. Use seeded sample repos and recorded sessions of them.
 - Coverage ≥ 85% on core modules; never lower a threshold to make CI pass.
 

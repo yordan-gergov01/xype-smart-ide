@@ -85,3 +85,41 @@ export class UnsafePathError extends FactoryError {
     this.path = path;
   }
 }
+
+/** A stage run could not finish: `claude` did not start, or ended without a result. */
+export class RunnerError extends FactoryError {
+  override name = 'RunnerError';
+  readonly exitCode: number | null;
+  readonly signal: string | null;
+  /**
+   * The last part of stderr, for diagnosis on this machine only. Not enumerable, so
+   * logging or serialising the error never prints it; never forward it.
+   */
+  declare readonly stderrTail: string;
+
+  constructor(message: string, ending: RunnerEnding = {}) {
+    super(message);
+    this.exitCode = ending.exitCode ?? null;
+    this.signal = ending.signal ?? null;
+    Object.defineProperty(this, 'stderrTail', {
+      value: ending.stderrTail ?? '',
+      enumerable: false,
+    });
+  }
+}
+
+export interface RunnerEnding {
+  readonly exitCode?: number | null;
+  readonly signal?: string | null;
+  readonly stderrTail?: string;
+}
+
+/** The stage run was stopped through its abort signal. */
+export class RunnerAbortedError extends FactoryError {
+  override name = 'RunnerAbortedError';
+}
+
+/** The runner refused to start or continue a run that would break a rule (ADR-0041). */
+export class RunnerRefusedError extends FactoryError {
+  override name = 'RunnerRefusedError';
+}

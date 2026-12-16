@@ -15,7 +15,7 @@ Conventions:
 | auth | `CredentialVerifier`, `UserStore`, `RefreshTokenStore`, `RateLimiter`; values `Principal`, `Credential`, `AccessClaims` | `backend/services/auth/` (seams), `backend/dal/auth/` (adapters), `common_lib/auth.py` (values and errors) | implemented |
 | health | `DependencyProbe` | `backend/services/health/`; adapters in `backend/dal/health/` | implemented |
 | observability | `Metrics` | `common_lib`, with the first factory metrics (ADR-0011) | planned (5) |
-| runner | `ClaudeRunner` | `packages/factory-spine` (ADR-0041) | planned (3.4) |
+| runner | `ClaudeRunner` | `packages/factory-spine/src/runner.ts` (ADR-0041); `ClaudeProcessRunner` adapter, `FakeRunner`, `fake-claude.mjs` and the contract suite in `src/testing/` | implemented |
 | jobs | `JobStore`, `Clock`; `Spine` on top | `packages/factory-spine/src/` (ADR-0042); `FsJobStore` adapter, `MemoryJobStore` and `FakeClock` in `src/testing/` | implemented |
 | gate | `Gate` | `packages/factory-spine` | planned (3.6) |
 | risk | `RiskRules` | `packages/factory-spine` (ADR-0044) | planned (3.6) |
@@ -93,25 +93,29 @@ interface JobStore {
 
 Every method refuses an id other than `issue-<n>` (`InvalidJobIdError`) before it touches storage. `Spine.send(id, event)` is `update` with the transition table (`applyEvent`).
 
-## runner (sketch, ADR-0041)
+## runner (ADR-0041)
 
 ```ts
 interface StageRun {
-  readonly prompt: string;            // path of the stage's prompt file
+  readonly prompt: string;             // written by the spine; untrusted text stays in files
+  readonly systemPromptFile?: string;  // --append-system-prompt-file
   readonly model: string;
+  readonly permissionMode: 'default' | 'acceptEdits' | 'plan' | 'dontAsk';
   readonly allowedTools: readonly string[];
   readonly disallowedTools: readonly string[];
   readonly maxTurns: number;
   readonly maxBudgetUsd: number;
-  readonly cwd: string;               // the job's worktree
+  readonly cwd: string;
 }
 
-interface StageResult {
+interface StageResult {                // metadata only
   readonly sessionId: string;
+  readonly claudeCodeVersion: string | null;
+  readonly subtype: string;            // success, error_max_turns, error_max_budget_usd, ...
   readonly isError: boolean;
-  readonly subtype: string;           // "success", "error_max_turns", ...
   readonly numTurns: number;
-  readonly estimatedCostUsd: number;  // total_cost_usd, an estimate
+  readonly durationMs: number;
+  readonly estimatedCostUsd: number;   // total_cost_usd, an estimate
 }
 
 interface ClaudeRunner {
@@ -119,4 +123,4 @@ interface ClaudeRunner {
 }
 ```
 
-The real adapter spawns `claude -p --output-format stream-json --verbose`; the fake replays recorded sessions. Both pass one contract suite.
+`ClaudeProcessRunner({ executable: { file, args }, env })` spawns `claude -p --output-format stream-json --verbose` without a shell; an error stop (max turns, budget) is a result with `isError`, a session without a result is `RunnerError`, an abort is `RunnerAbortedError`, and a refused argument or an API-key session is `RunnerRefusedError`. `FakeRunner` replays a recording in-process; both pass `src/testing/runner-contract.ts`.

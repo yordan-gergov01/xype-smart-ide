@@ -20,7 +20,7 @@ Every phase ends at ⛔ with the report from brief §9.
 
 | Phase | Content | Slices | Done when |
 |---|---|---|---|
-| **3 Foundations** | Cleanup, new brief, ADRs, spine, pack, `.factory/` for this repo | 3.1 cleanup and CI repair; 3.2 brief, plan, ADRs 0040–0046, rules; 3.3 state machine, `job.json` and CLI; 3.4 runner seam, fake `claude` and a Node network guard for vitest; 3.5 pack v1, `init` and `.factory/` here, with hooks and tool lists that block the human commands and writes to `.factory/` for agents (before any agent runs); 3.6 gate and risk rules | `xype-factory` creates a job and walks it through the stages with the fake runner; CI green |
+| **3 Foundations** | Cleanup, new brief, ADRs, spine, pack, `.factory/` for this repo | 3.1 cleanup and CI repair; 3.2 brief, plan, ADRs 0040–0046, rules; 3.3 state machine, `job.json` and CLI; 3.4 runner seam, fake `claude` and a Node network guard for vitest; 3.5 pack v1, `init` and `.factory/` here, with hooks and tool lists that block the human commands and writes to `.factory/` for agents, a pack-owned settings file with `--setting-sources` limited to it and the user's settings, and a fixed deny list callers cannot remove (before any agent runs); 3.6 gate and risk rules | `xype-factory` creates a job and walks it through the stages with the fake runner; CI green |
 | **4 Core loop** | Real jobs in this repo, from GitHub Issues to a PR | 4.1 GitHub intake (`gh`, label); 4.2 intake and spec-writer with approval; 4.3 builder in a worktree with the gate loop; 4.4 reviewers, refuter and risk; 4.5 PR with evidence and the required check; 4.6 the Factory panel in the IDE, from the job files | Five real issues reach a PR; the owner approves and merges from the IDE |
 | **5 Hub and dashboard** | Metadata-only run store, board, time and cost | 5.1 schema and event API; 5.2 the spine sends events; 5.3 React dashboard (Board, Spending, Cycle time); 5.4 embedded in the IDE | One job is visible live in the browser and in the IDE |
 | **6 Inbox and intake** | Jira, Slack, Sentry; proposal → confirmation → ticket | 6.1 inbox; 6.2 Jira; 6.3 Slack; 6.4 Sentry | A proposal from Slack becomes a ticket only after confirmation |
@@ -39,6 +39,8 @@ Dependencies:
 - Encryption at rest for the Postgres volume, and Docker secrets (`*_FILE`) instead of environment passwords, before hosting.
 - Behind a hosted load balancer, set `set_real_ip_from` in the edge proxy so the per-IP auth limit (ADR-0014) sees client addresses.
 - Redis evicts with `allkeys-lru`, so under memory pressure a rate-limit bucket could be evicted and fail open for that key (ADR-0014); revisit the eviction policy before hosting.
+- The spine's composition root must abort running stages on SIGINT and SIGTERM, so a stopped spine leaves no `claude` running on the user's quota.
+- A CI job without network egress would also cover child processes, which the test guards do not.
 - Coverage for the TypeScript packages is not measured yet (needs a vitest coverage provider, a new dev dependency); add it with the first package that reaches Phase 4.
 - Risk band in 3.6: store the rule band before the assessor runs, so "may only rise" compares against it.
 - Review accepted vulnerabilities in `osv-scanner.toml` before they expire (first: 2027-01-31).
@@ -54,7 +56,7 @@ Dependencies:
 | R5 | 8 GB RAM on the dev machine with 3 parallel `claude` processes, the IDE and the hub | Medium | Parallelism configurable (default 3, lower locally), the hub's compose stack kept small (ADR-0034) |
 | R6 | Agents approve their own work | High | Separate review agents per lens, a refuter, rule-based risk that agents may only raise, required evidence check, human merge |
 | R7 | Code-OSS fork build is heavy (toolchain, RAM, upstream churn) | High | Phase 8 only; build on CI runners; minimal patches |
-| R8 | Accidental real Claude or paid API call in tests or CI | High | Fake runner, network guards in the Python tests and (slice 3.4) the Node tests, the pre-bash hook, the paid-config guard (ADR-0012) |
+| R8 | Accidental real Claude or paid API call in tests or CI | High | Fake runner, network guards in the Python and Node tests (the Node one also refuses to start `claude`), billing variables dropped and API-key sessions stopped by the runner, the pre-bash hook, the paid-config guard (ADR-0012) |
 
 ## 5. Assumptions
 

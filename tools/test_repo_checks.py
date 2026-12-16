@@ -122,5 +122,20 @@ class CiWorkflowTests(unittest.TestCase):
         self.assertEqual(listed, set(jobs) - {"ci-ok"})
 
 
+class VitestGuardTests(unittest.TestCase):
+    def test_every_vitest_config_installs_the_network_guard(self) -> None:
+        """A package without the guard could reach the network or start the real claude."""
+        configs = sorted(ROOT.glob("clients/*/vitest.config.*")) + sorted(
+            ROOT.glob("packages/*/vitest.config.*")
+        )
+        self.assertGreaterEqual(len(configs), 2)
+        listed = re.compile(r"^\s*setupFiles:\s*\[[^\]]*'\.\./\.\./tools/vitest-network-guard\.mjs'", re.M)
+        for config in configs:
+            self.assertRegex(config.read_text(encoding="utf-8"), listed, str(config))
+        packages = {p.parent for p in ROOT.glob("packages/*/package.json")}
+        packages |= {p.parent for p in ROOT.glob("clients/*/package.json")}
+        self.assertEqual(packages, {c.parent for c in configs}, "a package without a vitest config")
+
+
 if __name__ == "__main__":
     unittest.main()

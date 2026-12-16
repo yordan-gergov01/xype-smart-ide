@@ -58,7 +58,7 @@ CI shape (revised 2026-12-16, owner's decision):
 
 - Good: an accidental paid call fails at the earliest point on every path: shell, source, configuration and test process.
 - Good: one host list. The hooks test keeps the list and the settings denies in sync.
-- Bad: the network guard covers the Python test process only:
+- Bad: each network guard covers its own test process only (the Python one, and the Node one in `tools/vitest-network-guard.mjs` since slice 3.4):
   - A container a test starts has its own network.
   - A server already running on this machine is reachable on loopback.
   - Native code that opens sockets without the `socket` module, direct `_socket` use and subprocesses are not covered. A real `claude` process is such a subprocess, so tests never start one: they use the fake runner (ADR-0041).

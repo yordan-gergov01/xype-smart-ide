@@ -10,6 +10,7 @@ The spine of the XYPE software factory (ADR-0042): each job's state machine, its
 | `JobStore` | The storage seam; `FsJobStore` is the adapter, `MemoryJobStore` (in `src/testing/`) the fake; both pass `src/testing/job-store-contract.ts` |
 | `FactoryEvent`, `actorOf` | Every event and who may send it (`spine` or `human`) |
 | `Job`, `Stage`, `Status`, `RiskBand` | The job's shape; `job.json` is validated on every read |
+| `ClaudeRunner`, `StageRun`, `StageResult` | The runner seam (ADR-0041); `ClaudeProcessRunner` is the adapter, `FakeRunner` and `fake-claude.mjs` (in `src/testing/`) the fakes; both runners pass `src/testing/runner-contract.ts` |
 | `Clock`, `systemClock` | The time seam |
 | `FactoryError` and subclasses | Every refusal is typed |
 
@@ -29,6 +30,12 @@ node packages/factory-spine/src/cli.ts list --root <project>
 Exit codes: 0 ok, 1 refused or invalid, 2 usage. An unexpected system error (disk full, no access) prints its stack and also exits 1.
 
 The `bin` entry points at TypeScript, which Node runs only outside `node_modules`; it works as a workspace link. Packaging for installs comes with the IDE (Phase 8).
+
+## Runner
+
+`ClaudeProcessRunner` needs an explicit executable: `{ file, args }` with an absolute `file`. A `.cmd` or `.bat` launcher is refused (it needs a shell); point it at a native `claude` or at `node` plus the package's entry script. It drops every `ANTHROPIC_*`, `CLAUDE_CODE_USE_*` and `AWS_BEARER_TOKEN_BEDROCK` variable from the child's environment and stops a session unless its init message reports `apiKeySource: "none"`. Output lines over 1 MiB are dropped unread. Stage runs never pass `--bare`, so the project's hooks apply. Spec: [.claude/specs/factory-spine/runner.md](../../.claude/specs/factory-spine/runner.md).
+
+Aborting a run ends the whole process tree (`taskkill /T` on Windows, the process group elsewhere, then `SIGKILL` after a grace period). A run also ends a few seconds after `claude` exits even if a leftover child holds its output open.
 
 ## Tests
 
