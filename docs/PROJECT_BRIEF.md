@@ -93,7 +93,7 @@ The spine holds the stages and their allowed transitions, and refuses every othe
 | Integrations | `gh` for GitHub; Jira, Slack and Sentry through webhooks into the hub |
 | Observability | structlog JSON, OpenTelemetry, Prometheus, Grafana; metadata only (ADR-0011) |
 | Containers | Docker, non-root, pinned images, healthchecks; docker compose locally (ADR-0034) |
-| CI | GitHub Actions: format, lint, types, tests, size and duplication, import boundaries, commit messages, secret scan, paid-API guards, dependency scan, SBOM |
+| CI | GitHub Actions: format, lint, types, tests, size and duplication, import boundaries, commit messages, secret scan, workflow lint (zizmor), paid-API guards, dependency scan (also weekly), SBOM on master; one required check `ci-ok` |
 
 Local only for now; keep everything environment-driven so it can be hosted later.
 
@@ -104,7 +104,7 @@ Local only for now; keep everything environment-driven so it can be hosted later
 - **7.3 Configuration** from the environment only, with a complete `.env.example` (ADR-0010).
 - **7.4 Health** (`/healthz`, `/readyz`), graceful shutdown, correlation and trace ids across every hop.
 - **7.5 Logs** carry metadata only; bodies are never logged, and a test enforces it.
-- **7.6 Versioning**: Conventional Commits, release-please, Alembic for every schema change, the standards pack versioned on its own.
+- **7.6 Versioning**: Conventional Commits, release automation from the first installer (Phase 8), Alembic for every schema change, the standards pack versioned on its own.
 - **7.7 Testing**: unit with fakes, integration with testcontainers, contract suites, end-to-end with the fake runner; coverage ≥ 85% on core modules.
 - **7.8 Size limits**: 500 lines per file, 50 per function, complexity 10.
 - **7.9 Definition of done**: lint, types and tests pass; docs, ADRs, glossary and traceability updated; runs in docker compose; no paid API was called; the reviewer saw the staged diff; the owner confirmed the commit.

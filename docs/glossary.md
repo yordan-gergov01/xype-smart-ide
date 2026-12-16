@@ -91,6 +91,8 @@ _Avoid_: package (means a Python distribution here)
 
 **Clock**: the seam that tells services the current time, so tests control it.
 
+**`ci-ok`**: the one required CI check on master; it passes when every CI job passed or was skipped because its paths did not change.
+
 **Contract suite**: one set of tests that a fake and every real adapter of an interface must all pass (`server/tests/support/contracts`).
 
 **Network guard**: the test-session guard that refuses every connection from the test process to a host other than this machine (ADR-0012).

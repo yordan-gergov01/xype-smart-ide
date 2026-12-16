@@ -30,6 +30,12 @@ repos:
     hooks:
       - id: gitleaks-docker
 
+  # Security lint of the GitHub workflows; CI runs the same version (zizmor-action).
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8 # v1.33.1, keep in step with ci.yml
+    hooks:
+      - id: zizmor
+
   # Python lint and format for server/; ruff finds server/pyproject.toml itself.
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: c0f278f1254ccc8fb09676bcdb8d847e7db493e5 # v0.17.4, keep in step with server/requirements/dev.txt

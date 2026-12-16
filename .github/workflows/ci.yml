@@ -1,22 +1,54 @@
 # CI parity with local hooks, plus integration tests, a dependency scan and an SBOM (ADR-0012).
-# Actions are pinned to commit SHAs (public repo, supply-chain safety).
+# Actions are pinned to commit SHAs (public repo, supply-chain safety). `ci-ok` is the one
+# required check on master; jobs skipped because their paths did not change count as passed.
 name: ci
 
 on:
   pull_request:
   push:
     branches: [master]
+  schedule:
+    - cron: "17 5 * * 1" # weekly dependency scan: new advisories arrive without a commit
 
 # Read-only token, and checkouts never keep it in .git/config (no job pushes).
 permissions:
   contents: read
 
+# PRs share a group and cancel superseded runs; every master or scheduled run has its own.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
+  # Which areas a PR touches. Pushes to master run everything.
+  changes:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      server: ${{ steps.diff.outputs.server }}
+      deps: ${{ steps.diff.outputs.deps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            printf 'server=true\ndeps=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files="$(git diff --name-only --no-renames "origin/${BASE_REF}...HEAD")"
+          hit() { if grep -qE "$1" <<<"$files"; then echo true; else echo false; fi; }
+          echo "server=$(hit '^(server/|deploy/|tools/|\.github/workflows/)')" >> "$GITHUB_OUTPUT"
+          echo "deps=$(hit '^(server/requirements/|package-lock\.json|osv-scanner\.toml|\.github/workflows/)')" >> "$GITHUB_OUTPUT"
+
   repo-checks:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -37,9 +69,27 @@ jobs:
         run: python -m unittest tools/test_repo_checks.py
       - name: Conventional commits (PR range)
         if: github.event_name == 'pull_request'
-        run: python tools/check_commit_msg.py --range "origin/${{ github.base_ref }}..HEAD"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python tools/check_commit_msg.py --range "origin/${BASE_REF}..HEAD"
+
+  # Security lint of the workflows themselves (injection, permissions, pins).
+  workflow-lint:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: "1.33.1"
+          advanced-security: false
 
   python:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -52,6 +102,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/requirements/dev.txt
       - name: Install pinned, hash-checked dependencies
         run: |
           python -m pip install --require-hashes -r requirements/dev.txt
@@ -70,6 +122,8 @@ jobs:
       - run: pytest --cov --cov-report=term
 
   integration:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -82,6 +136,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/requirements/dev.txt
       - name: Install pinned, hash-checked dependencies
         run: |
           python -m pip install --require-hashes -r requirements/dev.txt
@@ -89,14 +145,15 @@ jobs:
       # Testcontainers: Postgres and Redis as in deploy/docker-compose.yml.
       - run: pytest -m integration
 
+  # Always runs: prettier checks every file, docs included.
   node:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -107,6 +164,8 @@ jobs:
   # Known vulnerabilities in the locked dependencies; accepted ones live in osv-scanner.toml
   # with a reason and an expiry. The action is pinned by SHA, its image by tag.
   dependency-scan:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.changes.outputs.deps == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -123,15 +182,16 @@ jobs:
             --lockfile=requirements.txt:server/requirements/dev.txt
             --lockfile=package-lock.json
 
+  # CycloneDX of the locked dependencies, kept as a build artifact of master. No dependency
+  # snapshot or release upload, so the job keeps read-only permissions.
   sbom:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # CycloneDX of the locked dependencies, kept as a build artifact. No dependency
-      # snapshot or release upload, so the job keeps read-only permissions.
       - uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
           path: .
@@ -142,6 +202,7 @@ jobs:
           upload-release-assets: false
 
   secret-scan:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -152,3 +213,20 @@ jobs:
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # The one required check: fails if any job failed or was cancelled; skipped jobs pass.
+  ci-ok:
+    if: always()
+    needs: [changes, repo-checks, workflow-lint, python, integration, node, dependency-scan, sbom, secret-scan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for r in $RESULTS; do
+            case "$r" in
+              success|skipped) ;;
+              *) echo "a job ended with: $r"; exit 1 ;;
+            esac
+          done

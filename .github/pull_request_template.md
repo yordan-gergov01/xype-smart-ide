@@ -24,6 +24,6 @@
 - [ ] No file > 500 lines, no function > 50 lines, no new duplication
 - [ ] Import boundaries respected; adapters wired only in composition roots
 - [ ] No plaintext code/bodies in storage, logs or traces; no secrets committed
-- [ ] No paid API calls (mock or local models only)
+- [ ] No real `claude` and no paid API calls (fake runner only)
 - [ ] Docs, ADRs, glossary and `docs/traceability.md` updated
 - [ ] Runs in docker compose

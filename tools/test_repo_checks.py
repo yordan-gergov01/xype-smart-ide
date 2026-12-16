@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import re
 import sys
 import unittest
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).parent))
 
 from check_commit_msg import check  # noqa: E402
@@ -105,6 +107,19 @@ class PaidConfigCheckTests(unittest.TestCase):
             with self.subTest(rel=rel):
                 self.assertTrue(any(p.match(rel) for p in CONFIG_FILES))
         self.assertFalse(any(p.match("deploy/env/.env") for p in CONFIG_FILES))
+
+
+
+class CiWorkflowTests(unittest.TestCase):
+    def test_ci_ok_needs_every_other_job(self) -> None:
+        """A job left out of `ci-ok.needs` would never gate a merge."""
+        text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        jobs = re.findall(r"^  ([a-z0-9-]+):$", text.split("\njobs:\n", 1)[1], re.MULTILINE)
+        needs = re.search(r"^  ci-ok:\n(?:    .*\n)*?    needs: \[([^\]]*)\]", text, re.MULTILINE)
+        self.assertIsNotNone(needs)
+        assert needs is not None
+        listed = {n.strip() for n in needs.group(1).split(",")}
+        self.assertEqual(listed, set(jobs) - {"ci-ok"})
 
 
 if __name__ == "__main__":

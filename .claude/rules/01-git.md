@@ -15,7 +15,7 @@
 - Never use `--no-verify`. Reason: hooks are the safety net; fix the failure instead.
 
 ## Branches
-- Default branch is `master`; it is protected and always green.
+- Default branch is `master`; a ruleset protects it: changes only through a PR, the `ci-ok` check must pass, squash merge only, no force-push or deletion. It is always green.
 - Names: `feat/XYPE-123-short-slug`, `fix/…`, `chore/…`, `test/…`, `docs/…`, `refactor/…`.
 - Keep branches short-lived; rebase on `master` only with the owner's yes.
 - Never force-push `master`.
@@ -25,7 +25,7 @@
 - Squash-merge with a Conventional Commit title.
 
 ## Releases
-- release-please generates versions per component and the CHANGELOG from commits (`release` skill).
+- No releases before the first installer (Phase 8). Release automation comes back then, with its own ADR.
 
 ## Human in the loop
 - `git commit`, `push`, `merge`, `rebase`, `tag`, `reset`, `checkout --`, `branch -D` always ask (see `.claude/settings.json`). Use the `commit` skill.
