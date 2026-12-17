@@ -1,16 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import { lstat, mkdir, open, readdir, readFile, rename, rm } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import {
-  FactoryError,
   JobExistsError,
   JobFileInvalidError,
   JobLockedError,
   JobNotFoundError,
+  ProjectNotFoundError,
   UnsafePathError,
 } from '#spine/errors.ts';
+import { codeOf, lstatIfAny, writeNew } from '#spine/fs-paths.ts';
 import { MAX_JOB_FILE_BYTES, assertValidJob, parseJob, serializeJob } from '#spine/job-file.ts';
 import { assertJobId, byAge, isJobId, type Job } from '#spine/job.ts';
 import type { JobStore } from '#spine/job-store.ts';
@@ -26,23 +27,6 @@ export interface FsJobStoreOptions {
 /** Windows refuses a rename over a file that a scanner or editor holds open for a moment. */
 const RETRYABLE = new Set(['EPERM', 'EBUSY', 'EACCES']);
 const RENAME_ATTEMPTS = 5;
-
-function codeOf(error: unknown): string | undefined {
-  return error instanceof Error && 'code' in error ? String(error.code) : undefined;
-}
-
-/** Creates `path` exclusively (never through an existing file or link) and writes `text`. */
-async function writeNew(path: string, text: string): Promise<void> {
-  const handle = await open(path, 'wx');
-  try {
-    await handle.writeFile(text, 'utf8');
-  } catch (error) {
-    await handle.close();
-    await rm(path, { force: true });
-    throw error;
-  }
-  await handle.close();
-}
 
 /**
  * Jobs as `<root>/.factory/jobs/<id>/job.json`. `.factory`, `jobs` and each job folder must
@@ -111,16 +95,11 @@ export class FsJobStore implements JobStore {
   async #folders(id: string | undefined, create: boolean): Promise<boolean> {
     const dirs = id === undefined ? this.#dirs : [...this.#dirs, this.#dirOf(id)];
     for (const dir of dirs) {
-      const info = await lstat(dir).catch((error: unknown) => {
-        if (codeOf(error) === 'ENOENT') return undefined;
-        throw error;
-      });
+      const info = await lstatIfAny(dir);
       if (info === undefined) {
         if (!create) return false;
         await mkdir(dir).catch((error: unknown) => {
-          throw codeOf(error) === 'ENOENT'
-            ? new FactoryError(`${dir}: no such project folder`)
-            : error;
+          throw codeOf(error) === 'ENOENT' ? new ProjectNotFoundError(dir) : error;
         });
       } else if (info.isSymbolicLink() || !info.isDirectory()) {
         throw new UnsafePathError(dir);
@@ -132,10 +111,7 @@ export class FsJobStore implements JobStore {
   async #read(id: string): Promise<Job | undefined> {
     if (!(await this.#folders(id, false))) return undefined;
     const path = join(this.#dirOf(id), 'job.json');
-    const info = await lstat(path).catch((error: unknown) => {
-      if (codeOf(error) === 'ENOENT') return undefined;
-      throw error;
-    });
+    const info = await lstatIfAny(path);
     if (info === undefined) return undefined;
     if (info.isSymbolicLink() || !info.isFile()) throw new UnsafePathError(path);
     if (info.size > MAX_JOB_FILE_BYTES) throw new JobFileInvalidError(path, 'too large');

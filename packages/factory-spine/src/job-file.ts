@@ -1,5 +1,5 @@
 import { JobFileInvalidError } from '#spine/errors.ts';
-import { isRecord, type Fields } from '#spine/fields.ts';
+import { isRecord, onlyKeys, type Fields } from '#spine/fields.ts';
 import {
   MAX_REVIEW_ROUNDS,
   RISK_BANDS,
@@ -27,11 +27,6 @@ const JOB_KEYS = [
   'history',
 ];
 const HISTORY_KEYS = ['at', 'event', 'actor', 'from', 'to', 'status'];
-
-/** Unknown keys are refused, so free text can never ride along in a job file. */
-function onlyKeys(value: Fields, keys: readonly string[]): boolean {
-  return Object.keys(value).every((key) => keys.includes(key));
-}
 
 function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
   return typeof value === 'string' && (values as readonly string[]).includes(value);

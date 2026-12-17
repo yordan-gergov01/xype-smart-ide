@@ -1,6 +1,6 @@
 # factory-pack
 
-The XYPE standards pack (ADR-0043). Now: the stage guard every stage run carries (ADR-0041). Next: templates, agents, review lenses, risk rules and the `init` templates. Spec: [.claude/specs/factory-pack/spec.md](../../.claude/specs/factory-pack/spec.md).
+The XYPE standards pack (ADR-0043). Now: the stage guard every stage run carries (ADR-0041) and the overlay templates `init` writes. Next: agents, review lenses and risk rules. Specs: [stage guard](../../.claude/specs/factory-pack/spec.md), [init](../../.claude/specs/factory-pack/init.md).
 
 ## Public interface (`src/index.ts`)
 
@@ -10,6 +10,7 @@ The XYPE standards pack (ADR-0043). Now: the stage guard every stage run carries
 | `FIXED_DENY` | Permission rules appended to every stage's `--disallowedTools` |
 | `BLANKED_VARIABLES` | Provider and endpoint variables the settings set to `""` |
 | `STAGE_GUARD_HOOK` | Absolute path of the PreToolUse hook |
+| `overlayFiles()`, `defaultConfig()`, `PACK_VERSION` | What `xype-factory init` writes into `.factory/`: `config.json` (brief §3 models and §3.14 limits), `checks.sh` (fails until filled in) and `README.md`; templates in `src/templates/overlay/` |
 | `PackError` | Base of the pack's errors |
 
 The spine's `ClaudeProcessRunner` calls `stageGuard()` itself for each run; nothing else wires it.

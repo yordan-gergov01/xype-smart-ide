@@ -80,6 +80,22 @@ class DependencyProbe(Protocol):
     async def check(self) -> None: ...
 ```
 
+## overlay and config (ADR-0043)
+
+```ts
+// factory-pack
+function overlayFiles(): readonly { name: string; content: string; executable: boolean }[];
+function defaultConfig(): OverlayConfig;   // pack, parallel_jobs, review_rounds, stages
+const PACK_VERSION: string;
+
+// factory-spine
+function initProject(root: string, files: readonly OverlayFile[]): Promise<string[]>;
+// OverlayExistsError, UnsafePathError; writes nothing when it refuses
+function parseFactoryConfig(text: string): FactoryConfig;   // ConfigInvalidError
+```
+
+`xype-factory init [--root <dir>]` writes `.factory/config.json`, `checks.sh` (fails until filled in) and `README.md`, and adds `.factory/jobs/` to `.gitignore` when missing. Spec: `.claude/specs/factory-pack/init.md`.
+
 ## jobs (ADR-0042)
 
 ```ts

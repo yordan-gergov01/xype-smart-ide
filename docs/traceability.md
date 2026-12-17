@@ -13,7 +13,7 @@ Every numbered decision in [PROJECT_BRIEF.md](PROJECT_BRIEF.md) §1–§8 has a 
 | T7 | `xype-ai` Factory panel (2.1) | planned (4) | ADR-0042 | — |
 | T8 | Spine with CLI `xype-factory` (2.2) | in progress (state, job files and CLI done; runner done; orchestrator, gate and evidence in 3.5–4.5) | ADR-0042 | `packages/factory-spine/src/`; tests: `packages/factory-spine/src/cli.test.ts`, `packages/factory-spine/src/job-store.test.ts`, `packages/factory-spine/src/job-file.test.ts` |
 | T9 | Standards pack, versioned (2.3) | planned (3) | ADR-0043 | — |
-| T10 | Per-project overlay `.factory/`, `init` (2.4) | planned (3) | ADR-0043 | — |
+| T10 | Per-project overlay `.factory/`, `init` (2.4) | in progress (`init`, the config and `checks.sh` done, this repository's `.factory/`; risk rules in 3.6, standards overlay with the agents) | ADR-0043 | `packages/factory-spine/src/init.ts`, `packages/factory-pack/src/overlay.ts`, `.factory/`; tests: `packages/factory-spine/src/init.test.ts`, `packages/factory-pack/src/overlay.test.ts` |
 | T11 | Hub: auth, health, metrics (2.5) | implemented | ADR-0014, ADR-0045 | `server/backend/api/auth.py`, `server/backend/api/health.py`, `server/backend/services/auth/`, `server/backend/services/health/`, `server/backend/dal/auth/`, `server/backend/admin_cli.py`; tests: `server/tests/unit/backend/test_auth_api.py`, `test_auth_service.py`, `test_auth_contracts.py`, `test_access_tokens.py`, `test_health.py`, `server/tests/integration/test_auth_stores.py`, `test_probes.py` |
 | T12 | Hub: run store, inbox, webhooks, event API (2.5) | planned (5, 6) | ADR-0045 | — |
 | T13 | IDE fork with `xype-ai` built in (2.7, 8.1–8.3) | planned (8) | — | — |
@@ -26,7 +26,7 @@ Every numbered decision in [PROJECT_BRIEF.md](PROJECT_BRIEF.md) §1–§8 has a 
 | T20 | PR with evidence and required check `factory/evidence` (3.8) | planned (4) | ADR-0044 | — |
 | T21 | Browser verification with Playwright (3.10) | planned (7) | — | — |
 | T22 | Auto-merge for low risk only after opt-in (3.13) | planned (10) | ADR-0044 | — |
-| T23 | Limits: parallel jobs, review rounds, turn and budget caps (3.14) | planned (3) | ADR-0041, ADR-0043 | — |
+| T23 | Limits: parallel jobs, review rounds, turn and budget caps (3.14) | in progress (set and validated in `.factory/config.json`; enforced by the orchestrator in 4.x) | ADR-0041, ADR-0043 | `packages/factory-spine/src/factory-config.ts`; test: `packages/factory-spine/src/init.test.ts` |
 | T24 | Headless `claude -p` with stream-json, limits and tool lists (4.1, 4.2) | implemented (the runner and its stage guard; stage configs in 4.x) | ADR-0041 | `packages/factory-spine/src/runner.ts`, `packages/factory-spine/src/claude-process-runner.ts`, `packages/factory-spine/src/stream-json.ts`; test: `packages/factory-spine/src/runner.test.ts` |
 | T25 | Cost shown as an estimate; limits by turns and budget (4.3) | in progress (turn and budget caps passed per stage, `estimatedCostUsd` returned; shown in Phase 5) | ADR-0041 | `packages/factory-spine/src/runner.ts`; test: `packages/factory-spine/src/runner.test.ts` |
 | T26 | The pack's hooks apply in headless runs (4.4) | in progress (stage guard done; owner's check with the real `claude` pending) | ADR-0041, ADR-0043 | `packages/factory-pack/src/hooks/stage-guard.mjs`, `packages/factory-pack/src/index.ts`; tests: `packages/factory-pack/src/stage-guard.test.ts`, `packages/factory-spine/src/runner.test.ts` |

@@ -1,0 +1,38 @@
+{
+  "pack": "0.1.0",
+  "parallel_jobs": 3,
+  "review_rounds": 2,
+  "stages": {
+    "intake": {
+      "model": "claude-fable-5-2",
+      "max_turns": 20,
+      "max_budget_usd": 1
+    },
+    "spec": {
+      "model": "claude-opus-5-5",
+      "max_turns": 40,
+      "max_budget_usd": 3
+    },
+    "build": {
+      "model": "claude-opus-5-5",
+      "max_turns": 120,
+      "max_budget_usd": 10
+    },
+    "review": {
+      "model": "claude-sonnet-5-5",
+      "model_high_risk": "claude-opus-5-5",
+      "max_turns": 40,
+      "max_budget_usd": 2
+    },
+    "refute": {
+      "model": "claude-sonnet-5-5",
+      "max_turns": 30,
+      "max_budget_usd": 1.5
+    },
+    "risk": {
+      "model": "claude-opus-5-5",
+      "max_turns": 20,
+      "max_budget_usd": 1
+    }
+  }
+}

@@ -4,6 +4,7 @@ import { basename, isAbsolute, join } from 'node:path';
 import { PackError, stageGuard } from 'factory-pack';
 
 import { RunnerAbortedError, RunnerError, RunnerRefusedError } from '#spine/errors.ts';
+import { codeOf } from '#spine/fs-paths.ts';
 import { LineSplitter } from '#spine/line-splitter.ts';
 import {
   checkStageRun,
@@ -209,7 +210,9 @@ class Watch {
     return new Promise((done) => {
       const child = this.#child;
       child.once('error', (error) => {
-        this.#failure ??= new RunnerError(`claude could not start (${codeOf(error)})`);
+        this.#failure ??= new RunnerError(
+          `claude could not start (${codeOf(error) ?? error.name})`,
+        );
         done({ exitCode: null, signal: null });
       });
       child.once('close', (exitCode, signal) => {
@@ -223,8 +226,4 @@ class Watch {
       });
     });
   }
-}
-
-function codeOf(error: Error): string {
-  return 'code' in error ? String(error.code) : error.name;
 }
