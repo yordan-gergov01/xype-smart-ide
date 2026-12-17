@@ -78,7 +78,7 @@ The spine holds the stages and their allowed transitions, and refuses every othe
 - **5.1 Metadata-only hub.** The hub stores ids, stages, verdicts, risk bands, times, estimated cost and links to issues and PRs. Never code, file names, specs, reviews or transcripts; those stay in `.factory/jobs/` and in the PR.
 - **5.2 External text is data.** Issue bodies and other external text reach agents quoted, as data.
 - **5.3 Least privilege for agents.** The builder writes only in its worktree and pushes only to `factory/*`. No agent reaches production, deploys, secrets or `.env` files; hooks and `--disallowedTools` enforce it.
-- **5.4 No real Claude in tests or CI.** A fake `claude` runner replays recorded stream-json sessions; a network guard in each test process (Python now, Node with the runner) refuses every non-local host. Only the owner runs real jobs, by hand.
+- **5.4 No real Claude in tests or CI.** A fake `claude` runner replays recorded stream-json sessions; a network guard in each test process (Python and Node) refuses every non-local host, and the Node one also refuses to start the real `claude`. Only the owner runs real jobs, by hand.
 - **5.5 Secrets.** Never in the repo, in tracked config or in job files; gitleaks and the paid-config guard check it (ADR-0012).
 - **5.6 Transport.** TLS on every hop of the hub, with a local dev CA (ADR-0036).
 

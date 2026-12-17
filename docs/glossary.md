@@ -33,7 +33,11 @@ _Avoid_: orchestrator agent
 
 **Runner**: the seam through which the spine runs one stage's agent; the real adapter spawns the user's `claude -p`, the **fake runner** replays recorded sessions.
 
-**Recorded session**: a stream-json transcript of a real stage run, stored as a test fixture for the fake runner; it contains only sample code.
+**Fake claude**: `fake-claude.mjs`, an executable stand-in for the `claude` binary that checks the flags it gets and prints a recorded session; tests run the real runner against it.
+
+**Billing variables**: environment variables that would switch Claude Code to API-key or cloud-provider billing; the runner never hands them to `claude`.
+
+**Recorded session**: a stream-json transcript used as a test fixture by the fake runner and the fake claude. The first ones are synthetic, written to the documented shapes; real recordings of sample repos replace them, scrubbed of paths and names.
 
 **Agent**: a Claude Code subagent definition that does the open-ended work of one stage (intake, spec-writer, builder, reviewer, refuter, risk-assessor).
 

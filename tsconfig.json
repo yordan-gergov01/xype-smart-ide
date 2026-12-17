@@ -6,5 +6,5 @@
     "allowJs": true,
     "checkJs": true
   },
-  "include": [".claude/hooks/**/*.mjs", "eslint.config.js"]
+  "include": [".claude/hooks/**/*.mjs", "tools/**/*.mjs", "eslint.config.js"]
 }

@@ -1,0 +1,118 @@
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import { RunnerAbortedError, RunnerError, RunnerRefusedError } from '#spine/errors.ts';
+import type { ClaudeRunner, StageRun } from '#spine/runner.ts';
+
+export type Recording =
+  | 'success'
+  | 'max-turns'
+  | 'budget'
+  | 'no-result'
+  | 'api-key'
+  | 'no-init'
+  | 'work-before-init'
+  | 'no-source'
+  | 'malformed-result'
+  | 'two-results'
+  | 'grandchild'
+  | 'slow';
+
+export function recordingPath(name: Recording): string {
+  return fileURLToPath(new URL(`./recordings/${name}.jsonl`, import.meta.url));
+}
+
+export const SAMPLE_STAGE: StageRun = {
+  prompt: 'Write the spec for the job as .factory/jobs/issue-1/spec.md.',
+  model: 'claude-opus-5-5',
+  permissionMode: 'acceptEdits',
+  allowedTools: ['Read', 'Write(.factory/jobs/issue-1/spec.md)'],
+  disallowedTools: ['Bash', 'WebFetch'],
+  maxTurns: 10,
+  maxBudgetUsd: 1,
+  cwd: process.cwd(),
+};
+
+const live = (): AbortSignal => new AbortController().signal;
+
+/** The behaviour every `ClaudeRunner` must have; `make` returns one that replays `recording`. */
+export function runnerContract(name: string, make: (recording: Recording) => ClaudeRunner): void {
+  describe(`${name} (ClaudeRunner contract)`, () => {
+    it('returns the metadata of a finished session', async () => {
+      expect(await make('success').run(SAMPLE_STAGE, live())).toEqual({
+        sessionId: '00000000-0000-4000-8000-000000000001',
+        claudeCodeVersion: '9.9.9-synthetic',
+        subtype: 'success',
+        isError: false,
+        numTurns: 3,
+        durationMs: 1234,
+        estimatedCostUsd: 0.0123,
+      });
+    });
+
+    it.each([
+      ['max-turns', 'error_max_turns'],
+      ['budget', 'error_max_budget_usd'],
+    ] as const)('returns a %s stop as an error result, not a throw', async (recording, subtype) => {
+      const result = await make(recording).run(SAMPLE_STAGE, live());
+      expect(result).toMatchObject({ isError: true, subtype });
+    });
+
+    it.each(['no-result', 'malformed-result', 'two-results'] as const)(
+      'fails a session with %s',
+      async (recording) => {
+        await expect(make(recording).run(SAMPLE_STAGE, live())).rejects.toThrow(RunnerError);
+      },
+    );
+
+    refusals(make);
+  });
+}
+
+function refusals(make: (recording: Recording) => ClaudeRunner): void {
+  describe('refusals and stops', () => {
+    it.each(['no-init', 'no-source'] as const)(
+      'refuses a session that does not prove the sign-in (%s)',
+      async (recording) => {
+        await expect(make(recording).run(SAMPLE_STAGE, live())).rejects.toThrow(RunnerRefusedError);
+      },
+    );
+
+    it('stops a session that works before its init message, at once', async () => {
+      const started = Date.now();
+      await expect(make('work-before-init').run(SAMPLE_STAGE, live())).rejects.toThrow(
+        RunnerRefusedError,
+      );
+      expect(Date.now() - started).toBeLessThan(2500);
+    });
+
+    it('stops a session that would bill an API key', async () => {
+      const started = Date.now();
+      await expect(make('api-key').run(SAMPLE_STAGE, live())).rejects.toThrow(RunnerRefusedError);
+      expect(Date.now() - started).toBeLessThan(2500);
+    });
+
+    it('refuses a stage with an argument that looks like a flag', async () => {
+      const stage = { ...SAMPLE_STAGE, allowedTools: ['--dangerously-skip-permissions'] };
+      await expect(make('success').run(stage, live())).rejects.toThrow(RunnerRefusedError);
+    });
+
+    it('stops before and during a run when aborted', async () => {
+      const before = new AbortController();
+      before.abort();
+      await expect(make('success').run(SAMPLE_STAGE, before.signal)).rejects.toThrow(
+        RunnerAbortedError,
+      );
+      const during = new AbortController();
+      const started = Date.now();
+      setTimeout(() => {
+        during.abort();
+      }, 300);
+      await expect(make('slow').run(SAMPLE_STAGE, during.signal)).rejects.toThrow(
+        RunnerAbortedError,
+      );
+      expect(Date.now() - started).toBeLessThan(4000);
+    });
+  });
+}

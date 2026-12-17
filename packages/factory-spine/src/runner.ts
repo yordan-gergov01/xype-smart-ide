@@ -1,0 +1,88 @@
+import { RunnerRefusedError } from '#spine/errors.ts';
+
+export const PERMISSION_MODES = ['default', 'acceptEdits', 'plan', 'dontAsk'] as const;
+export type PermissionMode = (typeof PERMISSION_MODES)[number];
+
+/** One stage's agent run. The spine writes the prompt; untrusted text stays in files. */
+export interface StageRun {
+  readonly prompt: string;
+  readonly systemPromptFile?: string;
+  readonly model: string;
+  readonly permissionMode: PermissionMode;
+  readonly allowedTools: readonly string[];
+  readonly disallowedTools: readonly string[];
+  readonly maxTurns: number;
+  readonly maxBudgetUsd: number;
+  readonly cwd: string;
+}
+
+/** What a run returns: metadata only, never the agent's text. */
+export interface StageResult {
+  readonly sessionId: string;
+  readonly claudeCodeVersion: string | null;
+  readonly subtype: string;
+  readonly isError: boolean;
+  readonly numTurns: number;
+  readonly durationMs: number;
+  readonly estimatedCostUsd: number;
+}
+
+/** Runs one stage's agent: the user's own `claude -p`, or a fake in tests (ADR-0041). */
+export interface ClaudeRunner {
+  run(stage: StageRun, signal: AbortSignal): Promise<StageResult>;
+}
+
+const MAX_PROMPT_CHARS = 4000;
+
+function refuse(why: string): never {
+  throw new RunnerRefusedError(`stage run refused: ${why}`);
+}
+
+/** A value that becomes one argv word; a leading `-` would be read as a flag. */
+function word(value: string, what: string): string {
+  if (value === '' || value.startsWith('-') || value.includes('\0')) {
+    refuse(`${what} must not be empty or start with "-"`);
+  }
+  return value;
+}
+
+/** Checks a stage run before anything starts. */
+export function checkStageRun(stage: StageRun): void {
+  word(stage.prompt, 'the prompt');
+  if (stage.prompt.length > MAX_PROMPT_CHARS) refuse('the prompt is too long; put text in a file');
+  word(stage.model, 'the model');
+  word(stage.cwd, 'the working folder');
+  if (stage.systemPromptFile !== undefined) word(stage.systemPromptFile, 'the prompt file');
+  if (!PERMISSION_MODES.includes(stage.permissionMode)) refuse('unknown permission mode');
+  for (const rule of [...stage.allowedTools, ...stage.disallowedTools]) word(rule, 'a tool rule');
+  if (!Number.isInteger(stage.maxTurns) || stage.maxTurns < 1) refuse('maxTurns must be >= 1');
+  if (!Number.isFinite(stage.maxBudgetUsd) || stage.maxBudgetUsd < 0.01) {
+    refuse('maxBudgetUsd must be at least 0.01');
+  }
+}
+
+/** The arguments after the executable. Never `--bare` (hooks must run). */
+export function claudeArgs(stage: StageRun): string[] {
+  checkStageRun(stage);
+  const args = [
+    '-p',
+    stage.prompt,
+    '--output-format',
+    'stream-json',
+    '--verbose',
+    '--model',
+    stage.model,
+    '--permission-mode',
+    stage.permissionMode,
+    '--max-turns',
+    String(stage.maxTurns),
+    '--max-budget-usd',
+    stage.maxBudgetUsd.toFixed(2),
+  ];
+  if (stage.allowedTools.length > 0) args.push('--allowedTools', ...stage.allowedTools);
+  if (stage.disallowedTools.length > 0) args.push('--disallowedTools', ...stage.disallowedTools);
+  if (stage.systemPromptFile !== undefined) {
+    args.push('--append-system-prompt-file', stage.systemPromptFile);
+  }
+  return args;
+}
