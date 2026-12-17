@@ -1,10 +1,11 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { basename, isAbsolute, join } from 'node:path';
+import { basename, isAbsolute } from 'node:path';
 
 import { PackError, stageGuard } from 'factory-pack';
 
 import { RunnerAbortedError, RunnerError, RunnerRefusedError } from '#spine/errors.ts';
 import { codeOf } from '#spine/fs-paths.ts';
+import { endLeftovers, killTree } from '#spine/process-tree.ts';
 import { LineSplitter } from '#spine/line-splitter.ts';
 import {
   checkStageRun,
@@ -54,29 +55,6 @@ function childEnv(env: ClaudeProcessRunnerOptions['env']): Record<string, string
     }
   }
   return out;
-}
-
-/** Ends the process and everything it started (tools, hooks, MCP servers). */
-function killTree(child: ChildProcess, force: boolean): void {
-  if (child.pid === undefined) return;
-  if (process.platform === 'win32') {
-    // Once the process has ended its id may already belong to another program, so a
-    // dead id is never sent to taskkill. taskkill /F has no gentle first step.
-    if (child.exitCode !== null || child.signalCode !== null) return;
-    const taskkill = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
-    spawn(taskkill, ['/T', '/F', '/PID', String(child.pid)], {
-      stdio: 'ignore',
-      windowsHide: true,
-    }).on('error', () => {
-      child.kill();
-    });
-    return;
-  }
-  try {
-    process.kill(-child.pid, force ? 'SIGKILL' : 'SIGTERM');
-  } catch {
-    child.kill(force ? 'SIGKILL' : 'SIGTERM');
-  }
 }
 
 /** Built here for each run, never passed in, so no caller can run a stage without it. */
@@ -170,6 +148,7 @@ class Watch {
     } finally {
       this.#signal.removeEventListener('abort', onAbort);
       for (const timer of this.#timers.splice(0)) clearTimeout(timer);
+      endLeftovers(this.#child);
     }
   }
 

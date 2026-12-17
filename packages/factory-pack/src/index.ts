@@ -11,6 +11,7 @@ export {
   type OverlayFile,
   type StageDefaults,
 } from '#pack/overlay.ts';
+export { defaultRiskRules, type RiskRule } from '#pack/risk-rules.ts';
 
 /** Base of every error the pack raises on purpose. */
 export class PackError extends Error {

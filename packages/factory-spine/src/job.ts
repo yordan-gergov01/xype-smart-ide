@@ -23,7 +23,8 @@ export type RiskBand = (typeof RISK_BANDS)[number];
 export type Actor = 'spine' | 'human';
 
 export const MAX_REVIEW_ROUNDS = 2;
-export const SCHEMA_VERSION = 1;
+/** 2 adds `ruleBand`; no real jobs existed before it, so version 1 files are refused. */
+export const SCHEMA_VERSION = 2;
 
 export interface HistoryEntry {
   readonly at: string;
@@ -41,6 +42,9 @@ export interface Job {
   readonly stage: Stage;
   readonly status: Status;
   readonly reviewRound: number;
+  /** The band the risk rules gave the diff at the last gate pass; it never drops. */
+  readonly ruleBand: RiskBand | null;
+  /** The final band from the risk stage; never below `ruleBand`. */
   readonly riskBand: RiskBand | null;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -74,6 +78,7 @@ export function newJob(issue: number, now: Date): Job {
     stage: 'intake',
     status: 'active',
     reviewRound: 0,
+    ruleBand: null,
     riskBand: null,
     createdAt: at,
     updatedAt: at,

@@ -13,7 +13,10 @@ describe('job files', () => {
   });
 
   it.each([
-    ['a newer schema', { schemaVersion: 2 }, 'schemaVersion'],
+    ['a newer schema', { schemaVersion: 3 }, 'schemaVersion'],
+    ['an older schema', { schemaVersion: 1 }, 'schemaVersion'],
+    ['an unknown rule band', { ruleBand: 'extreme' }, 'ruleBand'],
+    ['a final band below the rule band', { ruleBand: 'high', riskBand: 'low' }, 'riskBand'],
     ['an id that is a path', { id: '../x' }, 'id'],
     ['an issue that does not match the id', { issue: 4 }, 'issue'],
     ['an unknown stage', { stage: 'deploy' }, 'stage'],
