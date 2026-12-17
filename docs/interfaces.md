@@ -123,4 +123,21 @@ interface ClaudeRunner {
 }
 ```
 
-`ClaudeProcessRunner({ executable: { file, args }, env })` spawns `claude -p --output-format stream-json --verbose` without a shell; an error stop (max turns, budget) is a result with `isError`, a session without a result is `RunnerError`, an abort is `RunnerAbortedError`, and a refused argument or an API-key session is `RunnerRefusedError`. `FakeRunner` replays a recording in-process; both pass `src/testing/runner-contract.ts`.
+`ClaudeProcessRunner({ executable: { file, args }, env })` spawns `claude -p --output-format stream-json --verbose` without a shell, always with the pack's stage guard (below); an error stop (max turns, budget) is a result with `isError`, a session without a result is `RunnerError`, an abort is `RunnerAbortedError`, and a refused argument or an API-key session is `RunnerRefusedError`. `FakeRunner` replays a recording in-process; both pass `src/testing/runner-contract.ts`.
+
+## stage guard (ADR-0041, ADR-0043)
+
+```ts
+// factory-pack
+interface StageGuard {
+  readonly settings: string;          // inline JSON for --settings
+  readonly deny: readonly string[];   // FIXED_DENY, appended to --disallowedTools
+}
+interface StageGuardOptions {
+  readonly worktree: string;          // absolute; the hook confines file tools to it
+  readonly node?: string;             // absolute; defaults to process.execPath
+}
+function stageGuard(options: StageGuardOptions): StageGuard;  // PackError when a path is relative or the hook fails its self-test
+```
+
+Every stage run gets `--setting-sources user --settings <json> --strict-mcp-config` and the fixed deny rules. The hook (`src/hooks/stage-guard.mjs`) reads the PreToolUse JSON on stdin and exits 0 (allow) or 2 (deny, a short reason on stderr that never repeats the call); anything it cannot read is denied. Whether Claude Code loads `--settings` and its hooks this way is pending the owner's check (`docs/runbooks/stage-guard-check.md`). Spec: `.claude/specs/factory-pack/spec.md`.

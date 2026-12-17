@@ -1,9 +1,17 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { basename, isAbsolute, join } from 'node:path';
 
+import { PackError, stageGuard } from 'factory-pack';
+
 import { RunnerAbortedError, RunnerError, RunnerRefusedError } from '#spine/errors.ts';
 import { LineSplitter } from '#spine/line-splitter.ts';
-import { claudeArgs, type ClaudeRunner, type StageResult, type StageRun } from '#spine/runner.ts';
+import {
+  checkStageRun,
+  claudeArgs,
+  type ClaudeRunner,
+  type StageResult,
+  type StageRun,
+} from '#spine/runner.ts';
 import { SessionReader } from '#spine/stream-json.ts';
 
 /** What to start: the user's `claude`, or `node fake-claude.mjs` in tests. */
@@ -70,6 +78,18 @@ function killTree(child: ChildProcess, force: boolean): void {
   }
 }
 
+/** Built here for each run, never passed in, so no caller can run a stage without it. */
+function guardFor(stage: StageRun): ReturnType<typeof stageGuard> {
+  checkStageRun(stage);
+  try {
+    return stageGuard({ worktree: stage.cwd });
+  } catch (error) {
+    if (error instanceof PackError)
+      throw new RunnerRefusedError(`stage run refused: ${error.message}`);
+    throw error;
+  }
+}
+
 /** The real adapter: spawns `claude -p --output-format stream-json --verbose` per stage. */
 export class ClaudeProcessRunner implements ClaudeRunner {
   readonly #executable: Executable;
@@ -90,7 +110,7 @@ export class ClaudeProcessRunner implements ClaudeRunner {
   }
 
   async run(stage: StageRun, signal: AbortSignal): Promise<StageResult> {
-    const args = [...this.#executable.args, ...claudeArgs(stage)];
+    const args = [...this.#executable.args, ...claudeArgs(stage, guardFor(stage))];
     if (signal.aborted) throw new RunnerAbortedError('the stage run was stopped before it began');
     const child = spawn(this.#executable.file, args, {
       cwd: stage.cwd,

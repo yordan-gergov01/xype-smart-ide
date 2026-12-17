@@ -25,7 +25,7 @@ node packages/factory-spine/src/cli.ts create 42 --root <project>
 node packages/factory-spine/src/cli.ts list --root <project>
 ```
 
-`approve-spec`, `request-spec-changes`, `mark-merged`, `resume` and `cancel` are human decisions and run only at an interactive terminal. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Before any agent runs (slice 3.5), the pack's hooks and `--disallowedTools` block these commands and writes to `.factory/` for agents.
+`approve-spec`, `request-spec-changes`, `mark-merged`, `resume` and `cancel` are human decisions and run only at an interactive terminal. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Every stage run carries the pack's stage guard, which refuses these commands and writes to `.factory/`; its shell matching is best effort (see the pack's spec).
 
 Exit codes: 0 ok, 1 refused or invalid, 2 usage. An unexpected system error (disk full, no access) prints its stack and also exits 1.
 
@@ -33,7 +33,7 @@ The `bin` entry points at TypeScript, which Node runs only outside `node_modules
 
 ## Runner
 
-`ClaudeProcessRunner` needs an explicit executable: `{ file, args }` with an absolute `file`. A `.cmd` or `.bat` launcher is refused (it needs a shell); point it at a native `claude` or at `node` plus the package's entry script. It drops every `ANTHROPIC_*`, `CLAUDE_CODE_USE_*` and `AWS_BEARER_TOKEN_BEDROCK` variable from the child's environment and stops a session unless its init message reports `apiKeySource: "none"`. Output lines over 1 MiB are dropped unread. Stage runs never pass `--bare`, so the project's hooks apply. Spec: [.claude/specs/factory-spine/runner.md](../../.claude/specs/factory-spine/runner.md).
+`ClaudeProcessRunner` needs an explicit executable: `{ file, args }` with an absolute `file`. A `.cmd` or `.bat` launcher is refused (it needs a shell); point it at a native `claude` or at `node` plus the package's entry script. It drops every `ANTHROPIC_*`, `CLAUDE_CODE_USE_*` and `AWS_BEARER_TOKEN_BEDROCK` variable from the child's environment and stops a session unless its init message reports `apiKeySource: "none"`. Output lines over 1 MiB are dropped unread. Stage runs never pass `--bare`, and always carry the pack's stage guard (`--setting-sources user`, the pack's `--settings`, `--strict-mcp-config` and the fixed deny rules), so a worktree's own Claude Code settings should not apply (pending the owner's check, [runbook](../../docs/runbooks/stage-guard-check.md)). `cwd` must be absolute; the guard confines file tools to it. Spec: [.claude/specs/factory-spine/runner.md](../../.claude/specs/factory-spine/runner.md).
 
 Aborting a run ends the whole process tree (`taskkill /T` on Windows, the process group elsewhere, then `SIGKILL` after a grace period). A run also ends a few seconds after `claude` exits even if a leftover child holds its output open.
 

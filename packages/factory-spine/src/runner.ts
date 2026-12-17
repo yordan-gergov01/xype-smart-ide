@@ -1,3 +1,7 @@
+import { isAbsolute } from 'node:path';
+
+import type { StageGuard } from 'factory-pack';
+
 import { RunnerRefusedError } from '#spine/errors.ts';
 
 export const PERMISSION_MODES = ['default', 'acceptEdits', 'plan', 'dontAsk'] as const;
@@ -52,6 +56,7 @@ export function checkStageRun(stage: StageRun): void {
   if (stage.prompt.length > MAX_PROMPT_CHARS) refuse('the prompt is too long; put text in a file');
   word(stage.model, 'the model');
   word(stage.cwd, 'the working folder');
+  if (!isAbsolute(stage.cwd)) refuse('the working folder must be an absolute path');
   if (stage.systemPromptFile !== undefined) word(stage.systemPromptFile, 'the prompt file');
   if (!PERMISSION_MODES.includes(stage.permissionMode)) refuse('unknown permission mode');
   for (const rule of [...stage.allowedTools, ...stage.disallowedTools]) word(rule, 'a tool rule');
@@ -61,8 +66,12 @@ export function checkStageRun(stage: StageRun): void {
   }
 }
 
-/** The arguments after the executable. Never `--bare` (hooks must run). */
-export function claudeArgs(stage: StageRun): string[] {
+/**
+ * The arguments after the executable. Never `--bare` (hooks must run). The guard is
+ * always added: only the user's settings and the pack's apply, no MCP server starts,
+ * and the pack's fixed deny rules follow the stage's own (ADR-0041).
+ */
+export function claudeArgs(stage: StageRun, guard: StageGuard): string[] {
   checkStageRun(stage);
   const args = [
     '-p',
@@ -78,9 +87,16 @@ export function claudeArgs(stage: StageRun): string[] {
     String(stage.maxTurns),
     '--max-budget-usd',
     stage.maxBudgetUsd.toFixed(2),
+    '--setting-sources',
+    'user',
+    '--settings',
+    guard.settings,
+    '--strict-mcp-config',
+    '--disallowedTools',
+    ...stage.disallowedTools,
+    ...guard.deny,
   ];
   if (stage.allowedTools.length > 0) args.push('--allowedTools', ...stage.allowedTools);
-  if (stage.disallowedTools.length > 0) args.push('--disallowedTools', ...stage.disallowedTools);
   if (stage.systemPromptFile !== undefined) {
     args.push('--append-system-prompt-file', stage.systemPromptFile);
   }

@@ -5,6 +5,11 @@
 - Never add speculative abstractions, options or "future-proof" layers.
 - Do delete dead code; never comment it out.
 
+## Best engineering practices (SOLID)
+- For each task and code generation think like a Senior Engineer
+- Implement SOLID principles
+- Think about all system design best options and take the right decision
+
 ## Reuse, don't duplicate
 - Do search for an existing function before adding one.
 - Do extract shared logic only when it is genuinely the same concept (rule of three), into the owning module, behind its interface.

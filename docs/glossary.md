@@ -35,6 +35,10 @@ _Avoid_: orchestrator agent
 
 **Fake claude**: `fake-claude.mjs`, an executable stand-in for the `claude` binary that checks the flags it gets and prints a recorded session; tests run the real runner against it.
 
+**Stage guard**: what every stage run carries from the pack: the user's and the pack's settings only, a fail-closed PreToolUse hook, no MCP servers and the fixed deny rules.
+
+**Fixed deny rules** (`FIXED_DENY`): permission rules the runner appends to every stage's `--disallowedTools`; callers cannot remove them.
+
 **Billing variables**: environment variables that would switch Claude Code to API-key or cloud-provider billing; the runner never hands them to `claude`.
 
 **Recorded session**: a stream-json transcript used as a test fixture by the fake runner and the fake claude. The first ones are synthetic, written to the documented shapes; real recordings of sample repos replace them, scrubbed of paths and names.

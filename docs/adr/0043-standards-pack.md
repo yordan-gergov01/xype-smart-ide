@@ -37,7 +37,7 @@ Chosen option: **1**.
 
 ### Confirmation
 
-Tests for `init` and for the merge of pack and overlay; this repository carries its own `.factory/` from slice 3.5.
+Tests for `init` and for the merge of pack and overlay; this repository carries its own `.factory/` from slice 3.5b.
 
 ## Pros and cons of the options
 

@@ -15,7 +15,7 @@ export interface CliIo {
   /**
    * Both stdin and stdout are terminals. This catches a script or an agent's plain shell
    * running a human command by mistake; it is not a security boundary (a pseudo-terminal
-   * fakes it). The pack's hooks and tool lists block these commands for agents (slice 3.5).
+   * fakes it). The pack's stage guard refuses these commands for agents.
    */
   readonly interactive: boolean;
   readonly cwd: string;

@@ -1,7 +1,7 @@
 // A stand-in for the `claude` binary, run as `node fake-claude.mjs <recording> <claude
-// args...>`. It checks the flags the runner must pass, refuses billing variables, then
-// prints the recorded session, each line in two writes so readers must join them, and
-// the last line without a newline. It never touches the network.
+// args...>`. It checks the flags the runner must pass (the pack guard included), refuses
+// billing variables, then prints the recorded session, each line in two writes so readers
+// must join them, and the last line without a newline. It never touches the network.
 //
 // Instruction lines in a recording (never printed): `fake_pause` ({ ms }) waits,
 // `fake_exit` ({ code }) ends early, `fake_grandchild` starts a process that keeps the
@@ -36,6 +36,11 @@ function argsProblem() {
     flagProblem('--permission-mode', /^(default|acceptEdits|plan|dontAsk)$/),
     flagProblem('--max-turns', /^[1-9][0-9]*$/),
     flagProblem('--max-budget-usd', /^[0-9]+\.[0-9]{2}$/),
+    flagProblem('--setting-sources', /^user$/),
+    flagProblem('--settings', /^\{.*"PreToolUse"/),
+    flagProblem('--strict-mcp-config'),
+    flagProblem('--disallowedTools', /^[A-Z]/),
+    args.includes('Edit(./.factory/**)') ? undefined : 'the fixed deny rules are missing',
   ];
   const banned = ['--bare', 'bypassPermissions', '--dangerously-skip-permissions'];
   const leaked = Object.keys(process.env).filter((n) =>
