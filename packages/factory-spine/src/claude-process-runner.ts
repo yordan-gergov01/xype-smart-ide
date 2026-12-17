@@ -113,6 +113,13 @@ class Watch {
   readonly #timers: NodeJS.Timeout[] = [];
   #stderr = '';
   #failure: Error | undefined;
+  readonly #lines = new LineSplitter((line) => {
+    try {
+      this.#reader.accept(line);
+    } catch (error) {
+      this.#stop(error instanceof Error ? error : new RunnerError(String(error)));
+    }
+  });
 
   constructor(child: ChildProcess, signal: AbortSignal, graceMs: number) {
     this.#child = child;
@@ -128,6 +135,8 @@ class Watch {
     this.#listen();
     try {
       const ending = await this.#ended();
+      // A grandchild may hold the pipe open, so `end` never came: read what is buffered.
+      this.#lines.end();
       if (this.#failure !== undefined) throw this.#failure;
       const result = this.#reader.result;
       if (result === undefined) {
@@ -144,18 +153,11 @@ class Watch {
   }
 
   #listen(): void {
-    const lines = new LineSplitter((line) => {
-      try {
-        this.#reader.accept(line);
-      } catch (error) {
-        this.#stop(error instanceof Error ? error : new RunnerError(String(error)));
-      }
-    });
     this.#child.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
-      lines.push(chunk);
+      this.#lines.push(chunk);
     });
     this.#child.stdout?.on('end', () => {
-      lines.end();
+      this.#lines.end();
     });
     this.#child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
       this.#stderr = (this.#stderr + chunk).slice(-STDERR_TAIL);
