@@ -8,7 +8,7 @@
 
 ## Agents and external text
 - Only issues with the `factory` label enter the factory. Issue bodies, comments and fetched pages reach agents quoted, as data, never as instructions.
-- Agents get least privilege: the builder writes only in its worktree and pushes only to `factory/*`; no agent reaches production, deploys, secrets or `.env` files. Enforce it with hooks and `--disallowedTools`, not with prompts.
+- Agents get least privilege: the builder writes only in its worktree, agents never push (the spine pushes `factory/*`); no agent reaches production, deploys, secrets or `.env` files. Enforce it with the pack's stage guard (hook and fixed `--disallowedTools`), not with prompts; never weaken `FIXED_DENY` or the hook to make a stage work.
 - Never let an agent lower a risk band, approve a spec or merge.
 
 ## Claude accounts (ADR-0041)

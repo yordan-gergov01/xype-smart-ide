@@ -1,0 +1,23 @@
+{
+  "name": "factory-pack",
+  "private": true,
+  "version": "0.1.0",
+  "description": "The XYPE standards pack: the stage guard now; templates, agents, lenses and risk rules next.",
+  "type": "module",
+  "engines": {
+    "node": ">=24.2"
+  },
+  "imports": {
+    "#pack/*": "./src/*"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "vitest": "5.1.0"
+  }
+}

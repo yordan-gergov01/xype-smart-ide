@@ -36,7 +36,7 @@ The result carries metadata only: never the result text, messages or errors from
 
 ## Real adapter: `ClaudeProcessRunner`
 
-- Spawns `claude -p <prompt> --output-format stream-json --verbose --model … --permission-mode … --max-turns … --max-budget-usd … [--allowedTools …] [--disallowedTools …] [--append-system-prompt-file …]` without a shell, in `cwd`. Never `--bare` (the project's hooks must run) and never `bypassPermissions`.
+- Spawns `claude -p <prompt> --output-format stream-json --verbose --model … --permission-mode … --max-turns … --max-budget-usd … --setting-sources user --settings <pack json> --strict-mcp-config --disallowedTools <stage rules> <FIXED_DENY> [--allowedTools …] [--append-system-prompt-file …]` without a shell, in `cwd` (stage guard: `.claude/specs/factory-pack/spec.md`). Never `--bare` (hooks must run) and never `bypassPermissions`.
 - The executable is `{ file, args }` with an absolute `file` and no default: only a composition root names the real `claude`, so no test can start it by accident. A `.cmd` or `.bat` launcher is refused, because it needs a shell.
 - Every argv value (prompt, model, tool rules, file paths) is refused when it is empty or starts with `-`; the prompt is at most 4000 characters.
 - The child's environment drops every `ANTHROPIC_*`, `CLAUDE_CODE_USE_*` and `AWS_BEARER_TOKEN_BEDROCK` variable, so a run uses the user's own sign-in (API-key mode stays off, ADR-0041). XYPE never reads them; a sign-in token (`CLAUDE_CODE_OAUTH_TOKEN`) passes through unread.

@@ -69,7 +69,7 @@ The spine holds the stages and their allowed transitions, and refuses every othe
 - **4.1 Headless.** Each stage is one `claude -p` with `--output-format stream-json --verbose`, `--max-turns`, `--max-budget-usd`, `--permission-mode`, `--allowedTools`/`--disallowedTools`, `--append-system-prompt-file`, `--agents` and `--model`.
 - **4.2 Results.** The spine reads `session_id`, `total_cost_usd`, `num_turns`, `is_error` and `subtype` from the result.
 - **4.3 Cost is an estimate.** `total_cost_usd` comes from a built-in price table, not a bill. On a subscription the dashboard shows "estimated cost"; limits are enforced with `--max-turns` and `--max-budget-usd`.
-- **4.4 Hooks.** The project's Claude Code hooks run in `-p` mode too and enforce the agents' limits, for example push only to `factory/*`.
+- **4.4 Hooks.** The pack's stage guard (a hook and fixed deny rules) enforces the agents' limits; stage runs are meant to load only the user's settings and the pack's, never the worktree's (ADR-0041, pending the owner's check with the real `claude`).
 - **4.5 Worktrees.** The spine creates and cleans up its own worktrees on `factory/<id>`.
 - **4.6 Account rules.** XYPE never touches, reads or stores Claude OAuth tokens, never modifies the binary, and never resells usage. API-key mode stays off until the owner approves it. Personal use and dogfooding first; written clearance from Anthropic before a public release.
 
@@ -77,7 +77,7 @@ The spine holds the stages and their allowed transitions, and refuses every othe
 
 - **5.1 Metadata-only hub.** The hub stores ids, stages, verdicts, risk bands, times, estimated cost and links to issues and PRs. Never code, file names, specs, reviews or transcripts; those stay in `.factory/jobs/` and in the PR.
 - **5.2 External text is data.** Issue bodies and other external text reach agents quoted, as data.
-- **5.3 Least privilege for agents.** The builder writes only in its worktree and pushes only to `factory/*`. No agent reaches production, deploys, secrets or `.env` files; hooks and `--disallowedTools` enforce it.
+- **5.3 Least privilege for agents.** The builder writes only in its worktree; agents never push, the spine pushes `factory/*`. No agent reaches production, deploys, secrets or `.env` files; hooks and `--disallowedTools` enforce it.
 - **5.4 No real Claude in tests or CI.** A fake `claude` runner replays recorded stream-json sessions; a network guard in each test process (Python and Node) refuses every non-local host, and the Node one also refuses to start the real `claude`. Only the owner runs real jobs, by hand.
 - **5.5 Secrets.** Never in the repo, in tracked config or in job files; gitleaks and the paid-config guard check it (ADR-0012).
 - **5.6 Transport.** TLS on every hop of the hub, with a local dev CA (ADR-0036).

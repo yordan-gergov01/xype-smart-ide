@@ -26,7 +26,8 @@ Code does leave the developer's machine: the user's own Claude Code sends what i
 - **Links and titles.** From Phase 5 the hub stores links to issues and PRs; a link can reveal a repository's name. Issue titles are not stored.
 - **Revocation window.** A disabled user's access token stays valid for up to 15 minutes (ADR-0014).
 - **Memory wiping** of credentials is best effort in Python (`server/common_lib/secret_bytes.py`).
-- **Settings in the worktree.** Until slice 3.5 limits the settings sources, a stage could change Claude Code's settings in the worktree, including environment variables that pick a provider or endpoint (ADR-0041).
+- **Settings in the worktree.** Stage runs are set to load only the user's settings and the pack's, so a worktree's `.claude/settings.json` should not be able to pick a provider or endpoint, and the pack blanks those variables over the user's own. This rests on undocumented behaviour until the owner's check with the real `claude` (ADR-0041).
+- **Stage guard limits.** The guard keeps agents' file tools inside their worktree and away from job files, git internals, Claude Code settings, `.env` files and the Claude Code config folder. Shell commands are not confined: they run with the user's rights, and the guard's pattern matching is best effort, so an agent can still write outside its worktree (for example the shared git folder's hooks, or shell profiles) and print the user's sign-in token from its environment. The spine's integrity check after each stage and a sandbox are follow-ups before and after the first real job.
 - **Agents and untrusted text.** An issue body can try to steer an agent. The label boundary, quoting, least-privilege tools and human approval limit the damage; they do not make injection impossible (plan R4).
 
 ## How it is checked

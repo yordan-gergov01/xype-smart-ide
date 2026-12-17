@@ -1,12 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import { FIXED_DENY, stageGuard } from 'factory-pack';
 import { describe, expect, it } from 'vitest';
 
 import { BILLING_VARIABLES, ClaudeProcessRunner } from '#spine/claude-process-runner.ts';
 import { RunnerError, RunnerRefusedError } from '#spine/errors.ts';
 import { LineSplitter, MAX_LINE_CHARS } from '#spine/line-splitter.ts';
-import type { StageRun } from '#spine/runner.ts';
+import { claudeArgs, type StageRun } from '#spine/runner.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import {
   SAMPLE_STAGE,
@@ -108,6 +109,7 @@ describe('stage runs', () => {
     ['zero turns', { maxTurns: 0 }],
     ['a budget under a cent', { maxBudgetUsd: 0.001 }],
     ['a flag as a denied tool', { disallowedTools: ['-x'] }],
+    ['a relative working folder', { cwd: 'repo' }],
   ];
 
   it.each(refused)('refuses %s', async (_name, patch) => {
@@ -115,6 +117,23 @@ describe('stage runs', () => {
     await expect(new FakeRunner(recordingPath('success')).run(stage, live())).rejects.toThrow(
       RunnerRefusedError,
     );
+  });
+
+  it('always adds the pack guard after the stage rules', () => {
+    const guard = stageGuard({ worktree: SAMPLE_STAGE.cwd });
+    const args = claudeArgs({ ...SAMPLE_STAGE, disallowedTools: [] }, guard);
+    expect(args.slice(args.indexOf('--setting-sources'), args.indexOf('--settings') + 2)).toEqual([
+      '--setting-sources',
+      'user',
+      '--settings',
+      guard.settings,
+    ]);
+    expect(args).toContain('--strict-mcp-config');
+    const denied = args.slice(args.indexOf('--disallowedTools') + 1);
+    expect(denied.slice(0, FIXED_DENY.length)).toEqual(FIXED_DENY);
+    const withStage = claudeArgs(SAMPLE_STAGE, guard);
+    const tail = withStage.slice(withStage.indexOf('--disallowedTools') + 1);
+    expect(tail.slice(0, 2 + FIXED_DENY.length)).toEqual(['Bash', 'WebFetch', ...FIXED_DENY]);
   });
 
   it('passes every limit the fake claude checks', async () => {

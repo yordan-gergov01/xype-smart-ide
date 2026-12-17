@@ -71,7 +71,7 @@ Every event names who may send it. `spine` events come from the orchestrator's c
 
 `create <issue>`, `show <id>`, `list`, and the human events: `approve-spec <id>`, `request-spec-changes <id>`, `mark-merged <id>`, `resume <id>`, `cancel <id>`. `--root <dir>` picks the project (default: the current folder). Exit codes: 0 ok, 1 refused or invalid, 2 usage.
 
-Human events require an interactive terminal (stdin and stdout are TTYs). This catches mistakes only: a pseudo-terminal fakes it, and an agent that can write `.factory/` could edit `job.json`. Before any agent runs, slice 3.5 blocks these commands and writes to `.factory/` for agents with hooks and `--disallowedTools`, and keeps `.factory/jobs` outside agent worktrees.
+Human events require an interactive terminal (stdin and stdout are TTYs). This catches mistakes only: a pseudo-terminal fakes it, and an agent that can write `.factory/` could edit `job.json`. The pack's stage guard (slice 3.5a) refuses these commands and writes to `.factory/` for agents; its shell matching is best effort. Worktrees (4.x) keep `.factory/jobs` outside the folder agents work in.
 
 ## Tests
 

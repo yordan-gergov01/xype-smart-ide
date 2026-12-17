@@ -24,10 +24,10 @@ export function recordingPath(name: Recording): string {
 }
 
 export const SAMPLE_STAGE: StageRun = {
-  prompt: 'Write the spec for the job as .factory/jobs/issue-1/spec.md.',
+  prompt: 'Write the spec for the job as out/spec.md.',
   model: 'claude-opus-5-5',
   permissionMode: 'acceptEdits',
-  allowedTools: ['Read', 'Write(.factory/jobs/issue-1/spec.md)'],
+  allowedTools: ['Read', 'Write(./out/spec.md)'],
   disallowedTools: ['Bash', 'WebFetch'],
   maxTurns: 10,
   maxBudgetUsd: 1,
