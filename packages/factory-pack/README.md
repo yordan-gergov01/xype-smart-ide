@@ -11,6 +11,7 @@ The XYPE standards pack (ADR-0043). Now: the stage guard every stage run carries
 | `BLANKED_VARIABLES` | Provider and endpoint variables the settings set to `""` |
 | `STAGE_GUARD_HOOK` | Absolute path of the PreToolUse hook |
 | `overlayFiles()`, `defaultConfig()`, `PACK_VERSION` | What `xype-factory init` writes into `.factory/`: `config.json` (brief §3 models and §3.14 limits), `checks.sh` (fails until filled in) and `README.md`; templates in `src/templates/overlay/` |
+| `defaultRiskRules()` | The floor of risk rules (ADR-0044): auth and secrets, data and migrations, infra and CI, AI prompts and agent config, and `.factory/` are high; dependency files are medium |
 | `PackError` | Base of the pack's errors |
 
 The spine's `ClaudeProcessRunner` calls `stageGuard()` itself for each run; nothing else wires it.

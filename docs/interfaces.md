@@ -96,6 +96,18 @@ function parseFactoryConfig(text: string): FactoryConfig;   // ConfigInvalidErro
 
 `xype-factory init [--root <dir>]` writes `.factory/config.json`, `checks.sh` (fails until filled in) and `README.md`, and adds `.factory/jobs/` to `.gitignore` when missing. Spec: `.claude/specs/factory-pack/init.md`.
 
+## gate and risk (ADR-0044)
+
+```ts
+interface GateRun { checksFile: string; cwd: string; timeoutMs: number }   // absolute; checksFile outside cwd
+interface GateResult { passed: boolean; exitCode: number | null; timedOut: boolean; durationMs: number; log: string }
+interface GateRunner { run(gate: GateRun, signal: AbortSignal): Promise<GateResult> }
+function parseRiskRules(text: string): readonly RiskRule[];               // RiskRulesInvalidError
+function ruleBand(paths: readonly string[], rules: readonly RiskRule[]): { band: RiskBand; reasons: readonly string[] };
+```
+
+`ShellGate({ shell: { file, args }, env })` is the adapter, `FakeGate` the fake; both pass `src/testing/gate-contract.ts`. `log` stays local. `gate.passed` carries `band`; `job.ruleBand` keeps the highest, and `risk.assessed` below it is refused. Spec: `.claude/specs/factory-spine/gate-risk.md`.
+
 ## jobs (ADR-0042)
 
 ```ts

@@ -165,3 +165,22 @@ export class OverlayIgnoredError extends FactoryError {
     this.path = path;
   }
 }
+
+/** The gate refused a run that would break a rule (paths, timeout); nothing started. */
+export class GateRefusedError extends FactoryError {
+  override name = 'GateRefusedError';
+}
+
+/** The gate run was stopped through its abort signal. */
+export class GateAbortedError extends FactoryError {
+  override name = 'GateAbortedError';
+}
+
+/** `.factory/risk.json` is not what the factory expects; the message never quotes it. */
+export class RiskRulesInvalidError extends FactoryError {
+  override name = 'RiskRulesInvalidError';
+
+  constructor(problem: string) {
+    super(`.factory/risk.json is not valid: ${problem}.`);
+  }
+}

@@ -3,6 +3,8 @@ export { systemClock, type Clock } from '#spine/clock.ts';
 export {
   ConfigInvalidError,
   FactoryError,
+  GateAbortedError,
+  GateRefusedError,
   InvalidJobIdError,
   JobExistsError,
   JobFileInvalidError,
@@ -11,6 +13,7 @@ export {
   OverlayExistsError,
   OverlayIgnoredError,
   ProjectNotFoundError,
+  RiskRulesInvalidError,
   RunnerAbortedError,
   RunnerError,
   RunnerRefusedError,
@@ -31,6 +34,9 @@ export {
   type StageLimits,
 } from '#spine/factory-config.ts';
 export { FsJobStore } from '#spine/fs-job-store.ts';
+export { MAX_GATE_LOG_CHARS, type GateResult, type GateRun, type GateRunner } from '#spine/gate.ts';
+export { higherBand, parseRiskRules, ruleBand, type RuleBand } from '#spine/risk.ts';
+export { GATE_VARIABLES, ShellGate, type ShellGateOptions } from '#spine/shell-gate.ts';
 export { initProject } from '#spine/init.ts';
 export {
   MAX_REVIEW_ROUNDS,

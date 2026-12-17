@@ -1,0 +1,79 @@
+{
+  "rules": [
+    {
+      "name": "gate-and-tooling",
+      "band": "high",
+      "paths": [
+        "package.json",
+        "**/package.json",
+        "tsconfig*.json",
+        "**/tsconfig*.json",
+        "eslint.config.*",
+        "**/vitest.config.*",
+        ".prettierrc*",
+        ".prettierignore",
+        ".jscpd.json",
+        "tools/**",
+        "server/pyproject.toml",
+        ".gitignore",
+        "package-lock.json",
+        "**/package-lock.json",
+        "server/requirements/**"
+      ]
+    },
+    {
+      "name": "stage-guard-and-runner",
+      "band": "high",
+      "paths": [
+        "packages/factory-pack/src/hooks/**",
+        "packages/factory-pack/src/index.ts",
+        "packages/factory-pack/src/risk-rules.ts",
+        "packages/factory-spine/src/claude-process-runner.ts",
+        "packages/factory-spine/src/runner.ts",
+        "packages/factory-spine/src/stream-json.ts",
+        "packages/factory-spine/src/shell-gate.ts",
+        "packages/factory-spine/src/gate.ts",
+        "packages/factory-spine/src/process-tree.ts"
+      ]
+    },
+    {
+      "name": "job-state",
+      "band": "high",
+      "paths": [
+        "packages/factory-spine/src/transitions.ts",
+        "packages/factory-spine/src/job.ts",
+        "packages/factory-spine/src/job-file.ts",
+        "packages/factory-spine/src/fs-job-store.ts",
+        "packages/factory-spine/src/risk.ts",
+        "packages/factory-spine/src/cli.ts"
+      ]
+    },
+    {
+      "name": "paid-api-and-test-guards",
+      "band": "high",
+      "paths": [
+        "tools/paid_api_hosts.txt",
+        "tools/check_paid_*.py",
+        "tools/vitest-network-guard.mjs",
+        "server/tests/support/network_guard.py"
+      ]
+    },
+    {
+      "name": "hub-privacy",
+      "band": "high",
+      "paths": [
+        "server/backend/api/middleware.py",
+        "server/common_lib/logging_config.py",
+        "server/common_lib/tracing.py",
+        "server/common_lib/models/**",
+        "server/tests/unit/common_lib/test_models_privacy.py",
+        "server/tests/unit/backend/test_privacy.py"
+      ]
+    },
+    {
+      "name": "decisions-and-rules",
+      "band": "medium",
+      "paths": ["docs/adr/**", "docs/PROJECT_BRIEF.md", "docs/privacy.md"]
+    }
+  ]
+}

@@ -61,6 +61,7 @@ export function overlayFiles(): readonly OverlayFile[] {
       executable: false,
     },
     { name: 'checks.sh', content: template('checks.sh'), executable: true },
+    { name: 'risk.json', content: template('risk.json'), executable: false },
     { name: 'README.md', content: template('README.md'), executable: false },
   ];
 }

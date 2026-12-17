@@ -14,7 +14,7 @@ const TO_REVIEW: readonly FactoryEvent[] = [
   { type: 'spec.written' },
   { type: 'spec.approved' },
   { type: 'build.done' },
-  { type: 'gate.passed' },
+  { type: 'gate.passed', band: 'low' },
 ];
 
 describe('the happy path', () => {
@@ -88,7 +88,7 @@ describe('loops back', () => {
       ...TO_REVIEW,
       { type: 'review.changes' },
       { type: 'build.done' },
-      { type: 'gate.passed' },
+      { type: 'gate.passed', band: 'low' },
     ]);
     expect(round2).toMatchObject({ stage: 'review', reviewRound: 2 });
     const stuck = apply(round2, { type: 'review.changes' });
@@ -150,8 +150,38 @@ describe('refusals', () => {
   it('never lowers the risk band', () => {
     const atRisk = walk([...TO_REVIEW, { type: 'review.passed' }]);
     const high: Job = { ...atRisk, riskBand: 'high' };
-    expect(() => apply(high, { type: 'risk.assessed', band: 'medium' })).toThrow(/may only rise/);
+    expect(() => apply(high, { type: 'risk.assessed', band: 'medium' })).toThrow(/may not fall/);
     expect(apply(high, { type: 'risk.assessed', band: 'high' }).riskBand).toBe('high');
+  });
+
+  it('keeps the rule band as a floor the assessor cannot go under (ADR-0044)', () => {
+    const toRules = TO_REVIEW.slice(0, -1);
+    const atRisk = walk([
+      ...toRules,
+      { type: 'gate.passed', band: 'medium' },
+      { type: 'review.passed' },
+    ]);
+    expect(atRisk).toMatchObject({ ruleBand: 'medium', riskBand: null });
+    expect(() => apply(atRisk, { type: 'risk.assessed', band: 'low' })).toThrow(/rule band/);
+    expect(apply(atRisk, { type: 'risk.assessed', band: 'high' }).riskBand).toBe('high');
+  });
+
+  it('never lowers the rule band on a later gate pass', () => {
+    const job = walk([
+      ...TO_REVIEW.slice(0, -1),
+      { type: 'gate.passed', band: 'high' },
+      { type: 'review.changes' },
+      { type: 'build.done' },
+      { type: 'gate.passed', band: 'low' },
+    ]);
+    expect(job).toMatchObject({ stage: 'review', reviewRound: 2, ruleBand: 'high' });
+    const raised = walk([
+      ...TO_REVIEW,
+      { type: 'review.changes' },
+      { type: 'build.done' },
+      { type: 'gate.passed', band: 'medium' },
+    ]);
+    expect(raised.ruleBand).toBe('medium');
   });
 });
 
@@ -194,7 +224,7 @@ describe('every remaining branch', () => {
       ...TO_REVIEW,
       { type: 'review.changes' },
       { type: 'build.done' },
-      { type: 'gate.passed' },
+      { type: 'gate.passed', band: 'low' },
       { type: 'review.changes' },
     ]);
     expect(apply(stuck, { type: 'resume' })).toMatchObject({

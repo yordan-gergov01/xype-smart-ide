@@ -47,7 +47,7 @@ _Avoid_: orchestrator agent
 
 **Spec approval**: the human decision that a job's spec may be built; always required.
 
-**Gate**: the project's `checks.sh`, run by the spine after each build; a failure returns its log to the builder.
+**Gate**: the project's `checks.sh` from the base commit, run by the spine in the job's worktree after each build with an allowlisted environment and a timeout; only exit 0 passes, and a failure returns its log to the builder.
 
 **Lens**: one review perspective (code, tests, security, UX) with its own reviewer agent.
 
@@ -66,6 +66,10 @@ _Avoid_: orchestrator agent
 **Needs-human**: the state of a job the factory cannot finish on its own: unclear intake, failed review rounds, or an escalation.
 
 **Risk band**: low, medium or high; set by rules and raised, never lowered, by the risk-assessor.
+
+**Rule band** (`ruleBand`): the band the pack's and the overlay's risk rules give a job's diff, set at each gate pass and never lowered; the floor for the risk stage and the basis for review lenses.
+
+**Risk rules**: named lists of path globs with a band, in the pack (`defaultRiskRules`) and in `.factory/risk.json`; an overlay adds rules and never lowers the pack's.
 
 **Evidence**: the record of a job's stages, verdicts, gate results and risk band, written into the PR and checked by the required status check `factory/evidence`.
 

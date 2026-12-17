@@ -44,8 +44,13 @@ Dependencies:
 - Coverage for the TypeScript packages is not measured yet (needs a vitest coverage provider, a new dev dependency); add it with the first package that reaches Phase 4.
 - A sandbox for stage runs that confines shell writes to the worktree.
 - Before the spine pushes: run its git calls with `core.hooksPath` empty and `core.fsmonitor` off, push to a URL and refspec the spine holds, and check the remote and config after each stage.
-- Before the first real job: after each stage the spine compares the shared git folder's hooks and config, the SHAs of `master` and every `factory/*` branch, and a digest of the job file with a snapshot taken before the stage, and fails the job on any change (shell commands are not confined to the worktree).
+- Before the first real job: after each stage and gate run the spine compares the shared git folder's hooks and config, the SHAs of `master`, every `factory/*` branch and the remote-tracking refs, and a digest of the job file with a snapshot taken before, records the worktree's HEAD and tree at `gate.passed` and refuses later stages if they changed, and fails the job on any change (shell commands and the gate's checks are not confined to the worktree).
 - Load `tools/paid_api_hosts.txt` into the stage guard, so stage runs keep the paid-host guard the project's own hooks give interactive sessions.
+- A sandbox for the gate too: a job-local home folder (no credential files), no network, and on Windows a job object so leftovers of the checks end with the gate.
+- Phase 4's diff for the rule band lists both sides of renames, deletions and untracked files, unquoted (`--no-renames -z`), and the spine writes the base commit's `checks.sh` fresh for each gate run.
+- CI's path filter (`ci.yml`, `changes` job) reads `git diff --name-only` without `core.quotePath=false`, so a server change only in a file with a non-ASCII name could skip the Python job; `.factory/checks.sh` already handles it.
+- The gate needs `server/.venv` in a job's worktree for server changes; until the orchestrator provides it, such changes fail the gate on purpose.
+- Phase 3's exit criterion (a job walked through every stage with the fake runner) needs the orchestrator; it moves to the start of Phase 4 unless the owner decides otherwise.
 - Before the first real job the owner runs the stage guard check (`docs/runbooks/stage-guard-check.md`).
 - Risk band in 3.6: store the rule band before the assessor runs, so "may only rise" compares against it.
 - Review accepted vulnerabilities in `osv-scanner.toml` before they expire (first: 2027-01-31).

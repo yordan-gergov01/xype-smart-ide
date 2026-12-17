@@ -15,12 +15,17 @@ describe('overlay', () => {
 
   it('has every template, with Unix line endings, and only checks.sh executable', () => {
     const files = overlayFiles();
-    expect(files.map((f) => f.name)).toEqual(['config.json', 'checks.sh', 'README.md']);
+    expect(files.map((f) => f.name)).toEqual([
+      'config.json',
+      'checks.sh',
+      'risk.json',
+      'README.md',
+    ]);
     for (const file of files) {
       expect(file.content.length).toBeGreaterThan(0);
       expect(file.content).not.toMatch(/\r/);
       expect(file.executable).toBe(file.name === 'checks.sh');
     }
-    expect(files[1]?.content).toMatch(/^#!\/usr\/bin\/env sh\n/);
+    expect(files.find((f) => f.name === 'checks.sh')?.content).toMatch(/^#!\/usr\/bin\/env sh\n/);
   });
 });

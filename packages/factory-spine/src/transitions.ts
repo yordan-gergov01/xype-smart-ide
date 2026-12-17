@@ -1,7 +1,7 @@
 import { TransitionRefusedError } from '#spine/errors.ts';
+import { bandRank, higherBand } from '#spine/risk.ts';
 import {
   MAX_REVIEW_ROUNDS,
-  RISK_BANDS,
   type Actor,
   type Job,
   type RiskBand,
@@ -17,7 +17,7 @@ export type FactoryEvent =
   | { readonly type: 'spec.approved' }
   | { readonly type: 'spec.changes-requested' }
   | { readonly type: 'build.done' }
-  | { readonly type: 'gate.passed' }
+  | { readonly type: 'gate.passed'; readonly band: RiskBand }
   | { readonly type: 'gate.failed' }
   | { readonly type: 'review.passed' }
   | { readonly type: 'review.changes' }
@@ -34,6 +34,7 @@ interface Target {
   readonly stage: Stage;
   readonly status: Status;
   readonly reviewRound?: number;
+  readonly ruleBand?: RiskBand;
   readonly riskBand?: RiskBand;
 }
 
@@ -56,14 +57,15 @@ function step(from: Stage, to: Stage, actor: Actor = 'spine', status: Status = '
 }
 
 function bandOf(event: FactoryEvent): RiskBand {
-  if (event.type !== 'risk.assessed') {
+  if (event.type !== 'risk.assessed' && event.type !== 'gate.passed') {
     throw new TypeError(`no band on ${event.type}`);
   }
   return event.band;
 }
 
+/** The risk stage may raise the band set by the rules (and any earlier one), never lower it. */
 function risesOrKeeps(job: Job, band: RiskBand): boolean {
-  return job.riskBand === null || RISK_BANDS.indexOf(band) >= RISK_BANDS.indexOf(job.riskBand);
+  return bandRank(band) >= Math.max(bandRank(job.ruleBand), bandRank(job.riskBand));
 }
 
 const RULES: Readonly<Record<EventType, Rule>> = {
@@ -85,7 +87,13 @@ const RULES: Readonly<Record<EventType, Rule>> = {
   'gate.passed': {
     actor: 'spine',
     refuse: at('gate', 'active'),
-    to: (job) => ({ stage: 'review', status: 'active', reviewRound: job.reviewRound + 1 }),
+    to: (job, event) => ({
+      stage: 'review',
+      status: 'active',
+      reviewRound: job.reviewRound + 1,
+      // A later build may touch more risky paths; the rule band only ever rises.
+      ruleBand: higherBand(job.ruleBand, bandOf(event)),
+    }),
   },
   'gate.failed': step('gate', 'build'),
   'review.passed': step('review', 'risk'),
@@ -101,7 +109,9 @@ const RULES: Readonly<Record<EventType, Rule>> = {
     actor: 'spine',
     refuse: (job, event) =>
       at('risk', 'active')(job) ??
-      (risesOrKeeps(job, bandOf(event)) ? undefined : 'the risk band may only rise'),
+      (risesOrKeeps(job, bandOf(event))
+        ? undefined
+        : 'the risk band may not fall below the rule band or an earlier band'),
     to: (_job, event) => ({ stage: 'pr', status: 'active', riskBand: bandOf(event) }),
   },
   'pr.opened': step('pr', 'merge', 'spine', 'waiting-human'),
@@ -155,6 +165,7 @@ export function applyEvent(job: Job, event: FactoryEvent, by: Actor, now: Date):
     stage: target.stage,
     status: target.status,
     reviewRound: target.reviewRound ?? job.reviewRound,
+    ruleBand: target.ruleBand ?? job.ruleBand,
     riskBand: target.riskBand ?? job.riskBand,
     updatedAt: when,
     history: [

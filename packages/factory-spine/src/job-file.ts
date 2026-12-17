@@ -8,7 +8,9 @@ import {
   STATUSES,
   isJobId,
   type Job,
+  type RiskBand,
 } from '#spine/job.ts';
+import { bandRank } from '#spine/risk.ts';
 import { EVENT_TYPES } from '#spine/transitions.ts';
 
 /** `job.json` holds metadata only; anything larger is refused unread. */
@@ -21,6 +23,7 @@ const JOB_KEYS = [
   'stage',
   'status',
   'reviewRound',
+  'ruleBand',
   'riskBand',
   'createdAt',
   'updatedAt',
@@ -63,7 +66,15 @@ const CHECKS: readonly (readonly [string, (v: Fields) => boolean])[] = [
   ['stage', (v) => isOneOf(STAGES, v.stage)],
   ['status', (v) => isOneOf(STATUSES, v.status)],
   ['reviewRound', (v) => isCount(v.reviewRound, MAX_REVIEW_ROUNDS)],
+  ['ruleBand', (v) => v.ruleBand === null || isOneOf(RISK_BANDS, v.ruleBand)],
   ['riskBand', (v) => v.riskBand === null || isOneOf(RISK_BANDS, v.riskBand)],
+  // The final band is never below the rule band (ADR-0044), even in a hand-edited file.
+  [
+    'riskBand',
+    (v) =>
+      v.riskBand === null ||
+      bandRank(v.riskBand as RiskBand) >= bandRank(v.ruleBand as RiskBand | null),
+  ],
   ['createdAt', (v) => isTime(v.createdAt)],
   ['updatedAt', (v) => isTime(v.updatedAt)],
   ['history', (v) => Array.isArray(v.history) && v.history.length <= MAX_HISTORY],
