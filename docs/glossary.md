@@ -74,7 +74,9 @@ _Avoid_: orchestrator agent
 **Standards pack**: the versioned package of templates, agents, lenses, rubrics, risk rules, conventions and hooks shared by all projects.
 _Avoid_: rules pack
 
-**Overlay**: a project's `.factory/` folder: its `checks.sh`, risk rules, standards additions and `config`; it overrides the pack.
+**Overlay**: a project's `.factory/` folder: its `checks.sh`, risk rules, standards additions and `config.json`; it overrides the pack. `xype-factory init` creates it from the pack's templates and never overwrites it.
+
+**Factory config**: `.factory/config.json`: parallel jobs, review rounds, and model, turn and budget caps per agent stage; validated strictly when read.
 
 **Hub**: the metadata-only service that collects job events across projects, receives webhooks, keeps the inbox and serves the dashboard.
 _Avoid_: server (when the hub is meant), backend (that is the hub's API process)

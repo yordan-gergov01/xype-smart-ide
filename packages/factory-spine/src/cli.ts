@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 import { resolve } from 'node:path';
 
+import { overlayFiles } from 'factory-pack';
+
 import { systemClock, type Clock } from '#spine/clock.ts';
 import { FactoryError } from '#spine/errors.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
+import { initProject } from '#spine/init.ts';
 import { serializeJob } from '#spine/job-file.ts';
 import type { Job } from '#spine/job.ts';
 import { Spine } from '#spine/spine.ts';
@@ -24,6 +27,7 @@ export interface CliIo {
 
 export const USAGE = `Usage: xype-factory <command> [--root <dir>]
 
+  init                         give the project its .factory/ overlay from the pack
   create <issue>               start a job for issue <issue>
   show <id>                    print a job
   list                         list jobs
@@ -41,6 +45,8 @@ const HUMAN_COMMANDS: Readonly<Record<string, FactoryEvent>> = {
   resume: { type: 'resume' },
   cancel: { type: 'cancel' },
 };
+
+const NO_ARGUMENT = new Set(['list', 'init']);
 
 class UsageError extends Error {}
 
@@ -64,7 +70,7 @@ function parse(argv: readonly string[]): Parsed {
   if (root === '') throw new UsageError('--root needs a folder');
   const [command, arg, ...extra] = rest;
   if (command === undefined) throw new UsageError('missing command');
-  const arity = command === 'list' ? 0 : 1;
+  const arity = NO_ARGUMENT.has(command) ? 0 : 1;
   if (extra.length > 0 || (arg !== undefined) !== (arity === 1)) {
     throw new UsageError(`wrong arguments for ${JSON.stringify(command)}`);
   }
@@ -86,8 +92,14 @@ function line(job: Job): string {
   return `${job.id}\t${job.stage}\t${job.status}`;
 }
 
-async function run(spine: Spine, parsed: Parsed, io: CliIo): Promise<void> {
+async function run(spine: Spine, parsed: Parsed, io: CliIo, root: string): Promise<void> {
   const { command, arg } = parsed;
+  if (command === 'init') {
+    (await initProject(root, overlayFiles())).forEach((path) => {
+      io.out(path);
+    });
+    return;
+  }
   const event = Object.hasOwn(HUMAN_COMMANDS, command) ? HUMAN_COMMANDS[command] : undefined;
   if (event !== undefined) {
     if (!io.interactive) {
@@ -109,8 +121,8 @@ async function run(spine: Spine, parsed: Parsed, io: CliIo): Promise<void> {
 export async function main(argv: readonly string[], io: CliIo): Promise<number> {
   try {
     const parsed = parse(argv);
-    const store = new FsJobStore(resolve(io.cwd, parsed.root ?? '.'));
-    await run(new Spine(store, io.clock ?? systemClock), parsed, io);
+    const root = resolve(io.cwd, parsed.root ?? '.');
+    await run(new Spine(new FsJobStore(root), io.clock ?? systemClock), parsed, io, root);
     return 0;
   } catch (error) {
     if (error instanceof UsageError) {

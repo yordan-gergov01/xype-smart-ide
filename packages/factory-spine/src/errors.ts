@@ -123,3 +123,45 @@ export class RunnerAbortedError extends FactoryError {
 export class RunnerRefusedError extends FactoryError {
   override name = 'RunnerRefusedError';
 }
+
+/** `.factory/config.json` is not what the factory expects; the message never quotes it. */
+export class ConfigInvalidError extends FactoryError {
+  override name = 'ConfigInvalidError';
+
+  constructor(problem: string) {
+    super(`.factory/config.json is not valid: ${problem}.`);
+  }
+}
+
+/** `init` found an overlay file already there; it writes nothing rather than overwrite. */
+export class OverlayExistsError extends FactoryError {
+  override name = 'OverlayExistsError';
+  readonly path: string;
+
+  constructor(path: string) {
+    super(`${path} already exists; init writes nothing over an overlay.`);
+    this.path = path;
+  }
+}
+
+/** The project folder given with `--root` does not exist or is not a folder. */
+export class ProjectNotFoundError extends FactoryError {
+  override name = 'ProjectNotFoundError';
+  readonly path: string;
+
+  constructor(path: string) {
+    super(`${path}: no such project folder`);
+    this.path = path;
+  }
+}
+
+/** `.gitignore` ignores all of `.factory`, so the overlay would never be committed. */
+export class OverlayIgnoredError extends FactoryError {
+  override name = 'OverlayIgnoredError';
+  readonly path: string;
+
+  constructor(path: string) {
+    super(`${path} ignores all of .factory; ignore only .factory/jobs/ and run init again.`);
+    this.path = path;
+  }
+}

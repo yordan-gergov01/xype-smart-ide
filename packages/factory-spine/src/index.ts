@@ -1,12 +1,16 @@
 // The spine's public interface (rule 03); other packages import only from here.
 export { systemClock, type Clock } from '#spine/clock.ts';
 export {
+  ConfigInvalidError,
   FactoryError,
   InvalidJobIdError,
   JobExistsError,
   JobFileInvalidError,
   JobLockedError,
   JobNotFoundError,
+  OverlayExistsError,
+  OverlayIgnoredError,
+  ProjectNotFoundError,
   RunnerAbortedError,
   RunnerError,
   RunnerRefusedError,
@@ -19,7 +23,15 @@ export {
   type ClaudeProcessRunnerOptions,
   type Executable,
 } from '#spine/claude-process-runner.ts';
+export {
+  AGENT_STAGES,
+  parseFactoryConfig,
+  type AgentStage,
+  type FactoryConfig,
+  type StageLimits,
+} from '#spine/factory-config.ts';
 export { FsJobStore } from '#spine/fs-job-store.ts';
+export { initProject } from '#spine/init.ts';
 export {
   MAX_REVIEW_ROUNDS,
   RISK_BANDS,

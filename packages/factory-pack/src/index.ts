@@ -3,6 +3,15 @@ import { spawnSync } from 'node:child_process';
 import { isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+export {
+  PACK_VERSION,
+  defaultConfig,
+  overlayFiles,
+  type OverlayConfig,
+  type OverlayFile,
+  type StageDefaults,
+} from '#pack/overlay.ts';
+
 /** Base of every error the pack raises on purpose. */
 export class PackError extends Error {
   override name = 'PackError';

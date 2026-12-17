@@ -21,9 +21,12 @@ The spine of the XYPE software factory (ADR-0042): each job's state machine, its
 ## CLI
 
 ```bash
+node packages/factory-spine/src/cli.ts init --root <project>
 node packages/factory-spine/src/cli.ts create 42 --root <project>
 node packages/factory-spine/src/cli.ts list --root <project>
 ```
+
+`init` writes the project's `.factory/` overlay from the pack (`config.json`, `checks.sh`, `README.md`) and adds `.factory/jobs/` to `.gitignore`; it refuses, writing nothing, when an overlay file exists or a path is a link. `parseFactoryConfig` validates `config.json`.
 
 `approve-spec`, `request-spec-changes`, `mark-merged`, `resume` and `cancel` are human decisions and run only at an interactive terminal. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Every stage run carries the pack's stage guard, which refuses these commands and writes to `.factory/`; its shell matching is best effort (see the pack's spec).
 
