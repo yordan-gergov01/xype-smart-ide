@@ -46,7 +46,8 @@ export const BILLING_VARIABLES: readonly RegExp[] = [
 
 const STDERR_TAIL = 4096;
 
-function childEnv(env: ClaudeProcessRunnerOptions['env']): Record<string, string> {
+/** `env` without billing variables: what every `claude` the spine starts gets. */
+export function childEnv(env: ClaudeProcessRunnerOptions['env']): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(env)) {
     const upper = name.toUpperCase();

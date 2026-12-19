@@ -1,6 +1,6 @@
 # factory-spine
 
-The spine of the XYPE software factory (ADR-0042): each job's state machine, its `job.json`, and the CLI `xype-factory`. Node 24 runs the TypeScript directly; there is no build step. Spec: [.claude/specs/factory-spine/spec.md](../../.claude/specs/factory-spine/spec.md).
+The spine of the XYPE software factory (ADR-0042): each job's state machine, its `job.json`, the orchestrator that runs its stages, and the CLI `xype-factory`. Node 24 runs the TypeScript directly; there is no build step. Spec: [.claude/specs/factory-spine/spec.md](../../.claude/specs/factory-spine/spec.md).
 
 ## Public interface (`src/index.ts`)
 
@@ -11,6 +11,10 @@ The spine of the XYPE software factory (ADR-0042): each job's state machine, its
 | `FactoryEvent`, `actorOf` | Every event and who may send it (`spine` or `human`) |
 | `Job`, `Stage`, `Status`, `RiskBand` | The job's shape; `job.json` is validated on every read |
 | `ClaudeRunner`, `StageRun`, `StageResult` | The runner seam (ADR-0041); `ClaudeProcessRunner` is the adapter, `FakeRunner` and `fake-claude.mjs` (in `src/testing/`) the fakes; both runners pass `src/testing/runner-contract.ts` |
+| `Orchestrator` | `run(id, signal)`: runs a job's stages until it waits for a person, needs one, ends, or reaches `pr`; spec: [orchestrator](../../.claude/specs/orchestrator/spec.md) |
+| `Worktrees` | The job worktrees on `factory/<id>` and the base commit's overlay files; tested against real git in temporary repositories |
+| `JobFolder` | The job's files next to `job.json` (outputs, base copy, prompts, `runs.jsonl`); no links |
+| `ClaudeAuth`, `findClaude`, `assertSubscription` | Finding the user's `claude` and its sign-in method; `ClaudeCliAuth` is the adapter, `FakeClaudeAuth` the fake; both pass `src/testing/auth-contract.ts` |
 | `Clock`, `systemClock` | The time seam |
 | `FactoryError` and subclasses | Every refusal is typed |
 
@@ -24,7 +28,12 @@ The spine of the XYPE software factory (ADR-0042): each job's state machine, its
 node packages/factory-spine/src/cli.ts init --root <project>
 node packages/factory-spine/src/cli.ts create 42 --root <project>
 node packages/factory-spine/src/cli.ts list --root <project>
+node packages/factory-spine/src/cli.ts auth
+node packages/factory-spine/src/cli.ts login
+node packages/factory-spine/src/cli.ts run issue-42 --root <project>
 ```
+
+`run` needs an interactive terminal, `claude` signed in with a Claude subscription (`claude.ai`), and a committed `.factory/` overlay; it shows the models and caps and asks before anything runs. Ctrl+C stops the running stage; `run` again continues. Worktrees go to `XYPE_HOME` (default `~/.xype`); `claude` is found without configuration (`XYPE_CLAUDE_PATH` overrides). The `pr` stage arrives in slice 4.5.
 
 `init` writes the project's `.factory/` overlay from the pack (`config.json`, `checks.sh`, `README.md`) and adds `.factory/jobs/` to `.gitignore`; it refuses, writing nothing, when an overlay file exists or a path is a link. `parseFactoryConfig` validates `config.json`.
 

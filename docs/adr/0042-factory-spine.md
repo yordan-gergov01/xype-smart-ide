@@ -58,6 +58,18 @@ Unit tests drive every transition and every refusal through the public CLI or AP
 
 - Bad: the factory would stop working without the hub, and the hub would need code access.
 
+## Amendment: the orchestrator (slice 4.0)
+
+- **`xype-factory run <id>`** runs one job in the foreground until it waits for a person, needs one, ends, or reaches `pr` (until slice 4.5). One job per process; `parallel_jobs` comes later.
+- **The step table.** Each agent stage is a step in code (`stage-steps.ts`): it runs its agent or the gate, checks the output and returns the event; the transition table still decides what follows. A failed agent run, a missing or invalid output, a build without a commit, or three failed gates in a row send `stage.failed`.
+- **Worktrees** live at `<XYPE_HOME or ~/.xype>/worktrees/<project>-<hash>/<id>` on `factory/<id>`, outside the project, and are removed when a job is done or rejected; the branch stays.
+- **The base.** On a job's first run the spine records the project's `HEAD` as its base and copies the committed overlay of that commit into `.factory/jobs/<id>/base/`; the job reads its config, risk rules, `checks.sh` and agent additions only from there, never from a worktree.
+- **Exchange folders.** Agents cannot read `.factory/`, so the spine writes a stage's inputs into `<worktree>/.xype-in/` and reads the one expected file from `.xype-out/`; both are rewritten every run, excluded in git, and every output is checked (no links, size, UTF-8, first line) before it is copied to the job folder.
+- **Run lock.** `run.lock` in the job folder keeps two `run` processes off one job.
+- **Tree checks.** After every agent the worktree must be on `factory/<id>` with nothing uncommitted, and only the builder may move HEAD; the builder's branch must still contain the base. The gate's commit is recorded (`gate-head`) and review and risk refuse to run on any other; what the checks leave in the worktree is reset after each gate. Reviewers, the refuter and the risk assessor get the branch's diff (`changes.diff`, size-capped), since they cannot run git.
+- **Stops.** A run whose signal fired is a stop, even when `claude` or the checks ended normally first: no event is sent and the job stays where it was. Showing the plan before the y/N question writes nothing; the base is recorded only once the run starts.
+- **Finished jobs.** The worktree goes when a job is rejected by intake or cancelled, or when the merge is recorded.
+
 ## More information
 
 ADR-0041 (runner), ADR-0043 (standards pack), ADR-0044 (risk and evidence).

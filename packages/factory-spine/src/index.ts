@@ -1,10 +1,12 @@
 // The spine's public interface (rule 03); other packages import only from here.
 export { systemClock, type Clock } from '#spine/clock.ts';
 export {
+  ClaudeAuthError,
   ConfigInvalidError,
   FactoryError,
   GateAbortedError,
   GateRefusedError,
+  GitError,
   InvalidJobIdError,
   JobExistsError,
   JobFileInvalidError,
@@ -17,9 +19,18 @@ export {
   RunnerAbortedError,
   RunnerError,
   RunnerRefusedError,
+  StageOutputError,
   TransitionRefusedError,
   UnsafePathError,
 } from '#spine/errors.ts';
+export {
+  ClaudeCliAuth,
+  SUBSCRIPTION,
+  assertSubscription,
+  findClaude,
+  type AuthStatus,
+  type ClaudeAuth,
+} from '#spine/claude-auth.ts';
 export {
   BILLING_VARIABLES,
   ClaudeProcessRunner,
@@ -38,6 +49,9 @@ export { MAX_GATE_LOG_CHARS, type GateResult, type GateRun, type GateRunner } fr
 export { higherBand, parseRiskRules, ruleBand, type RuleBand } from '#spine/risk.ts';
 export { GATE_VARIABLES, ShellGate, type ShellGateOptions } from '#spine/shell-gate.ts';
 export { initProject } from '#spine/init.ts';
+export { JobFolder } from '#spine/job-folder.ts';
+export { Orchestrator, type OrchestratorDeps } from '#spine/orchestrator.ts';
+export { Worktrees, type Worktree } from '#spine/worktrees.ts';
 export {
   MAX_REVIEW_ROUNDS,
   RISK_BANDS,

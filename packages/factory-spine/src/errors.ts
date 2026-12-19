@@ -184,3 +184,18 @@ export class RiskRulesInvalidError extends FactoryError {
     super(`.factory/risk.json is not valid: ${problem}.`);
   }
 }
+
+/** `claude` is missing, could not report its sign-in, or is signed in a way XYPE refuses. */
+export class ClaudeAuthError extends FactoryError {
+  override name = 'ClaudeAuthError';
+}
+
+/** A git command the spine runs failed; the message names the step, never file content. */
+export class GitError extends FactoryError {
+  override name = 'GitError';
+}
+
+/** An agent's output file is missing or not what its stage requires. */
+export class StageOutputError extends FactoryError {
+  override name = 'StageOutputError';
+}

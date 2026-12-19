@@ -15,23 +15,30 @@ interface FakeLine {
   readonly ms?: unknown;
 }
 
+/** What a scripted agent does in its worktree before its session is replayed. */
+export type FakeAct = (stage: StageRun) => Promise<void>;
+
 /**
  * Replays recorded sessions in-process with the real parser. Spine tests use it; it
  * passes the same runner contract as the process adapter. `recordingFor` picks the
- * recording per run, and `runs` keeps every stage it was asked to run.
+ * recording per run, `act` plays the agent's work (writing `.xype-out/`, committing),
+ * and `runs` keeps every stage it was asked to run.
  */
 export class FakeRunner implements ClaudeRunner {
   readonly runs: StageRun[] = [];
   readonly #recordingFor: (stage: StageRun) => string;
+  readonly #act: FakeAct | undefined;
 
-  constructor(recordingFor: string | ((stage: StageRun) => string)) {
+  constructor(recordingFor: string | ((stage: StageRun) => string), act?: FakeAct) {
     this.#recordingFor = typeof recordingFor === 'string' ? () => recordingFor : recordingFor;
+    this.#act = act;
   }
 
   async run(stage: StageRun, signal: AbortSignal): Promise<StageResult> {
     checkStageRun(stage);
     if (signal.aborted) throw new RunnerAbortedError('the stage run was stopped before it began');
     this.runs.push(stage);
+    await this.#act?.(stage);
     const reader = new SessionReader();
     const text = await readFile(this.#recordingFor(stage), 'utf8');
     for (const line of text.split('\n')) {

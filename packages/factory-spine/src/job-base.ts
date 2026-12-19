@@ -1,0 +1,99 @@
+import {
+  AGENT_NAMES,
+  agentPrompt,
+  defaultRiskRules,
+  type AgentName,
+  type RiskRule,
+} from 'factory-pack';
+
+import { ConfigInvalidError, GateRefusedError } from '#spine/errors.ts';
+import { parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
+import type { JobFolder } from '#spine/job-folder.ts';
+import { parseRiskRules } from '#spine/risk.ts';
+import type { Worktrees } from '#spine/worktrees.ts';
+
+/** What a job runs with, all read from its base commit, never from a worktree. */
+export interface JobBase {
+  readonly sha: string;
+  readonly config: FactoryConfig;
+  /** The pack's rules followed by the overlay's: overlay rules only add. */
+  readonly rules: readonly RiskRule[];
+  /** Absolute path of the base copy of `checks.sh`, outside the worktree. */
+  readonly checksFile: string;
+}
+
+const SHA_FILE = 'base/sha';
+const MAX_AGENT_TEXT = 64 * 1024;
+
+/**
+ * On a job's first run: records the project's current commit as the base and copies the
+ * committed overlay (`config.json`, `risk.json`, `checks.sh`, `agents/*.md`) of that commit
+ * into `base/`. Later runs keep the first copy. Returns the base commit.
+ */
+export async function snapshotBase(
+  folder: JobFolder,
+  trees: Worktrees,
+  id: string,
+): Promise<string> {
+  const known = await folder.read(id, SHA_FILE);
+  if (known !== undefined) return known.trim();
+  // `base/sha` is written last: without it, anything in `base/` is from an interrupted try.
+  await folder.removeDir(id, 'base');
+  const sha = await trees.projectHead();
+  const at = (file: string): Promise<string | undefined> =>
+    trees.readAtBase(sha, `.factory/${file}`);
+  const config = await at('config.json');
+  const checks = await at('checks.sh');
+  if (config === undefined || checks === undefined) {
+    throw new ConfigInvalidError(
+      'the base commit has no committed .factory/config.json and checks.sh',
+    );
+  }
+  parseFactoryConfig(config);
+  await folder.write(id, 'base/config.json', config);
+  await folder.write(id, 'base/checks.sh', checks);
+  const risk = await at('risk.json');
+  if (risk !== undefined) {
+    parseRiskRules(risk);
+    await folder.write(id, 'base/risk.json', risk);
+  }
+  const names = new Set(await trees.listAtBase(sha, '.factory/agents'));
+  for (const agent of AGENT_NAMES.filter((name) => names.has(`${name}.md`))) {
+    const text = (await at(`agents/${agent}.md`)) ?? '';
+    if (text.length > MAX_AGENT_TEXT)
+      throw new ConfigInvalidError(`agents/${agent}.md is too large`);
+    await folder.write(id, `base/agents/${agent}.md`, text);
+  }
+  await folder.write(id, SHA_FILE, `${sha}\n`);
+  return sha;
+}
+
+/** The job's base, as `snapshotBase` recorded it. */
+export async function loadBase(folder: JobFolder, id: string): Promise<JobBase> {
+  const sha = (await folder.read(id, SHA_FILE))?.trim();
+  const config = await folder.read(id, 'base/config.json');
+  if (sha === undefined || config === undefined) {
+    throw new ConfigInvalidError('the job has no base copy of the overlay');
+  }
+  const risk = await folder.read(id, 'base/risk.json');
+  if ((await folder.read(id, 'base/checks.sh')) === undefined) {
+    throw new GateRefusedError('the job has no base copy of checks.sh');
+  }
+  return {
+    sha,
+    config: parseFactoryConfig(config),
+    rules: [...defaultRiskRules(), ...(risk === undefined ? [] : parseRiskRules(risk))],
+    checksFile: folder.path(id, 'base/checks.sh'),
+  };
+}
+
+/**
+ * Writes the agent's system prompt file: the pack's prompt, then the project's text from
+ * the base copy, appended and never replacing it. Returns its absolute path.
+ */
+export async function promptFile(folder: JobFolder, id: string, agent: AgentName): Promise<string> {
+  const extra = await folder.read(id, `base/agents/${agent}.md`);
+  const project =
+    extra === undefined || extra.trim() === '' ? '' : `\n## Project notes\n\n${extra}`;
+  return folder.write(id, `prompts/${agent}.md`, `${agentPrompt(agent)}${project}`);
+}

@@ -31,6 +31,18 @@ _Avoid_: orchestrator agent
 
 **Job file**: `.factory/jobs/<id>/job.json`, the job's state; only the spine writes it.
 
+**Orchestrator**: the spine's code that runs a job's stages in order (`xype-factory run`): one step per stage, then the event; never a prompt.
+
+**Worktree**: the job's own git worktree on `factory/<id>`, under `~/.xype/worktrees/`, where its agents and gate run.
+
+**Base**: the project commit a job started from; the job's copy of the committed overlay of that commit lives in `.factory/jobs/<id>/base/`.
+
+**Exchange folders**: `.xype-in/` (inputs the spine writes for a stage) and `.xype-out/` (the one file an agent writes) in a worktree; rewritten every run and never committed.
+
+**Run lock**: `run.lock` in the job folder, held while `run` works on a job.
+
+**Sign-in method**: what `claude auth status` reports as `authMethod`; the factory runs only on `claude.ai`, the user's own subscription.
+
 **Runner**: the seam through which the spine runs one stage's agent; the real adapter spawns the user's `claude -p`, the **fake runner** replays recorded sessions.
 
 **Fake claude**: `fake-claude.mjs`, an executable stand-in for the `claude` binary that checks the flags it gets and prints a recorded session; tests run the real runner against it.

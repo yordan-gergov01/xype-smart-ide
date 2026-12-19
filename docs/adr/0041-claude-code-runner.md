@@ -81,6 +81,18 @@ Deviates from brief §4.4 and §5.3 as written; the brief is updated in the same
 - **Limits.** Shell commands are not confined to the worktree: they run with the user's rights, and pattern matching is best effort. Plain commands (for example through `git rev-parse` or a glob) can still write the shared git folder's hooks and config, move refs that worktrees share (`master`, other jobs' `factory/*`), write shell profiles, or rewrite `job.json` with valid content. Before the first real job the spine must snapshot the shared git folder's hooks and config, the SHAs of `master` and every `factory/*` branch, and the job file, and fail the job when a stage changed any of them (plan follow-up); a sandbox that confines shell writes to the worktree comes later. Until then the human gates are only as strong as that. The project's own hooks (for this repository, the paid-host and destructive-command guards) do not run in stage runs.
 - **Unverified.** Five behaviours are not documented and the fake runner cannot show them: that `--settings` loads alongside `--setting-sources user`; that its hooks run in `-p` mode; that a hook's `args` are honoured (otherwise bare `node` starts, fails and the call goes through); that denials hold under `acceptEdits` and `dontAsk`; that `""` in `env` acts as unset. The owner checks them by hand before the first real job ([runbook](../runbooks/stage-guard-check.md)).
 
+## Amendment: finding `claude` and the user's sign-in (slice 4.0, Proposed until the owner approves)
+
+- **Finding `claude`.** The spine finds the user's native `claude` itself: `XYPE_CLAUDE_PATH` (absolute), then the native installer's place (`~/.local/bin/claude`, `claude.exe` on Windows), then absolute `PATH` entries. Relative entries are skipped, so a worktree never supplies `claude`; `.cmd`/`.bat` launchers are never picked. No path needs to be configured.
+- **Sign-in.** `xype-factory login` starts `claude auth login` in the person's terminal; the sign-in happens in Anthropic's own flow and XYPE captures nothing. `xype-factory auth` and every `run` read `claude auth status`, run with the runner's environment (billing variables removed), and keep only its exit code and `authMethod`; the rest of the output is never stored or printed, and credentials are never read.
+- **Subscription only.** `run` refuses unless `authMethod` is `claude.ai`; `api_key`, `api_key_helper`, `oauth_token`, `third_party` and `none` are refused, so API-key mode stays off.
+- **Not yet.** Until slice 4.0b adds the integrity check and the git protections (Limits above), `run` refuses to start the real `claude`; 4.0b lifts it after the owner's stage guard check.
+- **Asking first.** `run` needs an interactive terminal, shows each agent stage's model and caps from the job's base copy of `config.json`, and runs nothing without a `y`.
+- **Ctrl+C.** The first Ctrl+C aborts the running stage (the runner ends its process tree); the job stays at its stage and `run` continues it.
+- **The IDE.** The Factory panel (slice 4.6) shows the same status and calls the same commands for its sign-in and sign-out buttons.
+- **Unverified.** That `claude auth status` prints JSON with `authMethod` and exits 0 when signed in and 1 when not comes from the docs only; the owner checks it in the stage guard check (check 8). A different answer fails closed (`unknown` is refused).
+- **Terms.** Anthropic's terms allow a user to sign in to the unmodified `claude` with their own plan; they do not address an app that spawns it (risk R1). Personal use until written clearance.
+
 ## More information
 
 ADR-0042 (spine), ADR-0012 (paid-API guard).

@@ -1,0 +1,156 @@
+import { spawn } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
+
+import { childEnv, type Executable } from '#spine/claude-process-runner.ts';
+import { ClaudeAuthError } from '#spine/errors.ts';
+import { envValue, findProgram, pathDirs, type Env } from '#spine/find-program.ts';
+import { isRegularFile } from '#spine/fs-paths.ts';
+
+/** The only sign-in method stage runs accept: the user's own Claude subscription (ADR-0041). */
+export const SUBSCRIPTION = 'claude.ai';
+
+/** What `claude auth status` says, reduced to the two facts the spine uses. */
+export interface AuthStatus {
+  readonly loggedIn: boolean;
+  /** `claude.ai`, `none`, `api_key`, …; `unknown` when the output had no usable value. */
+  readonly method: string;
+}
+
+/** Reports the sign-in of the user's `claude`; never reads or stores credentials. */
+export interface ClaudeAuth {
+  status(signal: AbortSignal): Promise<AuthStatus>;
+}
+
+export interface FindClaudeOptions {
+  readonly env: Env;
+  readonly home: string;
+  readonly platform: NodeJS.Platform;
+  /** True for an existing regular file; tests replace it. */
+  readonly isFile?: (path: string) => boolean;
+}
+
+/**
+ * The user's `claude`, by absolute path: `XYPE_CLAUDE_PATH`, then the native installer's
+ * place, then absolute `PATH` entries. Relative entries are skipped so a `claude` in the
+ * working folder (a worktree) is never picked; `.cmd`/`.bat` launchers are never returned.
+ */
+export function findClaude(options: FindClaudeOptions): string | undefined {
+  const { env, home, platform } = options;
+  const named = envValue(env, 'XYPE_CLAUDE_PATH');
+  if (named !== undefined && named !== '') {
+    const isFile = options.isFile ?? isRegularFile;
+    if (!isAbsolute(named) || /\.(cmd|bat)$/i.test(named) || !isFile(named)) {
+      throw new ClaudeAuthError('XYPE_CLAUDE_PATH must be the absolute path of the claude program');
+    }
+    return named;
+  }
+  const exe = platform === 'win32' ? 'claude.exe' : 'claude';
+  return findProgram(exe, [join(home, '.local', 'bin'), ...pathDirs(env)], options.isFile);
+}
+
+const STATUS_TIMEOUT_MS = 20_000;
+const MAX_STATUS_BYTES = 64 * 1024;
+const METHOD = /^[a-z0-9._-]{1,40}$/;
+
+/** Only `authMethod` is read; email, organisation and the rest are never kept. */
+function methodOf(stdout: string, loggedIn: boolean): string {
+  try {
+    const value: unknown = JSON.parse(stdout);
+    if (typeof value === 'object' && value !== null && 'authMethod' in value) {
+      const method = value.authMethod;
+      if (typeof method === 'string' && METHOD.test(method)) return method;
+    }
+  } catch {
+    // Not JSON: fall through.
+  }
+  return loggedIn ? 'unknown' : 'none';
+}
+
+/** The real adapter: `<claude> auth status` with the runner's environment. */
+export class ClaudeCliAuth implements ClaudeAuth {
+  readonly #executable: Executable;
+  readonly #env: Record<string, string>;
+
+  constructor(executable: Executable, env: Readonly<Record<string, string | undefined>>) {
+    if (!isAbsolute(executable.file)) {
+      throw new ClaudeAuthError('the claude executable must be given as an absolute path');
+    }
+    this.#executable = executable;
+    this.#env = childEnv(env);
+  }
+
+  /** Runs in an empty folder, so no project's Claude Code settings take part. */
+  async status(signal: AbortSignal): Promise<AuthStatus> {
+    const dir = await mkdtemp(join(tmpdir(), 'xype-auth-'));
+    try {
+      return await this.#status(dir, signal);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  #status(cwd: string, signal: AbortSignal): Promise<AuthStatus> {
+    const { file, args } = this.#executable;
+    return new Promise((done, fail) => {
+      const child = spawn(file, [...args, 'auth', 'status'], {
+        cwd,
+        env: this.#env,
+        stdio: ['ignore', 'pipe', 'ignore'],
+        shell: false,
+        windowsHide: true,
+        timeout: STATUS_TIMEOUT_MS,
+        signal,
+      });
+      let stdout = '';
+      child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+        if (stdout.length < MAX_STATUS_BYTES) stdout += chunk;
+      });
+      child.once('error', () => {
+        fail(new ClaudeAuthError('claude could not report its sign-in'));
+      });
+      child.once('close', (code) => {
+        if (code === 0 || code === 1) {
+          done({ loggedIn: code === 0, method: methodOf(stdout, code === 0) });
+        } else fail(new ClaudeAuthError('claude could not report its sign-in'));
+      });
+    });
+  }
+}
+
+/** Refuses anything but a subscription sign-in: API-key mode stays off (ADR-0041). */
+export function assertSubscription(status: AuthStatus): void {
+  if (!status.loggedIn) {
+    throw new ClaudeAuthError('not signed in to Claude; run `xype-factory login`');
+  }
+  if (status.method !== SUBSCRIPTION) {
+    throw new ClaudeAuthError(
+      `claude is signed in with "${status.method}"; XYPE runs stages only on your Claude ` +
+        'subscription sign-in (claude.ai). API-key mode is off.',
+    );
+  }
+}
+
+/**
+ * Starts `claude auth login` in this terminal. The sign-in happens in Anthropic's own
+ * flow; nothing is captured. Resolves with the exit code.
+ */
+export function startLogin(
+  executable: Executable,
+  env: Readonly<Record<string, string | undefined>>,
+): Promise<number> {
+  return new Promise((done, fail) => {
+    const child = spawn(executable.file, [...executable.args, 'auth', 'login'], {
+      env: childEnv(env),
+      stdio: 'inherit',
+      shell: false,
+    });
+    child.once('error', () => {
+      fail(new ClaudeAuthError('claude could not start'));
+    });
+    child.once('close', (code) => {
+      done(code ?? 1);
+    });
+  });
+}
