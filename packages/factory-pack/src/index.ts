@@ -12,6 +12,16 @@ export {
   type StageDefaults,
 } from '#pack/overlay.ts';
 export { defaultRiskRules, type RiskRule } from '#pack/risk-rules.ts';
+export {
+  AGENT_NAMES,
+  REVIEW_LENSES,
+  agentDefinition,
+  agentPrompt,
+  type AgentConfigStage,
+  type AgentDefinition,
+  type AgentName,
+  type ReviewLens,
+} from '#pack/agents.ts';
 
 /** Base of every error the pack raises on purpose. */
 export class PackError extends Error {

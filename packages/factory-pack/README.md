@@ -1,6 +1,6 @@
 # factory-pack
 
-The XYPE standards pack (ADR-0043). Now: the stage guard every stage run carries (ADR-0041) and the overlay templates `init` writes. Next: agents, review lenses and risk rules. Specs: [stage guard](../../.claude/specs/factory-pack/spec.md), [init](../../.claude/specs/factory-pack/init.md).
+The XYPE standards pack (ADR-0043): the stage guard every stage run carries (ADR-0041), the overlay templates `init` writes, the risk rules, and the agents (prompts are skeletons until slices 4.2 and 4.4). Specs: [stage guard](../../.claude/specs/factory-pack/spec.md), [init](../../.claude/specs/factory-pack/init.md).
 
 ## Public interface (`src/index.ts`)
 
@@ -12,6 +12,7 @@ The XYPE standards pack (ADR-0043). Now: the stage guard every stage run carries
 | `STAGE_GUARD_HOOK` | Absolute path of the PreToolUse hook |
 | `overlayFiles()`, `defaultConfig()`, `PACK_VERSION` | What `xype-factory init` writes into `.factory/`: `config.json` (brief §3 models and §3.14 limits), `checks.sh` (fails until filled in) and `README.md`; templates in `src/templates/overlay/` |
 | `defaultRiskRules()` | The floor of risk rules (ADR-0044): auth and secrets, data and migrations, infra and CI, AI prompts and agent config, and `.factory/` are high; dependency files are medium |
+| `agentDefinition(name)`, `agentPrompt(name)`, `AGENT_NAMES`, `REVIEW_LENSES` | Each agent's config stage, permission mode, allowed tools and output file, and its prompt in `src/agents/<name>.md`; only the builder edits outside `.xype-out/` or runs commands. A project's `.factory/agents/<name>.md` is appended to the prompt, never replacing it |
 | `PackError` | Base of the pack's errors |
 
 The spine's `ClaudeProcessRunner` calls `stageGuard()` itself for each run; nothing else wires it.

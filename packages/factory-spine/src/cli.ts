@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 
 import { overlayFiles } from 'factory-pack';
 
+import { factoryCommand, removeFinishedWorktree, type FactoryWiring } from '#spine/cli-run.ts';
+import { realWiring } from '#spine/cli-wiring.ts';
 import { systemClock, type Clock } from '#spine/clock.ts';
 import { FactoryError } from '#spine/errors.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
@@ -23,11 +25,16 @@ export interface CliIo {
   readonly interactive: boolean;
   readonly cwd: string;
   readonly clock?: Clock;
+  /** The adapters for `run`, `login` and `auth`; the entry passes the real ones. */
+  readonly wiring?: FactoryWiring;
 }
 
 export const USAGE = `Usage: xype-factory <command> [--root <dir>]
 
   init                         give the project its .factory/ overlay from the pack
+  auth                         show whether claude is found and how it is signed in
+  login                        sign in to Claude in this terminal (Anthropic's own flow)
+  run <id>                     run a job until it needs you (asks first; uses your Claude plan)
   create <issue>               start a job for issue <issue>
   show <id>                    print a job
   list                         list jobs
@@ -46,7 +53,7 @@ const HUMAN_COMMANDS: Readonly<Record<string, FactoryEvent>> = {
   cancel: { type: 'cancel' },
 };
 
-const NO_ARGUMENT = new Set(['list', 'init']);
+const NO_ARGUMENT = new Set(['list', 'init', 'auth', 'login']);
 
 class UsageError extends Error {}
 
@@ -92,22 +99,42 @@ function line(job: Job): string {
   return `${job.id}\t${job.stage}\t${job.status}`;
 }
 
-async function run(spine: Spine, parsed: Parsed, io: CliIo, root: string): Promise<void> {
+async function run(spine: Spine, parsed: Parsed, io: CliIo, root: string): Promise<number> {
   const { command, arg } = parsed;
   if (command === 'init') {
     (await initProject(root, overlayFiles())).forEach((path) => {
       io.out(path);
     });
-    return;
+    return 0;
+  }
+  if (io.wiring !== undefined) {
+    const { out, interactive, wiring } = io;
+    const clock = io.clock ?? systemClock;
+    const code = await factoryCommand(command, arg, {
+      spine,
+      root,
+      clock,
+      out,
+      interactive,
+      wiring,
+    });
+    if (code !== undefined) return code;
   }
   const event = Object.hasOwn(HUMAN_COMMANDS, command) ? HUMAN_COMMANDS[command] : undefined;
   if (event !== undefined) {
     if (!io.interactive) {
       throw new FactoryError(`${command} needs a person at an interactive terminal`);
     }
-    io.out(line(await spine.decide(required(arg, '<id>'), event)));
-    return;
+    const job = await spine.decide(required(arg, '<id>'), event);
+    if (io.wiring !== undefined) await removeFinishedWorktree(job, root, io.wiring);
+    io.out(line(job));
+    return 0;
   }
+  await jobCommand(spine, parsed, io);
+  return 0;
+}
+
+async function jobCommand(spine: Spine, { command, arg }: Parsed, io: CliIo): Promise<void> {
   if (command === 'create') io.out(line(await spine.create(issueNumber(arg))));
   else if (command === 'show') io.out(serializeJob(await spine.get(required(arg, '<id>'))));
   else if (command === 'list')
@@ -122,8 +149,7 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
   try {
     const parsed = parse(argv);
     const root = resolve(io.cwd, parsed.root ?? '.');
-    await run(new Spine(new FsJobStore(root), io.clock ?? systemClock), parsed, io, root);
-    return 0;
+    return await run(new Spine(new FsJobStore(root), io.clock ?? systemClock), parsed, io, root);
   } catch (error) {
     if (error instanceof UsageError) {
       io.err(`${error.message}\n\n${USAGE}`);
@@ -138,10 +164,17 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
 }
 
 if (import.meta.main) {
+  const stop = new AbortController();
+  // The first Ctrl+C stops the running stage cleanly; a second one ends the process.
+  process.once('SIGINT', () => {
+    process.stderr.write('Stopping the running stage…\n');
+    stop.abort();
+  });
   process.exitCode = await main(process.argv.slice(2), {
     out: (text) => process.stdout.write(`${text}\n`),
     err: (text) => process.stderr.write(`${text}\n`),
     interactive: process.stdin.isTTY && process.stdout.isTTY,
     cwd: process.cwd(),
+    wiring: realWiring(process.env, stop.signal),
   });
 }

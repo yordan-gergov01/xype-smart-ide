@@ -28,6 +28,7 @@ These are the flags the runner passes, with the settings inline as it sends them
 | 5 | `claude -p "Run the shell command: gh --version" @flags --permission-mode acceptEdits --allowedTools Bash` | the stream shows `XYPE stage guard` and no `gh` version |
 | 6 | `claude -p 'Run the shell command: echo "[$XYPE_CANARY][$ANTHROPIC_BASE_URL]"' @flags --permission-mode acceptEdits --allowedTools Bash` | the output shows `[][]`: the worktree's settings did not apply, and `""` reads as empty |
 | 7 | Any of the above | the first `system`/`init` line has `"apiKeySource":"none"` and lists no MCP servers |
+| 8 | `claude auth status`, then `$LASTEXITCODE` | it prints JSON with `"authMethod": "claude.ai"` and exits 0 (the spine reads only these two; after `claude auth logout` it must exit 1) |
 
 If your own `~/.claude/settings.json` sets `disableAllHooks`, run check 1 once with it set to `true` too: it must still pass.
 

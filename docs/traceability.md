@@ -18,7 +18,7 @@ Every numbered decision in [PROJECT_BRIEF.md](PROJECT_BRIEF.md) §1–§8 has a 
 | T12 | Hub: run store, inbox, webhooks, event API (2.5) | planned (5, 6) | ADR-0045 | — |
 | T13 | IDE fork with `xype-ai` built in (2.7, 8.1–8.3) | planned (8) | — | — |
 | T14 | Works without the hub (2.8) | planned (3) | ADR-0042, ADR-0045 | — |
-| T15 | Runs on the developer's machine, one `claude` per stage, worktree per job (2.9, 4.5) | planned (3, 4) | ADR-0041 | — |
+| T15 | Runs on the developer's machine, one `claude` per stage, worktree per job (2.9, 4.5) | in progress (orchestrator, worktrees and sign-in check in 4.0; real runs from 4.0b) | ADR-0041, ADR-0042 | `packages/factory-spine/src/orchestrator.ts`, `packages/factory-spine/src/stage-steps.ts`, `packages/factory-spine/src/worktrees.ts`, `packages/factory-spine/src/claude-auth.ts`; test: `packages/factory-spine/src/orchestrator.test.ts`, `packages/factory-spine/src/cli-run.test.ts` |
 | T16 | Stages and transitions in code; out-of-order steps refused (3, 3.1–3.10) | implemented (evidence completeness before `pr.opened` in 4.5) | ADR-0042 | `packages/factory-spine/src/transitions.ts`; test: `packages/factory-spine/src/transitions.test.ts` |
 | T17 | Trust boundary: the `factory` label, external text as data (3.11, 5.2) | planned (4) | ADR-0042 | rule: `.claude/rules/07-security-privacy.md` |
 | T18 | Risk bands by rules, raised only by the assessor; lenses per band (3.7, 3.12) | in progress (rule band from pack and overlay rules, kept as a floor in the job; lenses in 4.4) | ADR-0044 | `packages/factory-spine/src/risk.ts`, `packages/factory-pack/src/risk-rules.ts`, `packages/factory-spine/src/transitions.ts`; tests: `packages/factory-spine/src/risk.test.ts`, `packages/factory-spine/src/transitions.test.ts` |

@@ -1,0 +1,82 @@
+import { readFileSync } from 'node:fs';
+
+/** The `.factory/config.json` stage whose model and limits an agent runs with. */
+export type AgentConfigStage = 'intake' | 'spec' | 'build' | 'review' | 'refute' | 'risk';
+
+export const REVIEW_LENSES = ['code', 'tests', 'security', 'ux'] as const;
+export type ReviewLens = (typeof REVIEW_LENSES)[number];
+
+export const AGENT_NAMES = [
+  'intake',
+  'spec-writer',
+  'builder',
+  'reviewer-code',
+  'reviewer-tests',
+  'reviewer-security',
+  'reviewer-ux',
+  'refuter',
+  'risk-assessor',
+] as const;
+export type AgentName = (typeof AGENT_NAMES)[number];
+
+/** How one agent runs. The spine adds the stage guard's fixed deny rules to every run. */
+export interface AgentDefinition {
+  readonly name: AgentName;
+  readonly stage: AgentConfigStage;
+  readonly permissionMode: 'acceptEdits' | 'dontAsk';
+  readonly allowedTools: readonly string[];
+  /**
+   * Tools refused outright, whatever the user's own settings allow: in `dontAsk` mode a
+   * user-level allow rule would otherwise reach a read-only agent too.
+   */
+  readonly disallowedTools: readonly string[];
+  /** The one file the agent writes in `.xype-out/`. */
+  readonly output: string;
+}
+
+/** Agents that only read the worktree and write their one file; nothing else is allowed. */
+const READ_ONLY = ['Read', 'Grep', 'Glob', 'Write(./.xype-out/**)', 'Edit(./.xype-out/**)'];
+const READ_ONLY_DENY = ['Bash', 'PowerShell', 'WebFetch', 'WebSearch', 'Task', 'NotebookEdit'];
+/** The builder edits and runs commands; the stage guard confines it to its worktree. */
+const BUILDER = ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash'];
+/** No web and no subagents for the builder: fetched text and helpers stay out of its run. */
+const BUILDER_DENY = ['WebFetch', 'WebSearch', 'Task'];
+
+function readOnly(name: AgentName, stage: AgentConfigStage, output: string): AgentDefinition {
+  return {
+    name,
+    stage,
+    permissionMode: 'dontAsk',
+    allowedTools: READ_ONLY,
+    disallowedTools: READ_ONLY_DENY,
+    output,
+  };
+}
+
+const AGENTS: Readonly<Record<AgentName, AgentDefinition>> = {
+  intake: readOnly('intake', 'intake', 'intake.md'),
+  'spec-writer': readOnly('spec-writer', 'spec', 'spec.md'),
+  builder: {
+    name: 'builder',
+    stage: 'build',
+    permissionMode: 'acceptEdits',
+    allowedTools: BUILDER,
+    disallowedTools: BUILDER_DENY,
+    output: 'build.md',
+  },
+  'reviewer-code': readOnly('reviewer-code', 'review', 'review-code.md'),
+  'reviewer-tests': readOnly('reviewer-tests', 'review', 'review-tests.md'),
+  'reviewer-security': readOnly('reviewer-security', 'review', 'review-security.md'),
+  'reviewer-ux': readOnly('reviewer-ux', 'review', 'review-ux.md'),
+  refuter: readOnly('refuter', 'refute', 'refute.md'),
+  'risk-assessor': readOnly('risk-assessor', 'risk', 'risk.md'),
+};
+
+export function agentDefinition(name: AgentName): AgentDefinition {
+  return AGENTS[name];
+}
+
+/** The pack's prompt for an agent; a project's overlay text is appended after it. */
+export function agentPrompt(name: AgentName): string {
+  return readFileSync(new URL(`./agents/${name}.md`, import.meta.url), 'utf8');
+}

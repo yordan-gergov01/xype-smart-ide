@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs';
 import { lstat, open, rm } from 'node:fs/promises';
 import type { Stats } from 'node:fs';
 
@@ -24,4 +25,13 @@ export async function writeNew(path: string, text: string, mode = 0o666): Promis
     throw error;
   }
   await handle.close();
+}
+
+/** True for an existing regular file (links followed): for finding installed programs. */
+export function isRegularFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
 }
