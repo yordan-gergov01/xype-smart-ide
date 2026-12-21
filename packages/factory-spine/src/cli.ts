@@ -3,14 +3,20 @@ import { resolve } from 'node:path';
 
 import { overlayFiles } from 'factory-pack';
 
-import { factoryCommand, removeFinishedWorktree, type FactoryWiring } from '#spine/cli-run.ts';
+import { createFromIssue, watchIssues } from '#spine/cli-intake.ts';
+import {
+  factoryCommand,
+  jobLine,
+  removeFinishedWorktree,
+  type FactoryCommand,
+  type FactoryWiring,
+} from '#spine/cli-run.ts';
 import { realWiring } from '#spine/cli-wiring.ts';
 import { systemClock, type Clock } from '#spine/clock.ts';
 import { FactoryError } from '#spine/errors.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
 import { initProject } from '#spine/init.ts';
 import { serializeJob } from '#spine/job-file.ts';
-import type { Job } from '#spine/job.ts';
 import { Spine } from '#spine/spine.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
 
@@ -35,7 +41,9 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   auth                         show whether claude is found and how it is signed in
   login                        sign in to Claude in this terminal (Anthropic's own flow)
   run <id>                     run a job until it needs you (asks first; uses your Claude plan)
-  create <issue>               start a job for issue <issue>
+  create <issue>               start a job for GitHub issue <issue> (open, labelled factory,
+                               opened by someone who can write to the repository)
+  watch                        run new factory issues up to spec approval, at most 5 (asks first)
   show <id>                    print a job
   list                         list jobs
   approve-spec <id>            approve the spec (human, interactive terminal only)
@@ -53,7 +61,7 @@ const HUMAN_COMMANDS: Readonly<Record<string, FactoryEvent>> = {
   cancel: { type: 'cancel' },
 };
 
-const NO_ARGUMENT = new Set(['list', 'init', 'auth', 'login']);
+const NO_ARGUMENT = new Set(['list', 'init', 'auth', 'login', 'watch']);
 
 class UsageError extends Error {}
 
@@ -95,10 +103,6 @@ function issueNumber(arg: string | undefined): number {
   return Number(text);
 }
 
-function line(job: Job): string {
-  return `${job.id}\t${job.stage}\t${job.status}`;
-}
-
 async function run(spine: Spine, parsed: Parsed, io: CliIo, root: string): Promise<number> {
   const { command, arg } = parsed;
   if (command === 'init') {
@@ -110,14 +114,7 @@ async function run(spine: Spine, parsed: Parsed, io: CliIo, root: string): Promi
   if (io.wiring !== undefined) {
     const { out, interactive, wiring } = io;
     const clock = io.clock ?? systemClock;
-    const code = await factoryCommand(command, arg, {
-      spine,
-      root,
-      clock,
-      out,
-      interactive,
-      wiring,
-    });
+    const code = await wired(parsed, { spine, root, clock, out, interactive, wiring });
     if (code !== undefined) return code;
   }
   const event = Object.hasOwn(HUMAN_COMMANDS, command) ? HUMAN_COMMANDS[command] : undefined;
@@ -127,19 +124,32 @@ async function run(spine: Spine, parsed: Parsed, io: CliIo, root: string): Promi
     }
     const job = await spine.decide(required(arg, '<id>'), event);
     if (io.wiring !== undefined) await removeFinishedWorktree(job, root, io.wiring);
-    io.out(line(job));
+    io.out(jobLine(job));
     return 0;
   }
   await jobCommand(spine, parsed, io);
   return 0;
 }
 
+/** The commands that need the real adapters; undefined for the others. */
+async function wired(
+  { command, arg }: Parsed,
+  wiring: FactoryCommand,
+): Promise<number | undefined> {
+  if (command === 'create') {
+    wiring.out(jobLine(await createFromIssue(issueNumber(arg), wiring)));
+    return 0;
+  }
+  if (command === 'watch') return watchIssues(wiring);
+  return factoryCommand(command, arg, wiring);
+}
+
 async function jobCommand(spine: Spine, { command, arg }: Parsed, io: CliIo): Promise<void> {
-  if (command === 'create') io.out(line(await spine.create(issueNumber(arg))));
+  if (command === 'create') io.out(jobLine(await spine.create(issueNumber(arg))));
   else if (command === 'show') io.out(serializeJob(await spine.get(required(arg, '<id>'))));
   else if (command === 'list')
     (await spine.list()).forEach((job) => {
-      io.out(line(job));
+      io.out(jobLine(job));
     });
   else throw new UsageError(`unknown command ${JSON.stringify(command)}`);
 }

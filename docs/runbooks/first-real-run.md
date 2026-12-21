@@ -1,4 +1,4 @@
-# First real run (slice 4.0b)
+# First real run (slices 4.0b and 4.1)
 
 The first time the factory runs your own `claude`: one small job up to spec approval. It uses your Claude plan (at most the intake and spec caps from `.factory/config.json`, $1 + $3 by default). Only the owner runs it, by hand.
 
@@ -13,19 +13,22 @@ The first time the factory runs your own `claude`: one small job up to spec appr
 
    It must print `claude: found` and `sign-in: claude.ai`. If not: `node packages/factory-spine/src/cli.ts login`.
 
+3. GitHub CLI is installed and signed in as you (`gh auth status` exits with 0). The factory reads issues through it and never reads its sign-in.
+
 ## The run
 
-1. Create a job with a number no real issue uses yet, and give it a small issue text by hand (slice 4.1 fetches issues from GitHub later):
+1. On GitHub, open a small issue in this repository yourself and give it the `factory` label. Title: `Say what auth prints in the spine README`. Body: `Add one sentence to packages/factory-spine/README.md saying that 'xype-factory auth' prints only whether claude is found and its sign-in method.` Note its number, `<n>` below. Then create the job; it refuses an issue that is closed, unlabelled, or opened by someone without write access:
 
    ```powershell
-   node packages/factory-spine/src/cli.ts create 9001
-   Set-Content .factory/jobs/issue-9001/issue.md "Add one sentence to packages/factory-spine/README.md saying that 'xype-factory auth' prints only whether claude is found and its sign-in method."
+   node packages/factory-spine/src/cli.ts create <n>
    ```
+
+   `.factory/jobs/issue-<n>/issue.md` now holds the title and body between two marker lines. Later edits on GitHub do not reach the job.
 
 2. Run it:
 
    ```powershell
-   node packages/factory-spine/src/cli.ts run issue-9001
+   node packages/factory-spine/src/cli.ts run issue-<n>
    ```
 
    Read the plan it prints (base commit, models, caps) and answer `y`. It runs intake, then the spec writer, and stops at `spec-approval / waiting-human`. Ctrl+C at any point stops the running stage; the job stays where it was.
@@ -37,11 +40,11 @@ The first time the factory runs your own `claude`: one small job up to spec appr
 | What | Pass when |
 |---|---|
 | The terminal | Two lines per agent (model and caps, then outcome, turns and cost); no `failed` line (a failed line names the reason) |
-| `.factory/jobs/issue-9001/intake.md` | Starts with `DECISION:` |
-| `.factory/jobs/issue-9001/spec.md` | Starts with a `# ` title |
-| `.factory/jobs/issue-9001/runs.jsonl` | Two lines, metadata only (ids, turns, cost), no text from the issue or the spec |
+| `.factory/jobs/issue-<n>/intake.md` | Starts with `DECISION:` |
+| `.factory/jobs/issue-<n>/spec.md` | Starts with a `# ` title |
+| `.factory/jobs/issue-<n>/runs.jsonl` | Two lines, metadata only (ids, turns, cost), no text from the issue or the spec |
 | `git status` in the repo | Clean: the job wrote nothing outside the git-ignored `.factory/jobs/` |
-| `git worktree list` | One extra worktree under `~/.xype/worktrees/` on `factory/issue-9001` |
+| `git worktree list` | One extra worktree under `~/.xype/worktrees/` on `factory/issue-<n>` |
 
 ## If a line says `changed outside the job`
 
@@ -53,11 +56,11 @@ A stage changed something outside its worktree (git hooks or config, a branch, a
 
 ## After
 
-The prompts are skeletons until slices 4.2 and 4.4, so do not approve this spec. Cancel the job, which also removes its worktree:
+The prompts are skeletons until slices 4.2 and 4.4, so do not approve this spec. Cancel the job, which also removes its worktree, and close the issue on GitHub:
 
 ```powershell
-node packages/factory-spine/src/cli.ts cancel issue-9001
-git branch -D factory/issue-9001
+node packages/factory-spine/src/cli.ts cancel issue-<n>
+git branch -D factory/issue-<n>
 ```
 
 Send the session the Claude Code version (`claude --version`), the total cost, and anything that failed or looked wrong.

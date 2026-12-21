@@ -204,3 +204,13 @@ export class IntegrityHoldError extends FactoryError {
 export class StageOutputError extends FactoryError {
   override name = 'StageOutputError';
 }
+
+/** An issue may not enter the factory (closed, no label, its author cannot write). */
+export class IssueRefusedError extends FactoryError {
+  override name = 'IssueRefusedError';
+}
+
+/** The issue source could not answer (gh missing, signed out, offline, bad output). */
+export class IssueSourceError extends FactoryError {
+  override name = 'IssueSourceError';
+}

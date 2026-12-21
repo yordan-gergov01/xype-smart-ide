@@ -57,7 +57,10 @@ Dependencies:
   - this repo's spine: stateful property tests of the transitions with 4.3; a Quint model (with an ADR) once jobs run in parallel; Rattle is watched only.
 - Before build runs for real (4.3): end every agent's and the gate's process group or Windows job object after the run, not only on a stop, so nothing a stage started outlives it; check that `runs.jsonl` only grows; pass a per-step recorder instead of orchestrator state when jobs run in parallel.
 - Slice 4.4: a security finding on a medium or high band that the refuter overturns goes to a person (or is marked unresolved in the evidence).
-- Slice 4.1: issue text reaches agents inside a clearly marked untrusted block whose delimiter the text cannot forge.
+- `watch` reads at most 100 open `factory` issues per poll (`gh issue list --limit 100`); page through more if a project ever has that many waiting.
+- GitHub Enterprise hosts: the issue source accepts only github.com remotes for now.
+- Before slice 4.3 widens the builder's tools: add `gh`'s config folder (its sign-in may sit there in plain text without a keyring) and `git credential` to the stage guard's fixed deny rules and hook, with a test.
+- One `watch` uses the base commit it showed for all its jobs; a long watch could refresh it, with a new y/N, when `master` moves.
 - A sandbox for the gate too: a job-local home folder (no credential files), no network, and on Windows a job object so leftovers of the checks end with the gate.
 - The gate runs the job's base copy of `checks.sh` (4.0); write it fresh from the base commit for each gate run, and list untracked files in the rule-band diff (it already uses `--no-renames -z`).
 - CI's path filter (`ci.yml`, `changes` job) reads `git diff --name-only` without `core.quotePath=false`, so a server change only in a file with a non-ASCII name could skip the Python job; `.factory/checks.sh` already handles it.

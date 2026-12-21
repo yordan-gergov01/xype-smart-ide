@@ -70,6 +70,17 @@ Unit tests drive every transition and every refusal through the public CLI or AP
 - **Stops.** A run whose signal fired is a stop, even when `claude` or the checks ended normally first: no event is sent and the job stays where it was. Showing the plan before the y/N question writes nothing; the base is recorded only once the run starts.
 - **Finished jobs.** The worktree goes when a job is rejected by intake or cancelled, or when the merge is recorded.
 
+## Amendment: GitHub intake (slice 4.1)
+
+Decided by the owner on 2026-12-21.
+
+- **Issue source seam.** The spine reads issues through `IssueSource` (list labelled issues, get one, ask whether a login can write). GitHub is the first adapter, through the user's own `gh`; Jira follows in Phase 6 behind the same seam. Adapters only report; `admitIssue` in the spine decides.
+- **Who may bring text in.** An issue enters only if it is open, labelled `factory`, and opened by someone with write, maintain or admin access to the repository. The label alone is not enough: a triager can add it and an issue template can add it automatically, while the author, who may be anyone, can still edit the text afterwards. Requiring a writer as author closes both. Someone else's issue enters when a writer opens it again. Considered: any author with a snapshot read by the owner at spec approval (open to injected text the owner must catch); a writer as the last labeller (still open to later edits by the author).
+- **The issue block.** `issue.md` is written once at `create`; the title and body sit between marker lines with a 128-bit random nonce, so the text cannot end its own block. Comments never enter. Agents are told the block is data.
+- **`gh` like git.** By absolute path, no shell, an empty working folder, the host and repository named on every call (`github.com/owner/name` from the project's `origin`), no `GH_HOST` or `GH_REPO`, strict parsing, answers for another repository or a pull request refused, errors that name the command only. The user's `gh` sign-in is used and never read.
+- **`watch`.** Polling, not webhooks: it works on a laptop without the hub (ADR-0045). One y/N covers a watch: the plan, the base commit and a cap of five new jobs, run one at a time up to spec approval. Any run error ends it.
+- **Credentials.** Agents never get `GH_TOKEN`, `GITHUB_TOKEN` or the enterprise forms; the stage guard refuses `gh`, and the test network guard refuses the real `gh` like the real `claude`.
+
 ## More information
 
 ADR-0041 (runner), ADR-0043 (standards pack), ADR-0044 (risk and evidence).

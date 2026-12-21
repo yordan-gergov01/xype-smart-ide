@@ -7,9 +7,12 @@ import { createInterface } from 'node:readline/promises';
 import { ClaudeCliAuth, findClaude, startLogin } from '#spine/claude-auth.ts';
 import { ClaudeProcessRunner } from '#spine/claude-process-runner.ts';
 import type { FactoryWiring } from '#spine/cli-run.ts';
-import { GateRefusedError } from '#spine/errors.ts';
+import { GateRefusedError, GitError, IssueSourceError } from '#spine/errors.ts';
 import { envValue, findProgram, pathDirs, type Env } from '#spine/find-program.ts';
 import type { GateRunner } from '#spine/gate.ts';
+import { GhIssueSource } from '#spine/gh-issue-source.ts';
+import { gitValue } from '#spine/git.ts';
+import { githubRepo, type IssueSource } from '#spine/issues.ts';
 import { ShellGate } from '#spine/shell-gate.ts';
 
 /** `/bin/sh`, or on Windows Git for Windows' `sh.exe` from an absolute `PATH` entry. */
@@ -44,6 +47,31 @@ function watchedFiles(env: Env, home: string): ReadonlyMap<string, string> {
     ['user/gitconfig', join(home, '.gitconfig')],
     ['user/git', join(xdg, 'git')],
   ]);
+}
+
+const WATCH_EVERY_MS = 60_000;
+
+/**
+ * GitHub through `gh` (by absolute path) for the repository the project's `origin` names
+ * on github.com; anything else has no issue source yet.
+ */
+async function githubIssues(env: Env, root: string): Promise<IssueSource> {
+  const gh = findProgram(process.platform === 'win32' ? 'gh.exe' : 'gh', pathDirs(env));
+  if (gh === undefined) {
+    throw new IssueSourceError('gh was not found: install GitHub CLI and run `gh auth login`');
+  }
+  let remote: string;
+  try {
+    remote = await gitValue(root, ['remote', 'get-url', 'origin']);
+  } catch (error) {
+    if (!(error instanceof GitError)) throw error;
+    throw new IssueSourceError('the project has no origin remote');
+  }
+  const repo = githubRepo(remote);
+  if (repo === undefined) {
+    throw new IssueSourceError("the project's origin is not a github.com repository");
+  }
+  return new GhIssueSource({ executable: { file: gh, args: [] }, repo, env });
 }
 
 /** Asks in the terminal; Ctrl+C at the prompt answers no. */
@@ -92,5 +120,7 @@ export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
     // The builder's prompt and the gate loop arrive in slice 4.3; until then a real run
     // stops at build (security review of slice 4.0b).
     stopBefore: 'build',
+    issues: (root) => githubIssues(env, root),
+    watchEvery: WATCH_EVERY_MS,
   };
 }

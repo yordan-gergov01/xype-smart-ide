@@ -14,6 +14,7 @@ The spine of the XYPE software factory (ADR-0042): each job's state machine, its
 | `Orchestrator` | `run(id, signal)`: runs a job's stages until it waits for a person, needs one, ends, or reaches `pr`; spec: [orchestrator](../../.claude/specs/orchestrator/spec.md) |
 | `Worktrees` | The job worktrees on `factory/<id>` and the base commit's overlay files; tested against real git in temporary repositories |
 | `JobFolder` | The job's files next to `job.json` (outputs, base copy, prompts, `runs.jsonl`); no links |
+| `IssueSource`, `admitIssue`, `issueFile` | Reading issues (ADR-0042, slice 4.1): `GhIssueSource` is the GitHub adapter over `gh`, `MemoryIssueSource` and `fake-gh.mjs` (in `src/testing/`) the fakes; both adapters pass `src/testing/issue-source-contract.ts`. `admitIssue` lets in only an open issue labelled `factory` and opened by someone who can write to the repository |
 | `ClaudeAuth`, `findClaude`, `assertSubscription` | Finding the user's `claude` and its sign-in method; `ClaudeCliAuth` is the adapter, `FakeClaudeAuth` the fake; both pass `src/testing/auth-contract.ts` |
 | `Clock`, `systemClock` | The time seam |
 | `FactoryError` and subclasses | Every refusal is typed |
@@ -31,7 +32,10 @@ node packages/factory-spine/src/cli.ts list --root <project>
 node packages/factory-spine/src/cli.ts auth
 node packages/factory-spine/src/cli.ts login
 node packages/factory-spine/src/cli.ts run issue-42 --root <project>
+node packages/factory-spine/src/cli.ts watch --root <project>
 ```
+
+`create <n>` reads GitHub issue `<n>` through `gh` (found by absolute path; the repository comes from the project's `origin` on github.com) and starts a job only if the issue is open, labelled `factory`, and opened by someone with write access. It writes the title and body once into `issue.md`, between two marker lines with a random nonce; later edits on GitHub never reach the job. `watch` asks once, then polls every 60 s for new `factory` issues and runs each new job up to spec approval, one at a time, at most five per session; a refused issue is reported and skipped, and any run error ends the watch ([runbook](../../docs/runbooks/watch.md)).
 
 `run` checks the integrity of the shared git folder, other refs and the job folder around every step, and runs git without hooks. It needs an interactive terminal, `claude` signed in with a Claude subscription (`claude.ai`), and a committed `.factory/` overlay; it shows the models and caps and asks before anything runs. Ctrl+C stops the running stage; `run` again continues. Worktrees go to `XYPE_HOME` (default `~/.xype`); `claude` is found without configuration (`XYPE_CLAUDE_PATH` overrides). The `pr` stage arrives in slice 4.5.
 
@@ -45,7 +49,7 @@ The `bin` entry points at TypeScript, which Node runs only outside `node_modules
 
 ## Runner
 
-`ClaudeProcessRunner` needs an explicit executable: `{ file, args }` with an absolute `file`. A `.cmd` or `.bat` launcher is refused (it needs a shell); point it at a native `claude` or at `node` plus the package's entry script. It drops every `ANTHROPIC_*`, `CLAUDE_CODE_USE_*` and `AWS_BEARER_TOKEN_BEDROCK` variable from the child's environment and stops a session unless its init message reports `apiKeySource: "none"`. Output lines over 1 MiB are dropped unread. Stage runs never pass `--bare`, and always carry the pack's stage guard (`--setting-sources user`, the pack's `--settings`, `--strict-mcp-config` and the fixed deny rules), so a worktree's own Claude Code settings should not apply (pending the owner's check, [runbook](../../docs/runbooks/stage-guard-check.md)). `cwd` must be absolute; the guard confines file tools to it. Spec: [.claude/specs/factory-spine/runner.md](../../.claude/specs/factory-spine/runner.md).
+`ClaudeProcessRunner` needs an explicit executable: `{ file, args }` with an absolute `file`. A `.cmd` or `.bat` launcher is refused (it needs a shell); point it at a native `claude` or at `node` plus the package's entry script. It drops every `ANTHROPIC_*`, `CLAUDE_CODE_USE_*` and `AWS_BEARER_TOKEN_BEDROCK` variable, and the code-host credentials `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN`, from the child's environment and stops a session unless its init message reports `apiKeySource: "none"`. Output lines over 1 MiB are dropped unread. Stage runs never pass `--bare`, and always carry the pack's stage guard (`--setting-sources user`, the pack's `--settings`, `--strict-mcp-config` and the fixed deny rules), so a worktree's own Claude Code settings should not apply (pending the owner's check, [runbook](../../docs/runbooks/stage-guard-check.md)). `cwd` must be absolute; the guard confines file tools to it. Spec: [.claude/specs/factory-spine/runner.md](../../.claude/specs/factory-spine/runner.md).
 
 Aborting a run ends the whole process tree (`taskkill /T` on Windows, the process group elsewhere, then `SIGKILL` after a grace period). A run also ends a few seconds after `claude` exits even if a leftover child holds its output open; on POSIX the process group is then ended, on Windows a leftover may keep running (ADR-0044 amendment).
 
