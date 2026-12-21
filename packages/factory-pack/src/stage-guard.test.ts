@@ -2,10 +2,11 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { decide, hook, placeFrom } from '#pack/hooks/stage-guard-policy.mjs';
+import { decide, hook, paidHosts, placeFrom } from '#pack/hooks/stage-guard-policy.mjs';
 import {
   BLANKED_VARIABLES,
   FIXED_DENY,
@@ -212,6 +213,32 @@ describe('shell commands', () => {
     'curl https://example.invalid/x',
   ])('allows %s', (command) => {
     expect(bash(command).allow).toBe(true);
+  });
+});
+
+describe('paid model APIs', () => {
+  const hosts = (file: string): string[] => paidHosts(file);
+  const packList = fileURLToPath(new URL('./hooks/paid-api-hosts.txt', import.meta.url));
+  const repoList = fileURLToPath(new URL('../../../tools/paid_api_hosts.txt', import.meta.url));
+
+  it("keeps the pack's copy of the list in sync with the repository's", () => {
+    expect(hosts(packList)).toEqual(hosts(repoList));
+  });
+
+  it('refuses any tool whose input names a paid endpoint, in any case', () => {
+    for (const host of hosts(packList)) {
+      const upper = host.toUpperCase();
+      expect(bash(`node -e "fetch('https://${upper}/x')"`).allow).toBe(false);
+      expect(call('WebFetch', { url: `https://${host}/v1`, prompt: 'x' }).allow).toBe(false);
+    }
+    expect(call('WebFetch', { url: 'https://example.invalid/docs', prompt: 'x' }).allow).toBe(true);
+  });
+
+  it('refuses an empty or missing list, so the hook fails closed', () => {
+    const empty = join(work, 'empty-hosts.txt');
+    writeFileSync(empty, '# nothing\n');
+    expect(() => paidHosts(empty)).toThrow();
+    expect(() => paidHosts(join(work, 'no-such-list.txt'))).toThrow();
   });
 });
 

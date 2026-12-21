@@ -28,18 +28,20 @@ const MAX_AGENT_TEXT = 64 * 1024;
 /**
  * On a job's first run: records the project's current commit as the base and copies the
  * committed overlay (`config.json`, `risk.json`, `checks.sh`, `agents/*.md`) of that commit
- * into `base/`. Later runs keep the first copy. Returns the base commit.
+ * into `base/` (`chosen` instead of the current commit when given). Later runs keep the
+ * first copy. Returns the base commit.
  */
 export async function snapshotBase(
   folder: JobFolder,
   trees: Worktrees,
   id: string,
+  chosen?: string,
 ): Promise<string> {
   const known = await folder.read(id, SHA_FILE);
   if (known !== undefined) return known.trim();
   // `base/sha` is written last: without it, anything in `base/` is from an interrupted try.
   await folder.removeDir(id, 'base');
-  const sha = await trees.projectHead();
+  const sha = chosen ?? (await trees.projectHead());
   const at = (file: string): Promise<string | undefined> =>
     trees.readAtBase(sha, `.factory/${file}`);
   const config = await at('config.json');

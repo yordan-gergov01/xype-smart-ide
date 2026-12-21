@@ -1,4 +1,4 @@
-import { mkdtemp, readdir } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -8,6 +8,7 @@ import type { AuthStatus } from '#spine/claude-auth.ts';
 import { main } from '#spine/cli.ts';
 import type { FactoryWiring } from '#spine/cli-run.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
+import { gitValue } from '#spine/git.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
 import { Spine } from '#spine/spine.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
@@ -15,7 +16,7 @@ import { fakeAgents } from '#spine/testing/fake-agents.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
-import { removeTestDir, sampleFactoryRepo } from '#spine/testing/git-repo.ts';
+import { commitFiles, removeTestDir, sampleFactoryRepo } from '#spine/testing/git-repo.ts';
 import { recordingPath } from '#spine/testing/runner-contract.ts';
 
 const SUBSCRIPTION: AuthStatus = { loggedIn: true, method: 'claude.ai' };
@@ -48,7 +49,9 @@ interface Options {
   readonly status?: AuthStatus | 'missing';
   readonly answer?: boolean;
   readonly interactive?: boolean;
-  readonly realRuns?: boolean;
+  readonly stopBefore?: 'build';
+  /** Runs while the person is asked (for example, a commit landing meanwhile). */
+  readonly whileAsking?: () => Promise<void>;
 }
 
 function wiring(options: Options): FactoryWiring {
@@ -61,12 +64,14 @@ function wiring(options: Options): FactoryWiring {
       logins += 1;
       return Promise.resolve(0);
     },
-    confirm: (question) => {
+    confirm: async (question) => {
       questions.push(question);
-      return Promise.resolve(options.answer ?? true);
+      await options.whileAsking?.();
+      return options.answer ?? true;
     },
     signal: new AbortController().signal,
-    realRuns: options.realRuns ?? true,
+    watch: new Map(),
+    stopBefore: options.stopBefore,
   };
 }
 
@@ -88,6 +93,29 @@ describe('xype-factory run', { timeout: 60_000 }, () => {
     expect(out.at(-1)).toBe('issue-5\tspec-approval\twaiting-human');
   });
 
+  it('starts the job from the base the person saw, even if a commit lands meanwhile', async () => {
+    const seen = await gitValue(repo, ['rev-parse', 'HEAD']);
+    await cli(['run', 'issue-5'], {
+      whileAsking: async () => {
+        await commitFiles(repo, { 'later.md': 'later\n' });
+      },
+    });
+    expect(out.some((l) => l.includes(`base ${seen.slice(0, 12)}`))).toBe(true);
+    const base = await readFile(join(repo, '.factory', 'jobs', 'issue-5', 'base', 'sha'), 'utf8');
+    expect(base.trim()).toBe(seen);
+  });
+
+  it('stops a real run before build and then has nothing to run', async () => {
+    await cli(['run', 'issue-5']);
+    await new Spine(new FsJobStore(repo), new FakeClock()).decide('issue-5', {
+      type: 'spec.approved',
+    });
+    out = [];
+    expect(await cli(['run', 'issue-5'], { stopBefore: 'build' })).toBe(0);
+    expect(out.at(-1)).toMatch(/build\tactive: real runs stop here until slice 4\.3/);
+    expect(runner.runs).toHaveLength(2);
+  });
+
   it('runs nothing when the person says no', async () => {
     expect(await cli(['run', 'issue-5'], { answer: false })).toBe(0);
     expect(out.at(-1)).toBe('Nothing ran.');
@@ -97,7 +125,6 @@ describe('xype-factory run', { timeout: 60_000 }, () => {
 
   it.each([
     ['without a terminal', { interactive: false }, /interactive terminal/],
-    ['before slice 4.0b', { realRuns: false }, /after slice 4\.0b/],
     ['when claude is missing', { status: 'missing' as const }, /not found/],
     ['when signed out', { status: { loggedIn: false, method: 'none' } }, /not signed in/],
     ['with an API key', { status: { loggedIn: true, method: 'api_key' } }, /API-key mode is off/],

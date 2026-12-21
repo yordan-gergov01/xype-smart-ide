@@ -1,5 +1,7 @@
 import { homedir } from 'node:os';
-import { isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
+
+import { STAGE_GUARD_HOOK } from 'factory-pack';
 import { createInterface } from 'node:readline/promises';
 
 import { ClaudeCliAuth, findClaude, startLogin } from '#spine/claude-auth.ts';
@@ -26,6 +28,22 @@ function shellGate(env: Env): GateRunner {
     run: () =>
       Promise.reject(new GateRefusedError('no sh was found to run checks.sh (install Git)')),
   };
+}
+
+/**
+ * User-level files a stage's shell could change to reach later stages or the person's own
+ * sessions: the stage guard itself, Claude Code's user settings (never credentials), and
+ * the user's git config. Hashed only.
+ */
+function watchedFiles(env: Env, home: string): ReadonlyMap<string, string> {
+  const claude = envValue(env, 'CLAUDE_CONFIG_DIR') ?? join(home, '.claude');
+  const xdg = envValue(env, 'XDG_CONFIG_HOME') ?? join(home, '.config');
+  return new Map([
+    ['pack/hooks', dirname(STAGE_GUARD_HOOK)],
+    ['user/claude-settings', join(claude, 'settings.json')],
+    ['user/gitconfig', join(home, '.gitconfig')],
+    ['user/git', join(xdg, 'git')],
+  ]);
 }
 
 /** Asks in the terminal; Ctrl+C at the prompt answers no. */
@@ -70,6 +88,9 @@ export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
     login: () => (executable === undefined ? Promise.resolve(1) : startLogin(executable, env)),
     confirm: askYesNo,
     signal,
-    realRuns: false,
+    watch: watchedFiles(env, home),
+    // The builder's prompt and the gate loop arrive in slice 4.3; until then a real run
+    // stops at build (security review of slice 4.0b).
+    stopBefore: 'build',
   };
 }

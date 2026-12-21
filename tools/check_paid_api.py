@@ -19,6 +19,7 @@ ALLOWED = tuple(
         "docs/**",
         "tools/paid_api_hosts.txt",
         "tools/check_paid_api.py",
+        "packages/factory-pack/src/hooks/paid-api-hosts.txt",
         ".claude/settings.json",
         ".claude/hooks/**",
         ".claude/rules/**",

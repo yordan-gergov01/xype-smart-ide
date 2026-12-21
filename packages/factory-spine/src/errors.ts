@@ -195,6 +195,11 @@ export class GitError extends FactoryError {
   override name = 'GitError';
 }
 
+/** An earlier step changed something outside its job; a person must look before it runs on. */
+export class IntegrityHoldError extends FactoryError {
+  override name = 'IntegrityHoldError';
+}
+
 /** An agent's output file is missing or not what its stage requires. */
 export class StageOutputError extends FactoryError {
   override name = 'StageOutputError';

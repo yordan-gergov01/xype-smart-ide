@@ -24,6 +24,11 @@ export class JobFolder {
     this.#jobs = join(root, '.factory', 'jobs');
   }
 
+  /** The job's folder. */
+  dir(id: string): string {
+    return join(this.#jobs, assertJobId(id));
+  }
+
   /** The absolute path of a job file (for `--append-system-prompt-file` and the gate). */
   path(id: string, name: string): string {
     return join(this.#jobs, assertJobId(id), ...checkedName(name).split('/'));

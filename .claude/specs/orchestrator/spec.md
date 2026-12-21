@@ -10,7 +10,7 @@ Implements brief §2.9, §3.1–§3.7, §4.5 and ADR-0041/0042. Builds on the st
 | `xype-factory login` | person | Starts `claude auth login` in this terminal; the sign-in happens in Anthropic's own flow |
 | `xype-factory auth` | anyone | Prints whether `claude` is found and the sign-in method (`claude.ai`, `none`, …); nothing else |
 
-Until slice 4.0b, `run` refuses to start the real `claude` (the CLI's wiring says so); tests run it with fakes. `run` refuses without an interactive terminal, without `claude`, or with any sign-in method but `claude.ai` (API-key mode stays off, ADR-0041). Ctrl+C stops the running stage; even when `claude` or the checks end normally after it, no event is sent, the job stays where it was and `run` continues it. The plan shown before the question comes from the committed config and writes nothing. `cancel` and `mark-merged` remove the job's worktree.
+`run` refuses without an interactive terminal, without `claude`, or with any sign-in method but `claude.ai` (API-key mode stays off, ADR-0041). Ctrl+C stops the running stage; even when `claude` or the checks end normally after it, no event is sent, the job stays where it was and `run` continues it. The plan shown before the question comes from the committed config and writes nothing; the job starts from the base commit shown there. SIGTERM stops like Ctrl+C. `cancel` and `mark-merged` remove the job's worktree.
 
 ## Finding `claude`
 
@@ -44,6 +44,7 @@ Agents cannot read `.factory/` (stage guard), so before every agent run the spin
 - A build with no commit beyond the base, or whose branch no longer contains the base, fails the stage.
 - After every agent the worktree must be on `factory/<id>` with nothing uncommitted; only the builder may move HEAD. The gate's commit is recorded as `gate-head`; review and risk fail on any other HEAD. After each gate run the worktree is reset to HEAD (tracked changes undone, untracked files removed; ignored and excluded files stay).
 - `changes.diff` is `git diff <base> HEAD`, cut at 200 KiB.
+- Around every step and between steps the integrity check compares the shared git folder's hooks, config, HEAD and `info/` files, the worktree's git link, every ref but `factory/<id>` and those others move (remote-tracking, prefetch, stash), every job folder file the spine did not write, and the watched user-level files; a change fails the stage and leaves `integrity-hold.txt`, which makes `run` refuse until a person deletes it (slice 4.0b). Real runs stop before build until slice 4.3.
 - Each agent run appends one metadata line to `runs.jsonl` (stage, agent, session id, turns, cost, duration, outcome); never text.
 
 ## Agents (pack)
@@ -53,7 +54,6 @@ Agents cannot read `.factory/` (stage guard), so before every agent run the spin
 ## Out of scope (later slices)
 
 - The `pr` stage: `run` stops at `pr` with a message until slice 4.5 adds the code host.
-- The integrity check, git without hooks or fsmonitor, `-z` diffs, paid hosts in the guard (4.0b).
 - GitHub intake and `issue.md` from an issue (4.1); before that `run` uses `.factory/jobs/<id>/issue.md` if a person put one there.
 - Parallel jobs.
 
