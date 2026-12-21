@@ -17,7 +17,9 @@
 // It also refuses to start the real Claude Code: an executable named `claude` (any
 // launcher extension), its npm package's entry script, `npx` or `npm exec` of it, or a
 // shell whose command line runs any of these; through spawn, exec, execFile, fork and
-// the sync forms. The fake `claude` runs as `node fake-claude.mjs` and passes.
+// the sync forms. The fake `claude` runs as `node fake-claude.mjs` and passes. The real
+// GitHub CLI (`gh`, signed in as the person) is refused the same way; the fake runs as
+// `node fake-gh.mjs`.
 //
 // Patched exports are synced to named ESM imports (`import { spawn } from ...`).
 //
@@ -244,10 +246,29 @@ export function startsClaude(file, args, shell = false) {
   return false;
 }
 
+const GH = /^gh(\.exe|\.cmd|\.bat|\.ps1)?$/;
+const GH_WORD = /(^|[\s/\\"'`&|;(=<>])gh(\.exe|\.cmd|\.bat|\.ps1)?($|[\s"'`&|;)<>])/i;
+
+/**
+ * Whether starting `file` with `args` (or, with `shell`, that command line) would start
+ * the real GitHub CLI, which reaches GitHub with the person's sign-in.
+ * @param {unknown} file @param {readonly unknown[]} args @param {boolean} [shell]
+ */
+export function startsGh(file, args, shell = false) {
+  const words = [String(file), ...args.map(String)];
+  const name = basename(String(file)).toLowerCase();
+  if (GH.test(name) || words.some((w) => GH.test(basename(w).toLowerCase()))) return true;
+  if (shell || SHELLS.test(name) || RUNNERS.test(name)) return words.some((w) => GH_WORD.test(w));
+  return false;
+}
+
 /** @param {unknown} file @param {readonly unknown[]} args @param {boolean} [shell] */
 function refuseClaude(file, args, shell) {
   if (startsClaude(file, args, shell)) {
     throw refuse('network guard: a test tried to start the real claude (use the fake runner)');
+  }
+  if (startsGh(file, args, shell)) {
+    throw refuse('network guard: a test tried to start the real gh (use fake-gh.mjs)');
   }
 }
 
@@ -323,7 +344,12 @@ if (!(GUARD in globalThis)) {
   }
   // Tests reach the guard through a global, so no package imports across folders.
   Object.defineProperty(globalThis, GUARD, {
-    value: Object.freeze({ takeRefusals: takeNetworkRefusals, isLocalHost, startsClaude }),
+    value: Object.freeze({
+      takeRefusals: takeNetworkRefusals,
+      isLocalHost,
+      startsClaude,
+      startsGh,
+    }),
   });
 }
 

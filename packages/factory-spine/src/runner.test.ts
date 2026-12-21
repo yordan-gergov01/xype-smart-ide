@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { FIXED_DENY, stageGuard } from 'factory-pack';
 import { describe, expect, it } from 'vitest';
 
-import { BILLING_VARIABLES, ClaudeProcessRunner } from '#spine/claude-process-runner.ts';
+import { BILLING_VARIABLES, childEnv, ClaudeProcessRunner } from '#spine/claude-process-runner.ts';
 import { RunnerError, RunnerRefusedError } from '#spine/errors.ts';
 import { LineSplitter, MAX_LINE_CHARS } from '#spine/line-splitter.ts';
 import { claudeArgs, type StageRun } from '#spine/runner.ts';
@@ -45,6 +45,15 @@ describe('ClaudeProcessRunner', () => {
   it('never hands billing variables to claude', async () => {
     const env = Object.fromEntries(BILLING_NAMES.map((name) => [name, 'not-a-real-value']));
     expect((await fakeProcess('success', env).run(SAMPLE_STAGE, live())).subtype).toBe('success');
+  });
+
+  it('never hands code-host credentials to claude', () => {
+    const names = ['GH_TOKEN', 'GITHUB_TOKEN', 'gh_enterprise_token', 'GITHUB_ENTERPRISE_TOKEN'];
+    const env = Object.fromEntries(names.map((name) => [name, 'not-a-real-value']));
+    expect(childEnv({ ...env, PATH: '/usr/bin', GH_PAGER: '' })).toEqual({
+      PATH: '/usr/bin',
+      GH_PAGER: '',
+    });
   });
 
   it('agrees with the fake claude on which variables are billing variables', () => {

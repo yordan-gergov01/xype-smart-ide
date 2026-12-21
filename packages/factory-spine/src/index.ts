@@ -7,7 +7,10 @@ export {
   GateAbortedError,
   GateRefusedError,
   GitError,
+  IntegrityHoldError,
   InvalidJobIdError,
+  IssueRefusedError,
+  IssueSourceError,
   JobExistsError,
   JobFileInvalidError,
   JobLockedError,
@@ -33,6 +36,7 @@ export {
 } from '#spine/claude-auth.ts';
 export {
   BILLING_VARIABLES,
+  CODE_HOST_VARIABLES,
   ClaudeProcessRunner,
   type ClaudeProcessRunnerOptions,
   type Executable,
@@ -48,7 +52,17 @@ export { FsJobStore } from '#spine/fs-job-store.ts';
 export { MAX_GATE_LOG_CHARS, type GateResult, type GateRun, type GateRunner } from '#spine/gate.ts';
 export { higherBand, parseRiskRules, ruleBand, type RuleBand } from '#spine/risk.ts';
 export { GATE_VARIABLES, ShellGate, type ShellGateOptions } from '#spine/shell-gate.ts';
+export { GhIssueSource, type GhIssueSourceOptions } from '#spine/gh-issue-source.ts';
 export { initProject } from '#spine/init.ts';
+export {
+  FACTORY_LABEL,
+  admitIssue,
+  githubRepo,
+  issueFile,
+  type Issue,
+  type IssueRecord,
+  type IssueSource,
+} from '#spine/issues.ts';
 export { JobFolder } from '#spine/job-folder.ts';
 export { Orchestrator, type OrchestratorDeps } from '#spine/orchestrator.ts';
 export { Worktrees, type Worktree } from '#spine/worktrees.ts';

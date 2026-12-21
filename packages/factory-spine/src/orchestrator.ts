@@ -81,9 +81,9 @@ export class Orchestrator {
    * one, otherwise the project's current commit and its committed config. Pass the `sha`
    * to `run`, so the job starts from what the person saw.
    */
-  async preview(id: string): Promise<{ readonly sha: string; readonly config: FactoryConfig }> {
+  async preview(id?: string): Promise<{ readonly sha: string; readonly config: FactoryConfig }> {
     const { folder, trees } = this.#deps;
-    if ((await folder.read(id, 'base/sha')) !== undefined) {
+    if (id !== undefined && (await folder.read(id, 'base/sha')) !== undefined) {
       const base = await loadBase(folder, id);
       return { sha: base.sha, config: base.config };
     }

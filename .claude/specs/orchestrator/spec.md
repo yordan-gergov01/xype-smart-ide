@@ -47,6 +47,14 @@ Agents cannot read `.factory/` (stage guard), so before every agent run the spin
 - Around every step and between steps the integrity check compares the shared git folder's hooks, config, HEAD and `info/` files, the worktree's git link, every ref but `factory/<id>` and those others move (remote-tracking, prefetch, stash), every job folder file the spine did not write, and the watched user-level files; a change fails the stage and leaves `integrity-hold.txt`, which makes `run` refuse until a person deletes it (slice 4.0b). Real runs stop before build until slice 4.3.
 - Each agent run appends one metadata line to `runs.jsonl` (stage, agent, session id, turns, cost, duration, outcome); never text.
 
+## Intake from GitHub (slice 4.1)
+
+- `create <n>` asks the project's `IssueSource` (GitHub through `gh`) for issue `<n>`; `admitIssue` refuses it unless it is open, labelled `factory`, within GitHub's sizes, linked over https, and opened by someone with write, maintain or admin access. Only writers can edit an issue's text, so neither a label added by a triager nor an issue template's label lets an outsider's text in.
+- The title and body are written once into `issue.md`, between `<<<ISSUE-TEXT <nonce>>>` and `<<<END ISSUE-TEXT <nonce>>>`; the nonce is 128 random bits per job, and text that contains it is refused. Comments never enter.
+- `gh` runs by absolute path, without a shell, in an empty temporary folder, always naming the host and repository (`--repo github.com/owner/name` from the project's `origin`, read through the spine's git; `api --hostname github.com`), without `GH_HOST` and `GH_REPO`; its output is parsed strictly and never printed, and an answer whose link is not an issue of that repository (another repository, a pull request) is refused.
+- `watch` needs an interactive terminal and a subscription sign-in; it shows the plan and the base commit once and asks y/N. It then polls every 60 s; each open `factory` issue without a job is admitted, created and run up to spec approval from that base, one at a time, at most five per watch. A refused issue is reported and skipped until the next watch; an issue that could not be read is tried again at the next poll and skipped after three failed reads; a failed poll is reported and retried, and after 10 failed polls in a row the watch stops; any error from a run (a hold, a stop, a sign-in problem) ends the watch.
+- Agents never get `GH_TOKEN`, `GITHUB_TOKEN` or the enterprise forms, and the stage guard already refuses `gh`.
+
 ## Agents (pack)
 
 `factory-pack` defines each agent: its config stage, permission mode, allowed tools and output file, and its prompt `agents/<agent>.md`, passed with `--append-system-prompt-file`. A project may add text in `.factory/agents/<agent>.md`; it is appended, never replacing the pack's text. The spine writes the joined file into the job folder. In 4.0 the prompts are skeletons; 4.2 and 4.4 write them.
@@ -54,7 +62,6 @@ Agents cannot read `.factory/` (stage guard), so before every agent run the spin
 ## Out of scope (later slices)
 
 - The `pr` stage: `run` stops at `pr` with a message until slice 4.5 adds the code host.
-- GitHub intake and `issue.md` from an issue (4.1); before that `run` uses `.factory/jobs/<id>/issue.md` if a person put one there.
 - Parallel jobs.
 
 ## Acceptance

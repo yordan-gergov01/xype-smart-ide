@@ -19,7 +19,7 @@ Conventions:
 | jobs | `JobStore`, `Clock`; `Spine` on top | `packages/factory-spine/src/` (ADR-0042); `FsJobStore` adapter, `MemoryJobStore` and `FakeClock` in `src/testing/` | implemented |
 | gate | `Gate` | `packages/factory-spine` | planned (3.6) |
 | risk | `RiskRules` | `packages/factory-spine` (ADR-0044) | planned (3.6) |
-| tickets | `TicketSource` (GitHub first) | `packages/factory-spine` | planned (4.1) |
+| issues | `IssueSource`; `admitIssue`, `issueFile` | `packages/factory-spine/src/issues.ts` (ADR-0042); `GhIssueSource` adapter, `MemoryIssueSource`, `fake-gh.mjs` and the contract suite in `src/testing/` | implemented (GitHub; Jira in Phase 6) |
 | events | `EventSink` (the hub, or nothing) | `packages/factory-spine` (ADR-0045) | planned (5.2) |
 
 Planned interfaces are sketches; each is fixed in the slice that gives it a real adapter, with its fake and contract suite.
@@ -120,6 +120,38 @@ interface JobStore {
 ```
 
 Every method refuses an id other than `issue-<n>` (`InvalidJobIdError`) before it touches storage. `Spine.send(id, event)` is `update` with the transition table (`applyEvent`).
+
+## issues (ADR-0042, slice 4.1)
+
+```ts
+interface IssueRecord {                // as the source reports it
+  readonly number: number;
+  readonly title: string;
+  readonly body: string;
+  readonly url: string;
+  readonly open: boolean;
+  readonly labels: readonly string[];
+  readonly author: string;             // login of the person who opened it
+}
+
+interface Issue {                      // admitted
+  readonly number: number;
+  readonly title: string;
+  readonly body: string;
+  readonly url: string;
+}
+
+interface IssueSource {
+  labelled(label: string, signal: AbortSignal): Promise<readonly number[]>;  // open, at most 100
+  get(issue: number, signal: AbortSignal): Promise<IssueRecord>;            // IssueSourceError if missing
+  canWrite(login: string, signal: AbortSignal): Promise<boolean>;           // write, maintain or admin
+}
+
+function admitIssue(source: IssueSource, issue: number, signal: AbortSignal): Promise<Issue>;
+function issueFile(issue: Issue, nonce?: string): string;                    // issue.md with the issue block
+```
+
+`admitIssue` refuses (`IssueRefusedError`) an issue that is closed, lacks the `factory` label, exceeds GitHub's sizes, has no https link, or was opened by someone without write access. `GhIssueSource({ executable, repo, env })` runs `gh` by absolute path without a shell, in an empty temporary folder, always naming the host (`--repo github.com/owner/name`, `api --hostname github.com`; the repository from the project's `origin` on github.com), without `GH_HOST` and `GH_REPO`, and refuses an answer whose link is not an issue of that repository; errors name the command only. Both adapters pass `src/testing/issue-source-contract.ts`.
 
 ## runner (ADR-0041)
 

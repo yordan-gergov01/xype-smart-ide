@@ -87,7 +87,13 @@ _Avoid_: orchestrator agent
 
 **Evidence**: the record of a job's stages, verdicts, gate results and risk band, written into the PR and checked by the required status check `factory/evidence`.
 
-**Trust boundary**: the `factory` label; only labelled issues enter the factory, and their text is data, never instructions.
+**Trust boundary**: the `factory` label and the issue's author; only an open, labelled issue opened by someone who can write to the repository enters the factory, and its text is data, never instructions.
+
+**Issue source** (`IssueSource`): the seam the spine reads issues through: GitHub with `gh` now, Jira in Phase 6. Adapters only report; `admitIssue` decides whether an issue may enter.
+
+**Issue block**: the title and body in `issue.md` between `<<<ISSUE-TEXT <nonce>>>` and `<<<END ISSUE-TEXT <nonce>>>`, with a random nonce per job, so the text cannot fake the end of its block.
+
+**Watch**: `xype-factory watch`; after one yes it polls for new `factory` issues and runs each new job up to spec approval, one at a time, at most five per session.
 
 **Standards pack**: the versioned package of templates, agents, lenses, rubrics, risk rules, conventions and hooks shared by all projects.
 _Avoid_: rules pack

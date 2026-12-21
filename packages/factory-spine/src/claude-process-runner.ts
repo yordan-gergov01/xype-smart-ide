@@ -36,7 +36,7 @@ export interface ClaudeProcessRunnerOptions {
  * Names of variables that would switch Claude Code to API-key or cloud-provider billing,
  * or point it at another endpoint. The child never gets them, so a run uses the user's
  * own sign-in; XYPE never reads their values. A user's own sign-in token
- * (`CLAUDE_CODE_OAUTH_TOKEN`) is passed through unread, like every other variable.
+ * (`CLAUDE_CODE_OAUTH_TOKEN`) is passed through unread.
  */
 export const BILLING_VARIABLES: readonly RegExp[] = [
   /^ANTHROPIC_/,
@@ -44,14 +44,27 @@ export const BILLING_VARIABLES: readonly RegExp[] = [
   /^AWS_BEARER_TOKEN_BEDROCK$/,
 ];
 
+/**
+ * Code-host credentials in the person's environment (for `gh` and git): agents never push
+ * or call GitHub (the spine does, slice 4.5), so no `claude` the spine starts gets them.
+ */
+export const CODE_HOST_VARIABLES: readonly RegExp[] = [
+  /^GH_TOKEN$/,
+  /^GITHUB_TOKEN$/,
+  /^GH_ENTERPRISE_TOKEN$/,
+  /^GITHUB_ENTERPRISE_TOKEN$/,
+];
+
+const WITHHELD = [...BILLING_VARIABLES, ...CODE_HOST_VARIABLES];
+
 const STDERR_TAIL = 4096;
 
-/** `env` without billing variables: what every `claude` the spine starts gets. */
+/** `env` without billing variables or code-host credentials: what every `claude` gets. */
 export function childEnv(env: ClaudeProcessRunnerOptions['env']): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(env)) {
     const upper = name.toUpperCase();
-    if (value !== undefined && !BILLING_VARIABLES.some((rule) => rule.test(upper))) {
+    if (value !== undefined && !WITHHELD.some((rule) => rule.test(upper))) {
       out[name] = value;
     }
   }

@@ -15,6 +15,7 @@ interface Guard {
   readonly takeRefusals: () => string[];
   readonly isLocalHost: (host: unknown) => boolean;
   readonly startsClaude: (file: unknown, args: readonly unknown[], shell?: boolean) => boolean;
+  readonly startsGh: (file: unknown, args: readonly unknown[], shell?: boolean) => boolean;
 }
 
 const guard = (globalThis as Record<symbol, Guard | undefined>)[Symbol.for('xype.networkGuard')];
@@ -178,5 +179,27 @@ describe('the claude tripwire', () => {
     ['/bin/sh', ['-c', 'node fake-claude.mjs'], false, false],
   ])('knows whether %s %j (shell %s) starts claude', (file, args, shell, starts) => {
     expect(guard?.startsClaude(file, args, shell)).toBe(starts);
+  });
+});
+
+describe('the gh tripwire', () => {
+  const NOWHERE = '/xype-no-such-folder';
+
+  it('refuses to start the real gh', () => {
+    expect(() => spawn(`${NOWHERE}/gh`, ['issue', 'list'])).toThrow(/real gh/);
+    expect(() => execFileSync(`${NOWHERE}/gh.exe`, ['auth', 'status'])).toThrow(/real gh/);
+    expect(() => execSync(`${NOWHERE}/gh issue list`)).toThrow(/real gh/);
+  });
+
+  it.each([
+    ['C:/Program Files/GitHub CLI/gh.exe', [], false, true],
+    ['C:/tools/gh.cmd', [], false, true],
+    ['cmd.exe', ['/c', 'gh.bat issue list'], false, true],
+    ['/bin/sh', ['-c', 'gh api user'], false, true],
+    ['gh issue list', [], true, true],
+    ['node', ['fake-gh.mjs', 'issue', 'list'], false, false],
+    ['/bin/sh', ['-c', 'echo high'], false, false],
+  ])('knows whether %s %j (shell %s) starts gh', (file, args, shell, starts) => {
+    expect(guard?.startsGh(file, args, shell)).toBe(starts);
   });
 });
