@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { devNull } from 'node:os';
 
 import { GitError } from '#spine/errors.ts';
 import { findProgram, pathDirs } from '#spine/find-program.ts';
@@ -19,15 +20,37 @@ function gitProgram(): string {
 
 /**
  * The caller's environment without `GIT_*` variables, so none of them (`GIT_DIR`,
- * `GIT_WORK_TREE`, `GIT_INDEX_FILE`, …) can point a spine command at another repository.
+ * `GIT_WORK_TREE`, `GIT_INDEX_FILE`, …) can point a spine command at another repository;
+ * and without system and user-level git config, which a stage's shell could write
+ * (filters, `core.attributesFile`) to run code through the spine's own git calls.
  */
 function gitEnv(): Record<string, string> {
-  const out: Record<string, string> = { GIT_TERMINAL_PROMPT: '0' };
+  const out: Record<string, string> = {
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_CONFIG_NOSYSTEM: '1',
+    // Git for Windows cannot open `\\.\nul` as a config file, but reads `NUL` as empty.
+    GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : devNull,
+  };
   for (const [name, value] of Object.entries(process.env)) {
-    if (value !== undefined && !name.toUpperCase().startsWith('GIT_')) out[name] = value;
+    if (value !== undefined && !name.toUpperCase().startsWith('GIT_') && !(name in out)) {
+      out[name] = value;
+    }
   }
   return out;
 }
+
+/**
+ * Set on every spine git call, before the command: a folder that cannot hold hooks, so no
+ * hook a stage may have planted in the shared git folder runs with the spine's rights; no
+ * file-system monitor program; long paths on Windows (job worktrees sit deep).
+ */
+const SAFE_GIT_CONFIG: readonly string[] = [
+  '-c',
+  `core.hooksPath=${devNull}`,
+  '-c',
+  'core.fsmonitor=false',
+  ...(process.platform === 'win32' ? ['-c', 'core.longpaths=true'] : []),
+];
 
 export interface GitOptions {
   /** Exit codes that are answers, not failures (for example 1 from `cat-file -e`). */
@@ -40,8 +63,8 @@ export interface GitOutcome {
 }
 
 /**
- * Runs `git -C <dir> <args>`. Errors name the git step only; output and paths are never
- * put in the message. Hooks and fsmonitor are left alone until slice 4.0b.
+ * Runs `git <SAFE_GIT_CONFIG> -C <dir> <args>`. Errors name the git step only; output and
+ * paths are never put in the message.
  */
 export function git(
   dir: string,
@@ -53,7 +76,7 @@ export function git(
   return new Promise((done, fail) => {
     execFile(
       program,
-      ['-C', dir, ...args],
+      [...SAFE_GIT_CONFIG, '-C', dir, ...args],
       { env: gitEnv(), maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true, encoding: 'utf8' },
       (error, stdout) => {
         const code = error === null ? 0 : typeof error.code === 'number' ? error.code : -1;
@@ -62,6 +85,11 @@ export function git(
       },
     );
   });
+}
+
+/** The shared git folder of a repository or worktree, as an absolute path. */
+export function commonGitDir(dir: string): Promise<string> {
+  return gitValue(dir, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
 }
 
 /** `git … | trim`, for commands that print one value. */

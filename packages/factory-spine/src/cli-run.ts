@@ -8,7 +8,7 @@ import { Orchestrator } from '#spine/orchestrator.ts';
 import type { ClaudeRunner } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
 import { Worktrees } from '#spine/worktrees.ts';
-import type { Job } from '#spine/job.ts';
+import type { Job, Stage } from '#spine/job.ts';
 
 /**
  * The adapters the factory commands use. The CLI's entry builds the real ones (the user's
@@ -21,10 +21,12 @@ export interface FactoryWiring {
   /** Starts `claude auth login` in this terminal; resolves with its exit code. */
   readonly login: () => Promise<number>;
   readonly confirm: (question: string) => Promise<boolean>;
-  /** Fires on Ctrl+C. */
+  /** Fires on Ctrl+C or SIGTERM. */
   readonly signal: AbortSignal;
-  /** False until slice 4.0b's protections exist: `run` then refuses to start `claude`. */
-  readonly realRuns: boolean;
+  /** Files the integrity check also watches (the pack's hooks, user-level settings). */
+  readonly watch: ReadonlyMap<string, string>;
+  /** Real runs stop before this stage (build, until slice 4.3); undefined runs on. */
+  readonly stopBefore: Stage | undefined;
 }
 
 export interface FactoryCommand {
@@ -35,10 +37,6 @@ export interface FactoryCommand {
   readonly interactive: boolean;
   readonly wiring: FactoryWiring;
 }
-
-const REAL_RUNS_LATER =
-  'Real runs start after slice 4.0b adds the integrity check and the git protections ' +
-  '(ADR-0041 limits); until then the orchestrator runs only with the fake runner in tests.';
 
 const NOT_FOUND =
   'claude was not found. Install Claude Code (https://code.claude.com/docs/en/setup), ' +
@@ -60,15 +58,15 @@ export function runPlan(config: FactoryConfig): string[] {
 }
 
 /** Why a job has nothing to run now, or undefined when `run` should go ahead. */
-function idle(job: Job): string | undefined {
+function idle(job: Job, stopBefore: Stage | undefined): string | undefined {
   if (job.status !== 'active') return 'nothing to run';
+  if (job.stage === stopBefore) return 'real runs stop here until slice 4.3';
   return job.stage === 'pr' ? 'the pull request stage arrives in slice 4.5' : undefined;
 }
 
 async function runJob(id: string, command: FactoryCommand): Promise<number> {
   const { spine, wiring, out } = command;
   if (!command.interactive) throw new FactoryError('run needs a person at an interactive terminal');
-  if (!wiring.realRuns) throw new FactoryError(REAL_RUNS_LATER);
   const claude = claudeOf(wiring);
   assertSubscription(await claude.auth.status(wiring.signal));
   const before = await spine.get(id);
@@ -81,22 +79,27 @@ async function runJob(id: string, command: FactoryCommand): Promise<number> {
     gate: wiring.gate,
     clock: command.clock,
     report: out,
+    watch: wiring.watch,
+    ...(wiring.stopBefore === undefined ? {} : { stopBefore: wiring.stopBefore }),
   });
-  const why = idle(before);
+  const why = idle(before, wiring.stopBefore);
   if (why !== undefined) {
     await orchestrator.cleanUp(before);
     out(`${id}\t${before.stage}\t${before.status}: ${why}`);
     return 0;
   }
-  out(`${id} is at ${before.stage}. Stages run with your Claude subscription:`);
-  runPlan(await orchestrator.preview(id)).forEach((line) => {
+  const preview = await orchestrator.preview(id);
+  out(
+    `${id} is at ${before.stage}, base ${preview.sha.slice(0, 12)}. Stages use your Claude plan:`,
+  );
+  runPlan(preview.config).forEach((line) => {
     out(line);
   });
   if (!(await wiring.confirm(`Run ${id} until it needs you? [y/N] `))) {
     out('Nothing ran.');
     return 0;
   }
-  const job = await orchestrator.run(id, wiring.signal);
+  const job = await orchestrator.run(id, wiring.signal, preview.sha);
   out(`${job.id}\t${job.stage}\t${job.status}`);
   return 0;
 }

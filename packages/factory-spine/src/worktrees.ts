@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 
 import { GitError, UnsafePathError } from '#spine/errors.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
-import { git, gitValue } from '#spine/git.ts';
+import { commonGitDir, git, gitValue } from '#spine/git.ts';
 import { assertJobId } from '#spine/job.ts';
 
 /** The folders the spine and agents exchange files through; git never tracks them. */
@@ -20,7 +20,7 @@ export interface Worktree {
 /** What the spine checks after every agent run and gate. */
 export interface TreeState {
   readonly head: string;
-  /** HEAD is the job's branch, not detached or another branch. */
+  /** HEAD is the job's branch (not detached or another), as the project itself sees it. */
   readonly onBranch: boolean;
   /** No staged, changed or untracked files outside the exchange folders. */
   readonly clean: boolean;
@@ -41,6 +41,11 @@ export class Worktrees {
     const name = basename(root).replace(/[^A-Za-z0-9._-]/g, '_') || 'project';
     const hash = createHash('sha256').update(root).digest('hex').slice(0, 8);
     this.#base = join(xypeHome, 'worktrees', `${name}-${hash}`);
+  }
+
+  /** The project folder, links resolved. */
+  get root(): string {
+    return this.#root;
   }
 
   static async open(root: string, xypeHome: string): Promise<Worktrees> {
@@ -88,14 +93,19 @@ export class Worktrees {
   }
 
   async state(tree: Worktree): Promise<TreeState> {
-    const [head, ref, status] = await Promise.all([
+    const [head, ref, status, branch] = await Promise.all([
       this.head(tree),
       git(tree.path, ['symbolic-ref', '--quiet', 'HEAD'], { okCodes: [1] }),
       git(tree.path, ['status', '--porcelain', '-z', '--untracked-files=all']),
+      // Read from the project, not through the worktree's own `.git` link, which a
+      // stage could point at another repository.
+      git(this.#root, ['rev-parse', '--verify', '--quiet', `refs/heads/${tree.branch}`], {
+        okCodes: [1],
+      }),
     ]);
     return {
       head,
-      onBranch: ref.stdout.trim() === `refs/heads/${tree.branch}`,
+      onBranch: ref.stdout.trim() === `refs/heads/${tree.branch}` && branch.stdout.trim() === head,
       clean: status.stdout === '',
     };
   }
@@ -110,6 +120,7 @@ export class Worktrees {
   async diff(tree: Worktree, baseSha: string, maxChars: number): Promise<string> {
     const args = [
       'diff',
+      '--no-textconv',
       '--no-renames',
       '--no-color',
       '--no-ext-diff',
@@ -171,8 +182,8 @@ export class Worktrees {
   /** A folder at the job's place must be this project's worktree on the job's branch. */
   async #checkExisting(path: string, branch: string): Promise<void> {
     const [common, mine, head] = await Promise.all([
-      gitValue(path, ['rev-parse', '--path-format=absolute', '--git-common-dir']),
-      gitValue(this.#root, ['rev-parse', '--path-format=absolute', '--git-common-dir']),
+      commonGitDir(path),
+      commonGitDir(this.#root),
       gitValue(path, ['symbolic-ref', '--quiet', 'HEAD']),
     ]);
     if ((await realpath(common)) !== (await realpath(mine)) || head !== `refs/heads/${branch}`) {
@@ -182,11 +193,7 @@ export class Worktrees {
 
   /** Adds the exchange folders to the common `info/exclude` once, so `git add -A` skips them. */
   async #exclude(): Promise<void> {
-    const common = await gitValue(this.#root, [
-      'rev-parse',
-      '--path-format=absolute',
-      '--git-common-dir',
-    ]);
+    const common = await commonGitDir(this.#root);
     const file = join(common, 'info', 'exclude');
     const info = await lstatIfAny(file);
     if (info !== undefined && (info.isSymbolicLink() || !info.isFile())) {

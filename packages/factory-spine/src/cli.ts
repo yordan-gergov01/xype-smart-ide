@@ -165,11 +165,14 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
 
 if (import.meta.main) {
   const stop = new AbortController();
-  // The first Ctrl+C stops the running stage cleanly; a second one ends the process.
-  process.once('SIGINT', () => {
-    process.stderr.write('Stopping the running stage…\n');
-    stop.abort();
-  });
+  // The first Ctrl+C or SIGTERM stops the running stage cleanly (no claude keeps running
+  // on the user's plan); a second one ends the process.
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.once(signal, () => {
+      process.stderr.write('Stopping the running stage…\n');
+      stop.abort();
+    });
+  }
   process.exitCode = await main(process.argv.slice(2), {
     out: (text) => process.stdout.write(`${text}\n`),
     err: (text) => process.stderr.write(`${text}\n`),

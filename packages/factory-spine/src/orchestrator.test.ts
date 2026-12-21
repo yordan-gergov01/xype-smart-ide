@@ -1,13 +1,15 @@
-import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { ConfigInvalidError, RunnerAbortedError } from '#spine/errors.ts';
+import { ConfigInvalidError, IntegrityHoldError, RunnerAbortedError } from '#spine/errors.ts';
+import type { GateRun } from '#spine/gate.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
+import { commonGitDir, git } from '#spine/git.ts';
 import { Orchestrator } from '#spine/orchestrator.ts';
 import { Spine } from '#spine/spine.ts';
 import { fakeAgents, type Answers, type FakeAgentsOptions } from '#spine/testing/fake-agents.ts';
@@ -134,6 +136,107 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     expect([commits.job.stage, commits.job.status]).toEqual(['review', 'needs-human']);
   });
 
+  it.each([
+    ['moves master', (cwd: string) => git(cwd, ['update-ref', 'refs/heads/master', 'HEAD'])],
+    [
+      'plants a git hook',
+      async () => {
+        const common = await commonGitDir(repo);
+        await mkdir(join(common, 'hooks'), { recursive: true });
+        await writeFile(join(common, 'hooks', 'pre-push'), '#!/bin/sh\n');
+      },
+    ],
+    [
+      'rewrites the base checks.sh',
+      () => writeFile(folder.path('issue-5', 'base/checks.sh'), 'exit 0\n'),
+    ],
+    ['edits the approved spec', () => writeFile(folder.path('issue-5', 'spec.md'), '# Other\n')],
+  ])('fails the stage when the builder %s', async (_what, change) => {
+    const { job } = await throughApproval({
+      agents: {
+        sideEffect: async (agent, cwd) => {
+          if (agent === 'builder') await change(cwd);
+        },
+      },
+    });
+    expect([job.stage, job.status]).toEqual(['build', 'needs-human']);
+    expect(lines.some((l) => l.includes('changed outside the job'))).toBe(true);
+  });
+
+  it('does not mistake git housekeeping for tampering', async () => {
+    const { job } = await throughApproval({
+      agents: {
+        sideEffect: async (agent, cwd) => {
+          if (agent === 'builder') await git(cwd, ['gc', '-q']);
+        },
+      },
+    });
+    expect(job.stage).toBe('pr');
+  });
+
+  it('holds the job after a change outside it until a person clears the hold', async () => {
+    const { orchestrator, job } = await throughApproval({
+      agents: {
+        sideEffect: async (agent) => {
+          if (agent === 'builder') await writeFile(folder.path('issue-5', 'spec.md'), '# x\n');
+        },
+      },
+    });
+    expect(job.status).toBe('needs-human');
+    expect(await folder.read('issue-5', 'integrity-hold.txt')).toContain('jobs/issue-5/spec.md');
+    await spine.decide('issue-5', { type: 'resume' });
+    await expect(orchestrator.run('issue-5', live())).rejects.toBeInstanceOf(IntegrityHoldError);
+  });
+
+  it('fails the gate when the checks change the git config', async () => {
+    const parts = await factory();
+    const gate = {
+      run: async (run: GateRun, signal: AbortSignal) => {
+        const common = await commonGitDir(repo);
+        await writeFile(
+          join(common, 'config'),
+          `${await readFile(join(common, 'config'), 'utf8')}\n[x]\n`,
+        );
+        return parts.gate.run(run, signal);
+      },
+    };
+    const orchestrator = new Orchestrator({
+      spine,
+      folder,
+      trees: parts.trees,
+      runner: parts.runner,
+      gate,
+      clock: new FakeClock(),
+      report: (line) => lines.push(line),
+    });
+    await spine.create(5);
+    await orchestrator.run('issue-5', live());
+    await spine.decide('issue-5', { type: 'spec.approved' });
+    const job = await orchestrator.run('issue-5', live());
+    expect([job.stage, job.status]).toEqual(['gate', 'needs-human']);
+    expect(lines.some((l) => l.includes('git config or the worktree link changed'))).toBe(true);
+  });
+
+  it('stops before the stage it is told to', async () => {
+    const parts = await factory();
+    const orchestrator = new Orchestrator({
+      spine,
+      folder,
+      trees: parts.trees,
+      runner: parts.runner,
+      gate: parts.gate,
+      clock: new FakeClock(),
+      report: (line) => lines.push(line),
+      stopBefore: 'build',
+    });
+    await spine.create(5);
+    await orchestrator.run('issue-5', live());
+    await spine.decide('issue-5', { type: 'spec.approved' });
+    const job = await orchestrator.run('issue-5', live());
+    expect([job.stage, job.status]).toEqual(['build', 'active']);
+    expect(lines.at(-1)).toMatch(/real runs stop here until slice 4\.3/);
+  });
+
   it('fails a build that leaves uncommitted files', async () => {
     const { job } = await throughApproval({
       agents: {
@@ -145,9 +248,11 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     expect([job.stage, job.status]).toEqual(['build', 'needs-human']);
   });
 
-  it('treats a stop that ends claude normally as a stop, not a result', async () => {
+  /** Runs issue-5 with a first agent that does `before`, answers, then stops the run. */
+  async function stoppedRun(before?: () => Promise<void>): Promise<void> {
     const stop = new AbortController();
     const runner = new FakeRunner(recordingPath('success'), async (stage) => {
+      await before?.();
       await fakeAgents({}).act(stage);
       stop.abort();
     });
@@ -164,7 +269,16 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     await expect(orchestrator.run('issue-5', stop.signal)).rejects.toBeInstanceOf(
       RunnerAbortedError,
     );
+  }
+
+  it('treats a stop that ends claude normally as a stop, not a result', async () => {
+    await stoppedRun();
     expect((await spine.get('issue-5')).history).toEqual([]);
+  });
+
+  it('holds the job when a stopped stage already changed something outside it', async () => {
+    await stoppedRun(() => writeFile(folder.path('issue-5', 'spec.md'), '# planted\n'));
+    expect(await folder.read('issue-5', 'integrity-hold.txt')).toContain('jobs/issue-5/spec.md');
   });
 
   it('runs agents in the worktree with the config limits and the appended project prompt', async () => {

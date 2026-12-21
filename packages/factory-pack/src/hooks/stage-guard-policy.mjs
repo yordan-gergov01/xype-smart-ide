@@ -1,7 +1,8 @@
-// What the stage guard allows (ADR-0041, ADR-0043). Pure apart from resolving links;
+// What the stage guard allows (ADR-0041, ADR-0043). Pure apart from resolving links and
+// reading the pack's paid host list;
 // `stage-guard.mjs` is the entry Claude Code starts. Node built-ins only. Anything this
 // module cannot read or check is denied.
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,6 +54,20 @@ const SHELL_RULES = [
   [/\b(gci|ls|dir|get-childitem)\s+env:|\$env:|\[environment\]|\benviron\b/i, 'the environment'],
   [/(^|[\s'"=])(\\\\|\/\/)[^\s\\/]+[\\/]/, 'network paths are not for agents'],
 ];
+
+/**
+ * The paid endpoints of a host list, lowercase. A missing file throws and an empty list
+ * is refused, so the hook denies rather than letting every call through.
+ * @param {URL | string} file @returns {string[]}
+ */
+export function paidHosts(file = new URL('./paid-api-hosts.txt', import.meta.url)) {
+  const hosts = readFileSync(file, 'utf8')
+    .split(/\r?\n/)
+    .map((line) => line.trim().toLowerCase())
+    .filter((line) => line !== '' && !line.startsWith('#'));
+  if (hosts.length === 0) throw new Error('the paid host list is empty');
+  return hosts;
+}
 
 /** @param {string} reason @returns {Decision} */
 const deny = (reason) => ({ allow: false, reason });
@@ -193,6 +208,11 @@ export function decide(payload, place) {
   const input = payload.tool_input;
   if (!isRecord(input)) return deny('unknown tool input');
   const tool = payload.tool_name;
+  // Any field of any tool (a command, a URL, a search) naming a paid endpoint: stage runs
+  // keep the paid-API guard the project's own hooks give interactive sessions.
+  const text = JSON.stringify(input).toLowerCase();
+  if (paidHosts().some((host) => text.includes(host)))
+    return deny('paid model APIs are not for agents');
   if (SHELL_TOOLS.has(tool) || typeof input.command === 'string') {
     const shell = checkShell(input.command, place);
     if (!shell.allow || SHELL_TOOLS.has(tool)) return shell;

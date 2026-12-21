@@ -1,0 +1,16 @@
+# Paid model API endpoints the stage guard refuses in any tool call (ADR-0012, ADR-0041).
+# A copy of tools/paid_api_hosts.txt, which a test keeps it in sync with; one host or
+# host/path prefix per line.
+api.deepseek.com
+openrouter.ai/api
+api.openai.com
+api.anthropic.com
+generativelanguage.googleapis.com
+api.mistral.ai
+api.together.xyz
+api.fireworks.ai
+api.groq.com
+api.cohere.ai
+api.cohere.com
+api.voyageai.com
+ollama.com/api

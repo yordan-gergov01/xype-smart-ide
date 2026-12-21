@@ -19,7 +19,7 @@ The spine's `ClaudeProcessRunner` calls `stageGuard()` itself for each run; noth
 
 ## The hook
 
-`src/hooks/stage-guard.mjs` (entry) and `stage-guard-policy.mjs` (decisions) use Node built-ins only and are started by absolute path with `--worktree <folder>`, outside any worktree. The entry denies (exit 2) unless the policy allows; the pack starts it once with a known-deny and a known-allow call before use. File tools stay inside the worktree, away from `.factory/`, `.git/`, Claude Code settings and hooks, `.mcp.json`, `.env` files and the Claude Code config folder; shell commands that name the factory CLI, human commands, `gh`, pushes, git config or hook bypasses are refused. Shell commands are not confined to the worktree and their matching is best effort; see the spec's known limits.
+`src/hooks/stage-guard.mjs` (entry) and `stage-guard-policy.mjs` (decisions) use Node built-ins only and are started by absolute path with `--worktree <folder>`, outside any worktree. The entry denies (exit 2) unless the policy allows; the pack starts it once with a known-deny and a known-allow call before use. File tools stay inside the worktree, away from `.factory/`, `.git/`, Claude Code settings and hooks, `.mcp.json`, `.env` files and the Claude Code config folder; shell commands that name the factory CLI, human commands, `gh`, pushes, git config or hook bypasses are refused, and any call naming a paid model endpoint (`src/hooks/paid-api-hosts.txt`, a copy of `tools/paid_api_hosts.txt` kept equal by a test) is refused. Shell commands are not confined to the worktree and their matching is best effort; see the spec's known limits.
 
 Before the first real job the owner runs [the stage guard check](../../docs/runbooks/stage-guard-check.md).
 

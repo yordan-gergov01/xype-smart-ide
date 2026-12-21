@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GitError, InvalidJobIdError, UnsafePathError } from '#spine/errors.ts';
-import { git, gitValue } from '#spine/git.ts';
+import { lstatIfAny } from '#spine/fs-paths.ts';
+import { commonGitDir, git, gitValue } from '#spine/git.ts';
 import { commitFiles, removeTestDir, sampleRepo } from '#spine/testing/git-repo.ts';
 import { Worktrees } from '#spine/worktrees.ts';
 
@@ -51,11 +52,7 @@ describe('Worktrees', { timeout: 30_000 }, () => {
     await mkdir(join(tree.path, '.xype-out'));
     await commitFiles(tree.path, { 'src/new file.ts': 'x\n', '.xype-out/build.md': 'notes\n' });
     expect(await trees.changedPaths(tree, base)).toEqual(['src/new file.ts']);
-    const common = await gitValue(repo, [
-      'rev-parse',
-      '--path-format=absolute',
-      '--git-common-dir',
-    ]);
+    const common = await commonGitDir(repo);
     const exclude = await readFile(join(common, 'info', 'exclude'), 'utf8');
     expect(exclude.match(/^\/\.xype-out$/gm)).toHaveLength(1);
     await trees.ensure('issue-9', base);
@@ -82,6 +79,17 @@ describe('Worktrees', { timeout: 30_000 }, () => {
     } finally {
       await removeTestDir(other);
     }
+  });
+
+  it('never runs a hook planted in the shared git folder', async () => {
+    const common = await commonGitDir(repo);
+    const marker = join(home, 'hook-ran');
+    const script = `#!/bin/sh\necho ran > "${marker.replaceAll('\\', '/')}"\n`;
+    await mkdir(join(common, 'hooks'), { recursive: true });
+    await writeFile(join(common, 'hooks', 'post-checkout'), script, { mode: 0o755 });
+    const tree = await trees.ensure('issue-6', await trees.projectHead());
+    await commitFiles(tree.path, { 'c.ts': 'c\n' });
+    expect(await lstatIfAny(marker)).toBeUndefined();
   });
 
   it('reads committed overlay files from the base only', async () => {
