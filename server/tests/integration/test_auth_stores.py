@@ -11,18 +11,17 @@ import pytest
 from redis.asyncio import Redis
 from redis.exceptions import NoPermissionError, ResponseError
 from sqlalchemy import insert, select, update
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from support import containers
 from support.contracts import auth as contract
-from support.database import Database, alembic, postgres
+from support.database import Database, alembic, app_sessions, postgres
 from support.tls import ca_file
 
 from backend.dal.auth import RedisRateLimiter, SqlRefreshTokenStore, SqlUserStore
 from backend.services.auth import RateLimiter, RefreshTokenStore, UserStore
 from common_lib.auth import Reused, Rotated
 from common_lib.models import RefreshToken, User
-from common_lib.models.connection import postgres_url
-from common_lib.tls import MINIMUM_TLS, client_context
+from common_lib.tls import MINIMUM_TLS
 
 pytestmark = pytest.mark.integration
 
@@ -39,12 +38,8 @@ def database() -> Iterator[Database]:
 
 @pytest.fixture
 async def sessions(database: Database) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    settings = database.app_settings()
-    engine = create_async_engine(
-        postgres_url(settings), connect_args={"ssl": client_context(ca_file())}
-    )
-    yield async_sessionmaker(engine, expire_on_commit=False)
-    await engine.dispose()
+    async with app_sessions(database) as factory:
+        yield factory
 
 
 @pytest.fixture(scope="module")

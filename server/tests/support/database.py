@@ -5,8 +5,8 @@ Alembic's env.py runs its own event loop, so `alembic` is called from sync code 
 """
 
 import os
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,9 +14,11 @@ from alembic import command
 from alembic.config import Config
 from pydantic import SecretStr
 from sqlalchemy import URL
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from common_lib.models.connection import postgres_url
 from common_lib.settings import PostgresSettings
+from common_lib.tls import client_context
 from support import containers
 from support.tls import ca_file
 
@@ -49,6 +51,18 @@ class Database:
 
     def app_settings(self) -> PostgresSettings:
         return self.settings(ROLES["POSTGRES_APP_USER"], ROLES["POSTGRES_APP_PASSWORD"])
+
+
+@asynccontextmanager
+async def app_sessions(database: Database) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    """Sessions of the runtime role, over TLS."""
+    engine = create_async_engine(
+        postgres_url(database.app_settings()), connect_args={"ssl": client_context(ca_file())}
+    )
+    try:
+        yield async_sessionmaker(engine, expire_on_commit=False)
+    finally:
+        await engine.dispose()
 
 
 @contextmanager

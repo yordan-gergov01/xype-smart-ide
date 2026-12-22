@@ -34,12 +34,12 @@ The factory (Phase 3, approved by the owner on 2026-12-16):
 | [0044](0044-risk-and-evidence-merge.md) | Risk bands and merge by evidence | Accepted | §3.5–§3.9, §3.12, §3.13 |
 | [0045](0045-metadata-only-hub.md) | Hub: metadata only, webhooks, run store | Accepted | §2.5, §2.8, §5.1 |
 | [0046](0046-dashboard.md) | Dashboard: one React app in the IDE and in the browser | Accepted | §1.4, §2.6 |
+| [0047](0047-event-api-and-run-store.md) | Event API and run store: a ledger of strict events, polled for live updates | Proposed | §1.4, §2.5, §2.6, §5.1 |
 
 Planned (written in the phase that makes the decision):
 
 | Topic | Phase |
 |---|---|
-| Event API and schema of the run store | 5 |
 | Webhook intake and inbox proposals (Jira, Slack, Sentry) | 6 |
 | Browser verifier and explorer | 7 |
 | Code-OSS fork strategy (VSCodium-style, Open VSX, patch set) | 8 |

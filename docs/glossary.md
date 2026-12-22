@@ -114,6 +114,16 @@ _Avoid_: server (when the hub is meant), backend (that is the hub's API process)
 **Run store**: the hub's tables of job metadata across projects: jobs, stage transitions, verdicts, risk bands, times and estimated cost.
 _Avoid_: job store (that is the spine's local `JobStore`)
 
+**Factory event**: one message a spine sends the hub about a job: created, a transition, a finished agent run or a review verdict; metadata only (ADR-0047).
+
+**Ledger**: the hub's `job_events` table, one row per accepted factory event; it makes repeats harmless and orders the live stream.
+
+**Position**: an event's place in the ledger; a client resumes the live stream from the last one it saw.
+
+**Live stream**: the server-sent events of `GET /api/v1/stream`: a team's jobs as they change.
+
+**Cycle time**: the time from a job's creation to its merge; waiting time is the part it waited for a person (waiting-human or needs-human), working time is the rest.
+
 **Inbox**: proposals from outside (Jira, Slack, Sentry) waiting for a human to turn them into tickets or reject them.
 
 **Proposal**: an inbox item; it becomes a ticket only after a human confirms it.
@@ -122,7 +132,7 @@ _Avoid_: job store (that is the spine's local `JobStore`)
 
 ## Code structure
 
-**Feature**: one hub module (auth, health, and later the run store, inbox, webhooks) as it appears in the server: a package per layer under `backend/api`, `backend/services` and `backend/dal` (ADR-0006).
+**Feature**: one hub module (auth, health, the run store, and later the inbox and webhooks) as it appears in the server: a package per layer under `backend/api`, `backend/services` and `backend/dal` (ADR-0006).
 _Avoid_: package (means a Python distribution here)
 
 **Layer**: one of `api` (transport), `services` (business rules) and `dal` (data access); imports point only downwards.
