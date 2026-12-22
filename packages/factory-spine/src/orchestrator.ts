@@ -2,13 +2,20 @@ import { agentDefinition, type AgentName } from 'factory-pack';
 
 import type { Clock } from '#spine/clock.ts';
 import {
+  checkCutOffSteps,
+  holdJobs,
+  integrityScope,
+  refuseHeld,
+  type IntegrityDeps,
+} from '#spine/cut-off-steps.ts';
+import {
   ConfigInvalidError,
   GateAbortedError,
   GitError,
-  IntegrityHoldError,
   RunnerAbortedError,
   RunnerError,
   StageOutputError,
+  UnsafePathError,
 } from '#spine/errors.ts';
 import { parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
 import type { GateRunner } from '#spine/gate.ts';
@@ -19,10 +26,10 @@ import {
   type IntegrityScope,
   type IntegritySnapshot,
 } from '#spine/integrity.ts';
-import { loadBase, promptFile, snapshotBase, type JobBase } from '#spine/job-base.ts';
-import type { JobFolder } from '#spine/job-folder.ts';
+import { loadBase, promptText, snapshotBase, type JobBase } from '#spine/job-base.ts';
+import { serializeJob } from '#spine/job-file.ts';
 import type { Job, Stage } from '#spine/job.ts';
-import { needsAnswers } from '#spine/owner-decisions.ts';
+import { assertNothingRuns, digestOf, needsAnswers } from '#spine/owner-decisions.ts';
 import type { ClaudeRunner, StageResult, StageRun } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
 import {
@@ -32,32 +39,40 @@ import {
   type FirstLine,
   type StageOutput,
 } from '#spine/stage-io.ts';
+import { StepRecord } from '#spine/step-record.ts';
 import { isStepStage, STEPS, type StageContext } from '#spine/stage-steps.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
-import type { Worktree, Worktrees } from '#spine/worktrees.ts';
+import type { Worktree } from '#spine/worktrees.ts';
 
-export interface OrchestratorDeps {
+export interface OrchestratorDeps extends IntegrityDeps {
   readonly spine: Spine;
-  readonly folder: JobFolder;
-  readonly trees: Worktrees;
   readonly runner: ClaudeRunner;
   readonly gate: GateRunner;
   readonly clock: Clock;
-  /** One line of progress for the person watching: metadata only, never agent text. */
-  readonly report: (line: string) => void;
   readonly gateTimeoutMs?: number;
-  /** More files or folders the integrity check watches (the pack's hooks, user settings). */
-  readonly watch?: ReadonlyMap<string, string>;
-  /** A stage this run stops before (real runs stop before build until slice 4.3). */
+  /** A stage this run stops before (real runs stop before review until slice 4.4). */
   readonly stopBefore?: Stage;
 }
 
 const DEFAULT_GATE_TIMEOUT_MS = 30 * 60 * 1000;
-const JOB_FILE: ReadonlySet<string> = new Set(['job.json']);
-/** Written when the integrity check fails; `run` refuses while it exists. */
-const HOLD_FILE = 'integrity-hold.txt';
+/** One metadata line per agent run. */
+const RUNS_FILE = 'runs.jsonl';
 /** Kept under the stage output limit, so a reviewer's input is never larger than its output may be. */
 const MAX_DIFF_CHARS = 200 * 1024;
+
+const NOT_COMMITTED =
+  'the work could not be committed: a nested repository, a link or a file in the place of a ' +
+  'property test, or a file git cannot store is in the way';
+
+/** Turns a git or path error, which an agent's files can cause, into a failed stage. */
+function failStage(reason: string): (error: unknown) => never {
+  return (error) => {
+    if (error instanceof GitError || error instanceof UnsafePathError) {
+      throw new StageOutputError(reason);
+    }
+    throw error;
+  };
+}
 
 /**
  * Runs a job's stages in code (ADR-0042): picks the stage's step, runs its agent or the
@@ -66,10 +81,14 @@ const MAX_DIFF_CHARS = 200 * 1024;
  */
 export class Orchestrator {
   readonly #deps: OrchestratorDeps;
-  /** Job-folder names the current step wrote. */
-  #written = new Set<string>();
+  /** Job-folder names the current step wrote, with the digest of what it wrote. */
+  #written = new Map<string, string>();
+  /** The snapshot before the current step. */
+  #before: IntegritySnapshot = new Map();
   /** The shared git config and worktree link digest at the start of the step. */
   #gitConfig = '';
+  /** What `runs.jsonl` holds: only the spine's own lines. */
+  #runs = '';
   /** The snapshot after the previous step of this run. */
   #lastAfter: IntegritySnapshot | undefined;
 
@@ -104,22 +123,20 @@ export class Orchestrator {
   async run(id: string, signal: AbortSignal, baseSha?: string): Promise<Job> {
     const { folder, spine } = this.#deps;
     return folder.locked(id, 'run.lock', async () => {
+      // Another job's run would take this one's files for tampering, and the other way round.
+      await assertNothingRuns(spine, folder, id);
       let job = await spine.get(id);
       if (job.status !== 'active') {
         await this.cleanUp(job);
         return job;
       }
-      const held = await folder.read(id, HOLD_FILE);
-      if (held !== undefined) {
-        throw new IntegrityHoldError(
-          `${id}: an earlier step changed ${held.trim()}. Inspect and undo that, then delete ` +
-            `.factory/jobs/${id}/${HOLD_FILE} to run on, or cancel the job.`,
-        );
-      }
+      await checkCutOffSteps(this.#deps);
+      await refuseHeld(folder, id, await spine.list());
       await snapshotBase(folder, this.#deps.trees, id, baseSha);
       const base = await loadBase(folder, id);
       const tree = await this.#deps.trees.ensure(id, base.sha);
       this.#lastAfter = undefined;
+      this.#runs = (await folder.read(id, RUNS_FILE)) ?? '';
       while (this.#runnable(job)) {
         const event = await this.#step(job, base, tree, signal);
         // A Ctrl+C can end claude or the checks before the stop reaches them as an abort.
@@ -130,6 +147,10 @@ export class Orchestrator {
       await this.cleanUp(job);
       return job;
     });
+  }
+
+  #record(id: string): StepRecord {
+    return new StepRecord(this.#deps.trees.recordPath(id));
   }
 
   #runnable(job: Job): boolean {
@@ -151,7 +172,7 @@ export class Orchestrator {
       );
     } else if (job.stage === this.#deps.stopBefore) {
       this.#deps.report(
-        `${job.id} ${job.stage}: real runs stop here until slice 4.3; the job waits`,
+        `${job.id} ${job.stage}: real runs stop here until slice 4.4; the job waits`,
       );
     }
   }
@@ -163,18 +184,15 @@ export class Orchestrator {
    * behind), fails the stage.
    */
   async #step(job: Job, base: JobBase, tree: Worktree, signal: AbortSignal): Promise<FactoryEvent> {
-    const scope = {
-      root: this.#deps.trees.root,
-      jobId: job.id,
-      worktree: tree.path,
-      ownBranch: `refs/heads/${tree.branch}`,
-      extra: this.#deps.watch ?? new Map<string, string>(),
-    };
+    const scope = integrityScope(this.#deps, job.id);
     const before = await takeSnapshot(scope);
     // Between steps the spine itself only rewrote the job file (the event it sent).
+    const sent = new Map([['job.json', digestOf(serializeJob(job))]]);
     const between =
-      this.#lastAfter === undefined ? [] : changedNames(this.#lastAfter, before, job.id, JOB_FILE);
-    this.#written = new Set();
+      this.#lastAfter === undefined ? [] : changedNames(this.#lastAfter, before, job.id, sent);
+    this.#written = new Map();
+    this.#before = before;
+    await this.#record(job.id).save(before, this.#written);
     this.#gitConfig = await gitConfigDigest(scope.root, tree.path);
     let event: FactoryEvent;
     try {
@@ -197,12 +215,12 @@ export class Orchestrator {
     const after = await takeSnapshot(scope);
     this.#lastAfter = after;
     const changed = [...between, ...changedNames(before, after, job.id, this.#written)];
-    if (changed.length === 0) return true;
-    const names = [...new Set(changed)].join(', ');
-    // Kept on disk: the next run refuses until a person has looked (see the runbook).
-    await this.#deps.folder.write(job.id, HOLD_FILE, `${names}\n`);
-    this.#deps.report(`${job.id} ${job.stage}: failed: changed outside the job: ${names}`);
-    return false;
+    if (((await this.#deps.folder.read(job.id, RUNS_FILE)) ?? '') !== this.#runs) {
+      changed.push(`jobs/${job.id}/${RUNS_FILE}`);
+    }
+    if (changed.length > 0) await holdJobs(this.#deps, { id: job.id, step: job.stage }, changed);
+    await this.#record(job.id).clear();
+    return changed.length === 0;
   }
 
   /** The step itself; a failed agent, gate or output becomes `stage.failed`, a stop is rethrown. */
@@ -220,6 +238,11 @@ export class Orchestrator {
       if (error instanceof RunnerAbortedError || error instanceof GateAbortedError) throw error;
       if (error instanceof StageOutputError || error instanceof RunnerError) {
         this.#deps.report(`${job.id} ${job.stage}: failed: ${error.message}`);
+        return { type: 'stage.failed' };
+      }
+      // What an agent left can break git; a person then resumes or sends the spec back.
+      if (error instanceof GitError || error instanceof UnsafePathError) {
+        this.#deps.report(`${job.id} ${job.stage}: failed: git could not read the worktree`);
         return { type: 'stage.failed' };
       }
       throw error;
@@ -241,7 +264,8 @@ export class Orchestrator {
 
   /** Writes a job-folder file and notes it, so the integrity check expects the change. */
   async #write(id: string, name: string, text: string): Promise<string> {
-    this.#written.add(name);
+    this.#written.set(name, digestOf(text));
+    await this.#record(id).save(this.#before, this.#written);
     return this.#deps.folder.write(id, name, text);
   }
 
@@ -257,25 +281,33 @@ export class Orchestrator {
         await this.#write(job.id, name, text);
       },
       runGate: async () => {
-        const run = {
-          checksFile: base.checksFile,
-          cwd: tree.path,
-          baseSha: base.sha,
-          timeoutMs: this.#deps.gateTimeoutMs ?? DEFAULT_GATE_TIMEOUT_MS,
-        };
-        const result = await gate.run(run, signal);
-        await this.#assertGitConfig(tree);
-        return result;
+        const cwd = await trees.checkout(job.id, await trees.head(tree));
+        try {
+          const timeoutMs = this.#deps.gateTimeoutMs ?? DEFAULT_GATE_TIMEOUT_MS;
+          const run = { checksFile: base.checksFile, cwd, baseSha: base.sha, timeoutMs };
+          const result = await gate.run(run, signal);
+          await this.#assertGitConfig(tree);
+          return result;
+        } finally {
+          // A file still held open must not hide the gate's result; the next one retries.
+          await trees.dropCheckout(job.id).catch(() => undefined);
+        }
       },
       changedPaths: () => trees.changedPaths(tree, base.sha),
       head: () => trees.head(tree),
       state: () => trees.state(tree),
       diff: () =>
-        trees.diff(tree, base.sha, MAX_DIFF_CHARS).catch((error: unknown) => {
-          if (error instanceof GitError) throw new StageOutputError('the diff could not be made');
-          throw error;
-        }),
-      resetTree: () => trees.resetToHead(tree),
+        trees.diff(tree, base.sha, MAX_DIFF_CHARS).catch(failStage('the diff could not be made')),
+      additions: () =>
+        trees.additions(tree, base.sha).catch(failStage('the change could not be scanned')),
+      resetToBase: () => trees.resetTo(tree, base.sha),
+      commit: async (files, about) => {
+        await clearExchange(tree.path);
+        return trees
+          .commitAll(tree, files, `chore: ${about} (${job.id})`)
+          .catch(failStage(NOT_COMMITTED));
+      },
+      basePaths: () => trees.pathsAtBase(base.sha),
       containsBase: () => trees.containsBase(tree, base.sha),
     };
   }
@@ -295,7 +327,7 @@ export class Orchestrator {
     const before = await this.#deps.trees.state(tree);
     const result = await this.#deps.runner.run(stage, signal);
     await this.#assertGitConfig(tree);
-    await this.#record(job, name, stage, result);
+    await this.#noteRun(job, name, stage, result);
     this.#deps.report(
       `${job.id} ${job.stage}: ${name} ${result.subtype}, ${String(result.numTurns)} turns, $${result.estimatedCostUsd.toFixed(2)}`,
     );
@@ -308,15 +340,15 @@ export class Orchestrator {
   }
 
   /**
-   * After any agent: the worktree is on the job's branch with nothing uncommitted; only
-   * the builder may have moved HEAD. Catches a read-only agent that edited or committed.
+   * After any agent: the worktree is on the job's branch at the same commit; only the
+   * builder may have changed files, which the spine then commits.
    */
   async #checkTree(name: AgentName, tree: Worktree, headBefore: string): Promise<void> {
     const after = await this.#deps.trees.state(tree);
-    if (!after.onBranch || !after.clean) {
+    if (!after.onBranch || (name !== 'builder' && !after.clean)) {
       throw new StageOutputError(`the ${name} agent left the worktree off its branch or unclean`);
     }
-    if (name !== 'builder' && after.head !== headBefore) {
+    if (after.head !== headBefore) {
       throw new StageOutputError(`the ${name} agent changed the branch`);
     }
   }
@@ -333,10 +365,11 @@ export class Orchestrator {
       prompt:
         `You are the ${name} agent of the XYPE factory for ${job.id}. Follow the appended ` +
         `system prompt. Your inputs are in .xype-in/; write .xype-out/${definition.output}.`,
-      systemPromptFile: await promptFile(this.#deps.folder, job.id, name).then((path) => {
-        this.#written.add(`prompts/${name}.md`);
-        return path;
-      }),
+      systemPromptFile: await this.#write(
+        job.id,
+        `prompts/${name}.md`,
+        await promptText(this.#deps.folder, job.id, name),
+      ),
       model: strong ? (limits.modelHighRisk ?? limits.model) : limits.model,
       permissionMode: definition.permissionMode,
       allowedTools: definition.allowedTools,
@@ -348,7 +381,7 @@ export class Orchestrator {
   }
 
   /** One metadata line per agent run (ids, counts, cost); never text (brief §5). */
-  async #record(job: Job, name: AgentName, stage: StageRun, result: StageResult): Promise<void> {
+  async #noteRun(job: Job, name: AgentName, stage: StageRun, result: StageResult): Promise<void> {
     const line = {
       at: this.#deps.clock.now().toISOString(),
       stage: job.stage,
@@ -361,6 +394,8 @@ export class Orchestrator {
       durationMs: result.durationMs,
       costUsd: result.estimatedCostUsd,
     };
-    await this.#deps.folder.append(job.id, 'runs.jsonl', JSON.stringify(line));
+    const text = JSON.stringify(line);
+    await this.#deps.folder.append(job.id, RUNS_FILE, text);
+    this.#runs += `${text}\n`;
   }
 }

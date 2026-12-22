@@ -135,7 +135,7 @@ describe('xype-factory run', { timeout: 60_000 }, () => {
     expect(await cli(['approve-spec', 'issue-5'])).toBe(0);
     out = [];
     expect(await cli(['run', 'issue-5'], { stopBefore: 'build' })).toBe(0);
-    expect(out.at(-1)).toMatch(/build\tactive: real runs stop here until slice 4\.3/);
+    expect(out.at(-1)).toMatch(/build\tactive: real runs stop here until slice 4\.4/);
     expect(runner.runs).toHaveLength(2);
   });
 
@@ -263,6 +263,16 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
     await writeFile(jobFile('job.lock'), '1\n');
     expect(await cli(change, { text: 'More.' })).toBe(1);
     expect(await readFile(jobFile('owner-notes.md'), 'utf8')).toBe('');
+  });
+
+  it('changes no job while another one runs', async () => {
+    await new Spine(new FsJobStore(repo), new FakeClock()).create(6);
+    await writeFile(join(repo, '.factory', 'jobs', 'issue-6', 'run.lock'), '1\n');
+    for (const command of ['cancel', 'resume', 'approve-spec']) {
+      expect(await cli([command, 'issue-5'])).toBe(1);
+      expect(err.at(-1)).toContain('issue-6 is running');
+    }
+    expect(await cli(['list'])).toBe(0);
   });
 
   it('fails a stage whose document lacks a section, and a build of an edited spec', async () => {

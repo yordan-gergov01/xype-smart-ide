@@ -21,7 +21,7 @@ const READ_TOOLS = new Set(['Read', 'NotebookRead', 'LS', 'Grep', 'Glob']);
 const PATH_FIELDS = ['file_path', 'notebook_path', 'path'];
 /** A git subcommand in command position (after `git` and its global options). */
 const GIT_SUBCOMMAND =
-  /\bgit((\s+-C\s+\S+)|(\s+--[\w-]+(=\S+)?))*\s+(push|fetch|config|remote|update-ref|symbolic-ref|tag|replace)\b/i;
+  /\bgit(?:\.exe)?((\s+-C\s+\S+)|(\s+--[\w-]+(=\S+)?))*\s+(push|fetch|config|remote|update-ref|symbolic-ref|tag|replace|credential[\w-]*)\b/i;
 
 /** The field of a search tool that names files, not content. */
 const PATTERN_FIELD = new Map([
@@ -49,6 +49,10 @@ const SHELL_RULES = [
   // absolute folder, and never one that climbs back out with `..`.
   [/(?<!(^|[\s'"=])\.)[\\/]\.claude\b|\.claude[\\/][^\s;&|]*\.\./i, 'claude config'],
   [/\.credentials|CLAUDE_CODE_OAUTH_TOKEN|CLAUDE_CONFIG_DIR|ANTHROPIC_\w*(KEY|TOKEN)/i, 'tokens'],
+  [
+    /\.git-credentials|git-credential|[._]netrc|\.config[\\/]+gh\b|GitHub CLI|(^|[\s'"=\\/])\.ssh\b/i,
+    'saved sign-ins are not for agents',
+  ],
   [ENV_FILE, '.env files are not for agents'],
   [/(^|[;&|(`]\s*)(env|printenv|set|export|compgen\s+-e)\s*($|[;&|)`>])/i, 'the environment'],
   [/\b(gci|ls|dir|get-childitem)\s+env:|\$env:|\[environment\]|\benviron\b/i, 'the environment'],

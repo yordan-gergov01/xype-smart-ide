@@ -4,12 +4,15 @@ import { StageOutputError } from '#spine/errors.ts';
 import type { GateResult } from '#spine/gate.ts';
 import type { JobBase } from '#spine/job-base.ts';
 import type { Job, RiskBand, Stage } from '#spine/job.ts';
-import { approvedSpec, OWNER_NOTES, PREVIOUS_SPEC } from '#spine/owner-decisions.ts';
+import { escapeHatches, type AddedLines } from '#spine/escape-hatches.ts';
+import { approvedSpec, digestOf, OWNER_NOTES, PREVIOUS_SPEC } from '#spine/owner-decisions.ts';
 import { higherBand, ruleBand } from '#spine/risk.ts';
-import { checkIntake, checkSpec, riskGuess } from '#spine/stage-docs.ts';
+import { checkIntake, checkSpec, riskGuess, specTests } from '#spine/stage-docs.ts';
+import { clashes } from '#spine/property-tests.ts';
 import type { FirstLine, StageOutput } from '#spine/stage-io.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
-import { EXCHANGE_DIRS, type TreeState } from '#spine/worktrees.ts';
+import type { ProjectFile } from '#spine/work-commit.ts';
+import type { TreeState } from '#spine/worktrees.ts';
 
 /** What a stage step may do; the orchestrator implements it for one job and one run. */
 export interface StageContext {
@@ -31,8 +34,14 @@ export interface StageContext {
   state(): Promise<TreeState>;
   /** The branch's diff against the base, size-capped, for agents that cannot run git. */
   diff(): Promise<string>;
-  /** Undoes what the checks left in the worktree (tracked changes, untracked files). */
-  resetTree(): Promise<void>;
+  /** The lines the branch adds since the base, and the files it deletes. */
+  additions(): Promise<{ readonly added: AddedLines; readonly deleted: readonly string[] }>;
+  /** Puts the branch and the worktree back to the base commit. */
+  resetToBase(): Promise<void>;
+  /** Commits the worktree with `files` as given; false when nothing changed. */
+  commit(files: readonly ProjectFile[], about: string): Promise<boolean>;
+  /** Every file of the base commit. */
+  basePaths(): Promise<readonly string[]>;
   /** The branch still contains the base commit. */
   containsBase(): Promise<boolean>;
 }
@@ -83,16 +92,25 @@ async function issueInputs(ctx: StageContext): Promise<Record<string, string>> {
   return inputs;
 }
 
-/** Runs a document check and keeps its complaint for the agent's next try. */
-async function checked(ctx: StageContext, check: () => void): Promise<void> {
+/** Runs a check of the agent's work and keeps its complaint for the agent's next try. */
+async function checked(
+  ctx: StageContext,
+  check: () => void | Promise<void>,
+  problem = LAST_PROBLEM,
+): Promise<void> {
   try {
-    check();
+    await check();
   } catch (error) {
-    if (error instanceof StageOutputError) await ctx.write(LAST_PROBLEM, `${error.message}\n`);
+    if (error instanceof StageOutputError) await ctx.write(problem, `${error.message}\n`);
     throw error;
   }
-  await ctx.write(LAST_PROBLEM, '');
+  await ctx.write(problem, '');
 }
+
+/** The digest of the spec the branch was started for; empty when it has to start over. */
+const BUILT_SPEC = 'build-spec';
+/** Why the spine refused the last build; the builder gets it as `last-problem.md`. */
+const BUILD_PROBLEM = 'build-problem.md';
 
 const intake: Step = async (ctx) => {
   const out = await ctx.agent('intake', await issueInputs(ctx), 'decision', 'intake.md');
@@ -106,12 +124,20 @@ const intake: Step = async (ctx) => {
 const spec: Step = async (ctx) => {
   const intakeText = await need(ctx, 'intake.md');
   const guess = riskGuess(intakeText);
+  // The writer reads the project as it is, not what an earlier build made of it.
+  await ctx.resetToBase();
+  await ctx.write(BUILT_SPEC, '');
   const inputs = { ...(await issueInputs(ctx)), 'intake.md': intakeText };
   const previous = await ctx.read(PREVIOUS_SPEC);
   if (previous !== undefined) Object.assign(inputs, { [PREVIOUS_SPEC]: previous });
   const out = await ctx.agent('spec-writer', inputs, 'title', 'spec.md');
-  await checked(ctx, () => {
+  await checked(ctx, async () => {
     checkSpec(out.text, guess);
+    const tests = specTests(out.text);
+    const project = tests.length > 0 ? await ctx.basePaths() : [];
+    if (tests.some(({ path }) => clashes(path, project))) {
+      throw new StageOutputError(`the agent's spec.md has a property test that already exists`);
+    }
   });
   return { type: 'spec.written' };
 };
@@ -130,29 +156,42 @@ async function reviewInputs(
   return inputs;
 }
 
+/** A new approved spec starts the branch over: the base, then the spec's property tests. */
+async function startBranch(ctx: StageContext, spec: string): Promise<readonly ProjectFile[]> {
+  const tests = specTests(spec);
+  const digest = digestOf(spec);
+  if ((await ctx.read(BUILT_SPEC))?.trim() !== digest) {
+    await ctx.resetToBase();
+    if (tests.length > 0) await ctx.commit(tests, 'add the approved property tests');
+    await ctx.write(BUILD_PROBLEM, '');
+    await ctx.write(BUILT_SPEC, `${digest}\n`);
+  }
+  return tests;
+}
+
 const build: Step = async (ctx) => {
-  const inputs: Record<string, string> = {
-    'spec.md': await approvedSpec((name) => ctx.read(name)),
-  };
+  const spec = await approvedSpec((name) => ctx.read(name));
+  const tests = await startBranch(ctx, spec);
+  const inputs: Record<string, string> = { 'spec.md': spec };
+  const problem = (await ctx.read(BUILD_PROBLEM)) ?? '';
+  if (problem !== '') inputs[LAST_PROBLEM] = problem;
   const last = buildCause(ctx.job);
   if (last === 'gate.failed') inputs['gate.log'] = (await ctx.read('gate.log')) ?? '';
   // The reviewers' findings stay with every build of the round, also after a failed gate.
   if (hasOpenReview(ctx.job)) Object.assign(inputs, await reviewInputs(ctx, ctx.job.reviewRound));
   await ctx.agent('builder', inputs, 'any', 'build.md');
-  const paths = await ctx.changedPaths();
-  if ((await ctx.head()) === ctx.base.sha || paths.length === 0) {
-    throw new StageOutputError('the builder made no commit with changes');
-  }
-  if (!(await ctx.containsBase()))
-    throw new StageOutputError('the branch no longer holds its base');
-  const exchange = (path: string): boolean =>
-    EXCHANGE_DIRS.some((dir) => {
-      const lower = path.toLowerCase(); // Windows and macOS folders ignore case.
-      return lower === dir || lower.startsWith(`${dir}/`);
-    });
-  if (paths.some(exchange)) {
-    throw new StageOutputError('the builder committed an exchange folder');
-  }
+  const commit = async (): Promise<void> => {
+    // The approved tests go back in as approved, whatever the builder did to them.
+    await ctx.commit(tests, 'factory build');
+    // Work of an earlier try counts: that run may have stopped right after its commit, or
+    // the checks failed for a reason outside the project.
+    const approved = new Set(tests.map((test) => test.path));
+    if ((await ctx.changedPaths()).every((path) => approved.has(path)))
+      throw new StageOutputError('the builder changed nothing');
+    if (!(await ctx.containsBase()))
+      throw new StageOutputError('the branch no longer holds its base');
+  };
+  await checked(ctx, commit, BUILD_PROBLEM);
   return { type: 'build.done' };
 };
 
@@ -171,7 +210,6 @@ const gate: Step = async (ctx) => {
   const before = await ctx.head();
   const result = await ctx.runGate();
   await ctx.write('gate.log', result.log);
-  await ctx.resetTree();
   const after = await ctx.state();
   if (after.head !== before || !after.onBranch) {
     throw new StageOutputError('the checks changed the branch');
@@ -183,7 +221,11 @@ const gate: Step = async (ctx) => {
     }
     return { type: 'gate.failed' };
   }
-  const { band, reasons } = ruleBand(await ctx.changedPaths(), ctx.base.rules);
+  const ruled = ruleBand(await ctx.changedPaths(), ctx.base.rules);
+  const { added, deleted } = await ctx.additions();
+  const hatches = escapeHatches(added, deleted).map((name) => `escape hatch ${name}`);
+  const band = hatches.length > 0 ? 'high' : ruled.band;
+  const reasons = [...ruled.reasons, ...hatches];
   const why = reasons.length === 0 ? 'no rule matched' : reasons.join(', ');
   await ctx.write('rule-band.md', `BAND: ${band}\n\nRules: ${why}\n`);
   await ctx.write(GATE_HEAD, `${before}\n`);

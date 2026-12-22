@@ -39,7 +39,7 @@ It prints the base commit, the models and caps, and asks `Start watching? [y/N]`
 
 Ctrl+C stops the running stage and the watch. The job stays where it was; `run issue-<n>` continues it later.
 
-While a watch runs, do not commit, switch branches or edit git config in this repository, and do not run `create`, `approve-spec`, `cancel` or other job commands in another terminal: the integrity check would count that as a stage's doing and stop the watch.
+While a watch runs, do not commit, switch branches or edit git config in this repository, since the integrity check would count that as a stage's doing and stop the watch. Commands that change a job (`create`, `approve-spec`, `cancel`, ...) are refused until the run ends.
 
 ## After
 

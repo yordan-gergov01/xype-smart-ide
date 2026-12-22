@@ -18,8 +18,11 @@ function gitProgram(): string {
   return gitFile;
 }
 
+const WITHHELD = /^(?:GIT|GH|GITHUB|ANTHROPIC|CLAUDE)_/i;
+
 /**
- * The caller's environment without `GIT_*` variables, so none of them (`GIT_DIR`,
+ * The caller's environment without code-host and Claude variables, which no local git call
+ * needs, and without `GIT_*` ones, so none of them (`GIT_DIR`,
  * `GIT_WORK_TREE`, `GIT_INDEX_FILE`, …) can point a spine command at another repository;
  * and without system and user-level git config, which a stage's shell could write
  * (filters, `core.attributesFile`) to run code through the spine's own git calls.
@@ -32,7 +35,7 @@ function gitEnv(): Record<string, string> {
     GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : devNull,
   };
   for (const [name, value] of Object.entries(process.env)) {
-    if (value !== undefined && !name.toUpperCase().startsWith('GIT_') && !(name in out)) {
+    if (value !== undefined && !WITHHELD.test(name) && !(name in out)) {
       out[name] = value;
     }
   }
@@ -42,14 +45,17 @@ function gitEnv(): Record<string, string> {
 /**
  * Set on every spine git call, before the command: a folder that cannot hold hooks, so no
  * hook a stage may have planted in the shared git folder runs with the spine's rights; no
- * file-system monitor program; long paths on Windows (job worktrees sit deep).
+ * file-system monitor program; on Windows long paths (job worktrees sit deep), and commits
+ * with LF even when the user's own git, which agents use, writes CRLF into the worktree.
  */
 const SAFE_GIT_CONFIG: readonly string[] = [
   '-c',
   `core.hooksPath=${devNull}`,
   '-c',
   'core.fsmonitor=false',
-  ...(process.platform === 'win32' ? ['-c', 'core.longpaths=true'] : []),
+  ...(process.platform === 'win32'
+    ? ['-c', 'core.longpaths=true', '-c', 'core.autocrlf=input']
+    : []),
 ];
 
 export interface GitOptions {

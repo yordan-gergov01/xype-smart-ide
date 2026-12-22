@@ -43,6 +43,7 @@ export const FIXED_DENY: readonly string[] = [
   'Bash(git push:*)',
   'Bash(git config:*)',
   'Bash(git remote:*)',
+  'Bash(git credential:*)',
   'Edit(./.factory/**)',
   'Edit(./**/.factory/**)',
   'Edit(./.git/**)',
@@ -53,6 +54,9 @@ export const FIXED_DENY: readonly string[] = [
   'Edit(~/.claude/**)',
   'Read(~/.claude/**)',
   'Read(~/.claude.json)',
+  'Read(~/.config/gh/**)',
+  'Read(~/.git-credentials)',
+  'Read(~/.netrc)',
   'Read(./**/.env)',
 ];
 

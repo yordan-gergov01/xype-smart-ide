@@ -16,17 +16,25 @@ const IDENTITY = [
   'commit.gpgsign=false',
 ];
 
-/** Writes `files` (relative, `/` paths) under `dir` and commits them; returns the commit. */
-export async function commitFiles(
+/** Writes `files` (relative, `/` paths) under `dir`. */
+export async function writeFiles(
   dir: string,
   files: Readonly<Record<string, string>>,
-  message = 'sample change',
-): Promise<string> {
+): Promise<void> {
   for (const [name, text] of Object.entries(files)) {
     const path = join(dir, ...name.split('/'));
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, text);
   }
+}
+
+/** Writes `files` and commits them; returns the commit. */
+export async function commitFiles(
+  dir: string,
+  files: Readonly<Record<string, string>>,
+  message = 'sample change',
+): Promise<string> {
+  await writeFiles(dir, files);
   await git(dir, ['add', '-A']);
   await git(dir, [...IDENTITY, 'commit', '--no-gpg-sign', '-q', '-m', message]);
   return gitValue(dir, ['rev-parse', 'HEAD']);

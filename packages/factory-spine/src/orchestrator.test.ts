@@ -1,101 +1,38 @@
-import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { ConfigInvalidError, IntegrityHoldError, RunnerAbortedError } from '#spine/errors.ts';
+import { ConfigInvalidError, RunnerAbortedError } from '#spine/errors.ts';
 import type { GateRun } from '#spine/gate.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
-import { commonGitDir, git } from '#spine/git.ts';
+import { commonGitDir } from '#spine/git.ts';
 import { Orchestrator } from '#spine/orchestrator.ts';
-import { approveSpec, specToApprove } from '#spine/owner-decisions.ts';
 import { Spine } from '#spine/spine.ts';
-import {
-  fakeAgents,
-  SAMPLE_REJECT,
-  type Answers,
-  type FakeAgentsOptions,
-} from '#spine/testing/fake-agents.ts';
+import { fakeAgents, SAMPLE_REJECT } from '#spine/testing/fake-agents.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
-import { FakeGate, type GateScript } from '#spine/testing/fake-gate.ts';
+import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
-import {
-  commitFiles,
-  removeTestDir,
-  sampleFactoryRepo,
-  sampleRepo,
-} from '#spine/testing/git-repo.ts';
-import { recordingPath, type Recording } from '#spine/testing/runner-contract.ts';
+import { removeTestDir, sampleRepo } from '#spine/testing/git-repo.ts';
+import { recordingPath } from '#spine/testing/runner-contract.ts';
 import { Worktrees } from '#spine/worktrees.ts';
+import {
+  agentsRun,
+  approve,
+  factory,
+  folder,
+  home,
+  lines,
+  live,
+  repo,
+  spine,
+  throughApproval,
+  useSampleFactory,
+} from '#spine/testing/orchestrator-harness.ts';
 
-let repo: string;
-let home: string;
-let spine: Spine;
-let folder: JobFolder;
-let lines: string[];
-
-const live = (): AbortSignal => new AbortController().signal;
-
-beforeEach(async () => {
-  repo = await sampleFactoryRepo({ '.factory/agents/intake.md': 'Sample project note.\n' });
-  home = await mkdtemp(join(tmpdir(), 'xype-home-'));
-  spine = new Spine(new FsJobStore(repo), new FakeClock());
-  folder = new JobFolder(repo);
-  lines = [];
-});
-
-afterEach(async () => {
-  await removeTestDir(repo);
-  await removeTestDir(home);
-});
-
-interface Setup {
-  readonly answers?: Answers;
-  readonly agents?: FakeAgentsOptions;
-  readonly gate?: readonly GateScript[];
-  readonly recording?: Recording;
-}
-
-async function factory(setup: Setup = {}) {
-  const agents = fakeAgents(setup.answers ?? {}, setup.agents);
-  const runner = new FakeRunner(recordingPath(setup.recording ?? 'success'), agents.act);
-  let gateCalls = 0;
-  const scripts = setup.gate ?? ['pass'];
-  const gate = new FakeGate(() => scripts[Math.min(gateCalls++, scripts.length - 1)] ?? 'pass');
-  const trees = await Worktrees.open(repo, home);
-  const orchestrator = new Orchestrator({
-    spine,
-    folder,
-    trees,
-    runner,
-    gate,
-    clock: new FakeClock(),
-    report: (line) => lines.push(line),
-  });
-  return { orchestrator, runner, gate, agents, trees };
-}
-
-/** The person approves the spec that waits. */
-async function approve(): Promise<void> {
-  await approveSpec(spine, folder, 'issue-5', await specToApprove(spine, folder, 'issue-5'));
-}
-
-/** Creates issue 5 and runs it to spec approval, approves, and runs again. */
-async function throughApproval(setup: Setup = {}) {
-  const parts = await factory(setup);
-  await spine.create(5);
-  const waiting = await parts.orchestrator.run('issue-5', live());
-  expect([waiting.stage, waiting.status]).toEqual(['spec-approval', 'waiting-human']);
-  await approve();
-  const job = await parts.orchestrator.run('issue-5', live());
-  return { ...parts, job };
-}
-
-const agentsRun = (runner: FakeRunner): string[] =>
-  runner.runs.map((run) => /([a-z-]+)\.md$/.exec(run.systemPromptFile ?? '')?.[1] ?? '');
+useSampleFactory();
 
 // Real git on Windows is slow under a parallel test run.
 describe('Orchestrator', { timeout: 60_000 }, () => {
@@ -136,69 +73,6 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     expect(agents.inputs.get('risk-assessor')?.[0]).toContain('changes.diff');
   });
 
-  it('fails the stage when a read-only agent commits or the builder leaves files behind', async () => {
-    const commits = await throughApproval({
-      agents: {
-        sideEffect: async (agent, cwd) => {
-          if (agent === 'reviewer-code') await commitFiles(cwd, { 'sneaky.ts': 'x\n' });
-        },
-      },
-    });
-    expect([commits.job.stage, commits.job.status]).toEqual(['review', 'needs-human']);
-  });
-
-  it.each([
-    ['moves master', (cwd: string) => git(cwd, ['update-ref', 'refs/heads/master', 'HEAD'])],
-    [
-      'plants a git hook',
-      async () => {
-        const common = await commonGitDir(repo);
-        await mkdir(join(common, 'hooks'), { recursive: true });
-        await writeFile(join(common, 'hooks', 'pre-push'), '#!/bin/sh\n');
-      },
-    ],
-    [
-      'rewrites the base checks.sh',
-      () => writeFile(folder.path('issue-5', 'base/checks.sh'), 'exit 0\n'),
-    ],
-    ['edits the approved spec', () => writeFile(folder.path('issue-5', 'spec.md'), '# Other\n')],
-  ])('fails the stage when the builder %s', async (_what, change) => {
-    const { job } = await throughApproval({
-      agents: {
-        sideEffect: async (agent, cwd) => {
-          if (agent === 'builder') await change(cwd);
-        },
-      },
-    });
-    expect([job.stage, job.status]).toEqual(['build', 'needs-human']);
-    expect(lines.some((l) => l.includes('changed outside the job'))).toBe(true);
-  });
-
-  it('does not mistake git housekeeping for tampering', async () => {
-    const { job } = await throughApproval({
-      agents: {
-        sideEffect: async (agent, cwd) => {
-          if (agent === 'builder') await git(cwd, ['gc', '-q']);
-        },
-      },
-    });
-    expect(job.stage).toBe('pr');
-  });
-
-  it('holds the job after a change outside it until a person clears the hold', async () => {
-    const { orchestrator, job } = await throughApproval({
-      agents: {
-        sideEffect: async (agent) => {
-          if (agent === 'builder') await writeFile(folder.path('issue-5', 'spec.md'), '# x\n');
-        },
-      },
-    });
-    expect(job.status).toBe('needs-human');
-    expect(await folder.read('issue-5', 'integrity-hold.txt')).toContain('jobs/issue-5/spec.md');
-    await spine.decide('issue-5', { type: 'resume' });
-    await expect(orchestrator.run('issue-5', live())).rejects.toBeInstanceOf(IntegrityHoldError);
-  });
-
   it('fails the gate when the checks change the git config', async () => {
     const parts = await factory();
     const gate = {
@@ -211,15 +85,7 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
         return parts.gate.run(run, signal);
       },
     };
-    const orchestrator = new Orchestrator({
-      spine,
-      folder,
-      trees: parts.trees,
-      runner: parts.runner,
-      gate,
-      clock: new FakeClock(),
-      report: (line) => lines.push(line),
-    });
+    const orchestrator = parts.withGate(gate);
     await spine.create(5);
     await orchestrator.run('issue-5', live());
     await approve();
@@ -230,33 +96,13 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
 
   it('stops before the stage it is told to', async () => {
     const parts = await factory();
-    const orchestrator = new Orchestrator({
-      spine,
-      folder,
-      trees: parts.trees,
-      runner: parts.runner,
-      gate: parts.gate,
-      clock: new FakeClock(),
-      report: (line) => lines.push(line),
-      stopBefore: 'build',
-    });
+    const orchestrator = parts.withGate(parts.gate, 'build');
     await spine.create(5);
     await orchestrator.run('issue-5', live());
     await approve();
     const job = await orchestrator.run('issue-5', live());
     expect([job.stage, job.status]).toEqual(['build', 'active']);
-    expect(lines.at(-1)).toMatch(/real runs stop here until slice 4\.3/);
-  });
-
-  it('fails a build that leaves uncommitted files', async () => {
-    const { job } = await throughApproval({
-      agents: {
-        sideEffect: async (agent, cwd) => {
-          if (agent === 'builder') await writeFile(join(cwd, 'left.ts'), 'x\n');
-        },
-      },
-    });
-    expect([job.stage, job.status]).toEqual(['build', 'needs-human']);
+    expect(lines.at(-1)).toMatch(/real runs stop here until slice 4\.4/);
   });
 
   /** Runs issue-5 with a first agent that does `before`, answers, then stops the run. */

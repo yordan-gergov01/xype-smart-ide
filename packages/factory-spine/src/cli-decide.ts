@@ -9,6 +9,7 @@ import {
   specToApprove,
 } from '#spine/owner-decisions.ts';
 import { printable } from '#spine/printable.ts';
+import { canSendSpecBack } from '#spine/transitions.ts';
 
 const DECISIONS = new Set(['approve-spec', 'request-spec-changes', 'resume']);
 
@@ -35,12 +36,15 @@ export async function decideWithText(
     out(jobLine(await answerIntake(spine, folder, id, { seen, text })));
     return 0;
   }
-  const spec = await specToApprove(spine, folder, id);
   if (name === 'request-spec-changes') {
+    if (!canSendSpecBack(await spine.get(id))) {
+      throw new FactoryError(`${id} has no spec to send back now`);
+    }
     const text = await wiring.ask('What should change in the spec?');
     out(jobLine(await requestSpecChanges(spine, folder, id, text)));
     return 0;
   }
+  const spec = await specToApprove(spine, folder, id);
   out(printable(spec));
   const lines = String(spec.trimEnd().split('\n').length);
   if (!(await wiring.confirm(`Approve this spec for ${id} (${lines} lines above)? [y/N] `))) {

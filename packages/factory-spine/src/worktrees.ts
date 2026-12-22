@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
-import { appendFile, mkdir, readFile, realpath } from 'node:fs/promises';
+import { appendFile, mkdir, readdir, readFile, realpath, rm } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 
 import { GitError, UnsafePathError } from '#spine/errors.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
 import { commonGitDir, git, gitValue } from '#spine/git.ts';
+import { addedLines, type AddedLines } from '#spine/escape-hatches.ts';
 import { assertJobId } from '#spine/job.ts';
+import { commitWork, freshIndex, linkedFolders, type ProjectFile } from '#spine/work-commit.ts';
 
 /** The folders the spine and agents exchange files through; git never tracks them. */
 export const EXCHANGE_DIRS = ['.xype-in', '.xype-out'] as const;
@@ -57,11 +59,27 @@ export class Worktrees {
     return checkedSha(await gitValue(this.#root, ['rev-parse', '--verify', 'HEAD^{commit}']));
   }
 
+  /** Where the job's worktree is or will be. */
+  place(jobId: string): Worktree {
+    const id = assertJobId(jobId);
+    return { path: join(this.#base, id), branch: `factory/${id}` };
+  }
+
+  /** The file of the job's StepRecord. */
+  recordPath(jobId: string): string {
+    return join(this.#base, `${assertJobId(jobId)}.step.json`);
+  }
+
+  /** The jobs with a StepRecord: their last step was cut off, unless they run now. */
+  async recorded(): Promise<string[]> {
+    if ((await lstatIfAny(this.#base)) === undefined) return [];
+    const names = await readdir(this.#base);
+    return names.flatMap((name) => /^(issue-\d+)\.step\.json$/.exec(name)?.[1] ?? []);
+  }
+
   /** The job's worktree, created from `baseSha` (or its existing branch) when missing. */
   async ensure(jobId: string, baseSha: string): Promise<Worktree> {
-    const id = assertJobId(jobId);
-    const path = join(this.#base, id);
-    const branch = `factory/${id}`;
+    const { path, branch } = this.place(jobId);
     await this.#exclude();
     const info = await lstatIfAny(path);
     if (info !== undefined) {
@@ -96,7 +114,14 @@ export class Worktrees {
     const [head, ref, status, branch] = await Promise.all([
       this.head(tree),
       git(tree.path, ['symbolic-ref', '--quiet', 'HEAD'], { okCodes: [1] }),
-      git(tree.path, ['status', '--porcelain', '-z', '--untracked-files=all']),
+      git(tree.path, [
+        'status',
+        '--porcelain',
+        '-z',
+        '--untracked-files=all',
+        // Never runs git inside a repository a stage made.
+        '--ignore-submodules=all',
+      ]),
       // Read from the project, not through the worktree's own `.git` link, which a
       // stage could point at another repository.
       git(this.#root, ['rev-parse', '--verify', '--quiet', `refs/heads/${tree.branch}`], {
@@ -116,7 +141,11 @@ export class Worktrees {
     return (await git(tree.path, args, { okCodes: [1] })).code === 0;
   }
 
-  /** The branch's diff against `baseSha`, cut to `maxChars` (with a note when cut). */
+  /**
+   * The branch's diff against `baseSha`, cut to `maxChars` (with a note when cut). Like
+   * `additions` it runs in the project: git takes `.gitattributes`, which can hide a file as
+   * binary, from the folder it runs in.
+   */
   async diff(tree: Worktree, baseSha: string, maxChars: number): Promise<string> {
     const args = [
       'diff',
@@ -125,21 +154,40 @@ export class Worktrees {
       '--no-color',
       '--no-ext-diff',
       checkedSha(baseSha),
-      'HEAD',
+      await this.head(tree),
     ];
-    const { stdout } = await git(tree.path, args);
+    const { stdout } = await git(this.#root, args);
     if (stdout.length <= maxChars) return stdout;
     return `${stdout.slice(0, maxChars)}\n[diff cut at ${String(maxChars)} characters]\n`;
   }
 
-  /**
-   * Puts the worktree back to its HEAD after the checks ran: tracked changes undone and
-   * untracked files removed (ignored and excluded files stay), so build output never
-   * counts as the builder's work.
-   */
-  async resetToHead(tree: Worktree): Promise<void> {
-    await git(tree.path, ['reset', '-q', '--hard', 'HEAD']);
-    await git(tree.path, ['clean', '-fdq']);
+  /** Puts the branch and the worktree back to `sha`; ignored files (dependencies) stay. */
+  async resetTo(tree: Worktree, sha: string): Promise<void> {
+    const paths = [sha, await this.head(tree)].map((commit) => this.pathsAtBase(commit));
+    for (const link of await linkedFolders(tree.path, (await Promise.all(paths)).flat())) {
+      await rm(link, { recursive: true, force: true });
+    }
+    await freshIndex(tree.path);
+    await git(tree.path, ['reset', '-q', '--hard', checkedSha(sha)]);
+    await git(tree.path, ['clean', '-ffdq']);
+  }
+
+  /** The lines the branch adds, by path, and the files it deletes, since `baseSha`. */
+  async additions(
+    tree: Worktree,
+    baseSha: string,
+  ): Promise<{ readonly added: AddedLines; readonly deleted: readonly string[] }> {
+    // `--text`: a NUL character must not hide a file as binary.
+    const flags = ['--text', '--no-renames', '--no-textconv', '--no-ext-diff', '--no-color'];
+    const range = [checkedSha(baseSha), await this.head(tree)];
+    const quiet = ['-c', 'core.quotePath=false'];
+    const diff = await git(this.#root, [...quiet, 'diff', '-U0', ...flags, ...range]);
+    const gone = ['diff', '--name-only', '--diff-filter=D', '-z', ...flags, ...range];
+    const { stdout } = await git(this.#root, gone);
+    return {
+      added: addedLines(diff.stdout),
+      deleted: stdout.split('\0').filter((path) => path !== ''),
+    };
   }
 
   /** Paths the branch changed since `baseSha`, with `/`; renames count as delete and add. */
@@ -157,6 +205,12 @@ export class Worktrees {
     return (await git(this.#root, ['show', spec])).stdout;
   }
 
+  /** Every file of the base, with `/`. */
+  async pathsAtBase(baseSha: string): Promise<string[]> {
+    const args = ['ls-tree', '-r', '--name-only', '-z', checkedSha(baseSha)];
+    return (await git(this.#root, args)).stdout.split('\0').filter((path) => path !== '');
+  }
+
   /** Names of the files directly in a folder of the base (none when it has no such folder). */
   async listAtBase(baseSha: string, folder: string): Promise<string[]> {
     const { stdout } = await git(this.#root, [
@@ -172,11 +226,50 @@ export class Worktrees {
       .map((path) => basename(path));
   }
 
-  /** Removes the job's worktree; the branch stays for the pull request. */
+  /** Removes the job's worktree and step record; the branch stays for the pull request. */
   async remove(jobId: string): Promise<void> {
     const path = join(this.#base, assertJobId(jobId));
-    if ((await lstatIfAny(path)) === undefined) return;
-    await git(this.#root, ['worktree', 'remove', '--force', path]);
+    for (const folder of [path, this.#gatePath(jobId)]) {
+      if ((await lstatIfAny(folder)) !== undefined) await this.#delete(folder);
+    }
+    await rm(this.recordPath(jobId), { force: true });
+  }
+
+  /**
+   * A clean checkout of `sha` next to the job's worktree, for the gate: nothing the builder
+   * left uncommitted or ignored (`node_modules`, build output) can help the checks pass.
+   */
+  async checkout(jobId: string, sha: string): Promise<string> {
+    const path = this.#gatePath(jobId);
+    await this.#delete(path);
+    await git(this.#root, ['worktree', 'add', '-q', '--detach', path, checkedSha(sha)]);
+    return path;
+  }
+
+  async dropCheckout(jobId: string): Promise<void> {
+    await this.#delete(this.#gatePath(jobId));
+  }
+
+  #gatePath(jobId: string): string {
+    return join(this.#base, `${assertJobId(jobId)}.gate`);
+  }
+
+  /** Deletes a worktree folder without entering links, then forgets it. */
+  async #delete(path: string): Promise<void> {
+    await rm(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    await git(this.#root, ['worktree', 'prune']);
+  }
+
+  /**
+   * Commits everything in the worktree, with `files` as given; false when nothing changed
+   * (work-commit.ts).
+   */
+  async commitAll(
+    tree: Worktree,
+    files: readonly ProjectFile[],
+    message: string,
+  ): Promise<boolean> {
+    return commitWork(tree.path, files, message);
   }
 
   /** A folder at the job's place must be this project's worktree on the job's branch. */

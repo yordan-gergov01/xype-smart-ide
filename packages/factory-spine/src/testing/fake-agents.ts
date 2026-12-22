@@ -4,14 +4,14 @@ import { basename, join } from 'node:path';
 import { agentDefinition, AGENT_NAMES, type AgentName } from 'factory-pack';
 
 import type { StageRun } from '#spine/runner.ts';
-import { commitFiles } from '#spine/testing/git-repo.ts';
+import { writeFiles } from '#spine/testing/git-repo.ts';
 import type { FakeAct } from '#spine/testing/fake-runner.ts';
 
 /** Per agent, what each call writes as its output; `null` writes nothing. The last repeats. */
 export type Answers = Partial<Record<AgentName, readonly (string | null)[]>>;
 
 export interface FakeAgentsOptions {
-  /** Files the builder commits on its n-th call (from 1); default one new source file. */
+  /** Files the builder writes on its n-th call (from 1); default one new source file. */
   readonly builderFiles?: (call: number) => Readonly<Record<string, string>>;
   /** Something an agent does besides its output (a stray edit, a commit), for misbehaviour tests. */
   readonly sideEffect?: (agent: AgentName, cwd: string) => Promise<void>;
@@ -25,7 +25,7 @@ export const SAMPLE_REJECT = 'DECISION: reject\n\n## Reason\n\nAlready done.\n';
 export const SAMPLE_SPEC =
   '# Sample spec\n\n## Problem\n\nSample.\n\n## Scope\n\nSample.\n\n## Out of scope\n\nThe rest.\n\n' +
   '## Acceptance criteria\n\n1. Given a, when b, then c.\n\n## Properties\n\nP1. For every x, f(f(x)) = f(x).\n\n' +
-  '## Open questions\n\nNone\n';
+  '## Property tests\n\nNone: the sample has no library.\n\n## Open questions\n\nNone\n';
 
 export const GOOD_ANSWERS: Required<Answers> = {
   intake: [SAMPLE_INTAKE],
@@ -54,7 +54,7 @@ export interface FakeAgents {
 
 /**
  * Agents played in the worktree: each notes its inputs, writes its scripted output into
- * `.xype-out/`, and the builder commits.
+ * `.xype-out/`, and the builder changes files.
  */
 export function fakeAgents(answers: Answers, options: FakeAgentsOptions = {}): FakeAgents {
   const inputs = new Map<AgentName, string[][]>();
@@ -68,7 +68,7 @@ export function fakeAgents(answers: Answers, options: FakeAgentsOptions = {}): F
     const text = list[Math.min(call, list.length) - 1] ?? null;
     if (agent === 'builder') {
       const files = options.builderFiles?.(call) ?? { [`src/change-${String(call)}.ts`]: 'x\n' };
-      if (Object.keys(files).length > 0) await commitFiles(stage.cwd, files);
+      await writeFiles(stage.cwd, files);
     }
     await options.sideEffect?.(agent, stage.cwd);
     if (text === null) return;

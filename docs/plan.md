@@ -44,30 +44,24 @@ Dependencies:
 - Redis evicts with `allkeys-lru`, so under memory pressure a rate-limit bucket could be evicted and fail open for that key (ADR-0014); revisit the eviction policy before hosting.
 - A CI job without network egress would also cover child processes, which the test guards do not.
 - Coverage for the TypeScript packages is not measured yet (needs a vitest coverage provider, a new dev dependency); add it with the first package that reaches Phase 4.
-- A sandbox for stage runs that confines shell writes to the worktree.
+- A sandbox for stage runs that confines shell reads, writes and the network (ADR-0041: builds run without one by the owner's decision; due before outsiders' issues, auto-merge or a public release).
 - Before the spine pushes (4.5): push to a URL and refspec the spine holds (its git calls already run without hooks or fsmonitor, and the integrity check covers the config and refs).
-- The gate runs in the job's worktree, where ignored files (`node_modules/`, build output) the builder wrote could help it pass; the PR's own CI runs on a clean checkout. Run the gate on a clean checkout of the gate commit with the sandbox.
 - Checking agent-written code (slices 4.2 to 4.5, measured in Phase 9). A check passes only by a tool's exit code, never by an agent's claim:
-  - property-based tests: the spec has a "Properties" section, required from the medium band (done in 4.2). In 4.3 the spec-writer also writes their tests (fast-check, Hypothesis, stateful ones with `fc.commands` or `RuleBasedStateMachine` for sequences of operations), the owner approves them with the spec, a build that changes them fails, and reviewer-tests checks every property has a test;
-  - escape hatches (4.3, every band): the gate looks at the job's diff against the base for skipped or weakened tests (`.skip`, `.only`, `pytest.mark.skip`, `numRuns: 1`, `max_examples=1`, `eslint-disable`, `type: ignore`, `pragma: no cover`) and, once proofs exist, for unproved parts (`assume`, `{:verify false}`, `{:axiom}`, `{:extern}`, `sorry`, `admit`, `axiom`, `external_body`, `admit()`); a hit raises the job to the high band and needs a person (risk rules on diff content, not only paths);
-  - CrossHair (4.3, medium and high bands, Python projects, with a time budget): a counterexample fails the gate; finding none is not a proof;
+  - done in 4.2 and 4.3: properties and their tests in the spec, committed by the spine and closed to the builder; escape hatches raise the band. Open: reviewer-tests checks that every property has a test (4.4);
+  - CrossHair (4.4, medium and high bands, Python projects, with a time budget): a counterexample fails the gate; finding none is not a proof;
   - mutation testing (Stryker, mutmut; 4.4) for high-band jobs or nightly, so tests and properties that accept any code (a constant answer) are caught; its score becomes a Phase 9 metric;
   - static analysis (semgrep or CodeQL rules) in the pack's checks next to the strict types, with findings in the evidence;
   - the evidence (4.5) lists what was taken without proof (unproved parts, the boundary to other code, the compiler) next to what was proved;
   - a pilot in Phase 9, with an ADR, for high-band jobs: a reference model and contract in Dafny written by the spec-writer and approved by the owner, checked by the verifier in the gate and compared with the real code by property tests (a proved oracle); the production code stays in the project's language. Dafny code compiled into the product is not the default (generated code, a runtime dependency, a .NET toolchain, a trusted boundary);
   - for Rust projects only: Kani first, Verus later, both in the gate;
-  - this repo's spine: stateful property tests of the transitions with 4.3; a Quint model (with an ADR) once jobs run in parallel; Rattle is watched only.
-- Before build runs for real (4.3): keep the approval record (`spec-approved`) out of reach of a builder with a shell, since the digest next to the spec does not prove a person wrote it; when a step changes another job's folder, hold that job too, not only the one that ran.
-- Before build runs for real (4.3): end every agent's and the gate's process group or Windows job object after the run, not only on a stop, so nothing a stage started outlives it; check that `runs.jsonl` only grows; pass a per-step recorder instead of orchestrator state when jobs run in parallel.
+  - this repo's spine: stateful property tests of the transitions (needs fast-check, a new dev dependency; with 4.4); a Quint model (with an ADR) once jobs run in parallel; Rattle is watched only.
 - Slice 4.4: a security finding on a medium or high band that the refuter overturns goes to a person (or is marked unresolved in the evidence).
 - `watch` reads at most 100 open `factory` issues per poll (`gh issue list --limit 100`); page through more if a project ever has that many waiting.
 - GitHub Enterprise hosts: the issue source accepts only github.com remotes for now.
-- Before slice 4.3 widens the builder's tools: add `gh`'s config folder (its sign-in may sit there in plain text without a keyring) and `git credential` to the stage guard's fixed deny rules and hook, with a test.
 - One `watch` uses the base commit it showed for all its jobs; a long watch could refresh it, with a new y/N, when `master` moves.
-- A sandbox for the gate too: a job-local home folder (no credential files), no network, and on Windows a job object so leftovers of the checks end with the gate.
+- A sandbox for the gate too: a job-local home folder (no credential files) and no network.
 - The gate runs the job's base copy of `checks.sh` (4.0); write it fresh from the base commit for each gate run, and list untracked files in the rule-band diff (it already uses `--no-renames -z`).
 - CI's path filter (`ci.yml`, `changes` job) reads `git diff --name-only` without `core.quotePath=false`, so a server change only in a file with a non-ASCII name could skip the Python job; `.factory/checks.sh` already handles it.
-- The gate needs `server/.venv` in a job's worktree for server changes; until the orchestrator provides it, such changes fail the gate on purpose.
 - Phase 3's exit criterion (a job walked through every stage with the fake runner) is met by slice 4.0, up to the `pr` stage that slice 4.5 adds.
 - Before the first real job the owner runs the stage guard check (`docs/runbooks/stage-guard-check.md`), then the first real run (`docs/runbooks/first-real-run.md`).
 - Risk band in 3.6: store the rule band before the assessor runs, so "may only rise" compares against it.
