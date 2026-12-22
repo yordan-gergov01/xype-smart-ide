@@ -1,0 +1,68 @@
+{
+  "name": "xype-home",
+  "private": true,
+  "version": "0.1.0",
+  "description": "XYPE IDE's look and home page: the XYPE Dark and XYPE Light themes, the home page and the IDE's default settings.",
+  "displayName": "XYPE Home",
+  "publisher": "xype",
+  "type": "module",
+  "main": "./dist/extension.cjs",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24",
+    "vscode": "^1.110.0"
+  },
+  "scripts": {
+    "build": "node scripts/build-extension.mjs",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@types/vscode": "1.110.0",
+    "@xype/design-tokens": "0.1.0",
+    "esbuild": "0.28.2",
+    "vitest": "5.1.0"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "xype.home.open",
+        "title": "Open Home",
+        "category": "XYPE"
+      }
+    ],
+    "themes": [
+      {
+        "id": "XYPE Dark",
+        "label": "XYPE Dark",
+        "uiTheme": "vs-dark",
+        "path": "./dist/themes/dark.json"
+      },
+      {
+        "id": "XYPE Light",
+        "label": "XYPE Light",
+        "uiTheme": "vs",
+        "path": "./dist/themes/light.json"
+      }
+    ],
+    "configurationDefaults": {
+      "workbench.colorTheme": "XYPE Dark",
+      "workbench.preferredDarkColorTheme": "XYPE Dark",
+      "workbench.preferredLightColorTheme": "XYPE Light",
+      "workbench.startupEditor": "none",
+      "npm.fetchOnlinePackageInfo": false,
+      "js/ts.tsserver.automaticTypeAcquisition.enabled": false
+    }
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  }
+}

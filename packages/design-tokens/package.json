@@ -1,0 +1,21 @@
+{
+  "name": "@xype/design-tokens",
+  "private": true,
+  "version": "0.1.0",
+  "description": "XYPE brand tokens from xype.io: colours, fonts and the mark, for the IDE's themes and web views.",
+  "type": "module",
+  "engines": {
+    "node": ">=24.2"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./mark.png": "./assets/mark.png"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "vitest": "5.1.0"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "nameShort": "XYPE IDE",
+  "nameLong": "XYPE IDE",
+  "applicationName": "xype-ide",
+  "dataFolderName": ".xype-ide",
+  "sharedDataFolderName": ".xype-ide-shared",
+  "urlProtocol": "xype-ide",
+  "reportIssueUrl": "https://github.com/yordan-gergov01/xype-smart-ide/issues/new",
+  "serverApplicationName": "xype-ide-server",
+  "serverDataFolderName": ".xype-ide-server",
+  "tunnelApplicationName": "xype-ide-tunnel",
+  "win32MutexName": "xypeide",
+  "win32DirName": "XYPE IDE",
+  "win32NameVersion": "XYPE IDE",
+  "win32RegValueName": "XYPEIDE",
+  "win32AppUserModelId": "XYPE.IDE",
+  "win32ShellNameShort": "XYPE IDE",
+  "win32TunnelServiceMutex": "xypeide-tunnelservice",
+  "win32TunnelMutex": "xypeide-tunnel",
+  "win32x64AppId": "{{26E0C505-6BF8-4759-B59F-991E43971851}",
+  "win32arm64AppId": "{{9D0471E3-F028-47A0-9D8B-8EC9BB7E1276}",
+  "win32x64UserAppId": "{{59AF1684-7BCB-4F56-ABDB-7F796D1770E8}",
+  "win32arm64UserAppId": "{{DF3EF7F4-55EF-4FFD-9857-1F125F9C3EEA}",
+  "extensionsGallery": {
+    "serviceUrl": "https://open-vsx.org/vscode/gallery",
+    "itemUrl": "https://open-vsx.org/vscode/item",
+    "controlUrl": "https://raw.githubusercontent.com/EclipseFdn/publish-extensions/refs/heads/master/extension-control/extensions.json"
+  },
+  "linkProtectionTrustedDomains": ["https://open-vsx.org"],
+  "builtInExtensionsEnabledWithAutoUpdates": [],
+  "trustedExtensionAuthAccess": null,
+  "voiceWsUrl": null
+}

@@ -1,0 +1,136 @@
+# Builds XYPE IDE's Windows installer from Code-OSS, then installs and starts it on a fresh
+# runner (ADR-0048, docs/runbooks/ide-build.md). On demand only: it takes about an hour, so
+# it is not part of ci-ok. Actions are pinned to commit SHAs; the token can only read.
+name: ide-installer
+
+on:
+  workflow_dispatch:
+  # Until this file is on master, where workflow_dispatch needs it. Remove before the merge.
+  push:
+    branches: [feat/ide-fork]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ide-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Short, outside the checkout: upstream's paths are long and it packages into the parent.
+  IDE_WORK: D:\ide
+  INSTALLER: XYPE-IDE-Setup.exe
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  build:
+    # The image upstream's toolchain (Visual Studio 2022, Windows SDK) is known to work on.
+    runs-on: windows-2022
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No dependency cache in this file: a poisoned cache would end up in the installer.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11" # what upstream's native modules build with
+      - name: Build the XYPE extensions
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run build
+      - name: Fetch, patch and brand Code-OSS
+        run: node fork/scripts/prepare.mjs --dir "$env:IDE_WORK\vscode"
+      - name: Put signtool on the path
+        run: |
+          $tool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" |
+            Sort-Object FullName | Select-Object -Last 1
+          if (-not $tool) { throw 'The Windows SDK has no signtool.exe' }
+          $tool.DirectoryName >> $env:GITHUB_PATH
+      - name: Install Code-OSS dependencies
+        working-directory: D:\ide\vscode
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: npm ci
+      - name: Compile and package
+        working-directory: D:\ide\vscode
+        env:
+          VSCODE_ARCH: x64
+          # Read-only; upstream's build downloads release files and hits the anonymous limit.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npm run gulp vscode-win32-x64-min
+      - name: Add the XYPE extensions and check the package
+        run: node fork/scripts/finish-package.mjs --package "$env:IDE_WORK\VSCode-win32-x64"
+      - name: Build the installer
+        working-directory: D:\ide\vscode
+        run: |
+          npm run gulp vscode-win32-x64-inno-updater
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run gulp vscode-win32-x64-user-setup
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory "$env:IDE_WORK\out" | Out-Null
+          Copy-Item ".build\win32-x64\user-setup\$env:INSTALLER" "$env:IDE_WORK\out"
+          $hash = (Get-FileHash "$env:IDE_WORK\out\$env:INSTALLER" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $env:INSTALLER" | Set-Content "$env:IDE_WORK\out\SHA256SUMS"
+          "SHA-256: ``$hash``" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: xype-ide-installer
+          path: D:\ide\out
+          if-no-files-found: error
+          retention-days: 14
+
+  # A machine that never saw the build: what a user's clean Windows does with the installer.
+  smoke:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: xype-ide-installer
+          path: D:\ide\out
+      - name: Install silently
+        run: |
+          $installer = "$env:IDE_WORK\out\$env:INSTALLER"
+          $expected = (Get-Content "$env:IDE_WORK\out\SHA256SUMS").Split(' ')[0]
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $expected) { throw 'Wrong SHA-256' }
+          New-Item -ItemType Directory "$env:IDE_WORK\smoke" | Out-Null
+          $options = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/MERGETASKS=!runcode',
+            "/DIR=$env:IDE_WORK\app", "/LOG=$env:IDE_WORK\smoke\install.log"
+          $setup = Start-Process $installer $options -Wait -PassThru
+          if ($setup.ExitCode) { throw "Setup ended with $($setup.ExitCode)" }
+      - name: Start it and check the extensions
+        run: node fork/scripts/smoke.mjs --app "$env:IDE_WORK\app" --out "$env:IDE_WORK\smoke"
+      # A signed extension: it installs only if patch 01 reaches the process that checks.
+      - name: Install an extension from Open VSX
+        run: |
+          $folders = '--user-data-dir', "$env:IDE_WORK\cli", '--extensions-dir', "$env:IDE_WORK\ext"
+          & "$env:IDE_WORK\app\bin\xype-ide.cmd" @folders --install-extension EditorConfig.EditorConfig
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (-not (Get-ChildItem "$env:IDE_WORK\ext" -Filter 'editorconfig.editorconfig-*')) { throw 'Not installed' }
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: xype-ide-smoke
+          path: |
+            D:\ide\smoke\install.log
+            D:\ide\smoke\home.png
+            D:\ide\smoke\logs
+          retention-days: 14

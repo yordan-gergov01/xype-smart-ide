@@ -19,6 +19,20 @@ _Avoid_: repo (when the factory's view of it is meant)
 
 **Factory panel**: the view in the IDE where a developer sees jobs, reads specs and evidence, and approves.
 
+**Home**: the page XYPE IDE shows in an empty window: start actions and recent projects.
+_Avoid_: welcome page (upstream's own page, which is off)
+
+**Code-OSS**: the MIT-licensed source of VS Code, which XYPE IDE is built from. Called **upstream** in `fork/`.
+_Avoid_: VS Code (Microsoft's product, built from the same source)
+
+**Upstream pin**: the one Code-OSS release, by tag and commit, that XYPE IDE is built from.
+
+**Product overlay**: `fork/product.json`, the values that replace Code-OSS's own names, ids and gallery.
+
+**Built-in extension**: an extension shipped inside the IDE, which a user cannot uninstall: `xype-ai` and `xype-home`.
+
+**Design tokens**: the named brand colours and fonts from xype.io that every XYPE surface uses.
+
 ## Factory
 
 **Job**: one ticket's way through the factory, from intake to merge; identified by its job id.

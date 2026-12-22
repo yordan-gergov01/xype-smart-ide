@@ -1,0 +1,147 @@
+// Run: node --test fork/scripts/fork.test.mjs   (npm test; also runs in CI)
+import assert from 'node:assert/strict';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+
+import { bundleExtension } from './bundle.mjs';
+import { FORK, readJson } from './cli.mjs';
+import { forbiddenParts } from './package-check.mjs';
+import { applyOverlay, assertPrivate } from './product.mjs';
+import { activationProblems } from './smoke-log.mjs';
+
+const temp = () => mkdtempSync(path.join(tmpdir(), 'xype-fork-'));
+
+/**
+ * @param {string} root
+ * @param {Record<string, string>} files
+ */
+function write(root, files) {
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+    writeFileSync(path.join(root, name), text);
+  }
+  return root;
+}
+
+test('the overlay replaces, removes and refuses keys upstream does not know', () => {
+  const upstream = { nameLong: 'Code - OSS', voiceWsUrl: 'wss://x', licenseName: 'MIT' };
+  assert.deepEqual(applyOverlay(upstream, { nameLong: 'XYPE IDE', voiceWsUrl: null }), {
+    nameLong: 'XYPE IDE',
+    licenseName: 'MIT',
+  });
+  assert.throws(() => applyOverlay(upstream, { nameLnog: 'x' }), /nameLnog/);
+});
+
+test("telemetry, updates and Microsoft's marketplace are refused", () => {
+  assert.throws(() => assertPrivate({ aiConfig: { ariaKey: 'x' } }), /aiConfig/);
+  assert.throws(() => assertPrivate({ updateUrl: 'https://update' }), /updateUrl/);
+  const serviceUrl = 'https://marketplace.visualstudio.com/_apis/public/gallery';
+  assert.throws(() => assertPrivate({ extensionsGallery: { serviceUrl } }), /marketplace/);
+});
+
+test("the repository's overlay uses Open VSX and its own install identity", () => {
+  const overlay = readJson(path.join(FORK, 'product.json'));
+  assertPrivate(overlay);
+  assert.equal(new URL(overlay.extensionsGallery.serviceUrl).host, 'open-vsx.org');
+  const ids = Object.entries(overlay).filter(([key]) => key.endsWith('AppId'));
+  assert.equal(new Set(ids.map(([, id]) => id)).size, 4);
+  for (const [, id] of ids) assert.match(String(id), /^\{\{[0-9A-F-]{36}\}$/);
+});
+
+const manifest = (/** @type {object} */ extra) =>
+  JSON.stringify({
+    name: 'panel',
+    publisher: 'xype',
+    main: './dist/extension.cjs',
+    files: ['dist'],
+    scripts: { build: 'x' },
+    ...extra,
+  });
+
+test('an extension is copied as its manifest lists it, without development fields', () => {
+  const source = write(path.join(temp(), 'panel'), {
+    'package.json': manifest({}),
+    'dist/extension.cjs': 'x',
+    'dist/extension.cjs.map': 'x',
+    'src/extension.ts': 'x',
+  });
+  const target = temp();
+  assert.equal(bundleExtension(source, target), 'xype.panel');
+  assert.ok(existsSync(path.join(target, 'panel/dist/extension.cjs')));
+  assert.ok(!existsSync(path.join(target, 'panel/dist/extension.cjs.map')));
+  assert.ok(!existsSync(path.join(target, 'panel/src')));
+  assert.equal(readJson(path.join(target, 'panel/package.json')).scripts, undefined);
+});
+
+test('an unbuilt extension, or an icon outside "files", stops the bundle', () => {
+  const unbuilt = write(path.join(temp(), 'panel'), { 'package.json': manifest({}) });
+  assert.throws(() => bundleExtension(unbuilt, temp()), /extension\.cjs/);
+
+  const contributes = { viewsContainers: { activitybar: [{ icon: 'media/factory.svg' }] } };
+  const source = write(path.join(temp(), 'panel'), {
+    'package.json': manifest({ contributes }),
+    'dist/extension.cjs': 'x',
+    'media/factory.svg': 'x',
+  });
+  assert.throws(() => bundleExtension(source, temp()), /factory\.svg/);
+
+  const themes = [{ label: 'Dark', path: './dist/themes/dark.json' }];
+  const noTheme = write(path.join(temp(), 'panel'), {
+    'package.json': manifest({ contributes: { themes } }),
+    'dist/extension.cjs': 'x',
+  });
+  assert.throws(() => bundleExtension(noTheme, temp()), /dark\.json/);
+});
+
+test('parts that may not be shipped are found in the archive and on disk', () => {
+  const header = Buffer.from(
+    JSON.stringify({
+      files: { '@vscode': { files: { 'copilot-api': { files: {} }, spdlog: { files: {} } } } },
+    }),
+  );
+  const prefix = Buffer.alloc(16);
+  prefix.writeUInt32LE(header.length, 12);
+  const app = write(temp(), {
+    'node_modules.asar.unpacked/@github/copilot-sdk-win32-x64/runtime.node': 'x',
+    'node_modules/zod/index.js': 'x',
+    'extensions/other/node_modules/@github/copilot/index.js': 'x',
+    'node_modules.asar': '',
+  });
+  writeFileSync(path.join(app, 'node_modules.asar'), Buffer.concat([prefix, header]));
+  assert.deepEqual(forbiddenParts(app), [
+    '@github/copilot',
+    '@github/copilot-sdk-win32-x64',
+    '@vscode/copilot-api',
+  ]);
+});
+
+test('the smoke run wants every extension activated and none failed', () => {
+  const log = [
+    "[info] ExtensionService#_doActivateExtension xype.xype-ai, startup: false, activationEvent: 'x'",
+    "[info] ExtensionService#_doActivateExtension xype.xype-home, startup: false, activationEvent: 'x'",
+    '[error] Activating extension xype.xype-home failed due to an error:',
+  ].join('\n');
+  assert.deepEqual(activationProblems(log, ['xype.xype-ai']), []);
+  assert.deepEqual(activationProblems(log, ['xype.xype-home', 'xype.other']), [
+    'xype.xype-home failed',
+    'xype.other not active',
+  ]);
+});
+
+test('patches carry a reason and LF line endings', () => {
+  const patches = path.join(FORK, 'patches');
+  for (const name of readdirSync(patches)) {
+    const text = readFileSync(path.join(patches, name), 'utf8');
+    assert.ok(!text.includes('\r'), name);
+    assert.ok(text.indexOf('diff --git') > 20, name);
+  }
+});
