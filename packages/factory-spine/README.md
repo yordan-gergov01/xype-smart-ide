@@ -15,6 +15,7 @@ The spine of the XYPE software factory (ADR-0042): each job's state machine, its
 | `Worktrees` | The job worktrees on `factory/<id>` and the base commit's overlay files; tested against real git in temporary repositories |
 | `JobFolder` | The job's files next to `job.json` (outputs, base copy, prompts, `runs.jsonl`); no links |
 | `IssueSource`, `admitIssue`, `issueFile` | Reading issues (ADR-0042, slice 4.1): `GhIssueSource` is the GitHub adapter over `gh`, `MemoryIssueSource` and `fake-gh.mjs` (in `src/testing/`) the fakes; both adapters pass `src/testing/issue-source-contract.ts`. `admitIssue` lets in only an open issue labelled `factory` and opened by someone who can write to the repository |
+| `specToApprove`, `approveSpec`, `requestSpecChanges`, `answerIntake`, `needsAnswers` | The person's decisions that carry text (slice 4.2); the CLI uses them now, the Factory panel later. An approval holds only for the text that was shown |
 | `ClaudeAuth`, `findClaude`, `assertSubscription` | Finding the user's `claude` and its sign-in method; `ClaudeCliAuth` is the adapter, `FakeClaudeAuth` the fake; both pass `src/testing/auth-contract.ts` |
 | `Clock`, `systemClock` | The time seam |
 | `FactoryError` and subclasses | Every refusal is typed |
@@ -40,6 +41,8 @@ node packages/factory-spine/src/cli.ts watch --root <project>
 `run` checks the integrity of the shared git folder, other refs and the job folder around every step, and runs git without hooks. It needs an interactive terminal, `claude` signed in with a Claude subscription (`claude.ai`), and a committed `.factory/` overlay; it shows the models and caps and asks before anything runs. Ctrl+C stops the running stage; `run` again continues. Worktrees go to `XYPE_HOME` (default `~/.xype`); `claude` is found without configuration (`XYPE_CLAUDE_PATH` overrides). The `pr` stage arrives in slice 4.5.
 
 `init` writes the project's `.factory/` overlay from the pack (`config.json`, `checks.sh`, `README.md`) and adds `.factory/jobs/` to `.gitignore`; it refuses, writing nothing, when an overlay file exists or a path is a link. `parseFactoryConfig` validates `config.json`.
+
+`approve-spec` shows the spec (invisible characters as codes) and asks; `request-spec-changes` asks what should change; `resume` after intake's questions asks for the answers. The words, finished with a line that holds only a dot, go to `owner-notes.md` in the job folder.
 
 `approve-spec`, `request-spec-changes`, `mark-merged`, `resume` and `cancel` are human decisions and run only at an interactive terminal. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Every stage run carries the pack's stage guard, which refuses these commands and writes to `.factory/`; its shell matching is best effort (see the pack's spec).
 

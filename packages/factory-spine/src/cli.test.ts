@@ -61,17 +61,18 @@ describe('xype-factory', () => {
     expect((await new FsJobStore(other).get('issue-8')).issue).toBe(8);
   });
 
-  it('lets a person approve a spec at a terminal', async () => {
+  it('lets a person cancel at a terminal, and never approves without showing the spec', async () => {
     await atSpecApproval();
-    expect(await cli(['approve-spec', 'issue-5'])).toBe(0);
-    expect(out).toEqual(['issue-5\tbuild\tactive']);
+    expect(await cli(['approve-spec', 'issue-5'])).toBe(2);
+    expect(await cli(['cancel', 'issue-5'])).toBe(0);
+    expect(out).toEqual(['issue-5\tspec-approval\trejected']);
   });
 
   it('refuses human commands without an interactive terminal', async () => {
     await atSpecApproval();
-    expect(await cli(['approve-spec', 'issue-5'], false)).toBe(1);
+    expect(await cli(['cancel', 'issue-5'], false)).toBe(1);
     expect(err[0]).toMatch(/interactive terminal/);
-    expect((await new FsJobStore(root).get('issue-5')).stage).toBe('spec-approval');
+    expect((await new FsJobStore(root).get('issue-5')).status).toBe('waiting-human');
   });
 
   it('reports a refused transition with exit code 1', async () => {

@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 
 import { STAGE_GUARD_HOOK } from 'factory-pack';
-import { createInterface } from 'node:readline/promises';
+import { createInterface } from 'node:readline';
 
 import { ClaudeCliAuth, findClaude, startLogin } from '#spine/claude-auth.ts';
 import { ClaudeProcessRunner } from '#spine/claude-process-runner.ts';
@@ -74,26 +74,55 @@ async function githubIssues(env: Env, root: string): Promise<IssueSource> {
   return new GhIssueSource({ executable: { file: gh, args: [] }, repo, env });
 }
 
-/** Asks in the terminal; Ctrl+C at the prompt answers no. */
-async function askYesNo(question: string): Promise<boolean> {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const stop = new AbortController();
-  rl.on('SIGINT', () => {
-    stop.abort();
+export interface Terminal {
+  readonly input: NodeJS.ReadableStream;
+  readonly output: NodeJS.WritableStream;
+}
+
+/**
+ * Asks in the terminal and reads lines until `last` says so or the input ends; Ctrl+C
+ * answers nothing.
+ */
+function askLines(
+  { input, output }: Terminal,
+  question: string,
+  last: (line: string) => boolean,
+): Promise<string> {
+  const rl = createInterface({ input, output });
+  const lines: string[] = [];
+  return new Promise((done) => {
+    rl.on('SIGINT', () => {
+      lines.length = 0;
+      rl.close();
+    });
+    rl.on('line', (line) => {
+      lines.push(line);
+      if (last(line)) rl.close();
+    });
+    rl.once('close', () => {
+      done(lines.join('\n').trim());
+    });
+    rl.setPrompt(question);
+    rl.prompt();
   });
-  try {
-    const answer = await rl.question(question, { signal: stop.signal });
-    return /^y(es)?$/i.test(answer.trim());
-  } catch {
-    return false;
-  } finally {
-    rl.close();
-  }
+}
+
+/** One line; only `y` or `yes` agrees. */
+export async function askYesNo(terminal: Terminal, question: string): Promise<boolean> {
+  return /^y(es)?$/i.test(await askLines(terminal, question, () => true));
+}
+
+/** Several lines, such as numbered answers, ended by a line with only a dot. */
+export async function askText(terminal: Terminal, question: string): Promise<string> {
+  const prompt = `${question} (finish with a line that holds only a dot)\n`;
+  const text = await askLines(terminal, prompt, (line) => line.trim() === '.');
+  return text.replace(/(^|\n)[ \t]*\.$/, '').trim();
 }
 
 /** The real adapters, built only by the CLI's entry (the composition root). */
 export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
   const home = homedir();
+  const terminal = { input: process.stdin, output: process.stdout };
   let file: string | undefined;
   try {
     file = findClaude({ env, home, platform: process.platform });
@@ -114,7 +143,8 @@ export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
     gate: shellGate(env),
     xypeHome: named !== undefined && isAbsolute(named) ? named : join(home, '.xype'),
     login: () => (executable === undefined ? Promise.resolve(1) : startLogin(executable, env)),
-    confirm: askYesNo,
+    confirm: (question) => askYesNo(terminal, question),
+    ask: (question) => askText(terminal, question),
     signal,
     watch: watchedFiles(env, home),
     // The builder's prompt and the gate loop arrive in slice 4.3; until then a real run

@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 
 import { overlayFiles } from 'factory-pack';
 
+import { decideWithText } from '#spine/cli-decide.ts';
 import { createFromIssue, watchIssues } from '#spine/cli-intake.ts';
 import {
   factoryCommand,
@@ -46,16 +47,14 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   watch                        run new factory issues up to spec approval, at most 5 (asks first)
   show <id>                    print a job
   list                         list jobs
-  approve-spec <id>            approve the spec (human, interactive terminal only)
-  request-spec-changes <id>    send the spec back (human)
+  approve-spec <id>            read and approve the spec (human, interactive terminal only)
+  request-spec-changes <id>    send the spec back with what should change (human)
   mark-merged <id>             record the merge (human)
-  resume <id>                  resume a job that needs a human (human)
+  resume <id>                  resume a job that needs a human, or answer intake (human)
   cancel <id>                  stop a job (human)
 `;
 
 const HUMAN_COMMANDS: Readonly<Record<string, FactoryEvent>> = {
-  'approve-spec': { type: 'spec.approved' },
-  'request-spec-changes': { type: 'spec.changes-requested' },
   'mark-merged': { type: 'merge.done' },
   resume: { type: 'resume' },
   cancel: { type: 'cancel' },
@@ -141,7 +140,7 @@ async function wired(
     return 0;
   }
   if (command === 'watch') return watchIssues(wiring);
-  return factoryCommand(command, arg, wiring);
+  return (await decideWithText(command, arg ?? '', wiring)) ?? factoryCommand(command, arg, wiring);
 }
 
 async function jobCommand(spine: Spine, { command, arg }: Parsed, io: CliIo): Promise<void> {
