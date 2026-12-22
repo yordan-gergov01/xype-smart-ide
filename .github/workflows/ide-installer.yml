@@ -1,13 +1,10 @@
 # Builds XYPE IDE's Windows installer from Code-OSS, then installs and starts it on a fresh
-# runner (ADR-0048, docs/runbooks/ide-build.md). On demand only: it takes about an hour, so
+# runner (ADR-0048, docs/runbooks/ide-build.md). On demand only: it takes about 20 minutes, so
 # it is not part of ci-ok. Actions are pinned to commit SHAs; the token can only read.
 name: ide-installer
 
 on:
   workflow_dispatch:
-  # Until this file is on master, where workflow_dispatch needs it. Remove before the merge.
-  push:
-    branches: [feat/ide-fork]
 
 permissions:
   contents: read

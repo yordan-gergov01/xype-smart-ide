@@ -42,7 +42,7 @@ Chosen option: **1**.
 
 - Good: a reviewer sees all of our changes in a few files; an update is a change of the pin.
 - Good: the closed parts we found are not shipped. The check knows them by name, so each upstream update needs a look for new ones (runbook).
-- Bad: each build fetches and compiles everything, about an hour.
+- Bad: each build fetches and compiles everything, about 20 minutes on a free runner.
 - Bad: some texts inside the IDE still say "VS Code".
 - Bad: until signatures can be checked, a compromised gallery could serve a changed extension on an install or update the user starts.
 - Bad: without an update service nobody is told about a Chromium or Electron security fix; the owner installs new builds by hand.

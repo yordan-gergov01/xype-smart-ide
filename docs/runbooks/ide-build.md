@@ -10,7 +10,7 @@ The installer comes from the GitHub workflow `ide-installer`; nobody builds it b
    gh workflow run ide-installer.yml --ref master
    ```
 
-2. It takes about an hour. `build` makes the installer; `smoke` installs it on a second, fresh machine, starts it and checks that both XYPE extensions are active.
+2. It takes about 20 minutes. `build` makes the installer; `smoke` installs it on a second, fresh machine, starts it and checks that both XYPE extensions are active.
 3. Artifacts, kept 14 days: `xype-ide-installer` (the installer and `SHA256SUMS`) and `xype-ide-smoke` (install log, IDE logs, `home.png`).
 
 If `smoke` fails, open `home.png` and `logs/**/exthost.log` before you change anything.
