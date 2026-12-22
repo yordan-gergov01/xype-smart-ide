@@ -1,10 +1,10 @@
 #!/usr/bin/env sh
-# The factory's gate runs this in the job's worktree after each build (ADR-0044).
+# The factory's gate runs this on a clean checkout of each build (ADR-0044).
 # Exit 0 passes; anything else sends the log back to the builder.
 #
 # The fast checks CI runs, plus the server's Python checks when a path CI gates them on
 # changed since XYPE_BASE_SHA (set by the spine). Without that commit the server checks
-# always run; without server/.venv when they are needed, the gate fails.
+# always run.
 set -eu
 npm ci
 npm run check
@@ -24,9 +24,17 @@ if [ -n "${XYPE_BASE_SHA:-}" ]; then
   fi
 fi
 if [ "$server_checks" = yes ]; then
+  # The gate runs on a clean checkout, so the server's environment is made here.
   if [ ! -e server/.venv/bin/python ] && [ ! -e server/.venv/Scripts/python.exe ]; then
-    echo "checks.sh: the server checks need server/.venv (server/README.md)" >&2
-    exit 1
+    if command -v py >/dev/null 2>&1; then
+      py -3.12 -m venv server/.venv
+    else
+      python3.12 -m venv server/.venv
+    fi
+    venv=server/.venv/bin/python
+    [ -e "$venv" ] || venv=server/.venv/Scripts/python.exe
+    "$venv" -m pip install --quiet --require-hashes -r server/requirements/dev.txt
+    "$venv" -m pip install --quiet --no-deps -e server
   fi
   python tools/server_tool.py ruff check .
   python tools/server_tool.py ruff format --check .

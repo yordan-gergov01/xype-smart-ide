@@ -14,12 +14,16 @@ import {
 } from '#spine/cli-run.ts';
 import { realWiring } from '#spine/cli-wiring.ts';
 import { systemClock, type Clock } from '#spine/clock.ts';
+import { checkCutOffSteps } from '#spine/cut-off-steps.ts';
 import { FactoryError } from '#spine/errors.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
 import { initProject } from '#spine/init.ts';
 import { serializeJob } from '#spine/job-file.ts';
+import { JobFolder } from '#spine/job-folder.ts';
+import { assertNothingRuns } from '#spine/owner-decisions.ts';
 import { Spine } from '#spine/spine.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
+import { Worktrees } from '#spine/worktrees.ts';
 
 export interface CliIo {
   readonly out: (text: string) => void;
@@ -130,11 +134,27 @@ async function run(spine: Spine, parsed: Parsed, io: CliIo, root: string): Promi
   return 0;
 }
 
+const CHANGES_JOBS = new Set([
+  ...Object.keys(HUMAN_COMMANDS),
+  'approve-spec',
+  'request-spec-changes',
+  'create',
+  'run',
+  'watch',
+]);
+
 /** The commands that need the real adapters; undefined for the others. */
 async function wired(
   { command, arg }: Parsed,
   wiring: FactoryCommand,
 ): Promise<number | undefined> {
+  if (CHANGES_JOBS.has(command)) {
+    const folder = new JobFolder(wiring.root);
+    await assertNothingRuns(wiring.spine, folder);
+    const { watch, xypeHome } = wiring.wiring;
+    const trees = await Worktrees.open(wiring.root, xypeHome);
+    await checkCutOffSteps({ folder, trees, watch, report: wiring.out });
+  }
   if (command === 'create') {
     wiring.out(jobLine(await createFromIssue(issueNumber(arg), wiring)));
     return 0;

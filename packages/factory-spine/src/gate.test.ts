@@ -54,8 +54,7 @@ describe('ShellGate', () => {
     expect(result.log).not.toMatch(/xype-no-such-folder/);
   });
 
-  // On Windows a leftover cannot be ended safely once the shell has exited (ADR-0044).
-  it.skipIf(process.platform === 'win32')('ends what the checks left running', async () => {
+  it('ends what the checks left running', async () => {
     const marker = join(folder.root, 'leftover.txt');
     const script = join(folder.root, 'leaves-a-child.mjs');
     const child = `setTimeout(() => require('fs').writeFileSync(${JSON.stringify(marker)}, 'x'), 1500)`;

@@ -1,5 +1,6 @@
 import { StageOutputError } from '#spine/errors.ts';
 import { RISK_BANDS, type RiskBand } from '#spine/job.ts';
+import { propertyTests, type PropertyTest } from '#spine/property-tests.ts';
 
 /** The sections `intake.md` must have for each decision. */
 export const INTAKE_SECTIONS = {
@@ -15,6 +16,7 @@ export const SPEC_SECTIONS = [
   'Out of scope',
   'Acceptance criteria',
   'Properties',
+  'Property tests',
   'Open questions',
 ] as const;
 
@@ -106,6 +108,11 @@ export function checkIntake(text: string, decision: string): void {
   }
 }
 
+/** The property test files the spec holds. */
+export function specTests(spec: string): readonly PropertyTest[] {
+  return propertyTests(required('spec.md', spec, SPEC_SECTIONS)('Property tests'));
+}
+
 /**
  * Refuses a `spec.md` a reviewer could not check against: every section, numbered
  * acceptance criteria, and numbered properties (`P1. …`) from the medium band on. A low
@@ -116,6 +123,7 @@ export function checkSpec(text: string, guess: RiskBand): void {
   if (!NUMBERED.test(section('Acceptance criteria'))) {
     fail('spec.md', 'has no numbered acceptance criterion');
   }
+  propertyTests(section('Property tests'));
   const properties = section('Properties');
   if (PROPERTY.test(properties)) return;
   if (guess !== 'low') fail('spec.md', `has no numbered property, required at ${guess} risk`);

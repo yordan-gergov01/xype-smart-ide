@@ -24,7 +24,7 @@ interface GateRunner { run(gate: GateRun, signal: AbortSignal): Promise<GateResu
 - `ShellGate({ shell: { file, args }, env })`: `file` absolute (Git Bash's `sh.exe` on Windows), named only by a composition root; spawns `file ...args checksFile` with no shell option, `cwd` = the worktree.
 - The child gets an **allowlist** of variables only (`GATE_VARIABLES`: path, home, temp and system folders, `PATHEXT`, `COMSPEC`, `APPDATA`, `LOCALAPPDATA`, locale, CA bundle paths), plus `CI=true` and `XYPE_BASE_SHA`. Sign-in, GitHub, provider and proxy variables never reach it; files the user can read stay reachable (ADR-0044 amendment).
 - Refused before start (`GateRefusedError`): a relative or network path, a missing worktree, a missing `checksFile` or one inside `cwd` once links are resolved, a base that is not a full commit id, a timeout outside the range.
-- A timeout or an abort ends the whole process tree (shared with the claude runner) and fails the gate; an abort throws `GateAbortedError`. A start failure fails the gate with `exitCode: null`. After every run, on POSIX, the process group is ended; on Windows leftovers are a known gap.
+- A timeout or an abort ends the whole process tree (shared with the claude runner) and fails the gate; an abort throws `GateAbortedError`. A start failure fails the gate with `exitCode: null`. After every run everything the checks started is ended (process group, or a job object on Windows).
 - `FakeGate` returns a scripted result; both pass `testing/gate-contract.ts` (scripts in temporary folders, never this repository's `checks.sh`).
 
 ## Risk rules

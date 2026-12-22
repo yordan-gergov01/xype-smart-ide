@@ -73,7 +73,7 @@ const DEFAULT_RISK_RULES: readonly RiskRule[] = [
       '.pre-commit-config.yaml',
       '.husky/**',
       '.vscode/**',
-      '.gitattributes',
+      '**/.gitattributes',
       '.gitmodules',
       '**/.npmrc',
       '**/.yarnrc*',

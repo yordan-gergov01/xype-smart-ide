@@ -34,6 +34,9 @@ export const SAMPLE_STAGE: StageRun = {
   cwd: process.cwd(),
 };
 
+/** Well under the pause these recordings hold, with room to start processes on a busy machine. */
+const STOPPED_MS = 8000;
+
 const live = (): AbortSignal => new AbortController().signal;
 
 /** The behaviour every `ClaudeRunner` must have; `make` returns one that replays `recording`. */
@@ -84,13 +87,13 @@ function refusals(make: (recording: Recording) => ClaudeRunner): void {
       await expect(make('work-before-init').run(SAMPLE_STAGE, live())).rejects.toThrow(
         RunnerRefusedError,
       );
-      expect(Date.now() - started).toBeLessThan(2500);
+      expect(Date.now() - started).toBeLessThan(STOPPED_MS);
     });
 
     it('stops a session that would bill an API key', async () => {
       const started = Date.now();
       await expect(make('api-key').run(SAMPLE_STAGE, live())).rejects.toThrow(RunnerRefusedError);
-      expect(Date.now() - started).toBeLessThan(2500);
+      expect(Date.now() - started).toBeLessThan(STOPPED_MS);
     });
 
     it('refuses a stage with an argument that looks like a flag', async () => {

@@ -17,7 +17,7 @@ describe('changedNames', () => {
       ['git/hooks/pre-push', 'h'],
       ['jobs/issue-1/runs.jsonl', 'r'],
     ]);
-    expect(changedNames(before, after, 'issue-1', new Set())).toEqual([
+    expect(changedNames(before, after, 'issue-1', new Map())).toEqual([
       'git/config',
       'git/hooks/pre-push',
       'ref/refs/heads/master',
@@ -30,9 +30,13 @@ describe('changedNames', () => {
       ['jobs/issue-1/spec.md', 'new'],
       ['jobs/issue-1/runs.jsonl', 'more'],
     ]);
-    expect(changedNames(before, after, 'issue-1', new Set(['spec.md']))).toEqual([]);
-    expect(changedNames(before, after, 'issue-1', new Set())).toEqual(['jobs/issue-1/spec.md']);
-    expect(changedNames(before, after, 'issue-2', new Set(['spec.md']))).toEqual([
+    expect(changedNames(before, after, 'issue-1', new Map([['spec.md', 'new']]))).toEqual([]);
+    // Someone wrote over what the spine wrote, or put the old text back.
+    const other = new Map([['spec.md', 'spine']]);
+    expect(changedNames(before, after, 'issue-1', other)).toEqual(['jobs/issue-1/spec.md']);
+    expect(changedNames(before, before, 'issue-1', other)).toEqual(['jobs/issue-1/spec.md']);
+    expect(changedNames(before, after, 'issue-1', new Map())).toEqual(['jobs/issue-1/spec.md']);
+    expect(changedNames(before, after, 'issue-2', new Map())).toEqual([
       'jobs/issue-1/runs.jsonl',
       'jobs/issue-1/spec.md',
     ]);

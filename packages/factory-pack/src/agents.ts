@@ -39,8 +39,8 @@ const READ_ONLY = ['Read', 'Grep', 'Glob', 'Write(./.xype-out/**)', 'Edit(./.xyp
 const READ_ONLY_DENY = ['Bash', 'PowerShell', 'WebFetch', 'WebSearch', 'Task', 'NotebookEdit'];
 /** The builder edits and runs commands; the stage guard confines it to its worktree. */
 const BUILDER = ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash'];
-/** No web and no subagents for the builder: fetched text and helpers stay out of its run. */
-const BUILDER_DENY = ['WebFetch', 'WebSearch', 'Task'];
+/** No web, no subagents and no commits for the builder: the spine commits what it leaves. */
+const BUILDER_DENY = ['WebFetch', 'WebSearch', 'Task', 'Bash(git commit:*)'];
 
 function readOnly(name: AgentName, stage: AgentConfigStage, output: string): AgentDefinition {
   return {

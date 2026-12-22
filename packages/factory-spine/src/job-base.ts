@@ -93,9 +93,9 @@ export async function loadBase(folder: JobFolder, id: string): Promise<JobBase> 
  * Writes the agent's system prompt file: the pack's prompt, then the project's text from
  * the base copy, appended and never replacing it. Returns its absolute path.
  */
-export async function promptFile(folder: JobFolder, id: string, agent: AgentName): Promise<string> {
+export async function promptText(folder: JobFolder, id: string, agent: AgentName): Promise<string> {
   const extra = await folder.read(id, `base/agents/${agent}.md`);
   const project =
     extra === undefined || extra.trim() === '' ? '' : `\n## Project notes\n\n${extra}`;
-  return folder.write(id, `prompts/${agent}.md`, `${agentPrompt(agent)}${project}`);
+  return `${agentPrompt(agent)}${project}`;
 }

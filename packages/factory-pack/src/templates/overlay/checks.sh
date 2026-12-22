@@ -1,5 +1,6 @@
 #!/usr/bin/env sh
-# The factory's gate runs this in the job's worktree after each build (ADR-0044).
+# The factory's gate runs this on a clean checkout of each build (ADR-0044), so it
+# installs what it needs.
 # Exit 0 passes; anything else sends the log back to the builder.
 #
 # Replace the two lines below with this project's checks, for example:

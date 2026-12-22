@@ -5,7 +5,7 @@ import type { JobFolder } from '#spine/job-folder.ts';
 import type { Job } from '#spine/job.ts';
 import { printable } from '#spine/printable.ts';
 import type { Spine } from '#spine/spine.ts';
-import type { FactoryEvent } from '#spine/transitions.ts';
+import { canSendSpecBack, type FactoryEvent } from '#spine/transitions.ts';
 import { questionsOf } from '#spine/stage-docs.ts';
 
 /** What the person told the job, oldest first; intake and the spec writer read it. */
@@ -29,15 +29,37 @@ export function needsAnswers(job: Job): boolean {
   return job.status === 'needs-human' && job.history.at(-1)?.event === 'intake.needs-info';
 }
 
+/**
+ * Refuses while any job runs: its integrity check would take the person's change for the
+ * stage's own and hold the jobs. `own` is a job whose lock the caller holds.
+ */
+export async function assertNothingRuns(
+  spine: Spine,
+  folder: JobFolder,
+  own?: string,
+): Promise<void> {
+  for (const { id } of await spine.list()) {
+    if (id !== own && (await folder.read(id, LOCK)) !== undefined) {
+      throw new FactoryError(
+        `${id} is running; stop it or wait. If nothing runs, delete .factory/jobs/${id}/${LOCK}`,
+      );
+    }
+  }
+}
+
+async function specText(folder: JobFolder, id: string): Promise<string> {
+  const text = await folder.read(id, SPEC);
+  if (text === undefined) throw new FactoryError(`${id} has no ${SPEC}`);
+  return text;
+}
+
 /** The spec that waits for approval, as the person should see it. */
 export async function specToApprove(spine: Spine, folder: JobFolder, id: string): Promise<string> {
   const job = await spine.get(id);
   if (job.stage !== 'spec-approval' || job.status !== 'waiting-human') {
     throw new FactoryError(`${id} has no spec waiting for approval`);
   }
-  const text = await folder.read(id, SPEC);
-  if (text === undefined) throw new FactoryError(`${id} has no ${SPEC}`);
-  return text;
+  return specText(folder, id);
 }
 
 /**
@@ -51,6 +73,7 @@ export async function approveSpec(
   seen: string,
 ): Promise<Job> {
   return folder.locked(id, LOCK, async () => {
+    await assertNothingRuns(spine, folder, id);
     if ((await specToApprove(spine, folder, id)) !== seen) {
       throw new FactoryError(`${id}: ${SPEC} changed while you read it; read it again`);
     }
@@ -91,7 +114,11 @@ export async function requestSpecChanges(
 ): Promise<Job> {
   const words = given(text);
   return folder.locked(id, LOCK, async () => {
-    await folder.write(id, PREVIOUS_SPEC, await specToApprove(spine, folder, id));
+    await assertNothingRuns(spine, folder, id);
+    if (!canSendSpecBack(await spine.get(id))) {
+      throw new FactoryError(`${id} has no spec to send back now`);
+    }
+    await folder.write(id, PREVIOUS_SPEC, await specText(folder, id));
     const note = `## Changes to the spec\n\n${words}`;
     return decideWithNote({ spine, folder }, id, note, { type: 'spec.changes-requested' });
   });
@@ -110,6 +137,7 @@ export async function answerIntake(
 ): Promise<Job> {
   const words = given(answer.text);
   return folder.locked(id, LOCK, async () => {
+    await assertNothingRuns(spine, folder, id);
     if (!needsAnswers(await spine.get(id))) throw new FactoryError(`${id} has no open questions`);
     if ((await folder.read(id, 'intake.md')) !== answer.seen) {
       throw new FactoryError(`${id}: the questions changed while you read them; read them again`);

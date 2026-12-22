@@ -28,7 +28,7 @@ export interface FactoryWiring {
   readonly signal: AbortSignal;
   /** Files the integrity check also watches (the pack's hooks, user-level settings). */
   readonly watch: ReadonlyMap<string, string>;
-  /** Real runs stop before this stage (build, until slice 4.3); undefined runs on. */
+  /** Real runs stop before this stage (review, until slice 4.4); undefined runs on. */
   readonly stopBefore: Stage | undefined;
   /** The project's issue source; IssueSourceError when it has none (no gh, not GitHub). */
   readonly issues: (root: string) => Promise<IssueSource>;
@@ -67,7 +67,7 @@ export function runPlan(config: FactoryConfig): string[] {
 /** Why a job has nothing to run now, or undefined when `run` should go ahead. */
 function idle(job: Job, stopBefore: Stage | undefined): string | undefined {
   if (job.status !== 'active') return 'nothing to run';
-  if (job.stage === stopBefore) return 'real runs stop here until slice 4.3';
+  if (job.stage === stopBefore) return 'real runs stop here until slice 4.4';
   return job.stage === 'pr' ? 'the pull request stage arrives in slice 4.5' : undefined;
 }
 

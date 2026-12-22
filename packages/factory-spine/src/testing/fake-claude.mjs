@@ -77,7 +77,7 @@ async function main() {
     if (message.type === 'fake_pause') await sleep(message.ms ?? 0);
     else if (message.type === 'fake_exit') return message.code ?? 1;
     else if (message.type === 'fake_grandchild') {
-      spawn(process.execPath, ['-e', 'setTimeout(() => {}, 8000)'], { stdio: 'inherit' }).unref();
+      spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { stdio: 'inherit' }).unref();
     } else {
       if (message.type === 'result') isError = message.is_error === true;
       await print(line, index === lines.length - 1);

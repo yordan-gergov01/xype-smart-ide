@@ -68,6 +68,14 @@ function risesOrKeeps(job: Job, band: RiskBand): boolean {
   return bandRank(band) >= Math.max(bandRank(job.ruleBand), bandRank(job.riskBand));
 }
 
+const AFTER_APPROVAL: readonly Stage[] = ['build', 'gate', 'review', 'risk'];
+
+/** The spec waits for approval, or a later stage needs a person and the spec may be why. */
+export function canSendSpecBack(job: Job): boolean {
+  if (job.stage === 'spec-approval') return job.status === 'waiting-human';
+  return job.status === 'needs-human' && AFTER_APPROVAL.includes(job.stage);
+}
+
 const RULES: Readonly<Record<EventType, Rule>> = {
   'intake.accepted': step('intake', 'spec'),
   'intake.needs-info': step('intake', 'intake', 'spine', 'needs-human'),
@@ -80,8 +88,10 @@ const RULES: Readonly<Record<EventType, Rule>> = {
   },
   'spec.changes-requested': {
     actor: 'human',
-    refuse: at('spec-approval', 'waiting-human'),
-    to: () => ({ stage: 'spec', status: 'active' }),
+    refuse: (job) =>
+      canSendSpecBack(job) ? undefined : 'needs a spec waiting for approval, or a stuck build',
+    // A new spec starts its reviews over; the rule band stays, as it never drops.
+    to: () => ({ stage: 'spec', status: 'active', reviewRound: 0 }),
   },
   'build.done': step('build', 'gate'),
   'gate.passed': {

@@ -24,7 +24,7 @@ Turn an accepted issue into a spec. The owner approves it, a builder who sees on
 
 Write `.xype-out/spec.md` with exactly these sections. The spine fails the stage when one is missing or empty, when no acceptance criterion is numbered, or when a property is required and none is there.
 
-```markdown
+````markdown
 # A short title of the change
 
 ## Problem
@@ -47,14 +47,22 @@ What stays as it is.
 
 P1. For every ..., ... (kind: round trip, invariant, ...)
 
+## Property tests
+
+```ts file=src/thing/thing.property.test.ts
+the complete test file
+```
+
 ## Open questions
 
 - Assumed: ... because ...
-```
+````
+
+Under "Property tests" write a complete test file for the properties, one fenced block per file, with `file=` and the path in the project: a new file whose name contains `property`, where the project keeps its tests. Use the property-based library the project already has (fast-check, Hypothesis), stateful tests (`fc.commands`, `RuleBasedStateMachine`) for sequences of operations, and the project's formatting. The owner approves these files with the spec, the factory adds them before the build, and the builder cannot change them. They must fail for code that ignores its input. If the project has no such library, or there is no property, write `None: <the reason>`; the builder then covers the properties with ordinary tests.
 
 At low risk, when no property makes sense, write `None: <the reason>` under "Properties". Write `None` under "Open questions" when nothing was assumed.
 
-Write no implementation code; a signature or a data shape is fine where the interface matters. Keep it short enough to read in five minutes; the spine refuses more than 400 lines.
+Write no implementation code outside the property tests; a signature or a data shape is fine where the interface matters. Keep it short enough to read in five minutes; the spine refuses more than 400 lines.
 
 ## Rules for every XYPE agent
 
