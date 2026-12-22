@@ -59,7 +59,13 @@ _Avoid_: orchestrator agent
 
 **Agent**: a Claude Code subagent definition that does the open-ended work of one stage (intake, spec-writer, builder, reviewer, refuter, risk-assessor).
 
-**Spec approval**: the human decision that a job's spec may be built; always required.
+**Spec approval**: the human decision that a job's spec may be built; always required. It holds for the exact text the person was shown (`spec-approved` keeps its sha256).
+
+**Owner notes**: `owner-notes.md` in the job folder: the person's answers to intake and requested spec changes, oldest first; intake and the spec writer read them, and they win over the issue.
+
+**Property**: a statement in the spec that holds for every input or every order of operations (`P1. ...`), so a property-based test can check it; required from medium risk on.
+
+**Risk guess**: intake's first estimate of the band, from the issue alone; it decides only how strict the spec must be, never the band.
 
 **Gate**: the project's `checks.sh` from the base commit, run by the spine in the job's worktree after each build with an allowlisted environment and a timeout; only exit 0 passes, and a failure returns its log to the builder.
 

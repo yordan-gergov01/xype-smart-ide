@@ -22,6 +22,7 @@ import {
 import { loadBase, promptFile, snapshotBase, type JobBase } from '#spine/job-base.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
 import type { Job, Stage } from '#spine/job.ts';
+import { needsAnswers } from '#spine/owner-decisions.ts';
 import type { ClaudeRunner, StageResult, StageRun } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
 import {
@@ -136,6 +137,13 @@ export class Orchestrator {
   }
 
   #reportStop(job: Job): void {
+    if (job.stage === 'spec-approval') {
+      this.#deps.report(`${job.id}: the spec waits; approve-spec ${job.id} shows it and asks`);
+    } else if (needsAnswers(job)) {
+      this.#deps.report(
+        `${job.id}: intake has questions; resume ${job.id} shows them and takes your answers`,
+      );
+    }
     if (job.status !== 'active') return;
     if (job.stage === 'pr') {
       this.#deps.report(

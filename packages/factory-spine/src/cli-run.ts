@@ -22,6 +22,8 @@ export interface FactoryWiring {
   /** Starts `claude auth login` in this terminal; resolves with its exit code. */
   readonly login: () => Promise<number>;
   readonly confirm: (question: string) => Promise<boolean>;
+  /** Reads the person's lines, blank ones too; empty when they gave none. */
+  readonly ask: (question: string) => Promise<string>;
   /** Fires on Ctrl+C or SIGTERM. */
   readonly signal: AbortSignal;
   /** Files the integrity check also watches (the pack's hooks, user-level settings). */

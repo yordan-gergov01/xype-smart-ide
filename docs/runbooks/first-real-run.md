@@ -40,8 +40,8 @@ The first time the factory runs your own `claude`: one small job up to spec appr
 | What | Pass when |
 |---|---|
 | The terminal | Two lines per agent (model and caps, then outcome, turns and cost); no `failed` line (a failed line names the reason) |
-| `.factory/jobs/issue-<n>/intake.md` | Starts with `DECISION:` |
-| `.factory/jobs/issue-<n>/spec.md` | Starts with a `# ` title |
+| `.factory/jobs/issue-<n>/intake.md` | Starts with `DECISION: accept` and has a summary, affected areas and a risk guess. With `needs-info`, `resume issue-<n>` asks for your answers |
+| `.factory/jobs/issue-<n>/spec.md` | Has a title, numbered acceptance criteria and the other sections of the template |
 | `.factory/jobs/issue-<n>/runs.jsonl` | Two lines, metadata only (ids, turns, cost), no text from the issue or the spec |
 | `git status` in the repo | Clean: the job wrote nothing outside the git-ignored `.factory/jobs/` |
 | `git worktree list` | One extra worktree under `~/.xype/worktrees/` on `factory/issue-<n>` |
@@ -56,7 +56,7 @@ A stage changed something outside its worktree (git hooks or config, a branch, a
 
 ## After
 
-The prompts are skeletons until slices 4.2 and 4.4, so do not approve this spec. Cancel the job, which also removes its worktree, and close the issue on GitHub:
+Read the spec as you would before approving a real one: are the criteria checkable, are the named files real? You can try `request-spec-changes issue-<n>` and `run issue-<n>` once; it costs one more spec run. Build does not run for real until slice 4.3, so then cancel the job, which also removes its worktree, and close the issue on GitHub:
 
 ```powershell
 node packages/factory-spine/src/cli.ts cancel issue-<n>

@@ -65,6 +65,13 @@ export {
 } from '#spine/issues.ts';
 export { JobFolder } from '#spine/job-folder.ts';
 export { Orchestrator, type OrchestratorDeps } from '#spine/orchestrator.ts';
+export {
+  answerIntake,
+  approveSpec,
+  needsAnswers,
+  requestSpecChanges,
+  specToApprove,
+} from '#spine/owner-decisions.ts';
 export { Worktrees, type Worktree } from '#spine/worktrees.ts';
 export {
   MAX_REVIEW_ROUNDS,

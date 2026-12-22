@@ -81,6 +81,13 @@ Decided by the owner on 2026-12-21.
 - **`watch`.** Polling, not webhooks: it works on a laptop without the hub (ADR-0045). One y/N covers a watch: the plan, the base commit and a cap of five new jobs, run one at a time up to spec approval. Any run error ends it.
 - **Credentials.** Agents never get `GH_TOKEN`, `GITHUB_TOKEN` or the enterprise forms; the stage guard refuses `gh`, and the test network guard refuses the real `gh` like the real `claude`.
 
+## Amendment: spec approval (slice 4.2)
+
+- **A person approves a text, not a file name.** `approve-spec` shows the spec, asks, and records the sha256 of exactly what was shown; later stages refuse any other text. The integrity check covers changes during a run; this covers a spec changed between runs. It does not prove who wrote the record: a process that can rewrite both files could forge it, so a real build (4.3) first needs the record out of the builder's reach.
+- **What is shown is what is there.** The spec comes from an agent that read outside text, so terminal escapes, bidirectional overrides, other invisible characters and unusual spaces are printed as codes, and a document over 400 lines or 32,768 characters is refused. Look-alike letters are not marked, since other scripts are ordinary text.
+- **The person's words reach the agents.** Sending a spec back needs a reason and answering intake needs an answer; both are appended to `owner-notes.md`, which wins over the issue.
+- **The spine checks form, the person checks content.** Required sections, numbered acceptance criteria, and properties from medium risk on are checked in code before anyone is asked to read.
+
 ## More information
 
 ADR-0041 (runner), ADR-0043 (standards pack), ADR-0044 (risk and evidence).

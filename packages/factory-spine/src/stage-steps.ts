@@ -4,7 +4,9 @@ import { StageOutputError } from '#spine/errors.ts';
 import type { GateResult } from '#spine/gate.ts';
 import type { JobBase } from '#spine/job-base.ts';
 import type { Job, RiskBand, Stage } from '#spine/job.ts';
+import { approvedSpec, OWNER_NOTES, PREVIOUS_SPEC } from '#spine/owner-decisions.ts';
 import { higherBand, ruleBand } from '#spine/risk.ts';
+import { checkIntake, checkSpec, riskGuess } from '#spine/stage-docs.ts';
 import type { FirstLine, StageOutput } from '#spine/stage-io.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
 import { EXCHANGE_DIRS, type TreeState } from '#spine/worktrees.ts';
@@ -68,19 +70,49 @@ function hasOpenReview(job: Job): boolean {
   return events.lastIndexOf('review.changes') > events.lastIndexOf('spec.approved');
 }
 
+/** Why the spine refused the stage's last document; empty after an accepted one. */
+const LAST_PROBLEM = 'last-problem.md';
+
+/** The issue and, where there are any, the person's notes and the last refusal's reason. */
+async function issueInputs(ctx: StageContext): Promise<Record<string, string>> {
+  const inputs: Record<string, string> = { 'issue.md': (await ctx.read('issue.md')) ?? NO_ISSUE };
+  for (const name of [OWNER_NOTES, LAST_PROBLEM]) {
+    const text = (await ctx.read(name)) ?? '';
+    if (text !== '') inputs[name] = text;
+  }
+  return inputs;
+}
+
+/** Runs a document check and keeps its complaint for the agent's next try. */
+async function checked(ctx: StageContext, check: () => void): Promise<void> {
+  try {
+    check();
+  } catch (error) {
+    if (error instanceof StageOutputError) await ctx.write(LAST_PROBLEM, `${error.message}\n`);
+    throw error;
+  }
+  await ctx.write(LAST_PROBLEM, '');
+}
+
 const intake: Step = async (ctx) => {
-  const issue = (await ctx.read('issue.md')) ?? NO_ISSUE;
-  const out = await ctx.agent('intake', { 'issue.md': issue }, 'decision', 'intake.md');
+  const out = await ctx.agent('intake', await issueInputs(ctx), 'decision', 'intake.md');
+  await checked(ctx, () => {
+    checkIntake(out.text, out.word);
+  });
   if (out.word === 'accept') return { type: 'intake.accepted' };
   return { type: out.word === 'reject' ? 'intake.rejected' : 'intake.needs-info' };
 };
 
 const spec: Step = async (ctx) => {
-  const inputs = {
-    'issue.md': (await ctx.read('issue.md')) ?? NO_ISSUE,
-    'intake.md': await need(ctx, 'intake.md'),
-  };
-  await ctx.agent('spec-writer', inputs, 'title', 'spec.md');
+  const intakeText = await need(ctx, 'intake.md');
+  const guess = riskGuess(intakeText);
+  const inputs = { ...(await issueInputs(ctx)), 'intake.md': intakeText };
+  const previous = await ctx.read(PREVIOUS_SPEC);
+  if (previous !== undefined) Object.assign(inputs, { [PREVIOUS_SPEC]: previous });
+  const out = await ctx.agent('spec-writer', inputs, 'title', 'spec.md');
+  await checked(ctx, () => {
+    checkSpec(out.text, guess);
+  });
   return { type: 'spec.written' };
 };
 
@@ -99,7 +131,9 @@ async function reviewInputs(
 }
 
 const build: Step = async (ctx) => {
-  const inputs: Record<string, string> = { 'spec.md': await need(ctx, 'spec.md') };
+  const inputs: Record<string, string> = {
+    'spec.md': await approvedSpec((name) => ctx.read(name)),
+  };
   const last = buildCause(ctx.job);
   if (last === 'gate.failed') inputs['gate.log'] = (await ctx.read('gate.log')) ?? '';
   // The reviewers' findings stay with every build of the round, also after a failed gate.
@@ -166,7 +200,7 @@ const review: Step = async (ctx) => {
   await expectGateHead(ctx);
   const round = `round-${String(ctx.job.reviewRound)}`;
   const inputs = {
-    'spec.md': await need(ctx, 'spec.md'),
+    'spec.md': await approvedSpec((name) => ctx.read(name)),
     'build.md': await need(ctx, 'build.md'),
     'changes.diff': await ctx.diff(),
   };
@@ -194,7 +228,7 @@ const review: Step = async (ctx) => {
 const risk: Step = async (ctx) => {
   await expectGateHead(ctx);
   const inputs = {
-    'spec.md': await need(ctx, 'spec.md'),
+    'spec.md': await approvedSpec((name) => ctx.read(name)),
     'build.md': await need(ctx, 'build.md'),
     'rule-band.md': await need(ctx, 'rule-band.md'),
     'changes.diff': await ctx.diff(),

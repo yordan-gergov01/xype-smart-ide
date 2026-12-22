@@ -30,8 +30,8 @@ Agents cannot read `.factory/` (stage guard), so before every agent run the spin
 
 | Stage | Agent(s) | Inputs in `.xype-in/` | Output → job folder | First line |
 |---|---|---|---|---|
-| intake | intake | `issue.md` | `intake.md` | `DECISION: accept\|needs-info\|reject` |
-| spec | spec-writer | `issue.md`, `intake.md` | `spec.md` | `# ` title |
+| intake | intake | `issue.md`, `owner-notes.md` once the person wrote any | `intake.md` | `DECISION: accept\|needs-info\|reject` |
+| spec | spec-writer | `issue.md`, `intake.md`, `owner-notes.md`, and `previous-spec.md` after the person sent a spec back | `spec.md` | `# ` title |
 | build | builder | `spec.md`, `gate.log` after a failed gate, and `review/` while a review's changes are open | `build.md`, plus commits on `factory/<id>` | — |
 | review | reviewer-code, -tests, -security, -ux by band | `spec.md`, `build.md`, `changes.diff` | `round-N/review-<lens>.md` | `VERDICT: PASS\|CHANGES` |
 | review | refuter (only when a lens says CHANGES) | the round's lens reviews, `spec.md`, `changes.diff` | `round-N/refute.md` | `VERDICT: PASS\|CHANGES` |
@@ -55,9 +55,18 @@ Agents cannot read `.factory/` (stage guard), so before every agent run the spin
 - `watch` needs an interactive terminal and a subscription sign-in; it shows the plan and the base commit once and asks y/N. It then polls every 60 s; each open `factory` issue without a job is admitted, created and run up to spec approval from that base, one at a time, at most five per watch. A refused issue is reported and skipped until the next watch; an issue that could not be read is tried again at the next poll and skipped after three failed reads; a failed poll is reported and retried, and after 10 failed polls in a row the watch stops; any error from a run (a hold, a stop, a sign-in problem) ends the watch.
 - Agents never get `GH_TOKEN`, `GITHUB_TOKEN` or the enterprise forms, and the stage guard already refuses `gh`.
 
+## Intake, spec and the person's decisions (slice 4.2)
+
+- **Checked documents.** After the first line the spine checks the sections (`stage-docs.ts`); a missing or empty one fails the stage. `intake.md`: `accept` needs Summary, Affected areas and a Risk guess that starts with a band; `needs-info` needs numbered Questions; `reject` needs a Reason. `spec.md`: Problem, Scope, Out of scope, Acceptance criteria (numbered), Properties, Open questions. Headings inside code fences do not count, a section may not appear twice, and ordinary Markdown variants (letter case, bold numbers, `1)`) pass. The complaint about a refused document goes to the agent's next try as `last-problem.md`.
+- **Properties.** Numbered (`P1. ...`) and required when intake guessed medium or high; at low risk `None: <reason>` is enough. Of two bands in the guess the higher counts. The guess decides only this; the band comes from the rules on the real diff.
+- **Approval is of a text.** `approve-spec` shows the spec with control, invisible and unusual space characters as visible codes, and asks y/N with the number of lines shown. A document over 400 lines or 32,768 characters is refused before anyone reads it. The approval is refused if the file changed meanwhile. The text's sha256 is kept in `spec-approved`; build, review and risk fail on any other text.
+- **Sending back.** `request-spec-changes` asks what should change; an empty answer changes nothing. The words go to `owner-notes.md` and the sent-back text to `previous-spec.md`, which a later refused spec cannot replace; the spec writer gets both.
+- **Answering intake.** After `needs-info`, `resume` shows the questions and asks for the answers, which go to `owner-notes.md` below the questions the person saw, which are quoted line by line as the agent's words; intake runs again with them. Text is read up to a line that holds only a dot. Any other `resume` is the plain transition.
+- **One at a time.** These decisions hold the job's `run.lock`, so none lands in the middle of that job's run (a decision on another job during a run still trips the integrity check), and a refused one leaves the notes as they were.
+
 ## Agents (pack)
 
-`factory-pack` defines each agent: its config stage, permission mode, allowed tools and output file, and its prompt `agents/<agent>.md`, passed with `--append-system-prompt-file`. A project may add text in `.factory/agents/<agent>.md`; it is appended, never replacing the pack's text. The spine writes the joined file into the job folder. In 4.0 the prompts are skeletons; 4.2 and 4.4 write them.
+`factory-pack` defines each agent: its config stage, permission mode, allowed tools and output file, and its prompt `agents/<agent>.md`, passed with `--append-system-prompt-file`. A project may add text in `.factory/agents/<agent>.md`; it is appended, never replacing the pack's text. The spine writes the joined file into the job folder. The intake and spec-writer prompts are complete (4.2) and a test keeps their templates in step with the sections the spine checks; the builder follows in 4.3, the reviewers, refuter and risk assessor in 4.4.
 
 ## Out of scope (later slices)
 

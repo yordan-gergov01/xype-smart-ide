@@ -11,8 +11,14 @@ import { JobFolder } from '#spine/job-folder.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
 import { commonGitDir, git } from '#spine/git.ts';
 import { Orchestrator } from '#spine/orchestrator.ts';
+import { approveSpec, specToApprove } from '#spine/owner-decisions.ts';
 import { Spine } from '#spine/spine.ts';
-import { fakeAgents, type Answers, type FakeAgentsOptions } from '#spine/testing/fake-agents.ts';
+import {
+  fakeAgents,
+  SAMPLE_REJECT,
+  type Answers,
+  type FakeAgentsOptions,
+} from '#spine/testing/fake-agents.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate, type GateScript } from '#spine/testing/fake-gate.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
@@ -72,13 +78,18 @@ async function factory(setup: Setup = {}) {
   return { orchestrator, runner, gate, agents, trees };
 }
 
+/** The person approves the spec that waits. */
+async function approve(): Promise<void> {
+  await approveSpec(spine, folder, 'issue-5', await specToApprove(spine, folder, 'issue-5'));
+}
+
 /** Creates issue 5 and runs it to spec approval, approves, and runs again. */
 async function throughApproval(setup: Setup = {}) {
   const parts = await factory(setup);
   await spine.create(5);
   const waiting = await parts.orchestrator.run('issue-5', live());
   expect([waiting.stage, waiting.status]).toEqual(['spec-approval', 'waiting-human']);
-  await spine.decide('issue-5', { type: 'spec.approved' });
+  await approve();
   const job = await parts.orchestrator.run('issue-5', live());
   return { ...parts, job };
 }
@@ -211,7 +222,7 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     });
     await spine.create(5);
     await orchestrator.run('issue-5', live());
-    await spine.decide('issue-5', { type: 'spec.approved' });
+    await approve();
     const job = await orchestrator.run('issue-5', live());
     expect([job.stage, job.status]).toEqual(['gate', 'needs-human']);
     expect(lines.some((l) => l.includes('git config or the worktree link changed'))).toBe(true);
@@ -231,7 +242,7 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     });
     await spine.create(5);
     await orchestrator.run('issue-5', live());
-    await spine.decide('issue-5', { type: 'spec.approved' });
+    await approve();
     const job = await orchestrator.run('issue-5', live());
     expect([job.stage, job.status]).toEqual(['build', 'active']);
     expect(lines.at(-1)).toMatch(/real runs stop here until slice 4\.3/);
@@ -374,7 +385,7 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
   });
 
   it('removes the worktree of a rejected job', async () => {
-    const { orchestrator } = await factory({ answers: { intake: ['DECISION: reject\n'] } });
+    const { orchestrator } = await factory({ answers: { intake: [SAMPLE_REJECT] } });
     await spine.create(5);
     const job = await orchestrator.run('issue-5', live());
     expect(job.status).toBe('rejected');
