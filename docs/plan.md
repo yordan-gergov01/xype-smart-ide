@@ -47,15 +47,13 @@ Dependencies:
 - A sandbox for stage runs that confines shell reads, writes and the network (ADR-0041: builds run without one by the owner's decision; due before outsiders' issues, auto-merge or a public release).
 - Before the spine pushes (4.5): push to a URL and refspec the spine holds (its git calls already run without hooks or fsmonitor, and the integrity check covers the config and refs).
 - Checking agent-written code (slices 4.2 to 4.5, measured in Phase 9). A check passes only by a tool's exit code, never by an agent's claim:
-  - done in 4.2 and 4.3: properties and their tests in the spec, committed by the spine and closed to the builder; escape hatches raise the band. Open: reviewer-tests checks that every property has a test (4.4);
-  - CrossHair (4.4, medium and high bands, Python projects, with a time budget): a counterexample fails the gate; finding none is not a proof;
-  - mutation testing (Stryker, mutmut; 4.4) for high-band jobs or nightly, so tests and properties that accept any code (a constant answer) are caught; its score becomes a Phase 9 metric;
-  - static analysis (semgrep or CodeQL rules) in the pack's checks next to the strict types, with findings in the evidence;
+  - done in 4.2 to 4.4: properties and their tests in the spec, committed by the spine and closed to the builder; escape hatches raise the band; the tests reviewer names a test for every criterion and property; `deep-checks.sh` runs slow tools on the medium and high bands; property tests of this repo's job states (fast-check);
+  - open, Phase 9: set up CrossHair (a counterexample fails the gate; finding none is not a proof), mutation testing (Stryker, mutmut) and static analysis (semgrep) in this repo's `deep-checks.sh` or nightly, with the mutation score as a metric; each is a new development dependency with its own reason;
   - the evidence (4.5) lists what was taken without proof (unproved parts, the boundary to other code, the compiler) next to what was proved;
   - a pilot in Phase 9, with an ADR, for high-band jobs: a reference model and contract in Dafny written by the spec-writer and approved by the owner, checked by the verifier in the gate and compared with the real code by property tests (a proved oracle); the production code stays in the project's language. Dafny code compiled into the product is not the default (generated code, a runtime dependency, a .NET toolchain, a trusted boundary);
   - for Rust projects only: Kani first, Verus later, both in the gate;
-  - this repo's spine: stateful property tests of the transitions (needs fast-check, a new dev dependency; with 4.4); a Quint model (with an ADR) once jobs run in parallel; Rattle is watched only.
-- Slice 4.4: a security finding on a medium or high band that the refuter overturns goes to a person (or is marked unresolved in the evidence).
+  - this repo's spine: a Quint model (with an ADR) once jobs run in parallel; Rattle is watched only.
+- The evidence (4.5) shows contested security findings (`round-N/contested.md`).
 - `watch` reads at most 100 open `factory` issues per poll (`gh issue list --limit 100`); page through more if a project ever has that many waiting.
 - GitHub Enterprise hosts: the issue source accepts only github.com remotes for now.
 - One `watch` uses the base commit it showed for all its jobs; a long watch could refresh it, with a new y/N, when `master` moves.

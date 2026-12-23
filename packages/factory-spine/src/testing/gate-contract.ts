@@ -49,6 +49,7 @@ export function gateFolder(): GateFolder {
     run: (script, timeoutMs = 30_000) => ({
       checksFile: checks(script),
       cwd: worktree,
+      band: 'low',
       baseSha: SAMPLE_BASE,
       timeoutMs,
     }),

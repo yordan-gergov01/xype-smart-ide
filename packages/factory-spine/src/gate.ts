@@ -2,6 +2,7 @@ import { lstat, realpath } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 import { GateRefusedError } from '#spine/errors.ts';
+import { RISK_BANDS, type RiskBand } from '#spine/job.ts';
 
 /** One gate run: the project's checks against a job's worktree (ADR-0044). */
 export interface GateRun {
@@ -15,6 +16,8 @@ export interface GateRun {
    */
   readonly baseSha: string;
   readonly timeoutMs: number;
+  /** The change's rule band; the checks get it as `XYPE_RULE_BAND`. */
+  readonly band: RiskBand;
 }
 
 /** A gate's outcome. `log` stays on this machine (the job folder); it never goes to the hub. */
@@ -49,6 +52,7 @@ function checkShape(gate: GateRun): void {
     if (!isAbsolute(path) || DEVICE.test(path)) refuse('paths must be absolute local paths');
   }
   if (!/^[0-9a-f]{40}$/.test(gate.baseSha)) refuse('the base must be a full commit id');
+  if (!RISK_BANDS.includes(gate.band)) refuse('the band is not known');
 }
 
 /** Compares the folders with links resolved, so a link cannot place the file inside. */

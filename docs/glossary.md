@@ -77,9 +77,13 @@ _Avoid_: orchestrator agent
 
 **Lens**: one review perspective (code, tests, security, UX) with its own reviewer agent.
 
-**Finding**: one problem a reviewer reports, with a concrete failure scenario.
+**Finding**: one problem a reviewer reports, with a severity (blocker, major, minor) and a concrete failure scenario; blockers and majors send the change back.
 
 **Refuter**: the agent that tries to refute each finding before it counts.
+
+**Contested finding**: a security finding the refuter rejected on the medium or high band; it makes the change high risk and stays for the person who merges.
+
+**Deep checks**: a project's optional `deep-checks.sh`: slower checks the gate adds on the medium and high bands.
 
 **Review round**: one pass of all lenses over a build; at most two, then the job needs a human.
 

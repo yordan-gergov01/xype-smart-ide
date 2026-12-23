@@ -20,6 +20,8 @@ export interface JobBase {
   readonly rules: readonly RiskRule[];
   /** Absolute path of the base copy of `checks.sh`, outside the worktree. */
   readonly checksFile: string;
+  /** The same for `deep-checks.sh`, when the project has one. */
+  readonly deepChecksFile: string | undefined;
 }
 
 const SHA_FILE = 'base/sha';
@@ -27,7 +29,7 @@ const MAX_AGENT_TEXT = 64 * 1024;
 
 /**
  * On a job's first run: records the project's current commit as the base and copies the
- * committed overlay (`config.json`, `risk.json`, `checks.sh`, `agents/*.md`) of that commit
+ * committed overlay (`config.json`, `risk.json`, `checks.sh`, `deep-checks.sh`, `agents/*.md`) of that commit
  * into `base/` (`chosen` instead of the current commit when given). Later runs keep the
  * first copy. Returns the base commit.
  */
@@ -54,6 +56,8 @@ export async function snapshotBase(
   parseFactoryConfig(config);
   await folder.write(id, 'base/config.json', config);
   await folder.write(id, 'base/checks.sh', checks);
+  const deep = await at('deep-checks.sh');
+  if (deep !== undefined) await folder.write(id, 'base/deep-checks.sh', deep);
   const risk = await at('risk.json');
   if (risk !== undefined) {
     parseRiskRules(risk);
@@ -81,11 +85,13 @@ export async function loadBase(folder: JobFolder, id: string): Promise<JobBase> 
   if ((await folder.read(id, 'base/checks.sh')) === undefined) {
     throw new GateRefusedError('the job has no base copy of checks.sh');
   }
+  const deep = await folder.read(id, 'base/deep-checks.sh');
   return {
     sha,
     config: parseFactoryConfig(config),
     rules: [...defaultRiskRules(), ...(risk === undefined ? [] : parseRiskRules(risk))],
     checksFile: folder.path(id, 'base/checks.sh'),
+    deepChecksFile: deep === undefined ? undefined : folder.path(id, 'base/deep-checks.sh'),
   };
 }
 

@@ -235,7 +235,7 @@ describe('every remaining branch', () => {
     expect(apply(round1, { type: 'gate.failed' }).reviewRound).toBe(1);
   });
 
-  it('resumes a stuck second round at review, still round 2', () => {
+  it('resumes a stuck second round with a build, and reviews it as round 2 again', () => {
     const stuck = walk([
       ...TO_REVIEW,
       { type: 'review.changes' },
@@ -243,11 +243,12 @@ describe('every remaining branch', () => {
       { type: 'gate.passed', band: 'low' },
       { type: 'review.changes' },
     ]);
-    expect(apply(stuck, { type: 'resume' })).toMatchObject({
-      stage: 'review',
-      status: 'active',
-      reviewRound: 2,
-    });
+    const again = apply(stuck, { type: 'resume' });
+    expect(again).toMatchObject({ stage: 'build', status: 'active', reviewRound: 2 });
+    const built = apply(again, { type: 'build.done' });
+    const reviewed = apply(built, { type: 'gate.passed', band: 'low' });
+    expect(reviewed).toMatchObject({ stage: 'review', reviewRound: 2 });
+    expect(apply(reviewed, { type: 'review.changes' }).status).toBe('needs-human');
   });
 
   it('resumes intake after missing information', () => {

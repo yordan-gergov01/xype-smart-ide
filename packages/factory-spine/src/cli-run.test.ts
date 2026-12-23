@@ -60,7 +60,6 @@ interface Options {
   /** The line the person types. */
   readonly text?: string;
   readonly interactive?: boolean;
-  readonly stopBefore?: 'build';
   /** Runs while the person is asked (for example, a commit landing meanwhile). */
   readonly whileAsking?: () => Promise<void>;
   /** The issue source; undefined has none (as without gh). */
@@ -91,7 +90,6 @@ function wiring(options: Options): FactoryWiring {
     },
     signal: (options.stop ?? new AbortController()).signal,
     watch: new Map(),
-    stopBefore: options.stopBefore,
     issues: (root) =>
       options.issues === undefined || root !== repo
         ? Promise.reject(new IssueSourceError('gh was not found'))
@@ -128,15 +126,6 @@ describe('xype-factory run', { timeout: 60_000 }, () => {
     expect(out.some((l) => l.includes(`base ${seen.slice(0, 12)}`))).toBe(true);
     const base = await readFile(join(repo, '.factory', 'jobs', 'issue-5', 'base', 'sha'), 'utf8');
     expect(base.trim()).toBe(seen);
-  });
-
-  it('stops a real run before build and then has nothing to run', async () => {
-    await cli(['run', 'issue-5']);
-    expect(await cli(['approve-spec', 'issue-5'])).toBe(0);
-    out = [];
-    expect(await cli(['run', 'issue-5'], { stopBefore: 'build' })).toBe(0);
-    expect(out.at(-1)).toMatch(/build\tactive: real runs stop here until slice 4\.4/);
-    expect(runner.runs).toHaveLength(2);
   });
 
   it('runs nothing when the person says no', async () => {
@@ -207,7 +196,9 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
   });
 
   it('sends the spec back with what should change, next to the old spec', async () => {
-    const agents = fakeAgents({ 'spec-writer': [SAMPLE_SPEC, '# Sample spec\n', SAMPLE_SPEC] });
+    const agents = fakeAgents({
+      'spec-writer': [SAMPLE_SPEC, '# Sample spec\n', '# Sample spec\n', SAMPLE_SPEC],
+    });
     runner = new FakeRunner(recordingPath('success'), agents.act);
     await cli(['run', 'issue-5']);
     expect(await cli(['request-spec-changes', 'issue-5'])).toBe(1);
@@ -223,7 +214,22 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
     expect(agents.inputs.get('spec-writer')).toEqual([
       ['intake.md', 'issue.md'],
       ['intake.md', 'issue.md', 'owner-notes.md', 'previous-spec.md'],
-      ['intake.md', 'issue.md', 'last-problem.md', 'owner-notes.md', 'previous-spec.md'],
+      [
+        'intake.md',
+        'issue.md',
+        'last-answer.md',
+        'last-problem.md',
+        'owner-notes.md',
+        'previous-spec.md',
+      ],
+      [
+        'intake.md',
+        'issue.md',
+        'last-answer.md',
+        'last-problem.md',
+        'owner-notes.md',
+        'previous-spec.md',
+      ],
     ]);
     expect(out.at(-1)).toBe('issue-5\tspec-approval\twaiting-human');
   });
@@ -276,7 +282,8 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
   });
 
   it('fails a stage whose document lacks a section, and a build of an edited spec', async () => {
-    const spec = ['# Sample spec\n', SAMPLE_SPEC];
+    const bad = '# Sample spec\n';
+    const spec = [bad, bad, SAMPLE_SPEC];
     runner = new FakeRunner(recordingPath('success'), fakeAgents({ 'spec-writer': spec }).act);
     await cli(['run', 'issue-5']);
     expect(out.at(-1)).toBe('issue-5\tspec\tneeds-human');

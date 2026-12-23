@@ -51,6 +51,16 @@ Tests for the band rules (only up, never down), the evidence check against compl
 
 This replaces two statements above. The gate runs in a fresh detached checkout of the job's commit, not in the worktree, so nothing uncommitted or ignored can help it pass. On Windows the checks run in a job object that ends with the gate, so no background process outlives it (ADR-0041). `checks.sh` is the job's base copy, whose digest the integrity check compares. Added escape hatches (skipped tests, silenced checkers) put the change in the high band; test cases removed from a file that stays, and lowered thresholds, are for the reviewers.
 
+## Amendment: reviews the spine can check (slice 4.4)
+
+- **Verdicts follow from findings.** The spine reads each finding's severity and each of the refuter's answers and refuses a verdict that does not fit them. An agent can still misjudge a finding; it cannot drop one.
+- **Security is not settled between agents.** From the medium band on, a security finding the refuter rejects makes the change high risk and stays in the job's record for the person who merges. Considered: stopping the job for a person at once (a second stop before the merge, which a person makes anyway).
+- **No luck on the same commit.** After the last round a person's `resume` pays for another build with the findings that stood. Reviewing the same commit again could pass only because the reviewers answered differently. Two rounds stay the limit without a person.
+- **Text in the change has no authority.** Agents read code, comments and rules files the builder may have changed. The prompts say so, every lens reports text that tries to steer a reviewer, and a changed `CONTRIBUTING.md` is high like the other files that instruct agents. This lowers the risk of a talked-over reviewer; the person at the merge remains the control.
+- **Coverage by number.** The tests lens names a test for every numbered criterion and property, so an uncovered one is a finding and not an omission.
+- **UX by touched area.** On the medium band the UX lens joins when a file with a screen extension changed; security always joins.
+- **Deep checks are the project's.** Static analysis, counterexample search and mutation testing run from the project's `deep-checks.sh` on the medium and high bands. The pack ships only commented examples: a tool the project did not choose would add a dependency and false alarms. This repository runs the property tests of its job states with ten times the runs there.
+
 ## Pros and cons of the options
 
 ### Rules plus raising assessor

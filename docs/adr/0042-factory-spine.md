@@ -96,6 +96,11 @@ Decided by the owner on 2026-12-21.
 - **Weakened checks raise the risk, they do not fail the gate.** Some are legitimate; a high band brings every reviewer on the stronger model and a person decides at the merge.
 - **A bad spec has a way back** from a stuck build, instead of only cancelling the job.
 
+## Amendment: reviews (slice 4.4)
+
+- `resume` after the last review round goes to build, not to review (ADR-0044).
+- A document of the wrong form is asked for once more in the same stage before the stage fails.
+
 ## More information
 
 ADR-0041 (runner), ADR-0043 (standards pack), ADR-0044 (risk and evidence).

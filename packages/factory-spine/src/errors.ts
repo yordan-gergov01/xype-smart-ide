@@ -205,6 +205,18 @@ export class StageOutputError extends FactoryError {
   override name = 'StageOutputError';
 }
 
+/** An agent's document has the wrong form; the agent can be asked for it once more. */
+export class DocumentRefusedError extends StageOutputError {
+  override name = 'DocumentRefusedError';
+  /** The refused text, when only its first line was wrong and nobody has seen it yet. */
+  readonly text: string | undefined;
+
+  constructor(message: string, text?: string) {
+    super(message);
+    this.text = text;
+  }
+}
+
 /** An issue may not enter the factory (closed, no label, its author cannot write). */
 export class IssueRefusedError extends FactoryError {
   override name = 'IssueRefusedError';

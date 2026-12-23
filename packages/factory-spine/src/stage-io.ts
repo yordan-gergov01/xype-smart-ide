@@ -1,7 +1,7 @@
 import { mkdir, open, realpath, rm, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { StageOutputError, UnsafePathError } from '#spine/errors.ts';
+import { DocumentRefusedError, UnsafePathError } from '#spine/errors.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
 
 export const MAX_OUTPUT_BYTES = 256 * 1024;
@@ -15,6 +15,9 @@ export const FIRST_LINE = {
   any: /^(.*)$/,
 } as const;
 export type FirstLine = keyof typeof FIRST_LINE;
+/** Longer than any verdict with marks around it; it also bounds the trimming. */
+const MAX_KEYED_LINE = 200;
+const KEYED: ReadonlySet<FirstLine> = new Set(['decision', 'verdict', 'band']);
 
 export interface StageOutput {
   readonly text: string;
@@ -59,8 +62,8 @@ export async function clearExchange(worktree: string): Promise<void> {
   await removeTree(join(worktree, OUT));
 }
 
-function fail(file: string, problem: string): never {
-  throw new StageOutputError(`the agent's ${file} ${problem}`);
+function fail(file: string, problem: string, text?: string): never {
+  throw new DocumentRefusedError(`the agent's ${file} ${problem}`, text);
 }
 
 /**
@@ -130,8 +133,12 @@ export async function readOutput(
   expect: FirstLine,
 ): Promise<StageOutput> {
   const text = await checkedText(worktree, file);
-  const first = (text.split('\n', 1)[0] ?? '').replace(/\r$/, '');
+  const line = (text.split('\n', 1)[0] ?? '').replace(/\r$/, '');
+  // Agents set a verdict in bold or leave a space behind it; the words must still be exact.
+  if (KEYED.has(expect) && line.length > MAX_KEYED_LINE)
+    fail(file, 'has a very long first line', text);
+  const first = KEYED.has(expect) ? line.replace(/^[*_`\s]+|[*_`\s]+$/g, '') : line;
   const match = FIRST_LINE[expect].exec(first);
-  if (match === null) fail(file, `does not start with the required line (${expect})`);
+  if (match === null) fail(file, `does not start with the required line (${expect})`, text);
   return { text, word: match[1] ?? '' };
 }

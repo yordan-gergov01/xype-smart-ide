@@ -9,7 +9,7 @@ import { Orchestrator } from '#spine/orchestrator.ts';
 import type { ClaudeRunner } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
 import { Worktrees } from '#spine/worktrees.ts';
-import type { Job, Stage } from '#spine/job.ts';
+import type { Job } from '#spine/job.ts';
 
 /**
  * The adapters the factory commands use. The CLI's entry builds the real ones (the user's
@@ -28,8 +28,6 @@ export interface FactoryWiring {
   readonly signal: AbortSignal;
   /** Files the integrity check also watches (the pack's hooks, user-level settings). */
   readonly watch: ReadonlyMap<string, string>;
-  /** Real runs stop before this stage (review, until slice 4.4); undefined runs on. */
-  readonly stopBefore: Stage | undefined;
   /** The project's issue source; IssueSourceError when it has none (no gh, not GitHub). */
   readonly issues: (root: string) => Promise<IssueSource>;
   /** Milliseconds between two polls of `watch`. */
@@ -65,9 +63,8 @@ export function runPlan(config: FactoryConfig): string[] {
 }
 
 /** Why a job has nothing to run now, or undefined when `run` should go ahead. */
-function idle(job: Job, stopBefore: Stage | undefined): string | undefined {
+function idle(job: Job): string | undefined {
   if (job.status !== 'active') return 'nothing to run';
-  if (job.stage === stopBefore) return 'real runs stop here until slice 4.4';
   return job.stage === 'pr' ? 'the pull request stage arrives in slice 4.5' : undefined;
 }
 
@@ -91,7 +88,6 @@ export async function orchestratorFor(
     clock: command.clock,
     report: command.out,
     watch: wiring.watch,
-    ...(wiring.stopBefore === undefined ? {} : { stopBefore: wiring.stopBefore }),
   });
 }
 
@@ -102,7 +98,7 @@ async function runJob(id: string, command: FactoryCommand): Promise<number> {
   assertSubscription(await claude.auth.status(wiring.signal));
   const before = await spine.get(id);
   const orchestrator = await orchestratorFor(command, claude.runner);
-  const why = idle(before, wiring.stopBefore);
+  const why = idle(before);
   if (why !== undefined) {
     await orchestrator.cleanUp(before);
     out(`${jobLine(before)}: ${why}`);

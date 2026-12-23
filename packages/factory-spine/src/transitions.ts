@@ -100,7 +100,8 @@ const RULES: Readonly<Record<EventType, Rule>> = {
     to: (job, event) => ({
       stage: 'review',
       status: 'active',
-      reviewRound: job.reviewRound + 1,
+      // A round a person granted after the last one stays the last one.
+      reviewRound: Math.min(job.reviewRound + 1, MAX_REVIEW_ROUNDS),
       // A later build may touch more risky paths; the rule band only ever rises.
       ruleBand: higherBand(job.ruleBand, bandOf(event)),
     }),
@@ -138,7 +139,12 @@ const RULES: Readonly<Record<EventType, Rule>> = {
   resume: {
     actor: 'human',
     refuse: (job) => (job.status === 'needs-human' ? undefined : 'the job does not need a human'),
-    to: (job) => ({ stage: job.stage, status: 'active' }),
+    // Findings that stood after the last round need a build: reviewing the same commit again
+    // could only pass by luck.
+    to: (job) => ({
+      stage: job.history.at(-1)?.event === 'review.changes' ? 'build' : job.stage,
+      status: 'active',
+    }),
   },
   cancel: {
     actor: 'human',

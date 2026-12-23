@@ -149,8 +149,6 @@ export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
     ask: (question) => askText(terminal, question),
     signal,
     watch: watchedFiles(env, home),
-    // The reviewers' prompts arrive in slice 4.4; until then a real run stops at review.
-    stopBefore: 'review',
     issues: (root) => githubIssues(env, root),
     watchEvery: WATCH_EVERY_MS,
   };
