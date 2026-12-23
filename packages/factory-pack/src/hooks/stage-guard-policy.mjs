@@ -33,7 +33,10 @@ const ENV_FILE = /(^|[^\w.])\.env(?![\w-]|\.example\b)/i;
 /** @type {readonly [RegExp, string][]} */
 const SHELL_RULES = [
   [/xype-factory|factory-spine|factory-pack/i, 'the factory CLI and pack are for people'],
-  [/\b(approve-spec|request-spec-changes|mark-merged)\b/i, 'human decisions are for people'],
+  [
+    /\b(approve-spec|request-spec-changes|mark-merged|finish-unverified)\b/i,
+    'human decisions are for people',
+  ],
   [/(^|[^\w.-])\.factory([^\w.-]|$)/i, '.factory/ belongs to the spine'],
   [/(^|[^\w.-])\.git([\\/]|\s|$)|\.gitconfig|core\.(hookspath|fsmonitor)/i, 'git internals'],
   [/(^|[\s;&|(`])gh(\.exe)?(\s|$)/i, 'agents do not use gh'],

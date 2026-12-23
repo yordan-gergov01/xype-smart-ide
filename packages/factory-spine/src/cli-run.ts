@@ -1,12 +1,14 @@
 import { assertSubscription, type ClaudeAuth } from '#spine/claude-auth.ts';
 import { requirePublishedBase, type CodeHost } from '#spine/code-host.ts';
+import type { BrowserChecker } from '#spine/browser-checker.ts';
 import type { Clock } from '#spine/clock.ts';
 import { ClaudeAuthError, FactoryError } from '#spine/errors.ts';
-import { AGENT_STAGES, type FactoryConfig } from '#spine/factory-config.ts';
+import { AGENT_STAGES, type FactoryConfig, type StageLimits } from '#spine/factory-config.ts';
 import type { GateRunner } from '#spine/gate.ts';
 import type { IssueSource } from '#spine/issues.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { Orchestrator } from '#spine/orchestrator.ts';
+import { skipVerify } from '#spine/owner-decisions.ts';
 import type { ClaudeRunner } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
 import { Worktrees } from '#spine/worktrees.ts';
@@ -19,6 +21,8 @@ import type { Job } from '#spine/job.ts';
 export interface FactoryWiring {
   readonly claude: { readonly auth: ClaudeAuth; readonly runner: ClaudeRunner } | undefined;
   readonly gate: GateRunner;
+  /** Checks deployed work in a browser. */
+  readonly browser: BrowserChecker;
   readonly xypeHome: string;
   /** Starts `claude auth login` in this terminal; resolves with its exit code. */
   readonly login: () => Promise<number>;
@@ -57,12 +61,12 @@ export function claudeOf(wiring: FactoryWiring): NonNullable<FactoryWiring['clau
 
 /** The stages, models and caps a person agrees to before anything is spent. */
 export function runPlan(config: FactoryConfig): string[] {
-  return AGENT_STAGES.map((stage) => {
-    const limits = config.stages[stage];
-    const strong =
-      limits.modelHighRisk === undefined ? '' : ` (high risk: ${limits.modelHighRisk})`;
-    return `  ${stage.padEnd(7)} ${limits.model}${strong}, at most ${String(limits.maxTurns)} turns and $${limits.maxBudgetUsd.toFixed(2)} per run`;
-  });
+  return AGENT_STAGES.map((stage) => planLine(stage, config.stages[stage]));
+}
+
+function planLine(stage: string, limits: StageLimits): string {
+  const strong = limits.modelHighRisk === undefined ? '' : ` (high risk: ${limits.modelHighRisk})`;
+  return `  ${stage.padEnd(7)} ${limits.model}${strong}, at most ${String(limits.maxTurns)} turns and $${limits.maxBudgetUsd.toFixed(2)} per run`;
 }
 
 /** One job line for the terminal: id, stage and status only. */
@@ -83,6 +87,7 @@ export async function orchestratorFor(
     trees: await Worktrees.open(command.root, wiring.xypeHome),
     runner,
     gate: wiring.gate,
+    browser: wiring.browser,
     host,
     clock: command.clock,
     report: command.out,
@@ -97,6 +102,16 @@ async function showPlan(
   host: CodeHost,
   { wiring, out }: FactoryCommand,
 ): Promise<void> {
+  if (stage === 'verify' && config.verify !== undefined) {
+    const { address } = config.verify;
+    out(
+      `${id} is merged. The verifier writes checks on your Claude plan, and a browser runs them:`,
+    );
+    out(planLine('verify', config.verify));
+    out(`  browser opens only ${address}, without a sign-in, and clicks and types there`);
+    out(`Say yes only once the merged change is deployed at ${address}.`);
+    return;
+  }
   // Before anything is paid for: from another base no pull request could be opened.
   await requirePublishedBase(host, sha, wiring.signal);
   const base = `${id} is at ${stage}, base ${sha.slice(0, 12)}.`;
@@ -113,6 +128,8 @@ async function showPlan(
 async function runJob(id: string, command: FactoryCommand): Promise<number> {
   const { spine, wiring, out } = command;
   if (!command.interactive) throw new FactoryError('run needs a person at an interactive terminal');
+  const skipped = await skipVerify(spine, new JobFolder(command.root), id);
+  if (skipped !== undefined) return reportMerged(skipped, command);
   const claude = claudeOf(wiring);
   assertSubscription(await claude.auth.status(wiring.signal));
   const before = await spine.get(id);
@@ -131,6 +148,21 @@ async function runJob(id: string, command: FactoryCommand): Promise<number> {
     return 0;
   }
   out(jobLine(await orchestrator.run(id, wiring.signal, preview.sha)));
+  return 0;
+}
+
+/** One job line for merged work, with why it was not checked. */
+export async function reportMerged(
+  job: Job,
+  { root, wiring, out }: FactoryCommand,
+): Promise<number> {
+  await removeFinishedWorktree(job, root, wiring);
+  if (job.history.at(-1)?.event === 'verify.skipped') {
+    out(`${job.id}: verify skipped: .factory/config.json names no address to check at`);
+  } else if (job.status === 'active') {
+    out(`${job.id}: once the change is deployed, run ${job.id} checks it in a browser`);
+  }
+  out(jobLine(job));
   return 0;
 }
 

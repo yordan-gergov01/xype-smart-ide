@@ -24,6 +24,10 @@ export type FactoryEvent =
   | { readonly type: 'risk.assessed'; readonly band: RiskBand }
   | { readonly type: 'pr.opened' }
   | { readonly type: 'merge.done' }
+  | { readonly type: 'verify.passed' }
+  | { readonly type: 'verify.failed' }
+  | { readonly type: 'verify.skipped' }
+  | { readonly type: 'verify.waived' }
   | { readonly type: 'stage.failed' }
   | { readonly type: 'resume' }
   | { readonly type: 'cancel' };
@@ -76,6 +80,11 @@ export function canSendSpecBack(job: Job): boolean {
   // The host can refuse the work for good (a rule, a found secret) with the job still active.
   if (job.stage === 'pr' && job.status === 'active') return true;
   return job.status === 'needs-human' && AFTER_APPROVAL.includes(job.stage);
+}
+
+/** Merged work a person may close without a full check. */
+export function canWaive(job: Job): boolean {
+  return job.stage === 'verify' && (job.status === 'active' || job.status === 'needs-human');
 }
 
 const RULES: Readonly<Record<EventType, Rule>> = {
@@ -135,7 +144,16 @@ const RULES: Readonly<Record<EventType, Rule>> = {
   'merge.done': {
     actor: 'human',
     refuse: at('merge', 'waiting-human'),
-    to: () => ({ stage: 'merge', status: 'done' }),
+    to: () => ({ stage: 'verify', status: 'active' }),
+  },
+  // The job's last event says how merged work ended: checked, skipped or closed by a person.
+  'verify.passed': step('verify', 'verify', 'spine', 'done'),
+  'verify.failed': step('verify', 'verify', 'spine', 'needs-human'),
+  'verify.skipped': step('verify', 'verify', 'spine', 'done'),
+  'verify.waived': {
+    actor: 'human',
+    refuse: (job) => (canWaive(job) ? undefined : 'needs merged work that is not verified'),
+    to: () => ({ stage: 'verify', status: 'done' }),
   },
   'stage.failed': {
     actor: 'spine',
@@ -154,7 +172,11 @@ const RULES: Readonly<Record<EventType, Rule>> = {
   },
   cancel: {
     actor: 'human',
-    refuse: (job) => (OPEN.includes(job.status) ? undefined : 'the job is finished'),
+    refuse: (job) => {
+      if (!OPEN.includes(job.status)) return 'the job is finished';
+      // "Rejected" would be wrong for work that is already merged.
+      return job.stage === 'verify' ? 'the work is merged; finish-unverified ends it' : undefined;
+    },
     to: (job) => ({ stage: job.stage, status: 'rejected' }),
   },
 };

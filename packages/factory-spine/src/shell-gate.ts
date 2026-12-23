@@ -10,7 +10,7 @@ import {
   type GateRun,
   type GateRunner,
 } from '#spine/gate.ts';
-import { openProcessGroup } from '#spine/process-group.ts';
+import { openProcessGroup, type Program } from '#spine/process-group.ts';
 import { killTree } from '#spine/process-tree.ts';
 
 export interface ShellGateOptions {
@@ -55,8 +55,9 @@ export const GATE_VARIABLES: readonly string[] = [
   'REQUESTS_CA_BUNDLE',
 ];
 
-function gateEnv(env: ShellGateOptions['env']): Record<string, string> {
-  const out: Record<string, string> = { CI: 'true' };
+/** The allowed variables of `env`; everything else stays behind. */
+export function allowedEnv(env: ShellGateOptions['env']): Record<string, string> {
+  const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(env)) {
     if (value !== undefined && GATE_VARIABLES.includes(name.toUpperCase())) out[name] = value;
   }
@@ -74,45 +75,57 @@ export class ShellGate implements GateRunner {
       throw new GateRefusedError('the shell must be given as an absolute path');
     }
     this.#shell = options.shell;
-    this.#env = gateEnv(options.env);
+    this.#env = { CI: 'true', ...allowedEnv(options.env) };
     this.#graceMs = options.graceMs ?? 3000;
   }
 
   async run(gate: GateRun, signal: AbortSignal): Promise<GateResult> {
     await checkGateRun(gate);
-    const group = await openProcessGroup();
-    try {
-      if (signal.aborted) throw new GateAbortedError('the gate was stopped before it began');
-      const started = Date.now();
-      const child = await group.start({
-        file: this.#shell.file,
-        args: [...this.#shell.args, gate.checksFile],
-        cwd: gate.cwd,
-        env: { ...this.#env, XYPE_BASE_SHA: gate.baseSha, XYPE_RULE_BAND: gate.band },
-      });
-      const ending = await new GateWatch(child, this.#graceMs).until(gate.timeoutMs, signal);
-      if (ending.aborted) throw new GateAbortedError('the gate was stopped');
-      return {
-        passed: ending.exitCode === 0 && !ending.timedOut,
-        exitCode: ending.exitCode,
-        timedOut: ending.timedOut,
-        durationMs: Date.now() - started,
-        log: ending.log,
-      };
-    } finally {
-      await group.end();
-    }
+    const program = {
+      file: this.#shell.file,
+      args: [...this.#shell.args, gate.checksFile],
+      cwd: gate.cwd,
+      env: { ...this.#env, XYPE_BASE_SHA: gate.baseSha, XYPE_RULE_BAND: gate.band },
+    };
+    const limits = { timeoutMs: gate.timeoutMs, graceMs: this.#graceMs };
+    const { exitCode, timedOut, aborted, log, durationMs } = await runToEnd(
+      program,
+      limits,
+      signal,
+    );
+    if (aborted) throw new GateAbortedError('the gate was stopped');
+    return { passed: exitCode === 0 && !timedOut, exitCode, timedOut, durationMs, log };
   }
 }
 
-interface Ending {
+/** Runs one program and everything it starts until it ends, times out or is stopped. */
+export async function runToEnd(
+  program: Program,
+  { timeoutMs, graceMs }: { readonly timeoutMs: number; readonly graceMs: number },
+  signal: AbortSignal,
+): Promise<Ending & { readonly durationMs: number }> {
+  const group = await openProcessGroup();
+  try {
+    if (signal.aborted) {
+      return { exitCode: null, timedOut: false, aborted: true, log: '', durationMs: 0 };
+    }
+    const started = Date.now();
+    const child = await group.start(program);
+    const ending = await new GateWatch(child, graceMs).until(timeoutMs, signal);
+    return { ...ending, durationMs: Date.now() - started };
+  } finally {
+    await group.end();
+  }
+}
+
+export interface Ending {
   readonly exitCode: number | null;
   readonly timedOut: boolean;
   readonly aborted: boolean;
   readonly log: string;
 }
 
-/** Follows one checks process until it ends, times out or is stopped. */
+/** Follows one process until it ends, times out or is stopped. */
 class GateWatch {
   readonly #child: ChildProcess;
   readonly #graceMs: number;
@@ -169,7 +182,7 @@ class GateWatch {
     return new Promise((done) => {
       const child = this.#child;
       child.once('error', (error) => {
-        this.#log = `${this.#log}\nthe shell could not start (${error.name})`.slice(
+        this.#log = `${this.#log}\nthe program could not start (${error.name})`.slice(
           -MAX_GATE_LOG_CHARS,
         );
         done(null);

@@ -1,5 +1,7 @@
+import type { AgentConfigStage } from 'factory-pack';
+
 import { ConfigInvalidError } from '#spine/errors.ts';
-import { isRecord, onlyKeys } from '#spine/fields.ts';
+import { isRecord, onlyKeys, type Fields } from '#spine/fields.ts';
 import { MAX_REVIEW_ROUNDS } from '#spine/job.ts';
 
 /**
@@ -20,12 +22,26 @@ export interface StageLimits {
   readonly maxBudgetUsd: number;
 }
 
+/** Where the verifier checks deployed work, and the limits of its agent. */
+export interface VerifyConfig extends StageLimits {
+  /** An origin like `https://test.example.com`; nothing else is reachable from the checks. */
+  readonly address: string;
+}
+
 /** A project's `.factory/config.json`, validated. */
 export interface FactoryConfig {
   readonly pack: string;
   readonly parallelJobs: number;
   readonly reviewRounds: number;
   readonly stages: Readonly<Record<AgentStage, StageLimits>>;
+  /** Undefined when the project names no address: the verify stage is skipped. */
+  readonly verify: VerifyConfig | undefined;
+}
+
+/** The model and caps an agent runs with. */
+export function limitsFor(config: FactoryConfig, stage: AgentConfigStage): StageLimits {
+  if (stage !== 'verify') return config.stages[stage];
+  return config.verify ?? fail('it names no address to verify');
 }
 
 const MODEL = /^[a-z0-9][a-z0-9.-]{0,63}$/;
@@ -55,15 +71,20 @@ function model(value: unknown, what: string): string {
   return value;
 }
 
-function stageLimits(stage: AgentStage, value: unknown): StageLimits {
-  const keys = ['model', 'max_turns', 'max_budget_usd'];
-  if (stage === 'review') keys.push('model_high_risk');
-  if (!isRecord(value) || !onlyKeys(value, keys)) fail(`stages.${stage} has unknown or no fields`);
-  const limits = {
-    model: model(value.model, `stages.${stage}.model`),
-    maxTurns: integer(value.max_turns, 1, 500, `stages.${stage}.max_turns`),
-    maxBudgetUsd: budget(value.max_budget_usd, `stages.${stage}.max_budget_usd`),
+function limitsOf(value: Fields, what: string): StageLimits {
+  return {
+    model: model(value.model, `${what}.model`),
+    maxTurns: integer(value.max_turns, 1, 500, `${what}.max_turns`),
+    maxBudgetUsd: budget(value.max_budget_usd, `${what}.max_budget_usd`),
   };
+}
+
+const LIMIT_KEYS = ['model', 'max_turns', 'max_budget_usd'];
+
+function stageLimits(stage: AgentStage, value: unknown): StageLimits {
+  const keys = stage === 'review' ? [...LIMIT_KEYS, 'model_high_risk'] : LIMIT_KEYS;
+  if (!isRecord(value) || !onlyKeys(value, keys)) fail(`stages.${stage} has unknown or no fields`);
+  const limits = limitsOf(value, `stages.${stage}`);
   if (value.model_high_risk === undefined) return limits;
   return {
     ...limits,
@@ -86,6 +107,31 @@ function stagesOf(value: unknown): Record<AgentStage, StageLimits> {
   ) as Record<AgentStage, StageLimits>;
 }
 
+const LOCAL = /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])$/;
+
+/**
+ * An address the browser checks may reach: an https origin, or http on this machine. No path,
+ * and no sign-in in it, since the file is committed.
+ */
+export function checkedOrigin(value: unknown): string {
+  const url = typeof value === 'string' ? URL.parse(value) : null;
+  if (url === null || (value !== url.origin && value !== `${url.origin}/`)) {
+    fail('verify.address must be an address like https://test.example.com, without a path');
+  }
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOCAL.test(url.hostname))) {
+    fail('verify.address must begin with https:// (http:// only on this machine)');
+  }
+  return url.origin;
+}
+
+function verifyOf(value: unknown): VerifyConfig | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value) || !onlyKeys(value, ['address', ...LIMIT_KEYS])) {
+    fail('verify has unknown fields');
+  }
+  return { address: checkedOrigin(value.address), ...limitsOf(value, 'verify') };
+}
+
 /** Validates `.factory/config.json`; errors name the problem, never the file's content. */
 export function parseFactoryConfig(text: string): FactoryConfig {
   if (Buffer.byteLength(text, 'utf8') > MAX_CONFIG_BYTES) fail('the file is too large');
@@ -95,7 +141,7 @@ export function parseFactoryConfig(text: string): FactoryConfig {
   } catch {
     fail('the file is not JSON');
   }
-  const keys = ['pack', 'parallel_jobs', 'review_rounds', 'stages'];
+  const keys = ['pack', 'parallel_jobs', 'review_rounds', 'stages', 'verify'];
   if (!isRecord(value) || !onlyKeys(value, keys)) fail('unknown or missing top-level fields');
   if (typeof value.pack !== 'string' || !VERSION.test(value.pack)) {
     fail('pack must be a version like 1.2.3');
@@ -105,5 +151,6 @@ export function parseFactoryConfig(text: string): FactoryConfig {
     parallelJobs: integer(value.parallel_jobs, 1, 8, 'parallel_jobs'),
     reviewRounds: integer(value.review_rounds, 1, MAX_REVIEW_ROUNDS, 'review_rounds'),
     stages: stagesOf(value.stages),
+    verify: verifyOf(value.verify),
   };
 }

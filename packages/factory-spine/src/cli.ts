@@ -53,7 +53,9 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   list                         list jobs
   approve-spec <id>            read and approve the spec (human, interactive terminal only)
   request-spec-changes <id>    send the spec, or a pull request that waits, back (human)
-  mark-merged <id>             record the merge once GitHub has it (human)
+  mark-merged <id>             record the merge once GitHub has it (human); then run <id>
+                               checks the deployed change in a browser
+  finish-unverified <id>       close merged work whose criteria are not all proven (human)
   resume <id>                  resume a job that needs a human, or answer intake (human)
   cancel <id>                  stop a job (human)
 `;
@@ -138,6 +140,7 @@ const CHANGES_JOBS = new Set([
   ...Object.keys(HUMAN_COMMANDS),
   'approve-spec',
   'request-spec-changes',
+  'finish-unverified',
   'create',
   'run',
   'watch',

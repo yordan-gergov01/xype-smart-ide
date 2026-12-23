@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 
-/** The `.factory/config.json` stage whose model and limits an agent runs with. */
-export type AgentConfigStage = 'intake' | 'spec' | 'build' | 'review' | 'refute' | 'risk';
+/** The `.factory/config.json` stage (or its `verify` block) whose model and limits an agent runs with. */
+export type AgentConfigStage =
+  'intake' | 'spec' | 'build' | 'review' | 'refute' | 'risk' | 'verify';
 
 export const REVIEW_LENSES = ['code', 'tests', 'security', 'ux'] as const;
 export type ReviewLens = (typeof REVIEW_LENSES)[number];
@@ -16,6 +17,7 @@ export const AGENT_NAMES = [
   'reviewer-ux',
   'refuter',
   'risk-assessor',
+  'verifier',
 ] as const;
 export type AgentName = (typeof AGENT_NAMES)[number];
 
@@ -70,6 +72,8 @@ const AGENTS: Readonly<Record<AgentName, AgentDefinition>> = {
   'reviewer-ux': readOnly('reviewer-ux', 'review', 'review-ux.md'),
   refuter: readOnly('refuter', 'refute', 'refute.md'),
   'risk-assessor': readOnly('risk-assessor', 'risk', 'risk.md'),
+  // It writes the checks and never sees a browser: the spine's own program runs them.
+  verifier: readOnly('verifier', 'verify', 'checks.json'),
 };
 
 export function agentDefinition(name: AgentName): AgentDefinition {

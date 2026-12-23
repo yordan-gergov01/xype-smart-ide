@@ -40,6 +40,21 @@ export const sampleAnswers = (word: 'stands' | 'refuted', ...lenses: string[]): 
   `VERDICT: ${word === 'refuted' ? 'PASS' : 'CHANGES'}\n\n## Answers\n\n` +
   lenses.map((lens) => `### ${lens} F1: ${word}\n\nSample reason.\n`).join('\n');
 
+/** The verifier's check of the sample spec's one criterion. */
+export const SAMPLE_CHECKS = JSON.stringify({
+  checks: [
+    {
+      criterion: 'C1',
+      title: 'sample check',
+      steps: [
+        { do: 'open', path: '/' },
+        { do: 'see', target: { role: 'heading', name: 'Projects' } },
+      ],
+    },
+  ],
+  unchecked: [],
+});
+
 export const GOOD_ANSWERS: Required<Answers> = {
   intake: [SAMPLE_INTAKE],
   'spec-writer': [SAMPLE_SPEC],
@@ -50,6 +65,7 @@ export const GOOD_ANSWERS: Required<Answers> = {
   'reviewer-ux': [SAMPLE_PASS],
   refuter: [sampleAnswers('refuted', 'code')],
   'risk-assessor': ['BAND: low\n\n## Reasons\n\n- sample\n'],
+  verifier: [SAMPLE_CHECKS],
 };
 
 function agentOf(stage: StageRun): AgentName {

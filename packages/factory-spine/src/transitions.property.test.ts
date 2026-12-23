@@ -28,7 +28,7 @@ const forward: Readonly<Record<Job['stage'], readonly FactoryEvent['type'][]>> =
   risk: ['risk.assessed'],
   pr: ['pr.opened'],
   merge: ['merge.done', 'spec.changes-requested'],
-  verify: ['cancel'],
+  verify: ['verify.passed', 'verify.failed', 'verify.skipped', 'verify.waived'],
 };
 
 const move = fc.oneof(

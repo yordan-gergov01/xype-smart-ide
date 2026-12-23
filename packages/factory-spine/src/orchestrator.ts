@@ -2,6 +2,7 @@ import { homedir, tmpdir } from 'node:os';
 
 import { agentDefinition, type AgentName } from 'factory-pack';
 
+import type { BrowserChecker } from '#spine/browser-checker.ts';
 import type { CodeHost } from '#spine/code-host.ts';
 import type { Clock } from '#spine/clock.ts';
 import {
@@ -13,6 +14,7 @@ import {
 } from '#spine/cut-off-steps.ts';
 import {
   ConfigInvalidError,
+  DocumentRefusedError,
   GateAbortedError,
   GitError,
   RunnerAbortedError,
@@ -20,7 +22,7 @@ import {
   StageOutputError,
   UnsafePathError,
 } from '#spine/errors.ts';
-import { parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
+import { limitsFor, parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
 import type { GateResult, GateRunner } from '#spine/gate.ts';
 import {
   changedNames,
@@ -31,6 +33,7 @@ import {
 } from '#spine/integrity.ts';
 import { loadBase, promptText, snapshotBase, type JobBase } from '#spine/job-base.ts';
 import { serializeJob } from '#spine/job-file.ts';
+import { leaksIn, unescaped } from '#spine/leaks.ts';
 import type { Job, RiskBand } from '#spine/job.ts';
 import { assertNothingRuns, digestOf, needsAnswers } from '#spine/owner-decisions.ts';
 import type { ClaudeRunner, StageResult, StageRun } from '#spine/runner.ts';
@@ -52,6 +55,7 @@ export interface OrchestratorDeps extends IntegrityDeps {
   readonly spine: Spine;
   readonly runner: ClaudeRunner;
   readonly gate: GateRunner;
+  readonly browser: BrowserChecker;
   readonly clock: Clock;
   /** Where the work is published: the place the person was shown. */
   readonly host: CodeHost;
@@ -59,6 +63,7 @@ export interface OrchestratorDeps extends IntegrityDeps {
 }
 
 const DEFAULT_GATE_TIMEOUT_MS = 30 * 60 * 1000;
+const BROWSER_CHECK_MS = 60_000;
 /** One metadata line per agent run. */
 const RUNS_FILE = 'runs.jsonl';
 /** Kept under the stage output limit, so a reviewer's input is never larger than its output may be. */
@@ -173,6 +178,12 @@ export class Orchestrator {
       this.#deps.report(
         `${job.id}: findings still stand; resume ${job.id} builds and reviews once more, ` +
           `request-spec-changes ${job.id} sends the spec back`,
+      );
+    }
+    if (job.stage === 'verify' && job.status === 'needs-human') {
+      this.#deps.report(
+        `${job.id}: the merged change is not proven; resume ${job.id} checks again, ` +
+          `finish-unverified ${job.id} shows the result and closes the job`,
       );
     }
     if (job.stage === 'merge') {
@@ -303,6 +314,10 @@ export class Orchestrator {
         await this.#write(job.id, name, text);
       },
       runGate: (band) => this.#runGate({ job, base, tree, signal }, band),
+      browse: (steps) => {
+        const origin = base.config.verify?.address ?? '';
+        return this.#deps.browser.run({ origin, steps, timeoutMs: BROWSER_CHECK_MS }, signal);
+      },
       changedPaths: () => trees.changedPaths(tree, base.sha),
       head: () => trees.head(tree),
       state: () => trees.state(tree),
@@ -385,6 +400,15 @@ export class Orchestrator {
     await this.#checkTree(name, tree, before.head);
     const definition = agentDefinition(name);
     const out = await readOutput(tree.path, definition.output, output.expect);
+    if (name === 'verifier') {
+      const leaks = leaksIn(`${out.text}\n${unescaped(out.text)}`);
+      // Refused before it is kept anywhere, and never handed back to the agent.
+      if (leaks.length > 0) {
+        throw new DocumentRefusedError(
+          `the agent's ${definition.output} holds ${leaks.join(', ')}`,
+        );
+      }
+    }
     await this.#write(job.id, output.saveAs, out.text);
     return out;
   }
@@ -409,7 +433,7 @@ export class Orchestrator {
   ): Promise<StageRun> {
     const { job, base, tree } = at;
     const definition = agentDefinition(name);
-    const limits = base.config.stages[definition.stage];
+    const limits = limitsFor(base.config, definition.stage);
     const strong = definition.stage === 'review' && job.ruleBand === 'high';
     return {
       prompt:

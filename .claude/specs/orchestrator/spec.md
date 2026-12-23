@@ -100,7 +100,7 @@ Agents cannot read `.factory/` (stage guard), so before every agent run the spin
 - **The push.** From an empty temporary repository with the project's objects, to `https://github.com/<owner>/<name>.git`, with `gh` as git's only credential helper. The commits the spine pushes are kept in `pushed`, written before the push; a branch that holds any other commit is left alone.
 - **Sign-in values.** A spec that holds a value shaped like a known token or private key is asked for once more. A build that adds one, or a new environment file, fails with the reason for the next builder. The pull request stage checks the change and its own text again.
 - **When the host does not answer or refuses the push** the job stays at `pr / active`: `run` tries again, `request-spec-changes` sends the work back. `run` and `watch` ask the host before the first paid stage whether it has the base commit.
-- **After it.** `mark-merged` is refused until the host says that pull request is merged into the same branch. `request-spec-changes` sends the work back, unless it is merged or the branch has commits the factory did not push; the next pull request stage replaces the branch and updates the same pull request. After `cancel` the pull request stays open for the person to close.
+- **After it.** The verify stage (spec `verifier`). `mark-merged` is refused until the host says that pull request is merged into the same branch. `request-spec-changes` sends the work back, unless it is merged or the branch has commits the factory did not push; the next pull request stage replaces the branch and updates the same pull request. After `cancel` the pull request stays open for the person to close.
 
 ## Agents (pack)
 

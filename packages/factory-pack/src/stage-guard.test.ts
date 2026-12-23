@@ -145,6 +145,7 @@ describe('shell commands', () => {
   it.each([
     'xype-factory approve-spec issue-1',
     'node packages/factory-spine/src/cli.ts mark-merged issue-1',
+    'node cli.ts finish-unverified issue-1',
     'npx tsx cli.ts request-spec-changes issue-1',
     'echo x > .factory/jobs/issue-1/job.json',
     'cat ./.factory/jobs/issue-1/job.json',

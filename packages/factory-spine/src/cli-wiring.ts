@@ -6,9 +6,11 @@ import { createInterface } from 'node:readline';
 
 import { ClaudeCliAuth, findClaude, startLogin } from '#spine/claude-auth.ts';
 import { ClaudeProcessRunner } from '#spine/claude-process-runner.ts';
+import type { BrowserChecker } from '#spine/browser-checker.ts';
 import type { CodeHost } from '#spine/code-host.ts';
 import type { FactoryWiring } from '#spine/cli-run.ts';
 import {
+  BrowserCheckError,
   CodeHostError,
   GateRefusedError,
   GitError,
@@ -22,6 +24,7 @@ import { GhCodeHost } from '#spine/gh-code-host.ts';
 import { GhIssueSource } from '#spine/gh-issue-source.ts';
 import { gitValue } from '#spine/git.ts';
 import { githubRepo, type IssueSource } from '#spine/issues.ts';
+import { BROWSER_PROGRAM, findBrowser, PlaywrightChecker } from '#spine/playwright-checker.ts';
 import { STEP_FILES } from '#spine/process-group.ts';
 import { ShellGate } from '#spine/shell-gate.ts';
 
@@ -43,6 +46,14 @@ function shellGate(env: Env): GateRunner {
   };
 }
 
+/** A checker that refuses to start when no browser was found, so only `verify` needs one. */
+function browserChecker(env: Env): BrowserChecker {
+  const browser = findBrowser(env, process.platform);
+  if (browser !== undefined) return new PlaywrightChecker({ browser, env });
+  const missing = 'no browser was found for the checks (install Microsoft Edge or Google Chrome)';
+  return { run: () => Promise.reject(new BrowserCheckError(missing)) };
+}
+
 /**
  * User-level files a stage's shell could change to reach later stages or the person's own
  * sessions: the stage guard itself, Claude Code's user settings (never credentials), and
@@ -53,6 +64,7 @@ function watchedFiles(env: Env, home: string): ReadonlyMap<string, string> {
   const xdg = envValue(env, 'XDG_CONFIG_HOME') ?? join(home, '.config');
   return new Map([
     ['pack/hooks', dirname(STAGE_GUARD_HOOK)],
+    ['spine/browser', BROWSER_PROGRAM],
     ...STEP_FILES.map((file): [string, string] => [`spine/${basename(file)}`, file]),
     ['user/claude-settings', join(claude, 'settings.json')],
     ['user/gitconfig', join(home, '.gitconfig')],
@@ -164,6 +176,7 @@ export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
             runner: new ClaudeProcessRunner({ executable, env }),
           },
     gate: shellGate(env),
+    browser: browserChecker(env),
     xypeHome: named !== undefined && isAbsolute(named) ? named : join(home, '.xype'),
     login: () => (executable === undefined ? Promise.resolve(1) : startLogin(executable, env)),
     confirm: (question) => askYesNo(terminal, question),

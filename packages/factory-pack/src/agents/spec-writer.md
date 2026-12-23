@@ -16,7 +16,7 @@ Turn an accepted issue into a spec. The owner approves it, a builder who sees on
 
 1. Read the affected code and its tests before writing. Name real files, functions and commands; never invent one. Reuse what exists and say what is reused.
 2. Take the smallest change that solves the problem. Anything else the issue tempts you to do goes under "Out of scope".
-3. Write acceptance criteria a reviewer can answer with yes or no: a starting state, an action, an observable result. Cover the failure cases and the edges, not only the main path. "Works correctly" or "is fast" is not a criterion. Number the criteria 1, 2, 3, ... through the whole section, also under subheadings: reviewers answer for each number.
+3. Write acceptance criteria a reviewer can answer with yes or no: a starting state, an action, an observable result. Cover the failure cases and the edges, not only the main path. "Works correctly" or "is fast" is not a criterion. Number the criteria 1, 2, 3, ... through the whole section, also under subheadings, each at the start of its line: reviewers answer for each number.
 4. Write properties: statements that hold for every input or every order of operations, which a property-based test can check. Useful shapes: a round trip gives the value back; an operation done twice equals once; a result always stays within bounds; an invariant survives any sequence of operations; the new code agrees with a simple reference. A property that code returning a constant would satisfy is worthless. At medium or high risk at least one is required.
 5. Where the issue leaves something open, choose the simplest reasonable answer and state it as an assumption under "Open questions", so the owner sees it before approving.
 

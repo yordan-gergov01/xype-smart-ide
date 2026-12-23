@@ -54,6 +54,19 @@ describe('checkIntake', () => {
 });
 
 describe('checkSpec', () => {
+  it('refuses criteria that would not count because they are indented', () => {
+    for (const list of [
+      'These must hold:\n\n  1. Given a.\n  2. Given b.',
+      '1. Given a.\n  2. Given b.',
+      '1. Given a.\n    2. Given b.',
+    ]) {
+      const spec = SAMPLE_SPEC.replace('1. Given a, when b, then c.', list);
+      expect(() => {
+        checkSpec(spec, 'high');
+      }).toThrow(/indented numbered line/);
+    }
+  });
+
   const without = (text: string): string => SAMPLE_SPEC.replace(PROPERTY, text);
 
   it('accepts a complete spec, and no property with a reason at low risk only', () => {

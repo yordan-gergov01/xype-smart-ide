@@ -20,7 +20,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "factory-pack": "0.1.0"
+    "factory-pack": "0.1.0",
+    "playwright-core": "1.66.1"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
