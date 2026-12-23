@@ -13,18 +13,19 @@ describe('overlay', () => {
     expect(defaultConfig().pack).toBe(PACK_VERSION);
   });
 
-  it('has every template, with Unix line endings, and only checks.sh executable', () => {
+  it('has every template, with Unix line endings, and only the scripts executable', () => {
     const files = overlayFiles();
     expect(files.map((f) => f.name)).toEqual([
       'config.json',
       'checks.sh',
+      'deep-checks.sh',
       'risk.json',
       'README.md',
     ]);
     for (const file of files) {
       expect(file.content.length).toBeGreaterThan(0);
       expect(file.content).not.toMatch(/\r/);
-      expect(file.executable).toBe(file.name === 'checks.sh');
+      expect(file.executable).toBe(file.name.endsWith('.sh'));
     }
     expect(files.find((f) => f.name === 'checks.sh')?.content).toMatch(/^#!\/usr\/bin\/env sh\n/);
   });

@@ -60,7 +60,7 @@ A stage changed something outside its worktree (git hooks or config, a branch, a
 
 ## After
 
-Read the spec as you would before approving a real one: are the criteria checkable, are the named files real? You can try `request-spec-changes issue-<n>` and `run issue-<n>` once; it costs one more spec run. You can also approve it and `run` on: the builder and the gate then run for real (up to $10 per build by default) with your own rights on this machine (ADR-0041), and the job stops before review until slice 4.4. When you have seen enough, cancel the job, which also removes its worktree, and close the issue on GitHub:
+Read the spec as you would before approving a real one: are the criteria checkable, are the named files real? You can try `request-spec-changes issue-<n>` and `run issue-<n>` once; it costs one more spec run. You can also approve it and `run` on: the builder and the gate then run for real (up to $10 per build by default) with your own rights on this machine (ADR-0041), then the reviewers, the refuter and the risk assessor (up to $2 per lens, $1.50 and $1). An agent whose document has the wrong form is asked once more, at the same cap; the terminal says so and why. The job stops at `pr` until slice 4.5. When you have seen enough, cancel the job, which also removes its worktree, and close the issue on GitHub:
 
 ```powershell
 node packages/factory-spine/src/cli.ts cancel issue-<n>

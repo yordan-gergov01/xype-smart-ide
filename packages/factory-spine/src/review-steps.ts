@@ -1,0 +1,153 @@
+import { REVIEW_LENSES, type ReviewLens } from 'factory-pack';
+
+import { MAX_REVIEW_ROUNDS, type RiskBand } from '#spine/job.ts';
+import { approvedSpec } from '#spine/owner-decisions.ts';
+import { printable } from '#spine/printable.ts';
+import { blocks, checkAnswers, checkReview, type Finding } from '#spine/review-docs.ts';
+import { higherBand } from '#spine/risk.ts';
+import { required, specItems } from '#spine/stage-docs.ts';
+import {
+  document,
+  empty,
+  expectGateHead,
+  forgetProblems,
+  need,
+  type StageContext,
+  type Step,
+} from '#spine/step-context.ts';
+
+const REFUTE = 'refute.md';
+/** Security findings the refuter rejected on the medium or high band, of every round. */
+const CONTESTED = 'contested.md';
+const UI_FILE = /\.(?:tsx|jsx|vue|svelte|astro|html?|css|scss|sass|less)$/i;
+
+/** Lenses by the rule band (brief §3.12); on medium the UX lens joins when a screen changed. */
+export function lensesFor(
+  band: RiskBand | null,
+  changed: readonly string[],
+): readonly ReviewLens[] {
+  if (band === 'high') return REVIEW_LENSES;
+  if (band !== 'medium') return ['code', 'tests'];
+  const lenses: readonly ReviewLens[] = ['code', 'tests', 'security'];
+  return changed.some((path) => UI_FILE.test(path)) ? [...lenses, 'ux'] : lenses;
+}
+
+/** The written reviews of a round, and the refuter's answers when `withRefute`. */
+export async function reviewInputs(
+  ctx: StageContext,
+  round: number,
+  { withRefute = true, folder = 'review' } = {},
+): Promise<Record<string, string>> {
+  const inputs: Record<string, string> = {};
+  const names = REVIEW_LENSES.map((lens) => `review-${lens}.md`);
+  for (const name of withRefute ? [...names, REFUTE] : names) {
+    const text = (await ctx.read(`round-${String(round)}/${name}`)) ?? '';
+    if (text !== '') inputs[`${folder}/${name}`] = text;
+  }
+  return inputs;
+}
+
+const roundFiles = (round: number): string[] =>
+  [...REVIEW_LENSES.map((lens) => `review-${lens}.md`), REFUTE].map(
+    (name) => `round-${String(round)}/${name}`,
+  );
+
+/** Forgets the reviews of an earlier spec. */
+export async function clearReviews(ctx: StageContext): Promise<void> {
+  const rounds = Array.from({ length: MAX_REVIEW_ROUNDS }, (_, i) => roundFiles(i + 1)).flat();
+  for (const name of [...rounds, CONTESTED]) await empty(ctx, name);
+  await forgetProblems(ctx);
+}
+
+/**
+ * The reviews before this one: of this round when a person sent it round again or an earlier
+ * try of it failed, otherwise of the round before. This round's files are then emptied.
+ */
+async function takePrevious(ctx: StageContext): Promise<Record<string, string>> {
+  const { reviewRound } = ctx.job;
+  const same = await reviewInputs(ctx, reviewRound, { folder: 'previous' });
+  for (const name of roundFiles(reviewRound)) await empty(ctx, name);
+  if (Object.keys(same).length > 0 || reviewRound === 1) return same;
+  return reviewInputs(ctx, reviewRound - 1, { folder: 'previous' });
+}
+
+/** A path as one line, so a file name cannot add a line of its own. */
+const oneLine = (path: string): string => printable(path).replace(/[\n\t]/g, '?');
+
+/** What every judge of the change gets: the approved spec and the change itself. */
+async function changeInputs(ctx: StageContext): Promise<Record<string, string>> {
+  return {
+    'spec.md': await approvedSpec((name) => ctx.read(name)),
+    'changes.diff': await ctx.diff(),
+    'changed-files.txt': `${(await ctx.changedPaths()).map(oneLine).join('\n')}\n`,
+  };
+}
+
+const describe = ({ lens, id, severity, title, body }: Finding): string =>
+  `### ${lens} ${id} (${severity}): ${title}\n\n${body}\n`;
+
+/**
+ * Keeps security findings for the person who merges, for as long as this spec is built. One
+ * agent overruling another on security is a person's call from the medium band on.
+ */
+async function contest(
+  ctx: StageContext,
+  before: string,
+  findings: readonly Finding[],
+): Promise<void> {
+  if (ctx.job.ruleBand === 'low') return;
+  const fresh = findings
+    .filter((finding) => finding.lens === 'security')
+    .map(describe)
+    .filter((text) => !before.includes(text));
+  await ctx.write(CONTESTED, [before, ...fresh].filter((text) => text !== '').join('\n'));
+}
+
+export const review: Step = async (ctx) => {
+  await expectGateHead(ctx);
+  const { reviewRound, ruleBand } = ctx.job;
+  const round = `round-${String(reviewRound)}`;
+  const previous = await takePrevious(ctx);
+  const change = await changeInputs(ctx);
+  const inputs = { ...change, 'build.md': await need(ctx, 'build.md'), ...previous };
+  const items = specItems(change['spec.md'] ?? '');
+  const found: Finding[] = [];
+  for (const lens of lensesFor(ruleBand, await ctx.changedPaths())) {
+    const saveAs = `${round}/review-${lens}.md`;
+    const run = { agent: `reviewer-${lens}`, inputs, expect: 'verdict', saveAs } as const;
+    found.push(...(await document(ctx, run, (out) => checkReview(lens, out, items))));
+  }
+  const open = found.filter(blocks);
+  if (open.length === 0) return { type: 'review.passed' };
+  const known = (await ctx.read(CONTESTED)) ?? '';
+  // Before the refuter: if it fails, a new try of the reviews could miss them.
+  await contest(ctx, known, open);
+  const reviews = await reviewInputs(ctx, reviewRound, { withRefute: false });
+  const saveAs = `${round}/${REFUTE}`;
+  const refuted = await document(
+    ctx,
+    { agent: 'refuter', inputs: { ...change, ...reviews }, expect: 'verdict', saveAs },
+    (out) => checkAnswers(out, found),
+  );
+  await contest(ctx, known, refuted);
+  return { type: refuted.length === open.length ? 'review.passed' : 'review.changes' };
+};
+
+export const risk: Step = async (ctx) => {
+  await expectGateHead(ctx);
+  const contested = (await ctx.read(CONTESTED)) ?? '';
+  const inputs = {
+    ...(await changeInputs(ctx)),
+    'build.md': await need(ctx, 'build.md'),
+    'rule-band.md': await need(ctx, 'rule-band.md'),
+    ...(contested === '' ? {} : { [CONTESTED]: contested }),
+  };
+  const run = { agent: 'risk-assessor', inputs, expect: 'band', saveAs: 'risk.md' } as const;
+  const assessed = await document(ctx, run, (out) => {
+    required('risk.md', out.text, ['Reasons']);
+    return out.word as RiskBand;
+  });
+  // The assessor may only raise the band the rules set (ADR-0044).
+  const band = higherBand(ctx.job.ruleBand, contested === '' ? assessed : 'high');
+  return { type: 'risk.assessed', band };
+};

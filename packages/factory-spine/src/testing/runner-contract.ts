@@ -115,7 +115,7 @@ function refusals(make: (recording: Recording) => ClaudeRunner): void {
       await expect(make('slow').run(SAMPLE_STAGE, during.signal)).rejects.toThrow(
         RunnerAbortedError,
       );
-      expect(Date.now() - started).toBeLessThan(4000);
+      expect(Date.now() - started).toBeLessThan(STOPPED_MS);
     });
   });
 }

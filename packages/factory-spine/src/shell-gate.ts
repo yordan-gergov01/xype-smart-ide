@@ -88,7 +88,7 @@ export class ShellGate implements GateRunner {
         file: this.#shell.file,
         args: [...this.#shell.args, gate.checksFile],
         cwd: gate.cwd,
-        env: { ...this.#env, XYPE_BASE_SHA: gate.baseSha },
+        env: { ...this.#env, XYPE_BASE_SHA: gate.baseSha, XYPE_RULE_BAND: gate.band },
       });
       const ending = await new GateWatch(child, this.#graceMs).until(gate.timeoutMs, signal);
       if (ending.aborted) throw new GateAbortedError('the gate was stopped');

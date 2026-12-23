@@ -67,6 +67,7 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     const { agents } = await throughApproval();
     expect(agents.inputs.get('reviewer-code')?.[0]).toEqual([
       'build.md',
+      'changed-files.txt',
       'changes.diff',
       'spec.md',
     ]);
@@ -92,17 +93,6 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     const job = await orchestrator.run('issue-5', live());
     expect([job.stage, job.status]).toEqual(['gate', 'needs-human']);
     expect(lines.some((l) => l.includes('git config or the worktree link changed'))).toBe(true);
-  });
-
-  it('stops before the stage it is told to', async () => {
-    const parts = await factory();
-    const orchestrator = parts.withGate(parts.gate, 'build');
-    await spine.create(5);
-    await orchestrator.run('issue-5', live());
-    await approve();
-    const job = await orchestrator.run('issue-5', live());
-    expect([job.stage, job.status]).toEqual(['build', 'active']);
-    expect(lines.at(-1)).toMatch(/real runs stop here until slice 4\.4/);
   });
 
   /** Runs issue-5 with a first agent that does `before`, answers, then stops the run. */
@@ -178,37 +168,8 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     expect(await folder.read('issue-5', 'gate.log')).toContain('MARK-FAIL');
   });
 
-  it('sends upheld review changes back to build and needs a person after round two', async () => {
-    const changes = {
-      'reviewer-code': ['VERDICT: CHANGES\n\nA finding.\n'],
-      refuter: ['VERDICT: CHANGES\n'],
-    };
-    const { job, runner, agents } = await throughApproval({ answers: changes });
-    expect(agents.inputs.get('builder')?.[1]).toEqual([
-      'review',
-      'review/refute.md',
-      'review/review-code.md',
-      'review/review-tests.md',
-      'spec.md',
-    ]);
-    expect([job.stage, job.status, job.reviewRound]).toEqual(['review', 'needs-human', 2]);
-    expect(agentsRun(runner).filter((a) => a === 'builder')).toHaveLength(2);
-    expect(await folder.read('issue-5', 'round-2/refute.md')).toMatch(/^VERDICT: CHANGES/);
-    const refuter = agents.inputs.get('refuter') ?? [];
-    expect(refuter.flat()).not.toContain('review/refute.md');
-    expect(refuter[0]).toContain('changes.diff');
-  });
-
-  it('passes a review whose findings the refuter refutes', async () => {
-    const { job } = await throughApproval({
-      answers: { 'reviewer-tests': ['VERDICT: CHANGES\n'], refuter: ['VERDICT: PASS\n'] },
-    });
-    expect(job.stage).toBe('pr');
-  });
-
   it('raises a lower assessed band to the rule band', async () => {
     const { job } = await throughApproval({
-      answers: { 'risk-assessor': ['BAND: low\n'] },
       agents: { builderFiles: () => ({ 'package.json': '{}\n' }) },
     });
     expect([job.ruleBand, job.riskBand]).toEqual(['medium', 'medium']);

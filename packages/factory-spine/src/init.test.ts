@@ -34,6 +34,7 @@ describe('init', () => {
     expect(written).toEqual([
       join(root, '.factory', 'config.json'),
       join(root, '.factory', 'checks.sh'),
+      join(root, '.factory', 'deep-checks.sh'),
       join(root, '.factory', 'risk.json'),
       join(root, '.factory', 'README.md'),
       join(root, '.gitignore'),
@@ -92,7 +93,7 @@ describe('init', () => {
     ];
     await expect(initProject(root, broken)).rejects.toThrow();
     await expect(stat(join(root, '.factory'))).rejects.toThrow();
-    expect(await initProject(root, files)).toHaveLength(5);
+    expect(await initProject(root, files)).toHaveLength(6);
   });
 
   it('accepts a project behind a link, refuses a linked .factory or .gitignore', async (context) => {
@@ -108,7 +109,7 @@ describe('init', () => {
     await expect(initProject(project, files)).rejects.toThrow(UnsafePathError);
     const linked = join(root, 'linked');
     await symlink(elsewhere, linked, 'junction');
-    expect(await initProject(linked, files)).toHaveLength(5);
+    expect(await initProject(linked, files)).toHaveLength(6);
     expect((await stat(join(elsewhere, '.factory', 'config.json'))).isFile()).toBe(true);
     await rm(join(project, '.factory'));
     await mkdir(join(project, '.gitignore'));
@@ -124,7 +125,7 @@ describe('init', () => {
       cwd: root,
     };
     expect(await main(['init'], io)).toBe(0);
-    expect(out).toHaveLength(5);
+    expect(out).toHaveLength(6);
     expect(await main(['init'], io)).toBe(1);
     expect(await main(['init', 'x'], io)).toBe(2);
   });

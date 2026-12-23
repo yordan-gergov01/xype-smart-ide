@@ -18,7 +18,7 @@ import {
   UnsafePathError,
 } from '#spine/errors.ts';
 import { parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
-import type { GateRunner } from '#spine/gate.ts';
+import type { GateResult, GateRunner } from '#spine/gate.ts';
 import {
   changedNames,
   gitConfigDigest,
@@ -28,7 +28,7 @@ import {
 } from '#spine/integrity.ts';
 import { loadBase, promptText, snapshotBase, type JobBase } from '#spine/job-base.ts';
 import { serializeJob } from '#spine/job-file.ts';
-import type { Job, Stage } from '#spine/job.ts';
+import type { Job, RiskBand } from '#spine/job.ts';
 import { assertNothingRuns, digestOf, needsAnswers } from '#spine/owner-decisions.ts';
 import type { ClaudeRunner, StageResult, StageRun } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
@@ -40,7 +40,8 @@ import {
   type StageOutput,
 } from '#spine/stage-io.ts';
 import { StepRecord } from '#spine/step-record.ts';
-import { isStepStage, STEPS, type StageContext } from '#spine/stage-steps.ts';
+import { isStepStage, STEPS } from '#spine/stage-steps.ts';
+import type { StageContext } from '#spine/step-context.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
 import type { Worktree } from '#spine/worktrees.ts';
 
@@ -50,8 +51,6 @@ export interface OrchestratorDeps extends IntegrityDeps {
   readonly gate: GateRunner;
   readonly clock: Clock;
   readonly gateTimeoutMs?: number;
-  /** A stage this run stops before (real runs stop before review until slice 4.4). */
-  readonly stopBefore?: Stage;
 }
 
 const DEFAULT_GATE_TIMEOUT_MS = 30 * 60 * 1000;
@@ -154,7 +153,7 @@ export class Orchestrator {
   }
 
   #runnable(job: Job): boolean {
-    return job.status === 'active' && isStepStage(job.stage) && job.stage !== this.#deps.stopBefore;
+    return job.status === 'active' && isStepStage(job.stage);
   }
 
   #reportStop(job: Job): void {
@@ -165,14 +164,16 @@ export class Orchestrator {
         `${job.id}: intake has questions; resume ${job.id} shows them and takes your answers`,
       );
     }
+    if (job.status === 'needs-human' && job.history.at(-1)?.event === 'review.changes') {
+      this.#deps.report(
+        `${job.id}: findings still stand; resume ${job.id} builds and reviews once more, ` +
+          `request-spec-changes ${job.id} sends the spec back`,
+      );
+    }
     if (job.status !== 'active') return;
     if (job.stage === 'pr') {
       this.#deps.report(
         `${job.id} pr: the pull request stage arrives in slice 4.5; the job waits here`,
-      );
-    } else if (job.stage === this.#deps.stopBefore) {
-      this.#deps.report(
-        `${job.id} ${job.stage}: real runs stop here until slice 4.4; the job waits`,
       );
     }
   }
@@ -270,29 +271,20 @@ export class Orchestrator {
   }
 
   #context(job: Job, base: JobBase, tree: Worktree, signal: AbortSignal): StageContext {
-    const { folder, trees, gate } = this.#deps;
+    const { folder, trees } = this.#deps;
     return {
       job,
       base,
       agent: (name, inputs, expect, saveAs) =>
         this.#agent({ job, base, tree, signal }, name, inputs, { expect, saveAs }),
+      report: (line) => {
+        this.#deps.report(`${job.id} ${job.stage}: ${line}`);
+      },
       read: (name) => folder.read(job.id, name),
       write: async (name, text) => {
         await this.#write(job.id, name, text);
       },
-      runGate: async () => {
-        const cwd = await trees.checkout(job.id, await trees.head(tree));
-        try {
-          const timeoutMs = this.#deps.gateTimeoutMs ?? DEFAULT_GATE_TIMEOUT_MS;
-          const run = { checksFile: base.checksFile, cwd, baseSha: base.sha, timeoutMs };
-          const result = await gate.run(run, signal);
-          await this.#assertGitConfig(tree);
-          return result;
-        } finally {
-          // A file still held open must not hide the gate's result; the next one retries.
-          await trees.dropCheckout(job.id).catch(() => undefined);
-        }
-      },
+      runGate: (band) => this.#runGate({ job, base, tree, signal }, band),
       changedPaths: () => trees.changedPaths(tree, base.sha),
       head: () => trees.head(tree),
       state: () => trees.state(tree),
@@ -310,6 +302,35 @@ export class Orchestrator {
       basePaths: () => trees.pathsAtBase(base.sha),
       containsBase: () => trees.containsBase(tree, base.sha),
     };
+  }
+
+  /** The checks, then from the medium band on the deep checks, on one clean checkout. */
+  async #runGate(
+    at: { job: Job; base: JobBase; tree: Worktree; signal: AbortSignal },
+    band: RiskBand,
+  ): Promise<GateResult> {
+    const { job, base, tree, signal } = at;
+    const { trees, gate } = this.#deps;
+    const cwd = await trees.checkout(job.id, await trees.head(tree));
+    const run = async (checksFile: string): Promise<GateResult> => {
+      const timeoutMs = this.#deps.gateTimeoutMs ?? DEFAULT_GATE_TIMEOUT_MS;
+      const result = await gate.run(
+        { checksFile, cwd, baseSha: base.sha, timeoutMs, band },
+        signal,
+      );
+      await this.#assertGitConfig(tree);
+      return result;
+    };
+    try {
+      const checks = await run(base.checksFile);
+      if (!checks.passed || band === 'low' || base.deepChecksFile === undefined) return checks;
+      const deep = await run(base.deepChecksFile);
+      const log = `${checks.log}\n--- deep checks ---\n${deep.log}`;
+      return { ...deep, durationMs: checks.durationMs + deep.durationMs, log };
+    } finally {
+      // A file still held open must not hide the gate's result; the next one retries.
+      await trees.dropCheckout(job.id).catch(() => undefined);
+    }
   }
 
   async #agent(

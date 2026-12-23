@@ -7,6 +7,7 @@ This project's overlay for the XYPE software factory. It overrides the standards
 | `config.json`       | Parallel jobs, review rounds, and model, turn and budget caps per stage                                       |
 | `risk.json`         | Project risk rules: `{ "name", "band", "paths": [globs] }`; they add to the pack's rules and never lower them |
 | `checks.sh`         | The gate: the project's checks, run on a clean checkout of each build, so it installs what it needs; exit 0 passes                     |
+| `deep-checks.sh` | Optional slower checks, run after `checks.sh` for changes on the medium and high risk bands; exit 0 passes |
 | `agents/<agent>.md` | Optional project notes for one agent; appended to the pack's prompt, never replacing it                       |
 | `jobs/`             | One folder per job: `job.json` (written only by the factory) and the stage outputs. Git-ignored               |
 
