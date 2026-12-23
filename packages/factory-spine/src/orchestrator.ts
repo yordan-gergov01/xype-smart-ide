@@ -1,5 +1,8 @@
+import { homedir, tmpdir } from 'node:os';
+
 import { agentDefinition, type AgentName } from 'factory-pack';
 
+import type { CodeHost } from '#spine/code-host.ts';
 import type { Clock } from '#spine/clock.ts';
 import {
   checkCutOffSteps,
@@ -50,6 +53,8 @@ export interface OrchestratorDeps extends IntegrityDeps {
   readonly runner: ClaudeRunner;
   readonly gate: GateRunner;
   readonly clock: Clock;
+  /** Where the work is published: the place the person was shown. */
+  readonly host: CodeHost;
   readonly gateTimeoutMs?: number;
 }
 
@@ -76,7 +81,7 @@ function failStage(reason: string): (error: unknown) => never {
 /**
  * Runs a job's stages in code (ADR-0042): picks the stage's step, runs its agent or the
  * gate, checks the output and sends the event. Stops when the job waits for a person,
- * needs one, ends, or reaches `pr` (slice 4.5). A stopped run leaves the job where it was.
+ * needs one or ends. A stopped run leaves the job where it was.
  */
 export class Orchestrator {
   readonly #deps: OrchestratorDeps;
@@ -170,10 +175,10 @@ export class Orchestrator {
           `request-spec-changes ${job.id} sends the spec back`,
       );
     }
-    if (job.status !== 'active') return;
-    if (job.stage === 'pr') {
+    if (job.stage === 'merge') {
       this.#deps.report(
-        `${job.id} pr: the pull request stage arrives in slice 4.5; the job waits here`,
+        `${job.id}: read the pull request and merge it on the host, then mark-merged ${job.id}; ` +
+          `request-spec-changes ${job.id} sends the work back`,
       );
     }
   }
@@ -195,6 +200,11 @@ export class Orchestrator {
     this.#before = before;
     await this.#record(job.id).save(before, this.#written);
     this.#gitConfig = await gitConfigDigest(scope.root, tree.path);
+    // A change that is already there stops the step before it can use or publish anything.
+    if (between.length > 0) {
+      await this.#compare(job, scope, before, between);
+      return { type: 'stage.failed' };
+    }
     let event: FactoryEvent;
     try {
       event = await this.#runStep(job, base, tree, signal);
@@ -204,6 +214,14 @@ export class Orchestrator {
       throw error;
     }
     return (await this.#compare(job, scope, before, between)) ? event : { type: 'stage.failed' };
+  }
+
+  /** The comparison after the step, made early; `#compare` then holds what it found. */
+  async #expectUntouched(id: string): Promise<void> {
+    const now = await takeSnapshot(integrityScope(this.#deps, id));
+    if (changedNames(this.#before, now, id, this.#written).length > 0) {
+      throw new StageOutputError('something outside the job changed');
+    }
   }
 
   /** True when nothing changed outside the job; otherwise writes the hold file. */
@@ -292,6 +310,17 @@ export class Orchestrator {
         trees.diff(tree, base.sha, MAX_DIFF_CHARS).catch(failStage('the diff could not be made')),
       additions: () =>
         trees.additions(tree, base.sha).catch(failStage('the change could not be scanned')),
+      squash: (head, message) => trees.squash(head, base.sha, message),
+      repository: trees.root,
+      host: this.#deps.host,
+      signal,
+      privateFolders: [
+        [tree.path, '.'],
+        [trees.root, '.'],
+        [tmpdir(), '<tmp>'],
+        [homedir(), '~'],
+      ],
+      expectUntouched: () => this.#expectUntouched(job.id),
       resetToBase: () => trees.resetTo(tree, base.sha),
       commit: async (files, about) => {
         await clearExchange(tree.path);

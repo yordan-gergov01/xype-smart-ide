@@ -2,6 +2,7 @@
 export { systemClock, type Clock } from '#spine/clock.ts';
 export {
   ClaudeAuthError,
+  CodeHostError,
   ConfigInvalidError,
   FactoryError,
   GateAbortedError,
@@ -48,11 +49,20 @@ export {
   type FactoryConfig,
   type StageLimits,
 } from '#spine/factory-config.ts';
+export {
+  EVIDENCE_CHECK,
+  type CodeHost,
+  type PullDraft,
+  type PullRequest,
+  type PushRequest,
+} from '#spine/code-host.ts';
+export { GhCodeHost, type GhCodeHostOptions } from '#spine/gh-code-host.ts';
 export { FsJobStore } from '#spine/fs-job-store.ts';
 export { MAX_GATE_LOG_CHARS, type GateResult, type GateRun, type GateRunner } from '#spine/gate.ts';
 export { higherBand, parseRiskRules, ruleBand, type RuleBand } from '#spine/risk.ts';
 export { GATE_VARIABLES, ShellGate, type ShellGateOptions } from '#spine/shell-gate.ts';
-export { GhIssueSource, type GhIssueSourceOptions } from '#spine/gh-issue-source.ts';
+export type { GhOptions } from '#spine/gh-cli.ts';
+export { GhIssueSource } from '#spine/gh-issue-source.ts';
 export { initProject } from '#spine/init.ts';
 export {
   FACTORY_LABEL,

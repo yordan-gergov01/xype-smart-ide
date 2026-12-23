@@ -47,7 +47,7 @@ describe('the review and risk stages', { timeout: 60_000 }, () => {
     const { job } = await throughApproval({
       answers: { 'reviewer-tests': [SAMPLE_CHANGES], refuter: [sampleAnswers('refuted', 'tests')] },
     });
-    expect([job.stage, job.riskBand]).toEqual(['pr', 'low']);
+    expect([job.stage, job.riskBand]).toEqual(['merge', 'low']);
   });
 
   it('puts a refuted security finding before a person as high risk', async () => {
@@ -58,7 +58,7 @@ describe('the review and risk stages', { timeout: 60_000 }, () => {
       },
       agents: MEDIUM,
     });
-    expect([job.stage, job.ruleBand, job.riskBand]).toEqual(['pr', 'medium', 'high']);
+    expect([job.stage, job.ruleBand, job.riskBand]).toEqual(['merge', 'medium', 'high']);
     expect(agents.inputs.get('risk-assessor')?.[0]).toContain('contested.md');
     expect(await folder.read('issue-5', 'contested.md')).toContain('security F1 (major)');
   });
@@ -82,7 +82,7 @@ describe('the review and risk stages', { timeout: 60_000 }, () => {
     const { job, agents, runner } = await throughApproval({
       answers: { 'reviewer-tests': [LACKS_P1, SAMPLE_PASS] },
     });
-    expect(job.stage).toBe('pr');
+    expect(job.stage).toBe('merge');
     expect(lines.some((l) => /about P1; asking the reviewer-tests once more/.test(l))).toBe(true);
     const inputs = agents.inputs.get('reviewer-tests') ?? [];
     for (const name of ['last-problem.md', 'last-answer.md']) {
@@ -95,7 +95,7 @@ describe('the review and risk stages', { timeout: 60_000 }, () => {
     const { job, agents } = await throughApproval({
       answers: { 'reviewer-code': [SAMPLE_CHANGES.replace('CHANGES', 'BAD'), SAMPLE_PASS] },
     });
-    expect(job.stage).toBe('pr');
+    expect(job.stage).toBe('merge');
     expect(agents.inputs.get('reviewer-code')?.[1]).toContain('last-answer.md');
   });
 
@@ -118,7 +118,7 @@ describe('the review and risk stages', { timeout: 60_000 }, () => {
     expect(lines.some((l) => l.includes('findings still stand; resume issue-5'))).toBe(true);
     await spine.decide('issue-5', { type: 'resume' });
     const after = await orchestrator.run('issue-5', live());
-    expect([after.stage, after.reviewRound]).toEqual(['pr', 2]);
+    expect([after.stage, after.reviewRound]).toEqual(['merge', 2]);
     expect(agents.inputs.get('builder')?.[2]).toContain('review/review-code.md');
     expect(agents.inputs.get('reviewer-code')?.[2]).toContain('previous/refute.md');
   });
@@ -144,7 +144,7 @@ describe('the review and risk stages', { timeout: 60_000 }, () => {
     expect([job.stage, job.status]).toEqual(['review', 'needs-human']);
     await spine.decide('issue-5', { type: 'resume' });
     const after = await orchestrator.run('issue-5', live());
-    expect([after.stage, after.riskBand]).toEqual(['pr', 'high']);
+    expect([after.stage, after.riskBand]).toEqual(['merge', 'high']);
   });
 
   it('runs the deep checks after the checks from the medium band on', async () => {
@@ -154,7 +154,7 @@ describe('the review and risk stages', { timeout: 60_000 }, () => {
     await parts.orchestrator.run('issue-5', live());
     await approve();
     const job = await parts.orchestrator.run('issue-5', live());
-    expect(job.stage).toBe('pr');
+    expect(job.stage).toBe('merge');
     expect(job.history.filter((h) => h.event === 'gate.failed')).toHaveLength(1);
     const names = parts.gate.runs.map((run) => run.checksFile.split(/[\\/]/).at(-1));
     expect(names).toEqual(['checks.sh', 'deep-checks.sh', 'checks.sh', 'deep-checks.sh']);
@@ -165,6 +165,6 @@ describe('the review and risk stages', { timeout: 60_000 }, () => {
   it('leaves the deep checks out on the low band', async () => {
     await commitFiles(repo, { '.factory/deep-checks.sh': 'exit 1\n' });
     const { gate, job } = await throughApproval();
-    expect([job.stage, gate.runs.length]).toEqual(['pr', 1]);
+    expect([job.stage, gate.runs.length]).toEqual(['merge', 1]);
   });
 });

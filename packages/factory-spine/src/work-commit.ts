@@ -23,6 +23,28 @@ export interface ProjectFile {
   readonly text: string;
 }
 
+/**
+ * One commit on `base` with everything `head` holds: what was reviewed, without the steps
+ * in between, which nobody read. The same input gives the same commit, so a repeated push
+ * changes nothing. Only the object is made; no branch moves.
+ */
+export async function singleCommit(
+  root: string,
+  range: { readonly base: string; readonly head: string },
+  message: string,
+): Promise<string> {
+  const date = await gitValue(root, [
+    'show',
+    '-s',
+    '--no-show-signature',
+    '--format=%cI',
+    range.head,
+  ]);
+  const env = { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date };
+  const args = ['commit-tree', `${range.head}^{tree}`, '-p', range.base, '-m', message];
+  return (await git(root, [...IDENTITY, ...args], { env })).stdout.trim();
+}
+
 const listed = (stdout: string): string[] => stdout.split('\0').filter((path) => path !== '');
 
 /**

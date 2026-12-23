@@ -214,10 +214,39 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # A factory pull request needs the spine's evidence status on exactly its head commit
+  # (ADR-0044); every other pull request passes. The spine sets it right after it opens or
+  # updates the pull request, so the job waits a minute for it.
+  factory-evidence:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          case "$HEAD_REF" in
+            factory/*) ;;
+            *) echo "not a factory pull request"; exit 0 ;;
+          esac
+          for _ in 1 2 3 4 5 6; do
+            # One failed call must not end the wait.
+            state="$(gh api "repos/${REPO}/commits/${HEAD_SHA}/status?per_page=100" --jq '.statuses[] | select(.context == "factory/evidence") | .state')" || state=""
+            if [ "$state" = success ]; then exit 0; fi
+            sleep 10
+          done
+          echo "no factory/evidence status on ${HEAD_SHA}"
+          exit 1
+
   # The one required check: fails if any job failed or was cancelled; skipped jobs pass.
   ci-ok:
     if: always()
-    needs: [changes, repo-checks, workflow-lint, python, integration, node, dependency-scan, sbom, secret-scan]
+    needs: [changes, repo-checks, workflow-lint, python, integration, node, dependency-scan, sbom, secret-scan, factory-evidence]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

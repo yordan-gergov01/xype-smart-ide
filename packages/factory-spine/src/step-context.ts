@@ -1,10 +1,12 @@
 import { AGENT_NAMES, type AgentName } from 'factory-pack';
 
 import { DocumentRefusedError, StageOutputError } from '#spine/errors.ts';
+import type { CodeHost } from '#spine/code-host.ts';
 import type { AddedLines } from '#spine/escape-hatches.ts';
 import type { GateResult } from '#spine/gate.ts';
 import type { JobBase } from '#spine/job-base.ts';
 import type { Job, RiskBand, Stage } from '#spine/job.ts';
+import type { PrivateFolder } from '#spine/public-text.ts';
 import type { FirstLine, StageOutput } from '#spine/stage-io.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
 import type { ProjectFile } from '#spine/work-commit.ts';
@@ -39,13 +41,24 @@ export interface StageContext {
   resetToBase(): Promise<void>;
   /** Commits the worktree with `files` as given; false when nothing changed. */
   commit(files: readonly ProjectFile[], about: string): Promise<boolean>;
+  /** The files of `head` as one commit on the base, which moves no branch. */
+  squash(head: string, message: string): Promise<string>;
+  /** The project folder, whose repository holds every commit of the job. */
+  readonly repository: string;
+  /** Where the work is published: the place the person agreed to before the run. */
+  readonly host: CodeHost;
+  /** Folders whose names must not become public. */
+  readonly privateFolders: readonly PrivateFolder[];
+  /** Fails when anything outside the job changed since the step began, before it can matter. */
+  expectUntouched(): Promise<void>;
+  readonly signal: AbortSignal;
   /** Every file of the base commit. */
   basePaths(): Promise<readonly string[]>;
   /** The branch still contains the base commit. */
   containsBase(): Promise<boolean>;
 }
 
-export type StepStage = Extract<Stage, 'intake' | 'spec' | 'build' | 'gate' | 'review' | 'risk'>;
+export type StepStage = Exclude<Stage, 'spec-approval' | 'merge' | 'verify'>;
 export type Step = (ctx: StageContext) => Promise<FactoryEvent>;
 
 export async function need(ctx: StageContext, name: string): Promise<string> {
@@ -146,10 +159,12 @@ export async function empty(ctx: StageContext, name: string): Promise<void> {
 /** The commit the gate passed; review and risk must see exactly it (no change after the gate). */
 export const GATE_HEAD = 'gate-head';
 
-export async function expectGateHead(ctx: StageContext): Promise<void> {
+/** The commit the gate passed, which is still the branch's. */
+export async function expectGateHead(ctx: StageContext): Promise<string> {
   const passed = (await ctx.read(GATE_HEAD))?.trim();
   const now = await ctx.state();
   if (passed === undefined || now.head !== passed || !now.onBranch) {
     throw new StageOutputError('the branch changed after the gate passed');
   }
+  return passed;
 }

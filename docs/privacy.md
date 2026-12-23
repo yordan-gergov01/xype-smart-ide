@@ -12,7 +12,7 @@ Code does leave the developer's machine: the user's own Claude Code sends what i
 |---|---|---|
 | The project's working tree and worktrees | Code, the overlay `.factory/` | — |
 | `.factory/jobs/<id>/` (git-ignored) | `job.json`, intake, spec, build notes, reviews, evidence drafts, stage logs | Claude credentials |
-| The pull request | The code change, the evidence record | Transcripts |
+| The pull request | The code change as one commit; the evidence record: the approved spec, stages, verdicts, coverage, findings, risk reasons | Transcripts, the gate's log, earlier builds; the user's own folder names are replaced in the evidence (best effort), not in the code |
 | Claude Code (the user's) | Its own session transcripts and credentials, in its own config folder | — (XYPE never reads its credentials; a sign-in token in the environment is passed to `claude` unread) |
 | Anthropic | What the user's Claude Code sends, under the user's terms | — |
 | Hub Postgres | Teams, users, client-secret and refresh-token HMACs; from Phase 5 job ids, stages, verdicts, risk bands, times, estimated cost, links to issues and PRs, inbox proposals | Code, file names, specs, reviews, transcripts, prompts, issue bodies |

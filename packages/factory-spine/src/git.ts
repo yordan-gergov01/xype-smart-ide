@@ -61,6 +61,10 @@ const SAFE_GIT_CONFIG: readonly string[] = [
 export interface GitOptions {
   /** Exit codes that are answers, not failures (for example 1 from `cat-file -e`). */
   readonly okCodes?: readonly number[];
+  /** Set for this call only, over the spine's own environment. */
+  readonly env?: Readonly<Record<string, string>>;
+  readonly signal?: AbortSignal;
+  readonly timeoutMs?: number;
 }
 
 export interface GitOutcome {
@@ -79,11 +83,14 @@ export function git(
 ): Promise<GitOutcome> {
   const ok = new Set([0, ...(options.okCodes ?? [])]);
   const program = gitProgram();
+  const { signal, timeoutMs: timeout = 0 } = options;
+  const env = { ...gitEnv(), ...options.env };
+  const limits = { maxBuffer: MAX_OUTPUT_BYTES, timeout, ...(signal && { signal }) };
   return new Promise((done, fail) => {
     execFile(
       program,
       [...SAFE_GIT_CONFIG, '-C', dir, ...args],
-      { env: gitEnv(), maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true, encoding: 'utf8' },
+      { ...limits, env, windowsHide: true, encoding: 'utf8' },
       (error, stdout) => {
         const code = error === null ? 0 : typeof error.code === 'number' ? error.code : -1;
         if (ok.has(code)) done({ code, stdout });

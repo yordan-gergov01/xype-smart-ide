@@ -89,18 +89,30 @@ Agents cannot read `.factory/` (stage guard), so before every agent run the spin
 - **What reviewers see of the past.** `previous/` holds this round's documents when it is reviewed again, otherwise those of the round before. A new approved spec forgets all reviews, problems and contested findings.
 - **Deep checks.** On the medium and high bands the gate also runs the base copy of `deep-checks.sh`, when the project has one, after `checks.sh` in the same checkout. It is the place for slow tools (static analysis, counterexample search, mutation testing); the checks get the band as `XYPE_RULE_BAND`. The pack brings no such tool itself.
 
+## Pull request (slice 4.5)
+
+- **Order.** The spine checks the evidence, makes one commit from the gate's commit, writes `evidence.md`, checks that the base is on the host's default branch, runs the integrity comparison, pushes the commit to `factory/<id>`, opens the pull request (or gives the open one of that branch the new text), sets the status `factory/evidence` on the commit, and writes `pull.json` (number, link, commit, target branch). The status comes last, so an open pull request is never green with an older text; the CI job waits a minute for it. After a run cut off in between, the next `run` sets the status, and the person re-runs the failed check.
+- **Complete evidence.** Spec approved, build, gate, review and risk passed in that order since the last approval; the spec is the approved text; HEAD is the gate's commit; every lens of the band has a review of the last round that still passes its checks; every blocker and major is refuted; `contested.md` has every security one of them from the medium band on; `rule-band.md` and the reasons in `risk.md` exist. Otherwise the stage fails and nothing is published.
+- **The body.** `Closes #<issue>`, what the person decides at this band, contested security findings, the stages with their results and times, the reasons for the band, the coverage list, what was taken without proof, the findings of the last round, and the approved spec. At most 60,000 characters; what is cut is said, with the file that has the rest.
+- **Agents' text is data here too.** It stands in code blocks longer than any inside, hidden characters shown as codes, very long runs of backticks as their number; the person's home, temporary and project folders are replaced.
+- **The commit.** The build's files as one commit on the base, made from the build's date, so the same build gives the same commit. Its message is the spec's title, `Refs: #<issue>` and `Factory-Job: <id>`, plus a `BREAKING CHANGE:` line for a title with `!`.
+- **The title** is checked when the spec is written: a Conventional Commit header of at most 72 characters, lower case, no period at the end, and no mention, issue number, link, whole path or mark that skips checks. The project's own types and scopes are for the person to check at approval.
+- **The push.** From an empty temporary repository with the project's objects, to `https://github.com/<owner>/<name>.git`, with `gh` as git's only credential helper. The commits the spine pushes are kept in `pushed`, written before the push; a branch that holds any other commit is left alone.
+- **Sign-in values.** A spec that holds a value shaped like a known token or private key is asked for once more. A build that adds one, or a new environment file, fails with the reason for the next builder. The pull request stage checks the change and its own text again.
+- **When the host does not answer or refuses the push** the job stays at `pr / active`: `run` tries again, `request-spec-changes` sends the work back. `run` and `watch` ask the host before the first paid stage whether it has the base commit.
+- **After it.** `mark-merged` is refused until the host says that pull request is merged into the same branch. `request-spec-changes` sends the work back, unless it is merged or the branch has commits the factory did not push; the next pull request stage replaces the branch and updates the same pull request. After `cancel` the pull request stays open for the person to close.
+
 ## Agents (pack)
 
 `factory-pack` defines each agent: its config stage, permission mode, allowed tools and output file, and its prompt `agents/<agent>.md`, passed with `--append-system-prompt-file`. A project may add text in `.factory/agents/<agent>.md`; it is appended, never replacing the pack's text. The spine writes the joined file into the job folder. The intake and spec-writer prompts are complete (4.2) and a test keeps their templates in step with the sections the spine checks; the builder (4.3) and the reviewers, refuter and risk assessor (4.4) are complete too.
 
 ## Out of scope (later slices)
 
-- The `pr` stage: `run` stops at `pr` with a message until slice 4.5 adds the code host.
 - Parallel jobs.
 
 ## Acceptance
 
-1. With the fake runner, a fake gate and a temporary git repository, `run` takes a new job to spec approval; after `approve-spec`, `run` takes it through build, gate, review and risk to `pr` (the Phase 3 exit criterion, with `pr` stopping as above).
+1. With the fake runner, a fake gate and a temporary git repository, `run` takes a new job to spec approval; after `approve-spec`, `run` takes it through build, gate, review and risk to an open pull request that waits for the merge (the Phase 3 exit criterion).
 2. A failed gate sends the job back to build with the log in `.xype-in/gate.log`; three in a row make it need a person.
 3. Review CHANGES upheld by the refuter sends it back to build; the second round's CHANGES makes it need a person.
 4. A missing, linked or malformed output fails the stage; the job is not moved otherwise.

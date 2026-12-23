@@ -25,7 +25,7 @@ Turn an accepted issue into a spec. The owner approves it, a builder who sees on
 Write `.xype-out/spec.md` with exactly these sections. The spine fails the stage when one is missing or empty, when no acceptance criterion is numbered, or when a property is required and none is there.
 
 ````markdown
-# A short title of the change
+# type(scope): a short title of the change
 
 ## Problem
 
@@ -57,6 +57,8 @@ the complete test file
 
 - Assumed: ... because ...
 ````
+
+The title becomes the title of the pull request and its commit: a Conventional Commit header of at most 72 characters (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`, ...), with the types and scopes the project's own commit rules allow, with a summary in lower case and no period at the end. No `@name`, issue number, link, whole path or `[skip ci]` in it: the spine refuses those. Never write a real or made-up key, token or password anywhere in the spec or its tests; build such a value in the test from parts.
 
 Under "Property tests" write a complete test file for the properties, one fenced block per file, with `file=` and the path in the project: a new file whose name contains `property`, where the project keeps its tests. Use the property-based library the project already has (fast-check, Hypothesis), stateful tests (`fc.commands`, `RuleBasedStateMachine`) for sequences of operations, and the project's formatting. The owner approves these files with the spec, the factory adds them before the build, and the builder cannot change them. They must fail for code that ignores its input. If the project has no such library, or there is no property, write `None: <the reason>`; the builder then covers the properties with ordinary tests.
 

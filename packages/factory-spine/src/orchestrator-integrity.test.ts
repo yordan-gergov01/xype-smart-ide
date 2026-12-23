@@ -74,7 +74,7 @@ describe('what a step may not touch', { timeout: 60_000 }, () => {
         },
       },
     });
-    expect(job.stage).toBe('pr');
+    expect(job.stage).toBe('merge');
   });
 
   it('holds the job after a change outside it until a person clears the hold', async () => {

@@ -226,3 +226,8 @@ export class IssueRefusedError extends FactoryError {
 export class IssueSourceError extends FactoryError {
   override name = 'IssueSourceError';
 }
+
+/** The code host could not do what the spine asked (gh missing, signed out, offline, refused). */
+export class CodeHostError extends FactoryError {
+  override name = 'CodeHostError';
+}

@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { assertSubscription } from '#spine/claude-auth.ts';
+import { requirePublishedBase } from '#spine/code-host.ts';
 import {
   claudeOf,
   jobLine,
@@ -148,8 +149,10 @@ export async function watchIssues(command: FactoryCommand): Promise<number> {
   const claude = claudeOf(wiring);
   assertSubscription(await claude.auth.status(wiring.signal));
   const source = await wiring.issues(command.root);
-  const orchestrator = await orchestratorFor(command, claude.runner);
+  const host = await wiring.host(command.root);
+  const orchestrator = await orchestratorFor(command, claude.runner, host);
   const { sha, config } = await orchestrator.preview();
+  await requirePublishedBase(host, sha, wiring.signal);
   const every = Math.round(wiring.watchEvery / 1000);
   out(
     `watch looks for new open issues labelled ${FACTORY_LABEL} every ${String(every)} s and ` +

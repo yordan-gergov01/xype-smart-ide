@@ -23,7 +23,7 @@ export const SAMPLE_INTAKE =
 export const SAMPLE_QUESTIONS = 'DECISION: needs-info\n\n## Questions\n\n1. Which one?\n';
 export const SAMPLE_REJECT = 'DECISION: reject\n\n## Reason\n\nAlready done.\n';
 export const SAMPLE_SPEC =
-  '# Sample spec\n\n## Problem\n\nSample.\n\n## Scope\n\nSample.\n\n## Out of scope\n\nThe rest.\n\n' +
+  '# feat: sample change\n\n## Problem\n\nSample.\n\n## Scope\n\nSample.\n\n## Out of scope\n\nThe rest.\n\n' +
   '## Acceptance criteria\n\n1. Given a, when b, then c.\n\n## Properties\n\nP1. For every x, f(f(x)) = f(x).\n\n' +
   '## Property tests\n\nNone: the sample has no library.\n\n## Open questions\n\nNone\n';
 
