@@ -1,26 +1,60 @@
-// Bundles the extension host entry into dist/ as CommonJS: VS Code loads extensions with
-// `require`, and the host provides `vscode`.
+// Builds dist/ (or the folder given as the only argument):
+//   extension.cjs   the extension host's entry; VS Code loads it with `require`
+//   xype-factory/   the factory's command line with the pack's and the spine's files beside
+//                   it, at the places their code looks for them, so the installed IDE needs
+//                   no checkout. The stage guard refuses commands that name this folder.
 
-import { rm } from 'node:fs/promises';
+import { cp, rm } from 'node:fs/promises';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { build } from 'esbuild';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+const dist = path.resolve(process.argv[2] ?? path.join(root, 'dist'));
+const factory = path.join(dist, 'xype-factory');
+/** @param {string} name */
+const sourceOf = (name) => path.dirname(fileURLToPath(import.meta.resolve(name)));
+const [pack, spine] = [sourceOf('factory-pack'), sourceOf('factory-spine')];
 
-await rm(`${root}dist`, { recursive: true, force: true });
-await build({
+/** @type {import('esbuild').BuildOptions} */
+const common = {
   absWorkingDir: root,
-  entryPoints: { extension: 'src/extension/extension.ts' },
   bundle: true,
   platform: 'node',
-  // The Node inside VS Code's Electron, below the repository's own Node 24.
+  tsconfig: 'tsconfig.json',
+  logLevel: 'warning',
+};
+
+await rm(dist, { recursive: true, force: true });
+await build({
+  ...common,
+  entryPoints: { extension: 'src/extension/extension.ts' },
+  // The Node inside VS Code's Electron may be older than the repository's own.
   target: 'node22',
   format: 'cjs',
-  outdir: `${root}dist`,
+  outdir: dist,
   outExtension: { '.js': '.cjs' },
   external: ['vscode'],
-  tsconfig: 'tsconfig.json',
   sourcemap: true,
-  logLevel: 'warning',
+  // CommonJS has no `import.meta`. The files the spine names by it are the command line's,
+  // so both compute the same fingerprints of them.
+  define: { 'import.meta.url': 'factoryUrl', 'import.meta.main': 'false' },
+  banner: {
+    js: "const factoryUrl = require('node:url').pathToFileURL(require('node:path').join(__dirname, 'xype-factory', 'cli.mjs')).href;",
+  },
 });
+await build({
+  ...common,
+  entryPoints: { cli: path.join(spine, 'cli.ts') },
+  target: 'node24',
+  format: 'esm',
+  outdir: factory,
+  outExtension: { '.js': '.mjs' },
+});
+for (const folder of ['agents', 'hooks', 'templates']) {
+  await cp(path.join(pack, folder), path.join(factory, folder), { recursive: true });
+}
+for (const file of ['job-object.ps1', 'launch.ts']) {
+  await cp(path.join(spine, file), path.join(factory, file));
+}
