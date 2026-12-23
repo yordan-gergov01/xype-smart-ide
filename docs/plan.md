@@ -65,6 +65,12 @@ Dependencies:
 - Phase 3's exit criterion (a job walked through every stage with the fake runner) is met by slice 4.0, up to the `pr` stage that slice 4.5 adds.
 - Before the first real job the owner runs the stage guard check (`docs/runbooks/stage-guard-check.md`), then the first real run (`docs/runbooks/first-real-run.md`).
 - Risk band in 3.6: store the rule band before the assessor runs, so "may only rise" compares against it.
+- XYPE IDE (phase 8, ADR-0048):
+  - move the pin to a current Code-OSS release, across upstream's change from npm to pnpm; 1.143.1 has an Electron from October 2026;
+  - check extension signatures with an open verifier for Open VSX, then turn `extensions.verifySignature` and `extensions.autoUpdate` on again;
+  - a code-signing certificate (costs money, the owner's decision), releases with their own ADR, a build provenance attestation, and an update service after that;
+  - replace the remaining "VS Code" texts inside the IDE;
+  - after 4.6: the Factory panel first in the activity bar, a trimmed activity bar and running jobs on the home page (brief §8.2).
 - Review accepted vulnerabilities in `osv-scanner.toml` before they expire (first: 2027-01-31).
 
 ## 4. Risks

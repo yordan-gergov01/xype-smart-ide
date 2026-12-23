@@ -19,9 +19,11 @@ Requirements: [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md) · Plan: [docs/plan
 | `server/common_lib/` | Shared by the hub: errors, settings, logging, tracing, auth values, ORM models |
 | `server/migrations/`, `server/tests/` | Alembic; tests (`unit/`, `integration/`, `architecture/`) |
 | `clients/xype-ai/` | VS Code extension: the Factory panel |
+| `clients/xype-home/` | VS Code extension: the IDE's themes, home page and default settings |
+| `packages/design-tokens/` | Brand colours, fonts and the mark from xype.io |
 | `clients/webview-ui/` | The dashboard, React + TS + Vite (Phase 5) |
 | `deploy/` | docker compose, Grafana, Prometheus, OTel, `env/.env.example` |
-| `fork/` | Code-OSS fork build (Phase 8) |
+| `fork/` | Code-OSS fork: pin, patches, `product.json` overlay, bundling; built by `ide-installer.yml` |
 | `tools/` | Repo checks (size limits, commit messages, paid-API guards) |
 
 Paths marked with a phase do not exist yet.

@@ -1,0 +1,19 @@
+# xype-home
+
+XYPE IDE's look and home page, built into the IDE next to [xype-ai](../xype-ai/README.md) (ADR-0048, ADR-0049). It is its own extension, so the Factory panel and the look change apart.
+
+| Folder | What |
+|---|---|
+| `src/theme/` | XYPE Dark and XYPE Light, generated from `packages/design-tokens` over upstream's 2026 themes |
+| `src/home/` | The home page: start actions and recent projects, without `vscode` |
+| `src/extension/` | The extension host entry, the only code that imports `vscode` |
+| `scripts/build-extension.mjs` | Writes `dist/` |
+
+- The home page opens in an empty window and with **XYPE: Open Home**.
+- The IDE's default settings that an extension may set are in `configurationDefaults` (`package.json`); the others are patched in `fork/patches/`.
+- The themes include upstream's built-in theme files, so they work inside XYPE IDE only, not in a stock VS Code development host.
+
+```bash
+npm run build -w xype-home
+npm test -w xype-home
+```

@@ -25,7 +25,14 @@ const VSCODE_BAN = {
 
 export default tseslint.config(
   {
-    ignores: ['**/node_modules', '**/dist', '**/coverage', 'server', 'fork/vscode'],
+    ignores: [
+      '**/node_modules',
+      '**/dist',
+      '**/coverage',
+      'server',
+      'fork/vscode',
+      'fork/VSCode-*',
+    ],
   },
   {
     files: ['**/*.{ts,tsx}'],
@@ -74,7 +81,7 @@ export default tseslint.config(
   },
   {
     // The extension host is the only code that may import `vscode`.
-    files: ['clients/xype-ai/src/extension/**'],
+    files: ['clients/*/src/extension/**'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [CROSS_FOLDER, FAKES] }],
     },

@@ -38,6 +38,10 @@ out/
 .vite/
 
 
+# The generated Code-OSS tree and the packaged IDE (fork/README.md)
+fork/vscode/
+fork/VSCode-*/
+
 # Models, weights, large data
 *.gguf
 *.safetensors

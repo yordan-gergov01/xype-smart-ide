@@ -7,6 +7,9 @@
   "publisher": "xype",
   "type": "module",
   "main": "./dist/extension.cjs",
+  "files": [
+    "dist"
+  ],
   "engines": {
     "node": ">=24",
     "vscode": "^1.110.0"
