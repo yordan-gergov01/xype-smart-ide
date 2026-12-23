@@ -6,10 +6,19 @@ import { createInterface } from 'node:readline';
 
 import { ClaudeCliAuth, findClaude, startLogin } from '#spine/claude-auth.ts';
 import { ClaudeProcessRunner } from '#spine/claude-process-runner.ts';
+import type { CodeHost } from '#spine/code-host.ts';
 import type { FactoryWiring } from '#spine/cli-run.ts';
-import { GateRefusedError, GitError, IssueSourceError } from '#spine/errors.ts';
+import {
+  CodeHostError,
+  GateRefusedError,
+  GitError,
+  IssueSourceError,
+  type FactoryError,
+} from '#spine/errors.ts';
 import { envValue, findProgram, pathDirs, type Env } from '#spine/find-program.ts';
 import type { GateRunner } from '#spine/gate.ts';
+import type { GhOptions } from '#spine/gh-cli.ts';
+import { GhCodeHost } from '#spine/gh-code-host.ts';
 import { GhIssueSource } from '#spine/gh-issue-source.ts';
 import { gitValue } from '#spine/git.ts';
 import { githubRepo, type IssueSource } from '#spine/issues.ts';
@@ -55,25 +64,37 @@ const WATCH_EVERY_MS = 60_000;
 
 /**
  * GitHub through `gh` (by absolute path) for the repository the project's `origin` names
- * on github.com; anything else has no issue source yet.
+ * on github.com; anything else has no issue source or code host yet.
  */
-async function githubIssues(env: Env, root: string): Promise<IssueSource> {
+async function github(
+  env: Env,
+  root: string,
+  fail: (message: string) => FactoryError,
+): Promise<GhOptions> {
   const gh = findProgram(process.platform === 'win32' ? 'gh.exe' : 'gh', pathDirs(env));
   if (gh === undefined) {
-    throw new IssueSourceError('gh was not found: install GitHub CLI and run `gh auth login`');
+    throw fail('gh was not found: install GitHub CLI and run `gh auth login`');
   }
   let remote: string;
   try {
     remote = await gitValue(root, ['remote', 'get-url', 'origin']);
   } catch (error) {
     if (!(error instanceof GitError)) throw error;
-    throw new IssueSourceError('the project has no origin remote');
+    throw fail('the project has no origin remote');
   }
   const repo = githubRepo(remote);
   if (repo === undefined) {
-    throw new IssueSourceError("the project's origin is not a github.com repository");
+    throw fail("the project's origin is not a github.com repository");
   }
-  return new GhIssueSource({ executable: { file: gh, args: [] }, repo, env });
+  return { executable: { file: gh, args: [] }, repo, env };
+}
+
+async function githubIssues(env: Env, root: string): Promise<IssueSource> {
+  return new GhIssueSource(await github(env, root, (message) => new IssueSourceError(message)));
+}
+
+async function githubHost(env: Env, root: string): Promise<CodeHost> {
+  return new GhCodeHost(await github(env, root, (message) => new CodeHostError(message)));
 }
 
 export interface Terminal {
@@ -150,6 +171,7 @@ export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
     signal,
     watch: watchedFiles(env, home),
     issues: (root) => githubIssues(env, root),
+    host: (root) => githubHost(env, root),
     watchEvery: WATCH_EVERY_MS,
   };
 }

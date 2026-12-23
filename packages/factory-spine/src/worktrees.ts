@@ -7,10 +7,19 @@ import { lstatIfAny } from '#spine/fs-paths.ts';
 import { commonGitDir, git, gitValue } from '#spine/git.ts';
 import { addedLines, type AddedLines } from '#spine/escape-hatches.ts';
 import { assertJobId } from '#spine/job.ts';
-import { commitWork, freshIndex, linkedFolders, type ProjectFile } from '#spine/work-commit.ts';
+import {
+  commitWork,
+  freshIndex,
+  linkedFolders,
+  singleCommit,
+  type ProjectFile,
+} from '#spine/work-commit.ts';
 
 /** The folders the spine and agents exchange files through; git never tracks them. */
 export const EXCHANGE_DIRS = ['.xype-in', '.xype-out'] as const;
+
+/** Ends a diff that was cut. */
+export const DIFF_CUT = '[the diff was cut here]\n';
 
 const SHA = /^[0-9a-f]{40}$/;
 
@@ -158,7 +167,7 @@ export class Worktrees {
     ];
     const { stdout } = await git(this.#root, args);
     if (stdout.length <= maxChars) return stdout;
-    return `${stdout.slice(0, maxChars)}\n[diff cut at ${String(maxChars)} characters]\n`;
+    return `${stdout.slice(0, maxChars)}\n${DIFF_CUT}`;
   }
 
   /** Puts the branch and the worktree back to `sha`; ignored files (dependencies) stay. */
@@ -270,6 +279,12 @@ export class Worktrees {
     message: string,
   ): Promise<boolean> {
     return commitWork(tree.path, files, message);
+  }
+
+  /** The files of `head` as one commit on the base, for the pull request (work-commit.ts). */
+  async squash(head: string, baseSha: string, message: string): Promise<string> {
+    const range = { base: checkedSha(baseSha), head: checkedSha(head) };
+    return checkedSha(await singleCommit(this.#root, range, message));
   }
 
   /** A folder at the job's place must be this project's worktree on the job's branch. */

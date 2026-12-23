@@ -27,7 +27,7 @@ const forward: Readonly<Record<Job['stage'], readonly FactoryEvent['type'][]>> =
   review: ['review.passed', 'review.changes'],
   risk: ['risk.assessed'],
   pr: ['pr.opened'],
-  merge: ['merge.done'],
+  merge: ['merge.done', 'spec.changes-requested'],
   verify: ['cancel'],
 };
 

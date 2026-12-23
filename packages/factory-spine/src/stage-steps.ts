@@ -2,7 +2,10 @@ import { DocumentRefusedError, StageOutputError } from '#spine/errors.ts';
 import { escapeHatches } from '#spine/escape-hatches.ts';
 import type { Job, RiskBand, Stage } from '#spine/job.ts';
 import { approvedSpec, digestOf, OWNER_NOTES, PREVIOUS_SPEC } from '#spine/owner-decisions.ts';
+import { pr } from '#spine/pr-step.ts';
+import { pullTitle } from '#spine/public-text.ts';
 import { clashes } from '#spine/property-tests.ts';
+import { leaksIn, leaksOf } from '#spine/leaks.ts';
 import { clearReviews, review, reviewInputs, risk } from '#spine/review-steps.ts';
 import { higherBand, ruleBand } from '#spine/risk.ts';
 import { checkIntake, checkSpec, riskGuess, specTests } from '#spine/stage-docs.ts';
@@ -78,6 +81,12 @@ const spec: Step = async (ctx) => {
   const run = { agent: 'spec-writer', inputs, expect: 'title', saveAs: 'spec.md' } as const;
   await document(ctx, run, async ({ text }) => {
     checkSpec(text, guess);
+    pullTitle(text);
+    // The spec and its tests are published as written, and no builder may change them.
+    const leaks = leaksIn(text);
+    if (leaks.length > 0) {
+      throw new DocumentRefusedError(`the agent's spec.md holds ${leaks.join(', ')}`);
+    }
     const tests = specTests(text);
     const project = tests.length > 0 ? await ctx.basePaths() : [];
     if (tests.some(({ path }) => clashes(path, project))) {
@@ -125,6 +134,9 @@ const build: Step = async (ctx) => {
       throw new StageOutputError('the builder changed nothing after the review');
     if (!(await ctx.containsBase()))
       throw new StageOutputError('the branch no longer holds its base');
+    // Said to the builder now: at the pull request only a new spec could still change the code.
+    const leaks = leaksOf((await ctx.additions()).added, await ctx.basePaths());
+    if (leaks.length > 0) throw new StageOutputError(`the change holds ${leaks.join(', ')}`);
   };
   await checked(ctx, commit, BUILD_PROBLEM);
   return { type: 'build.done' };
@@ -165,7 +177,15 @@ const gate: Step = async (ctx) => {
   return { type: 'gate.passed', band };
 };
 
-export const STEPS: Readonly<Record<StepStage, Step>> = { intake, spec, build, gate, review, risk };
+export const STEPS: Readonly<Record<StepStage, Step>> = {
+  intake,
+  spec,
+  build,
+  gate,
+  review,
+  risk,
+  pr,
+};
 
 export function isStepStage(stage: Stage): stage is StepStage {
   return Object.hasOwn(STEPS, stage);

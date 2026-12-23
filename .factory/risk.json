@@ -46,7 +46,14 @@
         "packages/factory-spine/src/cut-off-steps.ts",
         "packages/factory-spine/src/git.ts",
         "packages/factory-spine/src/orchestrator.ts",
-        "packages/factory-spine/src/stage-steps.ts"
+        "packages/factory-spine/src/stage-steps.ts",
+        "packages/factory-spine/src/pr-step.ts",
+        "packages/factory-spine/src/evidence.ts",
+        "packages/factory-spine/src/leaks.ts",
+        "packages/factory-spine/src/public-text.ts",
+        "packages/factory-spine/src/push.ts",
+        "packages/factory-spine/src/code-host.ts",
+        "packages/factory-spine/src/gh-*.ts"
       ]
     },
     {

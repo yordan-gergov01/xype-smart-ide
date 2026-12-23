@@ -112,6 +112,41 @@ describe('loops back', () => {
   });
 });
 
+describe('a job sent back from its pull request', () => {
+  const opened = walk([
+    ...TO_REVIEW,
+    { type: 'review.passed' },
+    { type: 'risk.assessed', band: 'low' },
+    { type: 'pr.opened' },
+  ]);
+
+  it('starts its reviews over and raises the final band with the rule band', () => {
+    const back = walk([{ type: 'spec.changes-requested' }], opened);
+    expect(back).toMatchObject({ stage: 'spec', status: 'active', reviewRound: 0 });
+    const again = walk(
+      [
+        { type: 'spec.written' },
+        { type: 'spec.approved' },
+        { type: 'build.done' },
+        { type: 'gate.passed', band: 'high' },
+      ],
+      back,
+    );
+    expect(again).toMatchObject({ stage: 'review', ruleBand: 'high', riskBand: 'high' });
+  });
+
+  it('can also go back while the host refuses the work, but not once it is merged', () => {
+    const atPr = walk([
+      ...TO_REVIEW,
+      { type: 'review.passed' },
+      { type: 'risk.assessed', band: 'low' },
+    ]);
+    expect(walk([{ type: 'spec.changes-requested' }], atPr).stage).toBe('spec');
+    const merged = walk([{ type: 'merge.done' }], opened);
+    expect(() => apply(merged, { type: 'spec.changes-requested' })).toThrow(TransitionRefusedError);
+  });
+});
+
 describe('side exits', () => {
   it('needs a human when intake lacks information', () => {
     expect(walk([{ type: 'intake.needs-info' }])).toMatchObject({

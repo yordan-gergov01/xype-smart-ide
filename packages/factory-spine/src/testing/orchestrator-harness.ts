@@ -13,6 +13,7 @@ import { Spine } from '#spine/spine.ts';
 import { fakeAgents, type Answers, type FakeAgentsOptions } from '#spine/testing/fake-agents.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate, type GateScript } from '#spine/testing/fake-gate.ts';
+import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { removeTestDir, sampleFactoryRepo } from '#spine/testing/git-repo.ts';
 import { recordingPath, type Recording } from '#spine/testing/runner-contract.ts';
@@ -47,6 +48,7 @@ export interface Setup {
   readonly agents?: FakeAgentsOptions;
   readonly gate?: readonly GateScript[];
   readonly recording?: Recording;
+  readonly host?: MemoryCodeHost;
 }
 
 export async function factory(setup: Setup = {}) {
@@ -55,6 +57,7 @@ export async function factory(setup: Setup = {}) {
   let gateCalls = 0;
   const scripts = setup.gate ?? ['pass'];
   const gate = new FakeGate(() => scripts[Math.min(gateCalls++, scripts.length - 1)] ?? 'pass');
+  const host = setup.host ?? new MemoryCodeHost();
   const trees = await Worktrees.open(repo, home);
   const withGate = (used: GateRunner): Orchestrator =>
     new Orchestrator({
@@ -63,10 +66,11 @@ export async function factory(setup: Setup = {}) {
       trees,
       runner,
       gate: used,
+      host,
       clock: new FakeClock(),
       report: (line) => lines.push(line),
     });
-  return { orchestrator: withGate(gate), withGate, runner, gate, agents, trees };
+  return { orchestrator: withGate(gate), withGate, runner, gate, agents, trees, host };
 }
 
 /** The person approves the spec that waits. */

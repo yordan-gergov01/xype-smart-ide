@@ -1,4 +1,5 @@
 import { assertSubscription, type ClaudeAuth } from '#spine/claude-auth.ts';
+import { requirePublishedBase, type CodeHost } from '#spine/code-host.ts';
 import type { Clock } from '#spine/clock.ts';
 import { ClaudeAuthError, FactoryError } from '#spine/errors.ts';
 import { AGENT_STAGES, type FactoryConfig } from '#spine/factory-config.ts';
@@ -30,6 +31,8 @@ export interface FactoryWiring {
   readonly watch: ReadonlyMap<string, string>;
   /** The project's issue source; IssueSourceError when it has none (no gh, not GitHub). */
   readonly issues: (root: string) => Promise<IssueSource>;
+  /** Where the project's work is published; CodeHostError when it has no such place. */
+  readonly host: (root: string) => Promise<CodeHost>;
   /** Milliseconds between two polls of `watch`. */
   readonly watchEvery: number;
 }
@@ -62,12 +65,6 @@ export function runPlan(config: FactoryConfig): string[] {
   });
 }
 
-/** Why a job has nothing to run now, or undefined when `run` should go ahead. */
-function idle(job: Job): string | undefined {
-  if (job.status !== 'active') return 'nothing to run';
-  return job.stage === 'pr' ? 'the pull request stage arrives in slice 4.5' : undefined;
-}
-
 /** One job line for the terminal: id, stage and status only. */
 export function jobLine(job: Job): string {
   return `${job.id}\t${job.stage}\t${job.status}`;
@@ -77,6 +74,7 @@ export function jobLine(job: Job): string {
 export async function orchestratorFor(
   command: FactoryCommand,
   runner: ClaudeRunner,
+  host: CodeHost,
 ): Promise<Orchestrator> {
   const { wiring } = command;
   return new Orchestrator({
@@ -85,10 +83,31 @@ export async function orchestratorFor(
     trees: await Worktrees.open(command.root, wiring.xypeHome),
     runner,
     gate: wiring.gate,
+    host,
     clock: command.clock,
     report: command.out,
     watch: wiring.watch,
   });
+}
+
+/** The plan the person agrees to: what each stage may cost, and what will be published. */
+async function showPlan(
+  { id, stage }: Job,
+  { sha, config }: { readonly sha: string; readonly config: FactoryConfig },
+  host: CodeHost,
+  { wiring, out }: FactoryCommand,
+): Promise<void> {
+  // Before anything is paid for: from another base no pull request could be opened.
+  await requirePublishedBase(host, sha, wiring.signal);
+  const base = `${id} is at ${stage}, base ${sha.slice(0, 12)}.`;
+  if (stage === 'pr') out(base);
+  else
+    [`${base} Stages use your Claude plan:`, ...runPlan(config)].forEach((line) => {
+      out(line);
+    });
+  if (stage !== 'intake' && stage !== 'spec') {
+    out(`  pr      pushes factory/${id} to ${host.name} and opens a pull request there`);
+  }
 }
 
 async function runJob(id: string, command: FactoryCommand): Promise<number> {
@@ -97,20 +116,16 @@ async function runJob(id: string, command: FactoryCommand): Promise<number> {
   const claude = claudeOf(wiring);
   assertSubscription(await claude.auth.status(wiring.signal));
   const before = await spine.get(id);
-  const orchestrator = await orchestratorFor(command, claude.runner);
-  const why = idle(before);
-  if (why !== undefined) {
-    await orchestrator.cleanUp(before);
-    out(`${jobLine(before)}: ${why}`);
+  if (before.status !== 'active') {
+    await removeFinishedWorktree(before, command.root, wiring);
+    out(`${jobLine(before)}: nothing to run`);
     return 0;
   }
+  // Asked once: the work goes where the person was told, whatever becomes of the remote.
+  const host = await wiring.host(command.root);
+  const orchestrator = await orchestratorFor(command, claude.runner, host);
   const preview = await orchestrator.preview(id);
-  out(
-    `${id} is at ${before.stage}, base ${preview.sha.slice(0, 12)}. Stages use your Claude plan:`,
-  );
-  runPlan(preview.config).forEach((line) => {
-    out(line);
-  });
+  await showPlan(before, preview, host, command);
   if (!(await wiring.confirm(`Run ${id} until it needs you? [y/N] `))) {
     out('Nothing ran.');
     return 0;

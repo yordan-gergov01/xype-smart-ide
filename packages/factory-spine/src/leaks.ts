@@ -1,0 +1,37 @@
+import type { AddedLines } from '#spine/escape-hatches.ts';
+
+/** Sign-in values with a shape of their own; ordinary text and hashes do not match. */
+const SHAPES: readonly (readonly [string, RegExp])[] = [
+  ['a private key', /-----BEGIN (?:[A-Z0-9]+ ){0,3}PRIVATE KEY(?: BLOCK)?-----/],
+  ['a GitHub token', /gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{50}/],
+  ['an Anthropic token', /sk-ant-[A-Za-z0-9_-]{20}/],
+  ['an OpenAI key', /sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{40}|sk-[A-Za-z0-9]{48}/],
+  ['an AWS key', /(?:AKIA|ASIA)[0-9A-Z]{16}(?![0-9A-Za-z])/],
+  ['a Google key', /AIza[0-9A-Za-z_-]{35}/],
+  ['a Slack token', /xox[abeprs]-[A-Za-z0-9-]{10}/],
+  ['an npm token', /npm_[A-Za-z0-9]{36}/],
+  ['a GitLab token', /glpat-[A-Za-z0-9_-]{20}/],
+];
+
+const ENV_FILE =
+  /(?:^|\/)(?:\.env(?!\.(?:example|sample|template)$)(?:\.[^/]*)?|\.envrc|[^/]+\.env)$/i;
+
+/** The kinds of sign-in values a text holds; never the values. */
+export function leaksIn(text: string): readonly string[] {
+  return SHAPES.filter(([, shape]) => shape.test(text)).map(([kind]) => kind);
+}
+
+/**
+ * What a change would publish that it must not: the pull request can be public the moment it
+ * is pushed, before a person has read it. `existing` are the project's own files, which may
+ * include an environment file without secrets. A last net for known shapes, not a full scan.
+ */
+export function leaksOf(added: AddedLines, existing: readonly string[]): readonly string[] {
+  const known = new Set(existing);
+  const found = new Set<string>();
+  for (const [path, lines] of added) {
+    if (ENV_FILE.test(path) && !known.has(path)) found.add('a new environment file');
+    for (const kind of leaksIn(lines.join('\n'))) found.add(kind);
+  }
+  return [...found].sort();
+}

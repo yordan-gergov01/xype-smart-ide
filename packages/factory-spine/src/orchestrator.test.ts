@@ -14,6 +14,7 @@ import { Spine } from '#spine/spine.ts';
 import { fakeAgents, SAMPLE_REJECT } from '#spine/testing/fake-agents.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
+import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { removeTestDir, sampleRepo } from '#spine/testing/git-repo.ts';
 import { recordingPath } from '#spine/testing/runner-contract.ts';
@@ -36,11 +37,11 @@ useSampleFactory();
 
 // Real git on Windows is slow under a parallel test run.
 describe('Orchestrator', { timeout: 60_000 }, () => {
-  it('walks a job through every stage to the pr stage with the fake runner', async () => {
+  it('walks a job through every stage to a pull request with the fake runner', async () => {
     const { job, runner, gate } = await throughApproval();
     expect([job.stage, job.status, job.ruleBand, job.riskBand]).toEqual([
-      'pr',
-      'active',
+      'merge',
+      'waiting-human',
       'low',
       'low',
     ]);
@@ -60,7 +61,7 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     const runs = (await folder.read('issue-5', 'runs.jsonl'))?.trim().split('\n') ?? [];
     expect(runs).toHaveLength(6);
     expect(JSON.parse(runs[0] ?? '{}')).toMatchObject({ agent: 'intake', costUsd: 0.0123 });
-    expect(lines.some((l) => l.includes('arrives in slice 4.5'))).toBe(true);
+    expect(lines.some((l) => l.includes('read the pull request and merge it'))).toBe(true);
   });
 
   it('gives reviewers and the risk assessor the diff against the base', async () => {
@@ -104,6 +105,7 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
       stop.abort();
     });
     const orchestrator = new Orchestrator({
+      host: new MemoryCodeHost(),
       spine,
       folder,
       trees: await Worktrees.open(repo, home),
@@ -156,7 +158,7 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
   it('sends a failed gate back to build with its log', async () => {
     const { job, gate, agents } = await throughApproval({ gate: ['fail', 'pass'] });
     expect(agents.inputs.get('builder')).toEqual([['spec.md'], ['gate.log', 'spec.md']]);
-    expect(job.stage).toBe('pr');
+    expect(job.stage).toBe('merge');
     expect(gate.runs).toHaveLength(2);
     expect(job.history.filter((h) => h.event === 'gate.failed')).toHaveLength(1);
   });
@@ -219,6 +221,7 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     const bare = await sampleRepo({ 'README.md': 'sample\n' });
     try {
       const orchestrator = new Orchestrator({
+        host: new MemoryCodeHost(),
         spine: new Spine(new FsJobStore(bare), new FakeClock()),
         folder: new JobFolder(bare),
         trees: await Worktrees.open(bare, home),

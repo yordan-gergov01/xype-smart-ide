@@ -52,8 +52,8 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   show <id>                    print a job
   list                         list jobs
   approve-spec <id>            read and approve the spec (human, interactive terminal only)
-  request-spec-changes <id>    send the spec back with what should change (human)
-  mark-merged <id>             record the merge (human)
+  request-spec-changes <id>    send the spec, or a pull request that waits, back (human)
+  mark-merged <id>             record the merge once GitHub has it (human)
   resume <id>                  resume a job that needs a human, or answer intake (human)
   cancel <id>                  stop a job (human)
 `;

@@ -16,9 +16,9 @@ import {
   type Step,
 } from '#spine/step-context.ts';
 
-const REFUTE = 'refute.md';
+export const REFUTE = 'refute.md';
 /** Security findings the refuter rejected on the medium or high band, of every round. */
-const CONTESTED = 'contested.md';
+export const CONTESTED = 'contested.md';
 const UI_FILE = /\.(?:tsx|jsx|vue|svelte|astro|html?|css|scss|sass|less)$/i;
 
 /** Lenses by the rule band (brief §3.12); on medium the UX lens joins when a screen changed. */
@@ -86,6 +86,15 @@ async function changeInputs(ctx: StageContext): Promise<Record<string, string>> 
 const describe = ({ lens, id, severity, title, body }: Finding): string =>
   `### ${lens} ${id} (${severity}): ${title}\n\n${body}\n`;
 
+/** How each security finding stands in `contested.md`; none on the low band. */
+export function contestedText(
+  band: RiskBand | null,
+  findings: readonly Finding[],
+): readonly string[] {
+  if (band === 'low') return [];
+  return findings.filter((finding) => finding.lens === 'security').map(describe);
+}
+
 /**
  * Keeps security findings for the person who merges, for as long as this spec is built. One
  * agent overruling another on security is a person's call from the medium band on.
@@ -96,10 +105,8 @@ async function contest(
   findings: readonly Finding[],
 ): Promise<void> {
   if (ctx.job.ruleBand === 'low') return;
-  const fresh = findings
-    .filter((finding) => finding.lens === 'security')
-    .map(describe)
-    .filter((text) => !before.includes(text));
+  const texts = contestedText(ctx.job.ruleBand, findings);
+  const fresh = texts.filter((text) => !before.includes(text));
   await ctx.write(CONTESTED, [before, ...fresh].filter((text) => text !== '').join('\n'));
 }
 
@@ -148,6 +155,8 @@ export const risk: Step = async (ctx) => {
     return out.word as RiskBand;
   });
   // The assessor may only raise the band the rules set (ADR-0044).
-  const band = higherBand(ctx.job.ruleBand, contested === '' ? assessed : 'high');
+  const judged = higherBand(ctx.job.ruleBand, contested === '' ? assessed : 'high');
+  // A job sent back from its pull request keeps the band it had.
+  const band = higherBand(ctx.job.riskBand, judged);
   return { type: 'risk.assessed', band };
 };

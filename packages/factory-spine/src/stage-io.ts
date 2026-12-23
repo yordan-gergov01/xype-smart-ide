@@ -133,12 +133,19 @@ export async function readOutput(
   expect: FirstLine,
 ): Promise<StageOutput> {
   const text = await checkedText(worktree, file);
+  const word = firstWord(text, expect);
+  if (word === undefined) fail(file, `does not start with the required line (${expect})`, text);
+  return { text, word };
+}
+
+/**
+ * The word the spine acts on in a document's first line; undefined when the line is not what
+ * `expect` requires. Agents set a verdict in bold or leave a space behind it; the words must
+ * still be exact.
+ */
+export function firstWord(text: string, expect: FirstLine): string | undefined {
   const line = (text.split('\n', 1)[0] ?? '').replace(/\r$/, '');
-  // Agents set a verdict in bold or leave a space behind it; the words must still be exact.
-  if (KEYED.has(expect) && line.length > MAX_KEYED_LINE)
-    fail(file, 'has a very long first line', text);
-  const first = KEYED.has(expect) ? line.replace(/^[*_`\s]+|[*_`\s]+$/g, '') : line;
-  const match = FIRST_LINE[expect].exec(first);
-  if (match === null) fail(file, `does not start with the required line (${expect})`, text);
-  return { text, word: match[1] ?? '' };
+  if (!KEYED.has(expect)) return FIRST_LINE[expect].exec(line)?.[1];
+  if (line.length > MAX_KEYED_LINE) return undefined;
+  return FIRST_LINE[expect].exec(line.replace(/^[*_`\s]+|[*_`\s]+$/g, ''))?.[1];
 }
