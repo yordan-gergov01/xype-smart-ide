@@ -39,8 +39,8 @@ The standalone IDE (Phase 8):
 
 | # | Title | Status | Brief |
 |---|---|---|---|
-| [0048](0048-code-oss-fork.md) | Code-OSS fork: a pinned release, small patches, Open VSX, no Copilot | Proposed | §2.7, §8.1–§8.3 |
-| [0049](0049-design-tokens.md) | Design tokens: one JSON from xype.io, themes generated over upstream's | Proposed | §8.1, §8.2 |
+| [0048](0048-code-oss-fork.md) | Code-OSS fork: a pinned release, small patches, Open VSX, no Copilot | Accepted | §2.7, §8.1–§8.3 |
+| [0049](0049-design-tokens.md) | Design tokens: one JSON from xype.io, themes generated over upstream's | Accepted | §8.1, §8.2 |
 
 Planned (written in the phase that makes the decision):
 

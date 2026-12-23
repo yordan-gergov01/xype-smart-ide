@@ -1,6 +1,6 @@
 # 0049 — Design tokens: one JSON from xype.io, themes generated over upstream's
 
-- Status: Proposed
+- Status: Accepted (the owner, 2026-12-22)
 - Date: 2026-12-22
 - Deciders: project owner
 - Brief reference: §8.1, §8.2

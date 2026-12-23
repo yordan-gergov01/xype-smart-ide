@@ -1,6 +1,6 @@
 # 0048 — Code-OSS fork: a pinned release, small patches, Open VSX, no Copilot
 
-- Status: Proposed
+- Status: Accepted (the owner, 2026-12-22)
 - Date: 2026-12-22
 - Deciders: project owner
 - Brief reference: §2.7, §8.1–§8.3
