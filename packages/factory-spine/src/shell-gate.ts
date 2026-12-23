@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { isAbsolute } from 'node:path';
 
 import type { Executable } from '#spine/claude-process-runner.ts';
@@ -10,7 +10,8 @@ import {
   type GateRun,
   type GateRunner,
 } from '#spine/gate.ts';
-import { endLeftovers, killTree } from '#spine/process-tree.ts';
+import { openProcessGroup } from '#spine/process-group.ts';
+import { killTree } from '#spine/process-tree.ts';
 
 export interface ShellGateOptions {
   /** The shell that runs `checks.sh`, by absolute path (Git Bash's `sh.exe` on Windows). */
@@ -79,25 +80,28 @@ export class ShellGate implements GateRunner {
 
   async run(gate: GateRun, signal: AbortSignal): Promise<GateResult> {
     await checkGateRun(gate);
-    if (signal.aborted) throw new GateAbortedError('the gate was stopped before it began');
-    const started = Date.now();
-    const child = spawn(this.#shell.file, [...this.#shell.args, gate.checksFile], {
-      cwd: gate.cwd,
-      env: { ...this.#env, XYPE_BASE_SHA: gate.baseSha },
-      stdio: ['ignore', 'pipe', 'pipe'],
-      shell: false,
-      windowsHide: true,
-      detached: process.platform !== 'win32',
-    });
-    const ending = await new GateWatch(child, this.#graceMs).until(gate.timeoutMs, signal);
-    if (ending.aborted) throw new GateAbortedError('the gate was stopped');
-    return {
-      passed: ending.exitCode === 0 && !ending.timedOut,
-      exitCode: ending.exitCode,
-      timedOut: ending.timedOut,
-      durationMs: Date.now() - started,
-      log: ending.log,
-    };
+    const group = await openProcessGroup();
+    try {
+      if (signal.aborted) throw new GateAbortedError('the gate was stopped before it began');
+      const started = Date.now();
+      const child = await group.start({
+        file: this.#shell.file,
+        args: [...this.#shell.args, gate.checksFile],
+        cwd: gate.cwd,
+        env: { ...this.#env, XYPE_BASE_SHA: gate.baseSha },
+      });
+      const ending = await new GateWatch(child, this.#graceMs).until(gate.timeoutMs, signal);
+      if (ending.aborted) throw new GateAbortedError('the gate was stopped');
+      return {
+        passed: ending.exitCode === 0 && !ending.timedOut,
+        exitCode: ending.exitCode,
+        timedOut: ending.timedOut,
+        durationMs: Date.now() - started,
+        log: ending.log,
+      };
+    } finally {
+      await group.end();
+    }
   }
 }
 
@@ -138,12 +142,14 @@ class GateWatch {
       this.#stop();
     });
     try {
-      const exitCode = await this.#ended();
+      const ended = this.#ended();
+      // Stopped while the shell started: no event comes for that any more.
+      if (signal.aborted) onAbort();
+      const exitCode = await ended;
       return { exitCode, timedOut: this.#timedOut, aborted: this.#aborted, log: this.#log };
     } finally {
       signal.removeEventListener('abort', onAbort);
       for (const timer of this.#timers.splice(0)) clearTimeout(timer);
-      endLeftovers(this.#child);
     }
   }
 

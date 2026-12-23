@@ -11,3 +11,4 @@
 *.gguf binary
 *.safetensors binary
 *.pdf binary
+*.patch text eol=lf -whitespace

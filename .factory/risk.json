@@ -15,7 +15,7 @@
         ".jscpd.json",
         "tools/**",
         "server/pyproject.toml",
-        ".gitignore",
+        "**/.gitignore",
         "package-lock.json",
         "**/package-lock.json",
         "server/requirements/**"
@@ -33,7 +33,20 @@
         "packages/factory-spine/src/stream-json.ts",
         "packages/factory-spine/src/shell-gate.ts",
         "packages/factory-spine/src/gate.ts",
-        "packages/factory-spine/src/process-tree.ts"
+        "packages/factory-spine/src/process-tree.ts",
+        "packages/factory-spine/src/process-group.ts",
+        "packages/factory-spine/src/job-object.ps1",
+        "packages/factory-spine/src/launch.ts",
+        "packages/factory-spine/src/escape-hatches.ts",
+        "packages/factory-spine/src/property-tests.ts",
+        "packages/factory-spine/src/worktrees.ts",
+        "packages/factory-spine/src/work-commit.ts",
+        "packages/factory-spine/src/integrity.ts",
+        "packages/factory-spine/src/step-record.ts",
+        "packages/factory-spine/src/cut-off-steps.ts",
+        "packages/factory-spine/src/git.ts",
+        "packages/factory-spine/src/orchestrator.ts",
+        "packages/factory-spine/src/stage-steps.ts"
       ]
     },
     {

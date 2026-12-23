@@ -48,15 +48,19 @@ The first time the factory runs your own `claude`: one small job up to spec appr
 
 ## If a line says `changed outside the job`
 
-A stage changed something outside its worktree (git hooks or config, a branch, a job file, the stage guard, your Claude Code or git settings). The job needs a person and `run` refuses until you clear it.
+A stage changed something outside its worktree (git hooks or config, a branch, a job file, the stage guard, your Claude Code or git settings). The job needs a person and `run` refuses until you clear it. For anything but a job file, `run` refuses every job, also after you cancel this one.
 
 1. Do not resume yet, and do not commit in this repository.
 2. Look at each name the line lists (also in `.factory/jobs/<id>/integrity-hold.txt`): `git/hooks/...`, `git/config`, `ref/refs/heads/...`, `jobs/<id>/...`, `pack/hooks/...`, `user/...`. Undo what the stage changed.
-3. Then either cancel the job, or delete `integrity-hold.txt` and `resume` it. Report what you found to the session.
+3. Then delete `integrity-hold.txt` and either `resume` the job or cancel it. Report what you found to the session.
+
+## If the terminal was closed or the spine was killed
+
+`run` says the job is locked: check that no factory command still runs, then delete the `run.lock` it names and `run` again. The first command that runs or changes a job then compares the job folders, git hooks and config with what they were when the cut-off step began, and holds every job that was touched.
 
 ## After
 
-Read the spec as you would before approving a real one: are the criteria checkable, are the named files real? You can try `request-spec-changes issue-<n>` and `run issue-<n>` once; it costs one more spec run. Build does not run for real until slice 4.3, so then cancel the job, which also removes its worktree, and close the issue on GitHub:
+Read the spec as you would before approving a real one: are the criteria checkable, are the named files real? You can try `request-spec-changes issue-<n>` and `run issue-<n>` once; it costs one more spec run. You can also approve it and `run` on: the builder and the gate then run for real (up to $10 per build by default) with your own rights on this machine (ADR-0041), and the job stops before review until slice 4.4. When you have seen enough, cancel the job, which also removes its worktree, and close the issue on GitHub:
 
 ```powershell
 node packages/factory-spine/src/cli.ts cancel issue-<n>

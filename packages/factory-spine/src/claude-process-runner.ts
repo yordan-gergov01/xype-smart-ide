@@ -1,11 +1,12 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { basename, isAbsolute } from 'node:path';
 
 import { PackError, stageGuard } from 'factory-pack';
 
 import { RunnerAbortedError, RunnerError, RunnerRefusedError } from '#spine/errors.ts';
 import { codeOf } from '#spine/fs-paths.ts';
-import { endLeftovers, killTree } from '#spine/process-tree.ts';
+import { openProcessGroup } from '#spine/process-group.ts';
+import { killTree } from '#spine/process-tree.ts';
 import { LineSplitter } from '#spine/line-splitter.ts';
 import {
   checkStageRun,
@@ -104,16 +105,15 @@ export class ClaudeProcessRunner implements ClaudeRunner {
 
   async run(stage: StageRun, signal: AbortSignal): Promise<StageResult> {
     const args = [...this.#executable.args, ...claudeArgs(stage, guardFor(stage))];
-    if (signal.aborted) throw new RunnerAbortedError('the stage run was stopped before it began');
-    const child = spawn(this.#executable.file, args, {
-      cwd: stage.cwd,
-      env: this.#env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      shell: false,
-      windowsHide: true,
-      detached: process.platform !== 'win32',
-    });
-    return new Watch(child, signal, this.#graceMs).result();
+    const group = await openProcessGroup();
+    try {
+      if (signal.aborted) throw new RunnerAbortedError('the stage run was stopped before it began');
+      const { file } = this.#executable;
+      const child = await group.start({ file, args, cwd: stage.cwd, env: this.#env });
+      return await new Watch(child, signal, this.#graceMs).result();
+    } finally {
+      await group.end();
+    }
   }
 }
 
@@ -147,7 +147,10 @@ class Watch {
     this.#signal.addEventListener('abort', onAbort, { once: true });
     this.#listen();
     try {
-      const ending = await this.#ended();
+      const ended = this.#ended();
+      // Stopped while the process started: no event comes for that any more.
+      if (this.#signal.aborted) onAbort();
+      const ending = await ended;
       // A grandchild may hold the pipe open, so `end` never came: read what is buffered.
       this.#lines.end();
       if (this.#failure !== undefined) throw this.#failure;
@@ -162,7 +165,6 @@ class Watch {
     } finally {
       this.#signal.removeEventListener('abort', onAbort);
       for (const timer of this.#timers.splice(0)) clearTimeout(timer);
-      endLeftovers(this.#child);
     }
   }
 

@@ -36,11 +36,16 @@ The factory (Phase 3, approved by the owner on 2026-12-16):
 | [0046](0046-dashboard.md) | Dashboard: one React app in the IDE and in the browser | Accepted | §1.4, §2.6 |
 | [0047](0047-event-api-and-run-store.md) | Event API and run store: a ledger of strict events, polled for live updates | Proposed | §1.4, §2.5, §2.6, §5.1 |
 
+The standalone IDE (Phase 8):
+
+| # | Title | Status | Brief |
+|---|---|---|---|
+| [0048](0048-code-oss-fork.md) | Code-OSS fork: a pinned release, small patches, Open VSX, no Copilot | Accepted | §2.7, §8.1–§8.3 |
+| [0049](0049-design-tokens.md) | Design tokens: one JSON from xype.io, themes generated over upstream's | Accepted | §8.1, §8.2 |
+
 Planned (written in the phase that makes the decision):
 
 | Topic | Phase |
 |---|---|
 | Webhook intake and inbox proposals (Jira, Slack, Sentry) | 6 |
 | Browser verifier and explorer | 7 |
-| Code-OSS fork strategy (VSCodium-style, Open VSX, patch set) | 8 |
-| Design tokens package and theme generation | 5 / 8 |

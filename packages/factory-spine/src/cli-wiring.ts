@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 
 import { STAGE_GUARD_HOOK } from 'factory-pack';
 import { createInterface } from 'node:readline';
@@ -13,6 +13,7 @@ import type { GateRunner } from '#spine/gate.ts';
 import { GhIssueSource } from '#spine/gh-issue-source.ts';
 import { gitValue } from '#spine/git.ts';
 import { githubRepo, type IssueSource } from '#spine/issues.ts';
+import { STEP_FILES } from '#spine/process-group.ts';
 import { ShellGate } from '#spine/shell-gate.ts';
 
 /** `/bin/sh`, or on Windows Git for Windows' `sh.exe` from an absolute `PATH` entry. */
@@ -43,6 +44,7 @@ function watchedFiles(env: Env, home: string): ReadonlyMap<string, string> {
   const xdg = envValue(env, 'XDG_CONFIG_HOME') ?? join(home, '.config');
   return new Map([
     ['pack/hooks', dirname(STAGE_GUARD_HOOK)],
+    ...STEP_FILES.map((file): [string, string] => [`spine/${basename(file)}`, file]),
     ['user/claude-settings', join(claude, 'settings.json')],
     ['user/gitconfig', join(home, '.gitconfig')],
     ['user/git', join(xdg, 'git')],
@@ -147,9 +149,8 @@ export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
     ask: (question) => askText(terminal, question),
     signal,
     watch: watchedFiles(env, home),
-    // The builder's prompt and the gate loop arrive in slice 4.3; until then a real run
-    // stops at build (security review of slice 4.0b).
-    stopBefore: 'build',
+    // The reviewers' prompts arrive in slice 4.4; until then a real run stops at review.
+    stopBefore: 'review',
     issues: (root) => githubIssues(env, root),
     watchEvery: WATCH_EVERY_MS,
   };

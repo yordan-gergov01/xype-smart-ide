@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -90,6 +90,113 @@ describe('Worktrees', { timeout: 30_000 }, () => {
     const tree = await trees.ensure('issue-6', await trees.projectHead());
     await commitFiles(tree.path, { 'c.ts': 'c\n' });
     expect(await lstatIfAny(marker)).toBeUndefined();
+  });
+
+  it('commits the given files as given, never through a link', async () => {
+    const base = await trees.projectHead();
+    const tree = await trees.ensure('issue-7', base);
+    expect(await trees.commitAll(tree, [], 'nothing')).toBe(false);
+    const file = { path: 'src/deep/a.ts', text: 'x\n' };
+    expect(await trees.commitAll(tree, [file], 'one')).toBe(true);
+    expect(await trees.readAtBase(await trees.head(tree), file.path)).toBe('x\n');
+    await symlink(home, join(tree.path, 'away'), 'junction');
+    await expect(
+      trees.commitAll(tree, [{ path: 'away/b.ts', text: 'x\n' }], 'two'),
+    ).rejects.toBeInstanceOf(UnsafePathError);
+    expect(await lstatIfAny(join(home, 'b.ts'))).toBeUndefined();
+  });
+
+  it('commits an approved file whatever a stage did to the index or the ignore rules', async () => {
+    const base = await trees.projectHead();
+    const tree = await trees.ensure('issue-7', base);
+    const approved = { path: 'src/p.property.ts', text: 'approved\n' };
+    await writeFile(join(tree.path, '.gitignore'), 'src/\n');
+    expect(await trees.commitAll(tree, [approved], 'chore: first')).toBe(true);
+    // Out of the index and ignored.
+    await git(tree.path, ['rm', '-q', '--cached', approved.path]);
+    await writeFile(join(tree.path, 'b.ts'), 'x\n');
+    await trees.commitAll(tree, [approved], 'chore: second');
+    expect(await trees.readAtBase(await trees.head(tree), approved.path)).toBe('approved\n');
+    // A weaker copy staged and hidden, and a lock left by a stopped git call.
+    await writeFile(join(tree.path, approved.path), 'weaker\n');
+    await git(tree.path, ['add', '-f', approved.path]);
+    await git(tree.path, ['update-index', '--skip-worktree', approved.path]);
+    const lock = ['rev-parse', '--path-format=absolute', '--git-path', 'index.lock'];
+    await writeFile(await gitValue(tree.path, lock), '');
+    expect(await trees.commitAll(tree, [approved], 'chore: third')).toBe(false);
+    expect(await trees.readAtBase(await trees.head(tree), approved.path)).toBe('approved\n');
+    expect((await trees.state(tree)).clean).toBe(true);
+  });
+
+  it.runIf(process.platform === 'win32')('drops a file named nul before a commit', async () => {
+    const tree = await trees.ensure('issue-7', await trees.projectHead());
+    await writeFile(`\\\\?\\${tree.path}\\nul`, 'x');
+    await writeFile(join(tree.path, 'a.ts'), 'x\r\n');
+    expect(await trees.commitAll(tree, [], 'chore: work')).toBe(true);
+    // Committed with LF, though the file has CRLF.
+    expect(await trees.readAtBase(await trees.head(tree), 'a.ts')).toBe('x\n');
+    expect((await trees.state(tree)).clean).toBe(true);
+  });
+
+  it('refuses a nested repository, and removes it when the branch starts over', async () => {
+    const base = await trees.projectHead();
+    const tree = await trees.ensure('issue-7', base);
+    await git(tree.path, ['init', '-q', 'sub']);
+    await commitFiles(join(tree.path, 'sub'), { 'a.ts': 'x\n' });
+    await expect(trees.commitAll(tree, [], 'chore: work')).rejects.toThrow('nested repository');
+    // Also when a stage already staged it.
+    await git(tree.path, ['add', 'sub']);
+    await expect(trees.commitAll(tree, [], 'chore: work')).rejects.toThrow('nested repository');
+    await trees.resetTo(tree, base);
+    expect(await lstatIfAny(join(tree.path, 'sub'))).toBeUndefined();
+  });
+
+  it('never commits files from elsewhere through a linked folder', async () => {
+    const tree = await trees.ensure('issue-7', await trees.projectHead());
+    const outside = join(home, 'outside');
+    await mkdir(outside);
+    await writeFile(join(outside, 'private.txt'), 'private\n');
+    await symlink(outside, join(tree.path, 'link'), 'junction');
+    await trees.commitAll(tree, [], 'chore: work').catch(() => false);
+    const { stdout } = await git(tree.path, ['ls-tree', '-r', '--name-only', 'HEAD']);
+    expect(stdout).not.toContain('private.txt');
+  });
+
+  it('starts the branch over without writing through a folder turned into a link', async () => {
+    const base = await commitFiles(repo, { 'src/a.ts': 'base\n' });
+    const tree = await trees.ensure('issue-7', base);
+    const outside = join(home, 'outside');
+    await mkdir(outside);
+    await writeFile(join(outside, 'a.ts'), 'mine\n');
+    await rm(join(tree.path, 'src'), { recursive: true });
+    await symlink(outside, join(tree.path, 'src'), 'junction');
+    await trees.resetTo(tree, base);
+    expect(await readFile(join(outside, 'a.ts'), 'utf8')).toBe('mine\n');
+    expect(await readFile(join(tree.path, 'src', 'a.ts'), 'utf8')).toBe('base\n');
+  });
+
+  it('scans a file that .gitattributes calls binary', async () => {
+    const base = await trees.projectHead();
+    const tree = await trees.ensure('issue-7', base);
+    await commitFiles(tree.path, { '.gitattributes': '*.ts -diff\n', 'a.ts': 'x\n\0\n' });
+    expect((await trees.additions(tree, base)).added.get('a.ts')).toEqual(['x', '\0']);
+    await commitFiles(tree.path, { 'a.ts': 'x\n' });
+    expect(await trees.diff(tree, base, 1000)).toContain('+x');
+  });
+
+  it('checks out a commit cleanly, and deletes a checkout without entering its links', async () => {
+    const tree = await trees.ensure('issue-7', await trees.projectHead());
+    const kept = join(home, 'kept');
+    await mkdir(kept);
+    await writeFile(join(kept, 'a.txt'), 'x\n');
+    const sha = await trees.head(tree);
+    const path = await trees.checkout('issue-7', sha);
+    expect(await gitValue(path, ['rev-parse', 'HEAD'])).toBe(sha);
+    await symlink(kept, join(path, 'link'), 'junction');
+    expect(await lstatIfAny(join(await trees.checkout('issue-7', sha), 'link'))).toBeUndefined();
+    await trees.remove('issue-7');
+    expect(await lstatIfAny(path)).toBeUndefined();
+    expect(await readFile(join(kept, 'a.txt'), 'utf8')).toBe('x\n');
   });
 
   it('reads committed overlay files from the base only', async () => {

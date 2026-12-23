@@ -83,6 +83,22 @@ describe('loops back', () => {
     expect(job).toMatchObject({ stage: 'spec', status: 'active' });
   });
 
+  it('sends a spec back from a stuck build, never from a running one', () => {
+    const stuck = walk([...TO_REVIEW, { type: 'stage.failed' }]);
+    const back = apply(stuck, { type: 'spec.changes-requested' });
+    expect(back).toMatchObject({
+      stage: 'spec',
+      status: 'active',
+      reviewRound: 0,
+      ruleBand: 'low',
+    });
+    expect(() => walk([...TO_REVIEW, { type: 'spec.changes-requested' }])).toThrow(
+      TransitionRefusedError,
+    );
+    const intake = walk([{ type: 'stage.failed' }]);
+    expect(() => apply(intake, { type: 'spec.changes-requested' })).toThrow(TransitionRefusedError);
+  });
+
   it('allows a second review round, then needs a human', () => {
     const round2 = walk([
       ...TO_REVIEW,

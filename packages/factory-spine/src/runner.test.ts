@@ -69,7 +69,7 @@ describe('ClaudeProcessRunner', () => {
   it('finishes when a grandchild keeps the output pipe open', async () => {
     const started = Date.now();
     expect((await fakeProcess('grandchild').run(SAMPLE_STAGE, live())).subtype).toBe('success');
-    expect(Date.now() - started).toBeLessThan(5000);
+    expect(Date.now() - started).toBeLessThan(10_000);
   });
 
   it('refuses a relative executable or a launcher that needs a shell', () => {

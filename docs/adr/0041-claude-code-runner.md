@@ -96,11 +96,28 @@ Deviates from brief §4.4 and §5.3 as written; the brief is updated in the same
 ## Amendment: protections before real runs (slice 4.0b)
 
 - **Integrity check.** Around every agent run and gate, and between the steps of a run, the spine snapshots the shared git folder's hooks, config, HEAD, `info/` exclude and attribute files and alternates; the job worktree's `.git` link and admin files; every ref but the job's own branch and the refs others move during a run (remote-tracking, prefetch, stash); every file of every job folder; the pack's hooks; and the user's Claude Code settings and git config (hashed, never credentials). Any change beyond the files the spine wrote fails the stage, names what changed, and leaves `integrity-hold.txt`: `run` refuses until a person has looked ([runbook](../runbooks/first-real-run.md)). Right after each agent and gate, before any spine git call, the shared config and the worktree link must be unchanged. The job's own branch is checked by the tree checks (ADR-0042), against the project's ref, not through the worktree's link.
-- **The spine's git.** Every spine git call runs with `core.hooksPath` pointing at the null device, `core.fsmonitor=false` and on Windows `core.longpaths=true`, by absolute path, with `GIT_*` variables removed and no system or user-level git config (`GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL` empty); diffs use `--no-textconv --no-ext-diff`. A hook or filter a stage planted never runs with the spine's rights.
+- **The spine's git.** Every spine git call runs with `core.hooksPath` pointing at the null device, `core.fsmonitor=false` and on Windows `core.longpaths=true`, by absolute path, with `GIT_*` variables removed and no system or user-level git config (`GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL` empty); diffs use `--no-textconv --no-ext-diff`. A hook or filter a stage planted never runs with the spine's rights. Since slice 4.3 the check also covers every `config.worktree`, the spine's git gets no code-host or Claude variables, never runs in a repository nested in the worktree, and rebuilds the index before it commits.
 - **Paid endpoints.** The stage guard refuses any tool call whose input names a host from the pack's copy of `tools/paid_api_hosts.txt` (kept equal by a test; an empty or missing list denies every call). It is a tripwire like the interactive one, not a control: split strings, encodings, IP addresses or unlisted providers pass it. What stops spending is that runs carry no API key and refuse any sign-in but `claude.ai`.
 - **SIGTERM** stops the running stage like Ctrl+C.
-- **Up to spec approval.** Until slice 4.3 brings the builder's prompt and the gate loop, a real run stops before build; the build and gate paths run only with fakes.
-- **Still open.** Shell commands are not confined: the check notices changes after a step rather than preventing them, and a change it does not cover (shell profiles, other folders the user can write, the spine's own sources in the main checkout) is not seen. A process a stage leaves running is ended only on a stop. A sandbox comes later (plan).
+- **How far a real run goes.** Up to spec approval until slice 4.3, which brought the builder and the gate loop; since then up to review, whose prompts arrive in slice 4.4.
+- **Still open.** Shell commands are not confined: the check notices changes after a step rather than preventing them, and a change it does not cover (shell profiles, other folders the user can write, the spine's own sources in the main checkout) is not seen. Since slice 4.3 every process a step starts ends with it (next amendment).
+
+## Amendment: the builder runs without a sandbox (slice 4.3)
+
+Decided by the owner on 2026-12-22.
+
+- **What.** Real builds run on native Windows with the person's own rights. Claude Code's command sandbox does not support native Windows; WSL2 would have it, but needs a second system, a second sign-in and the project cloned inside it. The owner first chose WSL2, then went back to Windows alone to keep the setup simple.
+- **What stands in for it.** Only a writer's issue reaches the agents and a person approves the spec; the stage guard refuses known dangerous commands and saved sign-ins; the builder cannot commit, and hooks do not run; the gate uses a clean checkout and an allowlisted environment; everything a step starts ends with it, and the spine checks and commits only after it is gone; the integrity check compares git, the job folders and the watched settings, and holds every job that was touched.
+- **The group cannot be left early.** On Windows a small launcher waits until it is in the step's job object before it starts `claude` or the checks. If the helper that holds the job ends before the spine asks it to, Windows ends the step's processes, possibly with exit code 0, so the spine refuses that step's result.
+- **A killed spine does not skip the check.** The snapshot before a step, and what the spine wrote since, are kept in `~/.xype` while the step runs. If a run ends in the middle of a step, the next command that runs or changes any job compares first and holds the job, and every job that was touched, on a difference (`runs.jsonl`, branches, HEAD and the user's settings are left out there: people change those between runs).
+- **What the owner accepts.** A builder's command, or code it wrote and the checks run, can:
+  - read any file the person can read, and every environment variable but the billing and code-host ones (the checks get only an allowlist);
+  - use the network and the sign-ins saved on the machine: push to GitHub, call `gh`, start another `claude` outside the turn and cost caps;
+  - write outside the worktree, where only the watched places are noticed;
+  - delete or forge the kept snapshot and then end the spine, or start a process through another service (a scheduled task), which outlives the step; both could hide a change or forge an approval.
+
+  The guard's command matching is a tripwire. Text from outside also reaches the builder through installed packages and tool output, not only through issues.
+- **When to look again.** Before the factory takes issues from people who cannot write to the repository, before auto-merge (phase 10), and before a public release.
 
 ## More information
 

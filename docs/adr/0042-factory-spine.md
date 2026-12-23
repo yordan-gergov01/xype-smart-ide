@@ -66,7 +66,7 @@ Unit tests drive every transition and every refusal through the public CLI or AP
 - **The base.** On a job's first run the spine records the project's `HEAD` as its base and copies the committed overlay of that commit into `.factory/jobs/<id>/base/`; the job reads its config, risk rules, `checks.sh` and agent additions only from there, never from a worktree.
 - **Exchange folders.** Agents cannot read `.factory/`, so the spine writes a stage's inputs into `<worktree>/.xype-in/` and reads the one expected file from `.xype-out/`; both are rewritten every run, excluded in git, and every output is checked (no links, size, UTF-8, first line) before it is copied to the job folder.
 - **Run lock.** `run.lock` in the job folder keeps two `run` processes off one job.
-- **Tree checks.** After every agent the worktree must be on `factory/<id>` with nothing uncommitted, and only the builder may move HEAD; the builder's branch must still contain the base. The gate's commit is recorded (`gate-head`) and review and risk refuse to run on any other; what the checks leave in the worktree is reset after each gate. Reviewers, the refuter and the risk assessor get the branch's diff (`changes.diff`, size-capped), since they cannot run git.
+- **Tree checks.** After every agent the worktree must be on `factory/<id>` at the same commit, and only the builder may leave changes, which the spine commits (slice 4.3). The branch must still contain the base. The gate's commit is recorded (`gate-head`) and review and risk refuse to run on any other. Reviewers, the refuter and the risk assessor get the branch's diff (`changes.diff`, size-capped), since they cannot run git.
 - **Stops.** A run whose signal fired is a stop, even when `claude` or the checks ended normally first: no event is sent and the job stays where it was. Showing the plan before the y/N question writes nothing; the base is recorded only once the run starts.
 - **Finished jobs.** The worktree goes when a job is rejected by intake or cancelled, or when the merge is recorded.
 
@@ -83,10 +83,18 @@ Decided by the owner on 2026-12-21.
 
 ## Amendment: spec approval (slice 4.2)
 
-- **A person approves a text, not a file name.** `approve-spec` shows the spec, asks, and records the sha256 of exactly what was shown; later stages refuse any other text. The integrity check covers changes during a run; this covers a spec changed between runs. It does not prove who wrote the record: a process that can rewrite both files could forge it, so a real build (4.3) first needs the record out of the builder's reach.
+- **A person approves a text, not a file name.** `approve-spec` shows the spec, asks, and records the sha256 of exactly what was shown; later stages refuse any other text. The integrity check covers changes during a run; this covers a spec changed between runs. It does not prove who wrote the record: a process that can rewrite both files could forge it, which stays an accepted risk while builds run without a sandbox (ADR-0041).
 - **What is shown is what is there.** The spec comes from an agent that read outside text, so terminal escapes, bidirectional overrides, other invisible characters and unusual spaces are printed as codes, and a document over 400 lines or 32,768 characters is refused. Look-alike letters are not marked, since other scripts are ordinary text.
 - **The person's words reach the agents.** Sending a spec back needs a reason and answering intake needs an answer; both are appended to `owner-notes.md`, which wins over the issue.
 - **The spine checks form, the person checks content.** Required sections, numbered acceptance criteria, and properties from medium risk on are checked in code before anyone is asked to read.
+
+## Amendment: the build (slice 4.3)
+
+- **The spine writes history, the builder writes files.** The builder never commits, so a branch holds only commits the spine made, and approved files go in exactly as approved.
+- **Tests come from the spec.** Property tests are written by the spec writer and approved by a person before the builder starts, so the builder is not the author of the tests that judge it.
+- **The gate sees only the commit.** It runs on a fresh detached checkout, which costs an install on every gate and removes the question of what else lay in the folder.
+- **Weakened checks raise the risk, they do not fail the gate.** Some are legitimate; a high band brings every reviewer on the stronger model and a person decides at the merge.
+- **A bad spec has a way back** from a stuck build, instead of only cancelling the job.
 
 ## More information
 

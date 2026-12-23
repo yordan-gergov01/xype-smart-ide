@@ -18,6 +18,7 @@ const MAX_FILES = 5000;
 const WATCHED_GIT = [
   'hooks',
   'config',
+  'config.worktree',
   'HEAD',
   'shallow',
   'info/exclude',
@@ -73,7 +74,10 @@ export interface IntegrityScope {
 /** The digest of what makes the spine's own git calls run code: the shared config and the worktree's link. */
 export async function gitConfigDigest(root: string, worktree: string): Promise<string> {
   const out = new Map<string, string>();
-  await treeDigests(join(await commonGitDir(root), 'config'), 'config', out);
+  const common = await commonGitDir(root);
+  for (const name of ['config', 'config.worktree']) {
+    await treeDigests(join(common, name), name, out);
+  }
   await worktreeLink(worktree, out);
   return digest(JSON.stringify([...out]));
 }
@@ -104,6 +108,10 @@ export async function takeSnapshot(scope: IntegrityScope): Promise<IntegritySnap
   const out = new Map<string, string>();
   for (const name of WATCHED_GIT) await treeDigests(join(common, name), `git/${name}`, out);
   await worktreeLink(scope.worktree, out);
+  for (const name of await readdir(join(common, 'worktrees')).catch(() => [])) {
+    const file = join(common, 'worktrees', name, 'config.worktree');
+    await treeDigests(file, `git/worktrees/${name}/config.worktree`, out);
+  }
   const refs = await gitValue(scope.root, ['for-each-ref', '--format=%(refname) %(objectname)']);
   for (const line of refs.split('\n').filter((l) => l !== '')) {
     const [name = '', sha = ''] = line.split(' ');
@@ -117,22 +125,21 @@ export async function takeSnapshot(scope: IntegrityScope): Promise<IntegritySnap
 }
 
 /**
- * The names that differ between two snapshots, sorted. `expected` lists job-folder names
- * of `jobId` the spine itself wrote, which are left out.
+ * The names that differ between two snapshots, sorted. `expected` holds the job-folder names
+ * of `jobId` the spine itself wrote, with the digest of what it wrote: any other content
+ * counts as a change, also when it is what was there before.
  */
 export function changedNames(
   before: IntegritySnapshot,
   after: IntegritySnapshot,
   jobId: string,
-  expected: ReadonlySet<string>,
+  expected: ReadonlyMap<string, string>,
 ): string[] {
   const own = `jobs/${jobId}/`;
-  const names = new Set([...before.keys(), ...after.keys()]);
-  return [...names]
-    .filter((name) => before.get(name) !== after.get(name))
-    .filter((name) => {
-      const file = name.startsWith(own) ? name.slice(own.length) : undefined;
-      return file === undefined || !(expected.has(file) || ALWAYS_WRITTEN.has(file));
-    })
-    .sort();
+  const should = new Map(before);
+  for (const [file, digest] of expected) should.set(`${own}${file}`, digest);
+  for (const file of ALWAYS_WRITTEN) should.delete(`${own}${file}`);
+  const names = new Set([...should.keys(), ...after.keys()]);
+  for (const file of ALWAYS_WRITTEN) names.delete(`${own}${file}`);
+  return [...names].filter((name) => should.get(name) !== after.get(name)).sort();
 }

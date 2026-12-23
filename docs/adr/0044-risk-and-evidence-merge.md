@@ -47,6 +47,10 @@ Tests for the band rules (only up, never down), the evidence check against compl
 - **What it cannot stop.** The checks run code the builder wrote (tests, install scripts) with the user's rights, outside the stage guard. They can read files the user can read, credential files and keyrings included, and print them into the log that returns to the builder. On POSIX the spine ends the checks' process group after each run; on Windows a background process started by the checks can outlive a passing gate, because the shell's id may already belong to another program. The spine's integrity check (plan follow-up, required before the first real job) records the worktree's HEAD and tree at `gate.passed` and refuses later stages if they changed, and covers the gate's changes to git hooks, config and refs (remote-tracking refs included). A sandbox (job-local home folder, no network, a Windows job object) comes later.
 - **The rule band.** At each gate pass the spine computes the band the rules give the diff (pack rules plus the overlay's, which can add but never lower) and sends it with `gate.passed`; the job's `ruleBand` keeps the highest one seen. Review lenses use it, `risk.assessed` is refused below it, and a job file whose final band is below it is refused. Globs match names that start with a dot. The diff that feeds it (Phase 4) must list both sides of renames, deletions and untracked files, unquoted. `job.json` schema version 2 adds the field.
 
+## Amendment: a clean gate and no leftovers (slice 4.3)
+
+This replaces two statements above. The gate runs in a fresh detached checkout of the job's commit, not in the worktree, so nothing uncommitted or ignored can help it pass. On Windows the checks run in a job object that ends with the gate, so no background process outlives it (ADR-0041). `checks.sh` is the job's base copy, whose digest the integrity check compares. Added escape hatches (skipped tests, silenced checkers) put the change in the high band; test cases removed from a file that stays, and lowered thresholds, are for the reviewers.
+
 ## Pros and cons of the options
 
 ### Rules plus raising assessor

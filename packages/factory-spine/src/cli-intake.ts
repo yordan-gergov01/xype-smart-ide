@@ -12,6 +12,7 @@ import { FactoryError, IssueRefusedError, IssueSourceError } from '#spine/errors
 import { admitIssue, FACTORY_LABEL, issueFile, type IssueSource } from '#spine/issues.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import type { Job } from '#spine/job.ts';
+import { assertNothingRuns } from '#spine/owner-decisions.ts';
 import type { Orchestrator } from '#spine/orchestrator.ts';
 
 /** New jobs one `watch` starts before it stops and a person starts it again. */
@@ -27,8 +28,10 @@ export const WATCH_MAX_FAILED_READS = 3;
  */
 async function jobFor(source: IssueSource, issue: number, command: FactoryCommand): Promise<Job> {
   const text = issueFile(await admitIssue(source, issue, command.wiring.signal));
+  const folder = new JobFolder(command.root);
+  await assertNothingRuns(command.spine, folder);
   const job = await command.spine.create(issue);
-  await new JobFolder(command.root).write(job.id, 'issue.md', text);
+  await folder.write(job.id, 'issue.md', text);
   return job;
 }
 

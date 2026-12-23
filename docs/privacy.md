@@ -21,6 +21,7 @@ Code does leave the developer's machine: the user's own Claude Code sends what i
 
 ## Honest limits
 
+- **The IDE's own connections.** XYPE IDE sends no telemetry or crash reports and has no update service (ADR-0048). Searching for, installing or updating an extension contacts open-vsx.org; the IDE also reads the Eclipse Foundation's list of malicious extensions from GitHub. Editing JSON downloads the schemas a file or the schema catalogue names (`json.schemaDownload.enable` turns that off). Lookups of package names at npm are off by default. Extensions a user installs follow their own rules.
 - **Anthropic sees code.** Everything a stage's agent reads goes to Anthropic through the user's Claude Code. Projects that must not leave the machine cannot use the factory.
 - **Job files are plaintext on disk.** `.factory/jobs/` holds specs and reviews in clear on the developer's machine; disk encryption is the user's.
 - **Repository names.** The hub stores each project's `owner/name` and the issue and PR numbers, and derives the links. A name can reveal something about a project. The hub accepts only `owner/name` in GitHub's characters, but cannot tell that from a short `folder/file`; the spine takes it from the git remote. Issue titles are not stored.

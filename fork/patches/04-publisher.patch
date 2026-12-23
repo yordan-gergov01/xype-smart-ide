@@ -1,0 +1,84 @@
+The publisher and names Windows shows for the installer and the program files.
+
+diff --git a/build/gulpfile.vscode.ts b/build/gulpfile.vscode.ts
+index 85ee3131..2af6fb21 100644
+--- a/build/gulpfile.vscode.ts
++++ b/build/gulpfile.vscode.ts
+@@ -527,11 +527,11 @@ function patchWin32DependenciesTask(destinationFolderName: string) {
+ 			await rcedit(fullPath, {
+ 				'file-version': baseVersion,
+ 				'version-string': {
+-					'CompanyName': 'Microsoft Corporation',
++					'CompanyName': 'XYPE',
+ 					'FileDescription': product.nameLong,
+ 					'FileVersion': packageJson.version,
+ 					'InternalName': basename,
+-					'LegalCopyright': 'Copyright (C) 2026 Microsoft. All rights reserved',
++					'LegalCopyright': 'Copyright (C) 2026 XYPE. Portions copyright (C) Microsoft Corporation (MIT)',
+ 					'OriginalFilename': basename,
+ 					'ProductName': product.nameLong,
+ 					'ProductVersion': packageJson.version,
+diff --git a/build/lib/electron.ts b/build/lib/electron.ts
+index 27151cc4..41ab49ca 100644
+--- a/build/lib/electron.ts
++++ b/build/lib/electron.ts
+@@ -143,8 +143,8 @@ const electronAssetResolver = electronFeed
+ export const config = {
+ 	version: electronVersion,
+ 	productAppName: product.nameLong,
+-	companyName: 'Microsoft Corporation',
+-	copyright: 'Copyright (C) 2026 Microsoft. All rights reserved',
++	companyName: 'XYPE',
++	copyright: 'Copyright (C) 2026 XYPE. Portions copyright (C) Microsoft Corporation (MIT)',
+ 	darwinExecutable: product.nameShort,
+ 	darwinIcon: 'resources/darwin/code.icns',
+ 	darwinBundleIdentifier: product.darwinBundleIdentifier,
+diff --git a/build/win32/code.iss b/build/win32/code.iss
+index f93cb9dc..8bd8934d 100644
+--- a/build/win32/code.iss
++++ b/build/win32/code.iss
+@@ -8,14 +8,14 @@
+ AppId={#AppId}
+ AppName={#NameLong}
+ AppVerName={#NameVersion}
+-AppPublisher=Microsoft Corporation
+-AppPublisherURL=https://code.visualstudio.com/
+-AppSupportURL=https://code.visualstudio.com/
+-AppUpdatesURL=https://code.visualstudio.com/
++AppPublisher=XYPE
++AppPublisherURL=https://github.com/yordan-gergov01/xype-smart-ide
++AppSupportURL=https://github.com/yordan-gergov01/xype-smart-ide/issues
++AppUpdatesURL=https://github.com/yordan-gergov01/xype-smart-ide
+ DefaultGroupName={#NameLong}
+ AllowNoIcons=yes
+ OutputDir={#OutputDir}
+-OutputBaseFilename=VSCodeSetup
++OutputBaseFilename=XYPE-IDE-Setup
+ Compression=lzma
+ SolidCompression=yes
+ AppMutex={code:GetAppMutex}
+@@ -1390,7 +1390,7 @@ begin
+
+   #if "user" == InstallTarget
+     if not WizardSilent() and IsAdmin() then begin
+-      if MsgBox('This User Installer is not meant to be run as an Administrator. If you would like to install VS Code for all users in this system, download the System Installer instead from https://code.visualstudio.com. Are you sure you want to continue?', mbError, MB_OKCANCEL) = IDCANCEL then begin
++      if MsgBox('This User Installer is not meant to be run as an Administrator. It installs XYPE IDE for the current user only. Are you sure you want to continue?', mbError, MB_OKCANCEL) = IDCANCEL then begin
+         Result := False;
+       end;
+     end;
+diff --git a/resources/win32/VisualElementsManifest.xml b/resources/win32/VisualElementsManifest.xml
+index 5ad1283c..6b5d95ff 100644
+--- a/resources/win32/VisualElementsManifest.xml
++++ b/resources/win32/VisualElementsManifest.xml
+@@ -1,9 +1,9 @@
+ <Application xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+ 		<VisualElements
+-				BackgroundColor="#2D2D30"
++				BackgroundColor="#080808"
+ 				ShowNameOnSquare150x150Logo="on"
+ 				Square150x150Logo="@@VERSIONFOLDER@@resources\app\resources\win32\code_150x150.png"
+ 				Square70x70Logo="@@VERSIONFOLDER@@resources\app\resources\win32\code_70x70.png"
+ 				ForegroundText="light"
+-				ShortDisplayName="Code - OSS" />
++				ShortDisplayName="XYPE IDE" />
+ </Application>

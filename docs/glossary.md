@@ -19,6 +19,20 @@ _Avoid_: repo (when the factory's view of it is meant)
 
 **Factory panel**: the view in the IDE where a developer sees jobs, reads specs and evidence, and approves.
 
+**Home**: the page XYPE IDE shows in an empty window: start actions and recent projects.
+_Avoid_: welcome page (upstream's own page, which is off)
+
+**Code-OSS**: the MIT-licensed source of VS Code, which XYPE IDE is built from. Called **upstream** in `fork/`.
+_Avoid_: VS Code (Microsoft's product, built from the same source)
+
+**Upstream pin**: the one Code-OSS release, by tag and commit, that XYPE IDE is built from.
+
+**Product overlay**: `fork/product.json`, the values that replace Code-OSS's own names, ids and gallery.
+
+**Built-in extension**: an extension shipped inside the IDE, which a user cannot uninstall: `xype-ai` and `xype-home`.
+
+**Design tokens**: the named brand colours and fonts from xype.io that every XYPE surface uses.
+
 ## Factory
 
 **Job**: one ticket's way through the factory, from intake to merge; identified by its job id.
@@ -65,9 +79,15 @@ _Avoid_: orchestrator agent
 
 **Property**: a statement in the spec that holds for every input or every order of operations (`P1. ...`), so a property-based test can check it; required from medium risk on.
 
+**Property test**: a test file that checks a property over many inputs; written by the spec writer inside the spec, approved with it, committed by the spine and out of the builder's hands.
+
+**Escape hatch**: a change that makes a check pass without meeting it (a skipped or deleted test, a silenced checker, an unproved part); it puts the job in the high band.
+
+**Process group**: everything one step starts; the spine ends all of it with the step (on Windows through a job object).
+
 **Risk guess**: intake's first estimate of the band, from the issue alone; it decides only how strict the spec must be, never the band.
 
-**Gate**: the project's `checks.sh` from the base commit, run by the spine in the job's worktree after each build with an allowlisted environment and a timeout; only exit 0 passes, and a failure returns its log to the builder.
+**Gate**: the project's `checks.sh` from the base commit, run by the spine on a clean checkout of each build with an allowlisted environment and a timeout; only exit 0 passes, and a failure returns its log to the builder.
 
 **Lens**: one review perspective (code, tests, security, UX) with its own reviewer agent.
 
