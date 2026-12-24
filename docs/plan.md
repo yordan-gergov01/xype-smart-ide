@@ -67,6 +67,10 @@ Dependencies:
   - replace the remaining "VS Code" texts inside the IDE;
   - the shipped `node.exe` (ADR-0050) gets security updates only with a new installer;
   - open after 4.6: the Factory panel first in the activity bar, a trimmed activity bar and running jobs on the home page (brief §8.2).
+- Dashboard (phase 5, ADR-0051):
+  - remaining step of 5.3, a slice of its own: serve `clients/webview-ui/dist` from the hub's own origin, with the headers in its README;
+  - Inbox comes with Phase 6; Productivity needs its own definition and a hub report first;
+  - a sign-out route in the hub that revokes the token family; until then signing out only forgets the tokens.
 - Review accepted vulnerabilities in `osv-scanner.toml` before they expire (first: 2027-01-31).
 
 ## 4. Risks

@@ -36,6 +36,7 @@ The factory (Phase 3, approved by the owner on 2026-12-16):
 | [0046](0046-dashboard.md) | Dashboard: one React app in the IDE and in the browser | Accepted | §1.4, §2.6 |
 | [0047](0047-event-api-and-run-store.md) | Event API and run store: a ledger of strict events, polled for live updates | Accepted | §1.4, §2.5, §2.6, §5.1 |
 | [0050](0050-factory-panel.md) | Factory panel: the spine's own commands behind the IDE's dialogs, shipped with the extension | Accepted | §2.1, §2.8, §1.3 |
+| [0051](0051-dashboard-client.md) | Dashboard client: a hub seam per host, tokens in memory, events as signals | Accepted | §1.4, §2.6 |
 
 The standalone IDE (Phase 8):
 

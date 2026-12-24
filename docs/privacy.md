@@ -16,6 +16,7 @@ Code does leave the developer's machine: the user's own Claude Code sends what i
 | Claude Code (the user's) | Its own session transcripts and credentials, in its own config folder | — (XYPE never reads its credentials; a sign-in token in the environment is passed to `claude` unread) |
 | Anthropic | What the user's Claude Code sends, under the user's terms | — |
 | Hub Postgres | Teams, users, client-secret and refresh-token HMACs; repository names (`owner/name`), issue and PR numbers, who reported a job, stages, agent and model names, verdicts, risk bands, times, estimated cost; from Phase 6 inbox proposals | Code, file names, specs, reviews, transcripts, prompts, issue bodies |
+| The dashboard's browser tab | The hub's metadata while it is open, and the session's tokens, both in memory only | Anything in browser storage or cookies; tokens or secrets in an address. The person's own password manager may keep the client secret |
 | Hub Redis | Rate-limit counters keyed by user id, and login-failure counters keyed by an HMAC of the client id | Anything else |
 | Logs, traces, metrics | Ids, stages, sizes, latencies, counts, fixed error codes | Bodies, code, names, specs, reviews, tokens |
 

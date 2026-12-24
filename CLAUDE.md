@@ -21,12 +21,10 @@ Requirements: [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md) · Plan: [docs/plan
 | `clients/xype-ai/` | VS Code extension: the Factory panel |
 | `clients/xype-home/` | VS Code extension: the IDE's themes, home page and default settings |
 | `packages/design-tokens/` | Brand colours, fonts and the mark from xype.io |
-| `clients/webview-ui/` | The dashboard, React + TS + Vite (Phase 5) |
+| `clients/webview-ui/` | The dashboard, React + TS + Vite: Board, Spending, Cycle time |
 | `deploy/` | docker compose, Grafana, Prometheus, OTel, `env/.env.example` |
 | `fork/` | Code-OSS fork: pin, patches, `product.json` overlay, bundling; built by `ide-installer.yml` |
 | `tools/` | Repo checks (size limits, commit messages, paid-API guards) |
-
-Paths marked with a phase do not exist yet.
 
 ## Commands
 

@@ -18,6 +18,10 @@ const CROSS_FOLDER = {
   message: "Import across folders through the package's alias (@/ or #spine/).",
 };
 const FAKES = { group: ['**/testing/*'], message: 'Fakes are for tests only (rule 03).' };
+const HUB_ADAPTER = {
+  group: ['**/http-hub.ts', '**/token-session.ts'],
+  message: 'Only a host builds the hub adapter; use the Hub interface.',
+};
 const VSCODE_BAN = {
   name: 'vscode',
   message: 'Only src/extension imports vscode, so the rest stays testable without it.',
@@ -77,6 +81,17 @@ export default tseslint.config(
     ],
     rules: {
       'no-restricted-imports': ['error', { paths: [VSCODE_BAN], patterns: [CROSS_FOLDER] }],
+    },
+  },
+  {
+    // The dashboard's views know the hub by its interface only (ADR-0051).
+    files: ['clients/webview-ui/src/{live,ui,views}/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [VSCODE_BAN], patterns: [CROSS_FOLDER, FAKES, HUB_ADAPTER] },
+      ],
     },
   },
   {
