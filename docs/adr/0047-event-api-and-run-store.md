@@ -1,6 +1,6 @@
 # 0047 — Event API and run store: a ledger of strict events, polled for live updates
 
-- Status: Proposed
+- Status: Accepted (the owner, 2026-12-24)
 - Date: 2026-12-22
 - Deciders: project owner
 - Brief reference: §1.4, §2.5, §2.6, §5.1
