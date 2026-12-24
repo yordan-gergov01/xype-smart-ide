@@ -302,6 +302,8 @@ export class Orchestrator {
       write: async (name, text) => {
         await this.#write(job.id, name, text);
       },
+      reviewed: (lens, verdict) =>
+        this.#deps.spine.observer.reviewed(job, lens, verdict, this.#deps.clock.now()),
       runGate: (band) => this.#runGate({ job, base, tree, signal }, band),
       changedPaths: () => trees.changedPaths(tree, base.sha),
       head: () => trees.head(tree),
@@ -432,8 +434,9 @@ export class Orchestrator {
 
   /** One metadata line per agent run (ids, counts, cost); never text (brief §5). */
   async #noteRun(job: Job, name: AgentName, stage: StageRun, result: StageResult): Promise<void> {
+    const at = this.#deps.clock.now();
     const line = {
-      at: this.#deps.clock.now().toISOString(),
+      at: at.toISOString(),
       stage: job.stage,
       agent: name,
       model: stage.model,
@@ -447,5 +450,6 @@ export class Orchestrator {
     const text = JSON.stringify(line);
     await this.#deps.folder.append(job.id, RUNS_FILE, text);
     this.#runs += `${text}\n`;
+    await this.#deps.spine.observer.agentRan(job, { at, agent: name, model: stage.model, result });
   }
 }

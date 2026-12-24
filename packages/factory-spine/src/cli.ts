@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { overlayFiles } from 'factory-pack';
 
 import { decideWithText } from '#spine/cli-decide.ts';
+import { hubReporting, hubStatus } from '#spine/cli-hub.ts';
 import { createFromIssue, watchIssues } from '#spine/cli-intake.ts';
 import {
   factoryCommand,
@@ -51,6 +52,7 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   watch                        run new factory issues up to spec approval, at most 5 (asks first)
   show <id>                    print a job
   list                         list jobs
+  hub                          show whether jobs are reported to the hub, and send what waits
   approve-spec <id>            read and approve the spec (human, interactive terminal only)
   request-spec-changes <id>    send the spec, or a pull request that waits, back (human)
   merge <id>                   merge the job's pull request and record it (human)
@@ -65,7 +67,7 @@ const HUMAN_COMMANDS: Readonly<Record<string, FactoryEvent>> = {
   cancel: { type: 'cancel' },
 };
 
-const NO_ARGUMENT = new Set(['list', 'init', 'auth', 'login', 'watch']);
+const NO_ARGUMENT = new Set(['list', 'init', 'auth', 'login', 'watch', 'hub']);
 
 class UsageError extends Error {}
 
@@ -166,6 +168,7 @@ async function wired(
     return 0;
   }
   if (command === 'watch') return watchIssues(wiring);
+  if (command === 'hub') return hubStatus(wiring);
   return (await decideWithText(command, arg ?? '', wiring)) ?? factoryCommand(command, arg, wiring);
 }
 
@@ -184,7 +187,14 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
   try {
     const parsed = parse(argv);
     const root = resolve(io.cwd, parsed.root ?? '.');
-    return await run(new Spine(new FsJobStore(root), io.clock ?? systemClock), parsed, io, root);
+    const hub = await hubReporting(root, CHANGES_JOBS.has(parsed.command) ? io.wiring : undefined);
+    const spine = new Spine(new FsJobStore(root), io.clock ?? systemClock, hub.observer);
+    try {
+      return await run(spine, parsed, io, root);
+    } finally {
+      // The command is over; what the hub does not take now waits for the next one.
+      await hub.finish();
+    }
   } catch (error) {
     if (error instanceof UsageError) {
       io.err(`${error.message}\n\n${USAGE}`);

@@ -15,6 +15,7 @@ Code does leave the developer's machine: the user's own Claude Code sends what i
 | The pull request | The code change as one commit; the evidence record: the approved spec, stages, verdicts, coverage, findings, risk reasons | Transcripts, the gate's log, earlier builds; the user's own folder names are replaced in the evidence (best effort), not in the code |
 | Claude Code (the user's) | Its own session transcripts and credentials, in its own config folder | — (XYPE never reads its credentials; a sign-in token in the environment is passed to `claude` unread) |
 | Anthropic | What the user's Claude Code sends, under the user's terms | — |
+| `~/.xype/hub-outbox/`, only when a hub is set up | Factory events the hub does not have yet: the metadata of the next row | The client secret, tokens, anything the hub may not hold |
 | Hub Postgres | Teams, users, client-secret and refresh-token HMACs; repository names (`owner/name`), issue and PR numbers, who reported a job, stages, agent and model names, verdicts, risk bands, times, estimated cost; from Phase 6 inbox proposals | Code, file names, specs, reviews, transcripts, prompts, issue bodies |
 | The dashboard's browser tab | The hub's metadata while it is open, and the session's tokens, both in memory only | Anything in browser storage or cookies; tokens or secrets in an address. The person's own password manager may keep the client secret |
 | Hub Redis | Rate-limit counters keyed by user id, and login-failure counters keyed by an HMAC of the client id | Anything else |
@@ -26,6 +27,8 @@ Code does leave the developer's machine: the user's own Claude Code sends what i
 - **Anthropic sees code.** Everything a stage's agent reads goes to Anthropic through the user's Claude Code. Projects that must not leave the machine cannot use the factory.
 - **Job files are plaintext on disk.** `.factory/jobs/` holds specs and reviews in clear on the developer's machine; disk encryption is the user's.
 - **Repository names.** The hub stores each project's `owner/name` and the issue and PR numbers, and derives the links. A name can reveal something about a project. The hub accepts only `owner/name` in GitHub's characters, but cannot tell that from a short `folder/file`; the spine takes it from the git remote. Issue titles are not stored.
+- **The hub's client secret** is only in the user's environment (ADR-0053): XYPE writes it nowhere and gives it to no program it starts. A program with the user's rights, a stage's shell included, can still try to read it from the spine's process or from where the user keeps it. It opens the team's job metadata, nothing else. Such a program could also report false events in the user's name.
+- **Every project counts.** With a hub set up, every factory project worked on in that environment is reported.
 - **A team sees its team.** Every member reads all of the team's jobs, costs and times. The hub keeps which user reported a job, but its API does not show it.
 - **Revocation window.** A disabled user's access token stays valid for up to 15 minutes (ADR-0014).
 - **Memory wiping** of credentials is best effort in Python (`server/common_lib/secret_bytes.py`).
@@ -39,6 +42,7 @@ Code does leave the developer's machine: the user's own Claude Code sends what i
 - `server/tests/unit/common_lib/test_models_privacy.py`: every text, JSON or array column is on a reviewed allow-list with the reason it is metadata; no byte columns exist.
 - `server/tests/unit/backend/test_privacy.py`: secrets in bodies, queries, paths and headers never reach logs, spans or error responses.
 - `server/tests/unit/backend/test_events_api.py`: the event API refuses unknown fields and free text without echoing or logging them; the database CHECKs every text column of the run store again.
+- `packages/factory-spine/src/cli-hub.test.ts`: a whole job reports no issue text, spec, path or session id; without a hub nothing is written or sent.
 - `server/tests/unit/backend/test_jobs_api.py`: another team's jobs are invisible on every route, and job data reaches no log, span or metric.
 - The Python and Node network guards (the Node one also refuses to start `claude`), the pre-bash hook and the paid-config guard keep tests and CI away from Anthropic (ADR-0012, ADR-0041).
 - The runner returns metadata only (session id, version, subtype, turns, duration, estimated cost); it never keeps the agent's text, and keeps a short stderr tail only in a local error.

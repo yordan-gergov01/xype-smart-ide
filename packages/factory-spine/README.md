@@ -20,6 +20,7 @@ The spine of the XYPE software factory (ADR-0042): each job's state machine, its
 | `ClaudeAuth`, `findClaude`, `assertSubscription` | Finding the user's `claude` and its sign-in method; `ClaudeCliAuth` is the adapter, `FakeClaudeAuth` the fake; both pass `src/testing/auth-contract.ts` |
 | `runCli`, `realWiring`, `FactoryWiring` | The command line as a function: the Factory panel gives it the IDE's dialogs as `confirm` and `ask` (ADR-0050) |
 | `jobSummary`, `jobDetails`, `jobChanges`, `fileAt` | A job as a person sees it, from its files and git; they change nothing |
+| `JobObserver`, `EventSink` | Reporting to the hub (ADR-0053): `Spine` tells the observer after each change; `HubEventSink` is the adapter, `MemoryEventSink` and `FakeHub` (in `src/testing/`) the fakes; both sinks pass `src/testing/event-sink-contract.ts` |
 | `Clock`, `systemClock` | The time seam |
 | `FactoryError` and subclasses | Every refusal is typed |
 
@@ -37,6 +38,7 @@ node packages/factory-spine/src/cli.ts auth
 node packages/factory-spine/src/cli.ts login
 node packages/factory-spine/src/cli.ts run issue-42 --root <project>
 node packages/factory-spine/src/cli.ts watch --root <project>
+node packages/factory-spine/src/cli.ts hub --root <project>
 ```
 
 `create <n>` reads GitHub issue `<n>` through `gh` (found by absolute path; the repository comes from the project's `origin` on github.com) and starts a job only if the issue is open, labelled `factory`, and opened by someone with write access. It writes the title and body once into `issue.md`, between two marker lines with a random nonce; later edits on GitHub never reach the job. `watch` asks once, then polls every 60 s for new `factory` issues and runs each new job up to spec approval, one at a time, at most five per session; a refused issue is reported and skipped, and any run error ends the watch ([runbook](../../docs/runbooks/watch.md)).
@@ -48,6 +50,8 @@ node packages/factory-spine/src/cli.ts watch --root <project>
 `approve-spec` shows the spec (invisible characters as codes) and asks; `request-spec-changes` asks what should change; `resume` after intake's questions asks for the answers. The words, finished with a line that holds only a dot, go to `owner-notes.md` in the job folder.
 
 `approve-spec`, `request-spec-changes`, `merge`, `mark-merged`, `resume` and `cancel` are human decisions and run only at an interactive terminal. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Every stage run carries the pack's stage guard, which refuses these commands and writes to `.factory/`; its shell matching is best effort (see the pack's spec).
+
+`hub` shows whether jobs are reported to the hub and sends the events that wait. Reporting is off until `XYPE_HUB_URL`, `XYPE_HUB_CLIENT_ID` and `XYPE_HUB_CLIENT_SECRET` are set, and no job waits for it, fails or changes because of it ([runbook](../../docs/runbooks/hub-events.md)).
 
 Exit codes: 0 ok, 1 refused or invalid, 2 usage. An unexpected system error (disk full, no access) prints its stack and also exits 1.
 

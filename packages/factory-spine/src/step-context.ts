@@ -1,10 +1,11 @@
-import { AGENT_NAMES, type AgentName } from 'factory-pack';
+import { AGENT_NAMES, type AgentName, type ReviewLens } from 'factory-pack';
 
 import { DocumentRefusedError, StageOutputError } from '#spine/errors.ts';
 import type { CodeHost } from '#spine/code-host.ts';
 import type { AddedLines } from '#spine/escape-hatches.ts';
 import type { GateResult } from '#spine/gate.ts';
 import type { JobBase } from '#spine/job-base.ts';
+import type { ReviewWord } from '#spine/job-observer.ts';
 import type { Job, RiskBand, Stage } from '#spine/job.ts';
 import type { PrivateFolder } from '#spine/public-text.ts';
 import type { FirstLine, StageOutput } from '#spine/stage-io.ts';
@@ -27,6 +28,8 @@ export interface StageContext {
   report(line: string): void;
   read(name: string): Promise<string | undefined>;
   write(name: string, text: string): Promise<void>;
+  /** Tells the hub, when there is one, how a lens judged this round. */
+  reviewed(lens: ReviewLens, verdict: ReviewWord): Promise<void>;
   /** The project's checks, and its deep checks from the medium band on. */
   runGate(band: RiskBand): Promise<GateResult>;
   /** Paths the job's branch changed since the base. */
