@@ -1,0 +1,170 @@
+import { AGENT_NAMES, type AgentName } from 'factory-pack';
+
+import { DocumentRefusedError, StageOutputError } from '#spine/errors.ts';
+import type { CodeHost } from '#spine/code-host.ts';
+import type { AddedLines } from '#spine/escape-hatches.ts';
+import type { GateResult } from '#spine/gate.ts';
+import type { JobBase } from '#spine/job-base.ts';
+import type { Job, RiskBand, Stage } from '#spine/job.ts';
+import type { PrivateFolder } from '#spine/public-text.ts';
+import type { FirstLine, StageOutput } from '#spine/stage-io.ts';
+import type { FactoryEvent } from '#spine/transitions.ts';
+import type { ProjectFile } from '#spine/work-commit.ts';
+import type { TreeState } from '#spine/worktrees.ts';
+
+/** What a stage step may do; the orchestrator implements it for one job and one run. */
+export interface StageContext {
+  readonly job: Job;
+  readonly base: JobBase;
+  /** Runs an agent with these inputs, checks its output and saves it in the job folder. */
+  agent(
+    name: AgentName,
+    inputs: Readonly<Record<string, string>>,
+    expect: FirstLine,
+    saveAs: string,
+  ): Promise<StageOutput>;
+  /** One line for the person watching; never an agent's text. */
+  report(line: string): void;
+  read(name: string): Promise<string | undefined>;
+  write(name: string, text: string): Promise<void>;
+  /** The project's checks, and its deep checks from the medium band on. */
+  runGate(band: RiskBand): Promise<GateResult>;
+  /** Paths the job's branch changed since the base. */
+  changedPaths(): Promise<string[]>;
+  head(): Promise<string>;
+  state(): Promise<TreeState>;
+  /** The branch's diff against the base, size-capped, for agents that cannot run git. */
+  diff(): Promise<string>;
+  /** The lines the branch adds since the base, and the files it deletes. */
+  additions(): Promise<{ readonly added: AddedLines; readonly deleted: readonly string[] }>;
+  /** Puts the branch and the worktree back to the base commit. */
+  resetToBase(): Promise<void>;
+  /** Commits the worktree with `files` as given; false when nothing changed. */
+  commit(files: readonly ProjectFile[], about: string): Promise<boolean>;
+  /** The files of `head` as one commit on the base, which moves no branch. */
+  squash(head: string, message: string): Promise<string>;
+  /** The project folder, whose repository holds every commit of the job. */
+  readonly repository: string;
+  /** Where the work is published: the place the person agreed to before the run. */
+  readonly host: CodeHost;
+  /** Folders whose names must not become public. */
+  readonly privateFolders: readonly PrivateFolder[];
+  /** Fails when anything outside the job changed since the step began, before it can matter. */
+  expectUntouched(): Promise<void>;
+  readonly signal: AbortSignal;
+  /** Every file of the base commit. */
+  basePaths(): Promise<readonly string[]>;
+  /** The branch still contains the base commit. */
+  containsBase(): Promise<boolean>;
+}
+
+export type StepStage = Exclude<Stage, 'spec-approval' | 'merge' | 'verify'>;
+export type Step = (ctx: StageContext) => Promise<FactoryEvent>;
+
+export async function need(ctx: StageContext, name: string): Promise<string> {
+  const text = await ctx.read(name);
+  if (text === undefined) throw new StageOutputError(`the job has no ${name}`);
+  return text;
+}
+
+/** The input that tells an agent why the spine refused its last answer. */
+export const LAST_PROBLEM = 'last-problem.md';
+
+/** The input with that answer, when it could be read. */
+const LAST_ANSWER = 'last-answer.md';
+
+/** Runs a check of the agent's work and keeps its complaint for the agent's next try. */
+export async function checked(
+  ctx: StageContext,
+  check: () => Promise<void>,
+  problemFile: string,
+): Promise<void> {
+  try {
+    await check();
+  } catch (error) {
+    if (error instanceof StageOutputError) await ctx.write(problemFile, `${error.message}\n`);
+    throw error;
+  }
+  await ctx.write(problemFile, '');
+}
+
+export interface DocumentRun {
+  readonly agent: AgentName;
+  readonly inputs: Readonly<Record<string, string>>;
+  readonly expect: FirstLine;
+  readonly saveAs: string;
+}
+
+/** Where the reason for an agent's refused document is kept. */
+const problemFile = (agent: AgentName): string => `problem-${agent}.md`;
+/** Where the refused document itself is kept, so a finding in it is not lost. */
+const refusedFile = (agent: AgentName): string => `refused-${agent}.md`;
+
+/**
+ * Runs an agent whose work is one document and checks it. A document of the wrong form is
+ * asked for once more, with the reason and the refused text, so the agent corrects the form and
+ * does not judge anew. Failing the stage would pay for all its agents again.
+ */
+export async function document<T>(
+  ctx: StageContext,
+  { agent, inputs, expect, saveAs }: DocumentRun,
+  check: (out: StageOutput) => T | Promise<T>,
+): Promise<T> {
+  const file = problemFile(agent);
+  const attempt = async (): Promise<T> => {
+    const problem = (await ctx.read(file)) ?? '';
+    const refused = (await ctx.read(refusedFile(agent))) ?? '';
+    const given = {
+      ...inputs,
+      ...(problem === '' ? {} : { [LAST_PROBLEM]: problem }),
+      ...(problem === '' || refused === '' ? {} : { [LAST_ANSWER]: refused }),
+    };
+    let value: { readonly of: T } | undefined;
+    await checked(
+      ctx,
+      async () => {
+        const out = await ctx.agent(agent, given, expect, saveAs);
+        await ctx.write(refusedFile(agent), out.text);
+        value = { of: await check(out) };
+        await ctx.write(refusedFile(agent), '');
+      },
+      file,
+    );
+    if (value === undefined) throw new TypeError('the check did not run');
+    return value.of;
+  };
+  try {
+    return await attempt();
+  } catch (error) {
+    if (!(error instanceof DocumentRefusedError)) throw error;
+    if (error.text !== undefined) await ctx.write(refusedFile(agent), error.text);
+    ctx.report(`${error.message}; asking the ${agent} once more`);
+    return attempt();
+  }
+}
+
+/** Forgets every agent's refused document. */
+export async function forgetProblems(ctx: StageContext): Promise<void> {
+  for (const agent of AGENT_NAMES) {
+    await empty(ctx, problemFile(agent));
+    await empty(ctx, refusedFile(agent));
+  }
+}
+
+/** Empties a job file that exists. */
+export async function empty(ctx: StageContext, name: string): Promise<void> {
+  if (((await ctx.read(name)) ?? '') !== '') await ctx.write(name, '');
+}
+
+/** The commit the gate passed; review and risk must see exactly it (no change after the gate). */
+export const GATE_HEAD = 'gate-head';
+
+/** The commit the gate passed, which is still the branch's. */
+export async function expectGateHead(ctx: StageContext): Promise<string> {
+  const passed = (await ctx.read(GATE_HEAD))?.trim();
+  const now = await ctx.state();
+  if (passed === undefined || now.head !== passed || !now.onBranch) {
+    throw new StageOutputError('the branch changed after the gate passed');
+  }
+  return passed;
+}

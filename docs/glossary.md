@@ -29,6 +29,8 @@ _Avoid_: VS Code (Microsoft's product, built from the same source)
 
 **Product overlay**: `fork/product.json`, the values that replace Code-OSS's own names, ids and gallery.
 
+**Factory panel**: the `xype-ai` view in the IDE: the board of a project's jobs and a page per job, read from `.factory/jobs/`.
+
 **Built-in extension**: an extension shipped inside the IDE, which a user cannot uninstall: `xype-ai` and `xype-home`.
 
 **Design tokens**: the named brand colours and fonts from xype.io that every XYPE surface uses.
@@ -91,9 +93,13 @@ _Avoid_: orchestrator agent
 
 **Lens**: one review perspective (code, tests, security, UX) with its own reviewer agent.
 
-**Finding**: one problem a reviewer reports, with a concrete failure scenario.
+**Finding**: one problem a reviewer reports, with a severity (blocker, major, minor) and a concrete failure scenario; blockers and majors send the change back.
 
 **Refuter**: the agent that tries to refute each finding before it counts.
+
+**Contested finding**: a security finding the refuter rejected on the medium or high band; it makes the change high risk and stays for the person who merges.
+
+**Deep checks**: a project's optional `deep-checks.sh`: slower checks the gate adds on the medium and high bands.
 
 **Review round**: one pass of all lenses over a build; at most two, then the job needs a human.
 
@@ -111,7 +117,9 @@ _Avoid_: orchestrator agent
 
 **Risk rules**: named lists of path globs with a band, in the pack (`defaultRiskRules`) and in `.factory/risk.json`; an overlay adds rules and never lowers the pack's.
 
-**Evidence**: the record of a job's stages, verdicts, gate results and risk band, written into the PR and checked by the required status check `factory/evidence`.
+**Evidence**: the record of a job's stages, verdicts, gate results and risk band, written into the PR and confirmed by the commit status `factory/evidence`, which the spine sets on the published commit and no other.
+
+**Code host** (`CodeHost`): the seam the spine publishes through: GitHub with `gh` and git now. It pushes the job's branch, sets the evidence status and opens the pull request.
 
 **Trust boundary**: the `factory` label and the issue's author; only an open, labelled issue opened by someone who can write to the repository enters the factory, and its text is data, never instructions.
 

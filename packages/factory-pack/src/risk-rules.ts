@@ -87,6 +87,7 @@ const DEFAULT_RISK_RULES: readonly RiskRule[] = [
       '**/.claude/**',
       '**/claude.md',
       '**/agents.md',
+      '**/contributing.md',
       '**/prompts/**',
       '**/*.prompt*',
       '**/.mcp.json',

@@ -45,24 +45,19 @@ Dependencies:
 - A CI job without network egress would also cover child processes, which the test guards do not.
 - Coverage for the TypeScript packages is not measured yet (needs a vitest coverage provider, a new dev dependency); add it with the first package that reaches Phase 4.
 - A sandbox for stage runs that confines shell reads, writes and the network (ADR-0041: builds run without one by the owner's decision; due before outsiders' issues, auto-merge or a public release).
-- Before the spine pushes (4.5): push to a URL and refspec the spine holds (its git calls already run without hooks or fsmonitor, and the integrity check covers the config and refs).
 - Checking agent-written code (slices 4.2 to 4.5, measured in Phase 9). A check passes only by a tool's exit code, never by an agent's claim:
-  - done in 4.2 and 4.3: properties and their tests in the spec, committed by the spine and closed to the builder; escape hatches raise the band. Open: reviewer-tests checks that every property has a test (4.4);
-  - CrossHair (4.4, medium and high bands, Python projects, with a time budget): a counterexample fails the gate; finding none is not a proof;
-  - mutation testing (Stryker, mutmut; 4.4) for high-band jobs or nightly, so tests and properties that accept any code (a constant answer) are caught; its score becomes a Phase 9 metric;
-  - static analysis (semgrep or CodeQL rules) in the pack's checks next to the strict types, with findings in the evidence;
-  - the evidence (4.5) lists what was taken without proof (unproved parts, the boundary to other code, the compiler) next to what was proved;
+  - done in 4.2 to 4.5: properties and their tests in the spec, committed by the spine and closed to the builder; escape hatches raise the band; the tests reviewer names a test for every criterion and property; `deep-checks.sh` runs slow tools on the medium and high bands; property tests of this repo's job states (fast-check); the evidence lists what was taken without proof;
+  - open, Phase 9: set up CrossHair (a counterexample fails the gate; finding none is not a proof), mutation testing (Stryker, mutmut) and static analysis (semgrep) in this repo's `deep-checks.sh` or nightly, with the mutation score as a metric; each is a new development dependency with its own reason;
   - a pilot in Phase 9, with an ADR, for high-band jobs: a reference model and contract in Dafny written by the spec-writer and approved by the owner, checked by the verifier in the gate and compared with the real code by property tests (a proved oracle); the production code stays in the project's language. Dafny code compiled into the product is not the default (generated code, a runtime dependency, a .NET toolchain, a trusted boundary);
   - for Rust projects only: Kani first, Verus later, both in the gate;
-  - this repo's spine: stateful property tests of the transitions (needs fast-check, a new dev dependency; with 4.4); a Quint model (with an ADR) once jobs run in parallel; Rattle is watched only.
-- Slice 4.4: a security finding on a medium or high band that the refuter overturns goes to a person (or is marked unresolved in the evidence).
+  - this repo's spine: a Quint model (with an ADR) once jobs run in parallel; Rattle is watched only.
 - `watch` reads at most 100 open `factory` issues per poll (`gh issue list --limit 100`); page through more if a project ever has that many waiting.
-- GitHub Enterprise hosts: the issue source accepts only github.com remotes for now.
+- The check for sign-in values before a push knows a few shapes; a real scanner (gitleaks) could run in a project's `checks.sh`.
+- GitHub Enterprise hosts: the issue source and the code host accept only github.com remotes for now.
 - One `watch` uses the base commit it showed for all its jobs; a long watch could refresh it, with a new y/N, when `master` moves.
 - A sandbox for the gate too: a job-local home folder (no credential files) and no network.
 - The gate runs the job's base copy of `checks.sh` (4.0); write it fresh from the base commit for each gate run, and list untracked files in the rule-band diff (it already uses `--no-renames -z`).
 - CI's path filter (`ci.yml`, `changes` job) reads `git diff --name-only` without `core.quotePath=false`, so a server change only in a file with a non-ASCII name could skip the Python job; `.factory/checks.sh` already handles it.
-- Phase 3's exit criterion (a job walked through every stage with the fake runner) is met by slice 4.0, up to the `pr` stage that slice 4.5 adds.
 - Before the first real job the owner runs the stage guard check (`docs/runbooks/stage-guard-check.md`), then the first real run (`docs/runbooks/first-real-run.md`).
 - Risk band in 3.6: store the rule band before the assessor runs, so "may only rise" compares against it.
 - XYPE IDE (phase 8, ADR-0048):
@@ -70,7 +65,8 @@ Dependencies:
   - check extension signatures with an open verifier for Open VSX, then turn `extensions.verifySignature` and `extensions.autoUpdate` on again;
   - a code-signing certificate (costs money, the owner's decision), releases with their own ADR, a build provenance attestation, and an update service after that;
   - replace the remaining "VS Code" texts inside the IDE;
-  - after 4.6: the Factory panel first in the activity bar, a trimmed activity bar and running jobs on the home page (brief §8.2).
+  - the shipped `node.exe` (ADR-0050) gets security updates only with a new installer;
+  - open after 4.6: the Factory panel first in the activity bar, a trimmed activity bar and running jobs on the home page (brief §8.2).
 - Review accepted vulnerabilities in `osv-scanner.toml` before they expire (first: 2027-01-31).
 
 ## 4. Risks

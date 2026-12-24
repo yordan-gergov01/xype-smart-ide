@@ -68,11 +68,13 @@ function risesOrKeeps(job: Job, band: RiskBand): boolean {
   return bandRank(band) >= Math.max(bandRank(job.ruleBand), bandRank(job.riskBand));
 }
 
-const AFTER_APPROVAL: readonly Stage[] = ['build', 'gate', 'review', 'risk'];
+const AFTER_APPROVAL: readonly Stage[] = ['build', 'gate', 'review', 'risk', 'pr'];
 
-/** The spec waits for approval, or a later stage needs a person and the spec may be why. */
+/** The spec or the pull request waits for a person, or a later stage needs a person and the spec may be why. */
 export function canSendSpecBack(job: Job): boolean {
-  if (job.stage === 'spec-approval') return job.status === 'waiting-human';
+  if (job.stage === 'spec-approval' || job.stage === 'merge') return job.status === 'waiting-human';
+  // The host can refuse the work for good (a rule, a found secret) with the job still active.
+  if (job.stage === 'pr' && job.status === 'active') return true;
   return job.status === 'needs-human' && AFTER_APPROVAL.includes(job.stage);
 }
 
@@ -89,7 +91,9 @@ const RULES: Readonly<Record<EventType, Rule>> = {
   'spec.changes-requested': {
     actor: 'human',
     refuse: (job) =>
-      canSendSpecBack(job) ? undefined : 'needs a spec waiting for approval, or a stuck build',
+      canSendSpecBack(job)
+        ? undefined
+        : 'needs a spec or a pull request that waits, or a stuck stage',
     // A new spec starts its reviews over; the rule band stays, as it never drops.
     to: () => ({ stage: 'spec', status: 'active', reviewRound: 0 }),
   },
@@ -100,9 +104,12 @@ const RULES: Readonly<Record<EventType, Rule>> = {
     to: (job, event) => ({
       stage: 'review',
       status: 'active',
-      reviewRound: job.reviewRound + 1,
+      // A round a person granted after the last one stays the last one.
+      reviewRound: Math.min(job.reviewRound + 1, MAX_REVIEW_ROUNDS),
       // A later build may touch more risky paths; the rule band only ever rises.
       ruleBand: higherBand(job.ruleBand, bandOf(event)),
+      // Only a job sent back from its pull request has a final band here; it rises along.
+      ...(job.riskBand !== null && { riskBand: higherBand(job.riskBand, bandOf(event)) }),
     }),
   },
   'gate.failed': step('gate', 'build'),
@@ -138,7 +145,12 @@ const RULES: Readonly<Record<EventType, Rule>> = {
   resume: {
     actor: 'human',
     refuse: (job) => (job.status === 'needs-human' ? undefined : 'the job does not need a human'),
-    to: (job) => ({ stage: job.stage, status: 'active' }),
+    // Findings that stood after the last round need a build: reviewing the same commit again
+    // could only pass by luck.
+    to: (job) => ({
+      stage: job.history.at(-1)?.event === 'review.changes' ? 'build' : job.stage,
+      status: 'active',
+    }),
   },
   cancel: {
     actor: 'human',

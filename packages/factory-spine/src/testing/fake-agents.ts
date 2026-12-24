@@ -23,20 +23,33 @@ export const SAMPLE_INTAKE =
 export const SAMPLE_QUESTIONS = 'DECISION: needs-info\n\n## Questions\n\n1. Which one?\n';
 export const SAMPLE_REJECT = 'DECISION: reject\n\n## Reason\n\nAlready done.\n';
 export const SAMPLE_SPEC =
-  '# Sample spec\n\n## Problem\n\nSample.\n\n## Scope\n\nSample.\n\n## Out of scope\n\nThe rest.\n\n' +
+  '# feat: sample change\n\n## Problem\n\nSample.\n\n## Scope\n\nSample.\n\n## Out of scope\n\nThe rest.\n\n' +
   '## Acceptance criteria\n\n1. Given a, when b, then c.\n\n## Properties\n\nP1. For every x, f(f(x)) = f(x).\n\n' +
   '## Property tests\n\nNone: the sample has no library.\n\n## Open questions\n\nNone\n';
+
+const COVERAGE =
+  '\n## Coverage\n\n- C1: `src/a.test.ts`, "sample"\n- P1: `src/a.test.ts`, "sample"\n';
+/** A review without findings; the coverage lines are for the tests lens. */
+export const SAMPLE_PASS = `VERDICT: PASS\n${COVERAGE}\n## Findings\n\nNone\n`;
+/** A review with one major finding. */
+export const SAMPLE_CHANGES =
+  `VERDICT: CHANGES\n${COVERAGE}\n## Findings\n\n### F1 (major): sample finding\n\n` +
+  'Scenario: with a, when b, c breaks.\n';
+/** The refuter's answer to `<lens> F1` for each lens. */
+export const sampleAnswers = (word: 'stands' | 'refuted', ...lenses: string[]): string =>
+  `VERDICT: ${word === 'refuted' ? 'PASS' : 'CHANGES'}\n\n## Answers\n\n` +
+  lenses.map((lens) => `### ${lens} F1: ${word}\n\nSample reason.\n`).join('\n');
 
 export const GOOD_ANSWERS: Required<Answers> = {
   intake: [SAMPLE_INTAKE],
   'spec-writer': [SAMPLE_SPEC],
   builder: ['Sample build notes.\n'],
-  'reviewer-code': ['VERDICT: PASS\n'],
-  'reviewer-tests': ['VERDICT: PASS\n'],
-  'reviewer-security': ['VERDICT: PASS\n'],
-  'reviewer-ux': ['VERDICT: PASS\n'],
-  refuter: ['VERDICT: PASS\n'],
-  'risk-assessor': ['BAND: low\n\nSample reasons.\n'],
+  'reviewer-code': [SAMPLE_PASS],
+  'reviewer-tests': [SAMPLE_PASS],
+  'reviewer-security': [SAMPLE_PASS],
+  'reviewer-ux': [SAMPLE_PASS],
+  refuter: [sampleAnswers('refuted', 'code')],
+  'risk-assessor': ['BAND: low\n\n## Reasons\n\n- sample\n'],
 };
 
 function agentOf(stage: StageRun): AgentName {

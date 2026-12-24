@@ -48,12 +48,13 @@ Every event names who may send it. `spine` events come from the orchestrator's c
 | review / active | `review.changes` | spine | build / active if round < 2, else review / needs-human |
 | risk / active | `risk.assessed` (band) | spine | pr / active; the band may only rise |
 | pr / active | `pr.opened` | spine | merge / waiting-human |
+| merge / waiting-human | `spec.changes-requested` | human | spec / active; the bands stay; also from pr / active |
 | merge / waiting-human | `merge.done` | human | merge / done |
 | any / active | `stage.failed` | spine | same stage / needs-human |
 | any / needs-human | `resume` | human | same stage / active |
 | any not done or rejected | `cancel` | human | same stage / rejected |
 
-`applyEvent(job, event, by, now)` also refuses an event from the wrong sender: `Spine.send` sends as the spine, `Spine.decide` as a person. Everything else is refused with `TransitionRefusedError` (job id, stage, status, event), and the job is not written. That covers a review without a passed gate, a merge before the PR, a lowered risk band and a third review round. Evidence completeness before `pr.opened` is checked in slice 4.5.
+`applyEvent(job, event, by, now)` also refuses an event from the wrong sender: `Spine.send` sends as the spine, `Spine.decide` as a person. Everything else is refused with `TransitionRefusedError` (job id, stage, status, event), and the job is not written. That covers a review without a passed gate, a merge before the PR, a lowered risk band and a third review round. Evidence completeness is checked by the `pr` step before it sends `pr.opened` (orchestrator spec).
 
 ## Store
 

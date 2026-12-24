@@ -1,14 +1,20 @@
 // A stand-in for `gh`, run as `node fake-gh.mjs <args>`. It answers `issue list`,
 // `issue view` and `api repos/<repo>/collaborators/<login>/permission` from the JSON file
 // named by FAKE_GH_DATA ({ repo, issues: [gh issue objects], writers: [logins], broken }).
+// For the code host it also answers, on that repository, `repos/<repo>`, `compare`,
+// `statuses` and `pulls` (list, create, change, read, merge), and keeps `pulls` and `statuses` in
+// the same file; a pull request's head is read from the bare repository `remote`. A commit
+// outside `published` answers 404 as `gh` does: JSON on stdout, exit code 1.
 // Every call must name the host github.com. It refuses GH_HOST and GH_REPO (the adapter strips them) and a missing
 // GH_PROMPT_DISABLED, appends each call's arguments and working folder to FAKE_GH_LOG when
 // set, and never touches the network.
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /**
  * @typedef {{ number: number, state: string, labels: { name: string }[] }} GhIssue
- * @typedef {{ repo: string, issues: GhIssue[], writers: string[], broken: boolean }} Data
+ * @typedef {{ number: number, title: string, body: string, head: string, base: string, state: string, merged_at: string | null }} GhPull
+ * @typedef {{ repo: string, issues: GhIssue[], writers: string[], broken: boolean, published?: string[], remote?: string, pulls?: GhPull[], statuses?: Record<string, unknown>[] }} Data
  */
 
 const args = process.argv.slice(2);
@@ -40,9 +46,102 @@ function issueCommand(data) {
 }
 
 /** @param {Data} data */
+function save(data) {
+  writeFileSync(process.env.FAKE_GH_DATA ?? '', JSON.stringify(data));
+}
+
+/** The JSON body of a call, from the file it names. */
+function input() {
+  return JSON.parse(readFileSync(option('--input') ?? '', 'utf8'));
+}
+
+/** @param {Data} data @param {GhPull} pull */
+function pullShape(data, pull) {
+  const sha = readFileSync(join(data.remote ?? '', 'refs', 'heads', pull.head), 'utf8').trim();
+  const url = `https://github.com/${data.repo}/pull/${pull.number}`;
+  return { ...pull, html_url: url, head: { ref: pull.head, sha }, base: { ref: pull.base } };
+}
+
+function notFound() {
+  print({ message: 'Not Found', status: '404' });
+  return 1;
+}
+
+/** @param {Data} data @param {URL} url */
+function listPulls(data, url) {
+  const [, branch] = (url.searchParams.get('head') ?? '').split(':');
+  const open = (data.pulls ?? []).filter((p) => p.state === 'open' && p.head === branch);
+  return print(open.map((p) => pullShape(data, p)));
+}
+
+/** @param {Data} data @param {number} number */
+function mergePull(data, number) {
+  const pull = data.pulls?.find((p) => p.number === number);
+  if (pull === undefined) return notFound();
+  const { sha, merge_method } = input();
+  if (
+    pull.state !== 'open' ||
+    merge_method !== 'squash' ||
+    pullShape(data, pull).head.sha !== sha
+  ) {
+    print({ message: 'Head branch was modified', status: '409' });
+    return 1;
+  }
+  Object.assign(pull, { state: 'closed', merged_at: '2026-12-23T00:00:00Z' });
+  save(data);
+  return print({ merged: true });
+}
+
+/** @param {Data} data @param {URL} url @param {string} method */
+function pullsCommand(data, url, method) {
+  const pulls = (data.pulls ??= []);
+  const number = Number(/^\/pulls\/(\d+)$/.exec(url.pathname)?.[1] ?? 0);
+  if (number === 0 && method === 'GET') return listPulls(data, url);
+  if (number === 0) {
+    pulls.push({ ...input(), number: pulls.length + 1, state: 'open', merged_at: null });
+  }
+  const pull = number === 0 ? pulls.at(-1) : pulls.find((p) => p.number === number);
+  if (pull === undefined) return notFound();
+  if (method === 'PATCH') Object.assign(pull, input());
+  save(data);
+  return print(pullShape(data, pull));
+}
+
+/** @param {Data} data @param {URL} url */
+function pullRoutes(data, url) {
+  const method = option('--method') ?? '';
+  const merged = /^\/pulls\/(\d+)\/merge$/.exec(url.pathname)?.[1];
+  if (merged !== undefined && method === 'PUT') return mergePull(data, Number(merged));
+  return pullsCommand(data, url, method);
+}
+
+/** @param {Data} data @param {string} sha */
+function statusCommand(data, sha) {
+  (data.statuses ??= []).push({ sha, ...input() });
+  save(data);
+  return print({ id: 1 });
+}
+
+/** @param {Data} data @param {string} path */
+function hostCommand(data, path) {
+  const url = new URL(`https://api.invalid${path}`);
+  if (path === '') return print({ default_branch: 'master' });
+  const compared = /^\/compare\/master\.\.\.([0-9a-f]{40})$/.exec(url.pathname)?.[1];
+  if (compared !== undefined) {
+    return data.published?.includes(compared) ? print({ status: 'behind' }) : notFound();
+  }
+  const sha = /^\/statuses\/([0-9a-f]{40})$/.exec(url.pathname)?.[1];
+  if (sha !== undefined) return statusCommand(data, sha);
+  return url.pathname.startsWith('/pulls') ? pullRoutes(data, url) : 2;
+}
+
+/** @param {Data} data */
 function apiCommand(data) {
   if (option('--hostname') !== 'github.com') return 4;
-  const path = args.at(-1) ?? '';
+  const path = args.find((arg) => arg.startsWith('repos/')) ?? '';
+  if (option('--method') !== undefined && path.startsWith(`repos/${data.repo}`)) {
+    return hostCommand(data, path.slice(`repos/${data.repo}`.length));
+  }
   const match = /^repos\/([^/]+\/[^/]+)\/collaborators\/([^/]+)\/permission$/.exec(path);
   if (match === null || match[1] !== data.repo) return 2;
   return print({ permission: data.writers.includes(match[2] ?? '') ? 'write' : 'read' });

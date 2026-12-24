@@ -1,64 +1,30 @@
-import { REVIEW_LENSES, type AgentName, type ReviewLens } from 'factory-pack';
-
-import { StageOutputError } from '#spine/errors.ts';
-import type { GateResult } from '#spine/gate.ts';
-import type { JobBase } from '#spine/job-base.ts';
+import { DocumentRefusedError, StageOutputError } from '#spine/errors.ts';
+import { escapeHatches } from '#spine/escape-hatches.ts';
 import type { Job, RiskBand, Stage } from '#spine/job.ts';
-import { escapeHatches, type AddedLines } from '#spine/escape-hatches.ts';
 import { approvedSpec, digestOf, OWNER_NOTES, PREVIOUS_SPEC } from '#spine/owner-decisions.ts';
+import { pr } from '#spine/pr-step.ts';
+import { pullTitle } from '#spine/public-text.ts';
+import { clashes } from '#spine/property-tests.ts';
+import { leaksIn, leaksOf } from '#spine/leaks.ts';
+import { clearReviews, review, reviewInputs, risk } from '#spine/review-steps.ts';
 import { higherBand, ruleBand } from '#spine/risk.ts';
 import { checkIntake, checkSpec, riskGuess, specTests } from '#spine/stage-docs.ts';
-import { clashes } from '#spine/property-tests.ts';
-import type { FirstLine, StageOutput } from '#spine/stage-io.ts';
-import type { FactoryEvent } from '#spine/transitions.ts';
+import {
+  checked,
+  GATE_HEAD,
+  LAST_PROBLEM,
+  document,
+  need,
+  type StageContext,
+  type Step,
+  type StepStage,
+} from '#spine/step-context.ts';
 import type { ProjectFile } from '#spine/work-commit.ts';
-import type { TreeState } from '#spine/worktrees.ts';
-
-/** What a stage step may do; the orchestrator implements it for one job and one run. */
-export interface StageContext {
-  readonly job: Job;
-  readonly base: JobBase;
-  /** Runs an agent with these inputs, checks its output and saves it in the job folder. */
-  agent(
-    name: AgentName,
-    inputs: Readonly<Record<string, string>>,
-    expect: FirstLine,
-    saveAs: string,
-  ): Promise<StageOutput>;
-  read(name: string): Promise<string | undefined>;
-  write(name: string, text: string): Promise<void>;
-  runGate(): Promise<GateResult>;
-  /** Paths the job's branch changed since the base. */
-  changedPaths(): Promise<string[]>;
-  head(): Promise<string>;
-  state(): Promise<TreeState>;
-  /** The branch's diff against the base, size-capped, for agents that cannot run git. */
-  diff(): Promise<string>;
-  /** The lines the branch adds since the base, and the files it deletes. */
-  additions(): Promise<{ readonly added: AddedLines; readonly deleted: readonly string[] }>;
-  /** Puts the branch and the worktree back to the base commit. */
-  resetToBase(): Promise<void>;
-  /** Commits the worktree with `files` as given; false when nothing changed. */
-  commit(files: readonly ProjectFile[], about: string): Promise<boolean>;
-  /** Every file of the base commit. */
-  basePaths(): Promise<readonly string[]>;
-  /** The branch still contains the base commit. */
-  containsBase(): Promise<boolean>;
-}
-
-export type StepStage = Extract<Stage, 'intake' | 'spec' | 'build' | 'gate' | 'review' | 'risk'>;
-export type Step = (ctx: StageContext) => Promise<FactoryEvent>;
 
 /** Failed gates in a row before the job needs a person. */
 export const MAX_GATE_FAILURES = 3;
 
 const NO_ISSUE = '(No issue text: this job was created by hand.)\n';
-
-async function need(ctx: StageContext, name: string): Promise<string> {
-  const text = await ctx.read(name);
-  if (text === undefined) throw new StageOutputError(`the job has no ${name}`);
-  return text;
-}
 
 /** Events since the build last started fresh: spec approval, review changes or a resume. */
 function sinceBuildStart(job: Job): readonly string[] {
@@ -79,32 +45,12 @@ function hasOpenReview(job: Job): boolean {
   return events.lastIndexOf('review.changes') > events.lastIndexOf('spec.approved');
 }
 
-/** Why the spine refused the stage's last document; empty after an accepted one. */
-const LAST_PROBLEM = 'last-problem.md';
-
-/** The issue and, where there are any, the person's notes and the last refusal's reason. */
+/** The issue and, where there are any, the person's notes. */
 async function issueInputs(ctx: StageContext): Promise<Record<string, string>> {
   const inputs: Record<string, string> = { 'issue.md': (await ctx.read('issue.md')) ?? NO_ISSUE };
-  for (const name of [OWNER_NOTES, LAST_PROBLEM]) {
-    const text = (await ctx.read(name)) ?? '';
-    if (text !== '') inputs[name] = text;
-  }
+  const notes = (await ctx.read(OWNER_NOTES)) ?? '';
+  if (notes !== '') inputs[OWNER_NOTES] = notes;
   return inputs;
-}
-
-/** Runs a check of the agent's work and keeps its complaint for the agent's next try. */
-async function checked(
-  ctx: StageContext,
-  check: () => void | Promise<void>,
-  problem = LAST_PROBLEM,
-): Promise<void> {
-  try {
-    await check();
-  } catch (error) {
-    if (error instanceof StageOutputError) await ctx.write(problem, `${error.message}\n`);
-    throw error;
-  }
-  await ctx.write(problem, '');
 }
 
 /** The digest of the spec the branch was started for; empty when it has to start over. */
@@ -113,12 +59,14 @@ const BUILT_SPEC = 'build-spec';
 const BUILD_PROBLEM = 'build-problem.md';
 
 const intake: Step = async (ctx) => {
-  const out = await ctx.agent('intake', await issueInputs(ctx), 'decision', 'intake.md');
-  await checked(ctx, () => {
-    checkIntake(out.text, out.word);
+  const inputs = await issueInputs(ctx);
+  const run = { agent: 'intake', inputs, expect: 'decision', saveAs: 'intake.md' } as const;
+  const decision = await document(ctx, run, ({ text, word }) => {
+    checkIntake(text, word);
+    return word;
   });
-  if (out.word === 'accept') return { type: 'intake.accepted' };
-  return { type: out.word === 'reject' ? 'intake.rejected' : 'intake.needs-info' };
+  if (decision === 'accept') return { type: 'intake.accepted' };
+  return { type: decision === 'reject' ? 'intake.rejected' : 'intake.needs-info' };
 };
 
 const spec: Step = async (ctx) => {
@@ -130,31 +78,23 @@ const spec: Step = async (ctx) => {
   const inputs = { ...(await issueInputs(ctx)), 'intake.md': intakeText };
   const previous = await ctx.read(PREVIOUS_SPEC);
   if (previous !== undefined) Object.assign(inputs, { [PREVIOUS_SPEC]: previous });
-  const out = await ctx.agent('spec-writer', inputs, 'title', 'spec.md');
-  await checked(ctx, async () => {
-    checkSpec(out.text, guess);
-    const tests = specTests(out.text);
+  const run = { agent: 'spec-writer', inputs, expect: 'title', saveAs: 'spec.md' } as const;
+  await document(ctx, run, async ({ text }) => {
+    checkSpec(text, guess);
+    pullTitle(text);
+    // The spec and its tests are published as written, and no builder may change them.
+    const leaks = leaksIn(text);
+    if (leaks.length > 0) {
+      throw new DocumentRefusedError(`the agent's spec.md holds ${leaks.join(', ')}`);
+    }
+    const tests = specTests(text);
     const project = tests.length > 0 ? await ctx.basePaths() : [];
     if (tests.some(({ path }) => clashes(path, project))) {
-      throw new StageOutputError(`the agent's spec.md has a property test that already exists`);
+      throw new DocumentRefusedError(`the agent's spec.md has a property test that already exists`);
     }
   });
   return { type: 'spec.written' };
 };
-
-async function reviewInputs(
-  ctx: StageContext,
-  round: number,
-  withRefute = true,
-): Promise<Record<string, string>> {
-  const inputs: Record<string, string> = {};
-  const names = REVIEW_LENSES.map((lens) => `review-${lens}.md`);
-  for (const name of withRefute ? [...names, 'refute.md'] : names) {
-    const text = await ctx.read(`round-${String(round)}/${name}`);
-    if (text !== undefined) inputs[`review/${name}`] = text;
-  }
-  return inputs;
-}
 
 /** A new approved spec starts the branch over: the base, then the spec's property tests. */
 async function startBranch(ctx: StageContext, spec: string): Promise<readonly ProjectFile[]> {
@@ -164,6 +104,7 @@ async function startBranch(ctx: StageContext, spec: string): Promise<readonly Pr
     await ctx.resetToBase();
     if (tests.length > 0) await ctx.commit(tests, 'add the approved property tests');
     await ctx.write(BUILD_PROBLEM, '');
+    await clearReviews(ctx);
     await ctx.write(BUILT_SPEC, `${digest}\n`);
   }
   return tests;
@@ -188,27 +129,38 @@ const build: Step = async (ctx) => {
     const approved = new Set(tests.map((test) => test.path));
     if ((await ctx.changedPaths()).every((path) => approved.has(path)))
       throw new StageOutputError('the builder changed nothing');
+    // Findings that stood on a commit are not settled by reviewing that commit again.
+    if (hasOpenReview(ctx.job) && (await ctx.head()) === (await ctx.read(GATE_HEAD))?.trim())
+      throw new StageOutputError('the builder changed nothing after the review');
     if (!(await ctx.containsBase()))
       throw new StageOutputError('the branch no longer holds its base');
+    // Said to the builder now: at the pull request only a new spec could still change the code.
+    const leaks = leaksOf((await ctx.additions()).added, await ctx.basePaths());
+    if (leaks.length > 0) throw new StageOutputError(`the change holds ${leaks.join(', ')}`);
   };
   await checked(ctx, commit, BUILD_PROBLEM);
   return { type: 'build.done' };
 };
 
-/** The commit the gate passed; review and risk must see exactly it (no change after the gate). */
-const GATE_HEAD = 'gate-head';
-
-async function expectGateHead(ctx: StageContext): Promise<void> {
-  const passed = (await ctx.read(GATE_HEAD))?.trim();
-  const now = await ctx.state();
-  if (passed === undefined || now.head !== passed || !now.onBranch) {
-    throw new StageOutputError('the branch changed after the gate passed');
-  }
+/** The band the rules and the escape hatches give the change, kept with its reasons. */
+async function bandOfChange(ctx: StageContext): Promise<RiskBand> {
+  const ruled = ruleBand(await ctx.changedPaths(), ctx.base.rules);
+  const { added, deleted } = await ctx.additions();
+  const hatches = escapeHatches(added, deleted).map((name) => `escape hatch ${name}`);
+  const now = hatches.length > 0 ? 'high' : ruled.band;
+  // The band never drops, also when a later build takes the risky part out again.
+  const band = higherBand(ctx.job.ruleBand, now);
+  const kept = band === now ? [] : ['kept from an earlier build of this job'];
+  const reasons = [...ruled.reasons, ...hatches, ...kept];
+  const why = reasons.length === 0 ? 'no rule matched' : reasons.join(', ');
+  await ctx.write('rule-band.md', `BAND: ${band}\n\nRules: ${why}\n`);
+  return band;
 }
 
 const gate: Step = async (ctx) => {
   const before = await ctx.head();
-  const result = await ctx.runGate();
+  const band = await bandOfChange(ctx);
+  const result = await ctx.runGate(band);
   await ctx.write('gate.log', result.log);
   const after = await ctx.state();
   if (after.head !== before || !after.onBranch) {
@@ -221,66 +173,19 @@ const gate: Step = async (ctx) => {
     }
     return { type: 'gate.failed' };
   }
-  const ruled = ruleBand(await ctx.changedPaths(), ctx.base.rules);
-  const { added, deleted } = await ctx.additions();
-  const hatches = escapeHatches(added, deleted).map((name) => `escape hatch ${name}`);
-  const band = hatches.length > 0 ? 'high' : ruled.band;
-  const reasons = [...ruled.reasons, ...hatches];
-  const why = reasons.length === 0 ? 'no rule matched' : reasons.join(', ');
-  await ctx.write('rule-band.md', `BAND: ${band}\n\nRules: ${why}\n`);
   await ctx.write(GATE_HEAD, `${before}\n`);
   return { type: 'gate.passed', band };
 };
 
-/** Lenses by the rule band (brief §3.12): low → code, tests; medium adds security; high all. */
-export function lensesFor(band: RiskBand | null): readonly ReviewLens[] {
-  if (band === 'high') return REVIEW_LENSES;
-  return band === 'medium' ? ['code', 'tests', 'security'] : ['code', 'tests'];
-}
-
-const review: Step = async (ctx) => {
-  await expectGateHead(ctx);
-  const round = `round-${String(ctx.job.reviewRound)}`;
-  const inputs = {
-    'spec.md': await approvedSpec((name) => ctx.read(name)),
-    'build.md': await need(ctx, 'build.md'),
-    'changes.diff': await ctx.diff(),
-  };
-  const verdicts: string[] = [];
-  for (const lens of lensesFor(ctx.job.ruleBand)) {
-    const out = await ctx.agent(
-      `reviewer-${lens}`,
-      inputs,
-      'verdict',
-      `${round}/review-${lens}.md`,
-    );
-    verdicts.push(out.word);
-  }
-  if (verdicts.every((word) => word === 'PASS')) return { type: 'review.passed' };
-  // Never the round's earlier refute.md: after a resume the refuter would read its own answer.
-  const refuteInputs = {
-    'spec.md': inputs['spec.md'],
-    'changes.diff': inputs['changes.diff'],
-    ...(await reviewInputs(ctx, ctx.job.reviewRound, false)),
-  };
-  const out = await ctx.agent('refuter', refuteInputs, 'verdict', `${round}/refute.md`);
-  return { type: out.word === 'PASS' ? 'review.passed' : 'review.changes' };
+export const STEPS: Readonly<Record<StepStage, Step>> = {
+  intake,
+  spec,
+  build,
+  gate,
+  review,
+  risk,
+  pr,
 };
-
-const risk: Step = async (ctx) => {
-  await expectGateHead(ctx);
-  const inputs = {
-    'spec.md': await approvedSpec((name) => ctx.read(name)),
-    'build.md': await need(ctx, 'build.md'),
-    'rule-band.md': await need(ctx, 'rule-band.md'),
-    'changes.diff': await ctx.diff(),
-  };
-  const out = await ctx.agent('risk-assessor', inputs, 'band', 'risk.md');
-  // The assessor may only raise the band the rules set (ADR-0044).
-  return { type: 'risk.assessed', band: higherBand(ctx.job.ruleBand, out.word as RiskBand) };
-};
-
-export const STEPS: Readonly<Record<StepStage, Step>> = { intake, spec, build, gate, review, risk };
 
 export function isStepStage(stage: Stage): stage is StepStage {
   return Object.hasOwn(STEPS, stage);

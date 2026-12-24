@@ -23,7 +23,7 @@ import { Worktrees } from '#spine/worktrees.ts';
 useSampleFactory();
 
 // Real git on Windows is slow under a parallel test run.
-describe('what a step may not touch', { timeout: 60_000 }, () => {
+describe('what a step may not touch', { timeout: 120_000 }, () => {
   it('fails the stage when a read-only agent commits', async () => {
     const commits = await throughApproval({
       agents: {
@@ -74,7 +74,7 @@ describe('what a step may not touch', { timeout: 60_000 }, () => {
         },
       },
     });
-    expect(job.stage).toBe('pr');
+    expect(job.stage).toBe('merge');
   });
 
   it('holds the job after a change outside it until a person clears the hold', async () => {

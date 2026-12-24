@@ -25,6 +25,7 @@ import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { MemoryIssueSource, sampleIssue } from '#spine/testing/memory-issue-source.ts';
+import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
 import { commitFiles, removeTestDir, sampleFactoryRepo } from '#spine/testing/git-repo.ts';
 import { recordingPath } from '#spine/testing/runner-contract.ts';
 
@@ -37,6 +38,7 @@ let err: string[];
 let questions: string[];
 let logins: number;
 let runner: FakeRunner;
+let host: MemoryCodeHost;
 
 beforeEach(async () => {
   repo = await sampleFactoryRepo();
@@ -45,6 +47,7 @@ beforeEach(async () => {
   err = [];
   questions = [];
   logins = 0;
+  host = new MemoryCodeHost();
   runner = new FakeRunner(recordingPath('success'), fakeAgents({}).act);
   await new Spine(new FsJobStore(repo), new FakeClock()).create(5);
 });
@@ -60,7 +63,6 @@ interface Options {
   /** The line the person types. */
   readonly text?: string;
   readonly interactive?: boolean;
-  readonly stopBefore?: 'build';
   /** Runs while the person is asked (for example, a commit landing meanwhile). */
   readonly whileAsking?: () => Promise<void>;
   /** The issue source; undefined has none (as without gh). */
@@ -91,11 +93,11 @@ function wiring(options: Options): FactoryWiring {
     },
     signal: (options.stop ?? new AbortController()).signal,
     watch: new Map(),
-    stopBefore: options.stopBefore,
     issues: (root) =>
       options.issues === undefined || root !== repo
         ? Promise.reject(new IssueSourceError('gh was not found'))
         : Promise.resolve(options.issues),
+    host: () => Promise.resolve(host),
     watchEvery: 0,
   };
 }
@@ -128,15 +130,6 @@ describe('xype-factory run', { timeout: 60_000 }, () => {
     expect(out.some((l) => l.includes(`base ${seen.slice(0, 12)}`))).toBe(true);
     const base = await readFile(join(repo, '.factory', 'jobs', 'issue-5', 'base', 'sha'), 'utf8');
     expect(base.trim()).toBe(seen);
-  });
-
-  it('stops a real run before build and then has nothing to run', async () => {
-    await cli(['run', 'issue-5']);
-    expect(await cli(['approve-spec', 'issue-5'])).toBe(0);
-    out = [];
-    expect(await cli(['run', 'issue-5'], { stopBefore: 'build' })).toBe(0);
-    expect(out.at(-1)).toMatch(/build\tactive: real runs stop here until slice 4\.4/);
-    expect(runner.runs).toHaveLength(2);
   });
 
   it('runs nothing when the person says no', async () => {
@@ -207,7 +200,9 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
   });
 
   it('sends the spec back with what should change, next to the old spec', async () => {
-    const agents = fakeAgents({ 'spec-writer': [SAMPLE_SPEC, '# Sample spec\n', SAMPLE_SPEC] });
+    const agents = fakeAgents({
+      'spec-writer': [SAMPLE_SPEC, '# Sample spec\n', '# Sample spec\n', SAMPLE_SPEC],
+    });
     runner = new FakeRunner(recordingPath('success'), agents.act);
     await cli(['run', 'issue-5']);
     expect(await cli(['request-spec-changes', 'issue-5'])).toBe(1);
@@ -223,7 +218,22 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
     expect(agents.inputs.get('spec-writer')).toEqual([
       ['intake.md', 'issue.md'],
       ['intake.md', 'issue.md', 'owner-notes.md', 'previous-spec.md'],
-      ['intake.md', 'issue.md', 'last-problem.md', 'owner-notes.md', 'previous-spec.md'],
+      [
+        'intake.md',
+        'issue.md',
+        'last-answer.md',
+        'last-problem.md',
+        'owner-notes.md',
+        'previous-spec.md',
+      ],
+      [
+        'intake.md',
+        'issue.md',
+        'last-answer.md',
+        'last-problem.md',
+        'owner-notes.md',
+        'previous-spec.md',
+      ],
     ]);
     expect(out.at(-1)).toBe('issue-5\tspec-approval\twaiting-human');
   });
@@ -276,7 +286,8 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
   });
 
   it('fails a stage whose document lacks a section, and a build of an edited spec', async () => {
-    const spec = ['# Sample spec\n', SAMPLE_SPEC];
+    const bad = '# Sample spec\n';
+    const spec = [bad, bad, SAMPLE_SPEC];
     runner = new FakeRunner(recordingPath('success'), fakeAgents({ 'spec-writer': spec }).act);
     await cli(['run', 'issue-5']);
     expect(out.at(-1)).toBe('issue-5\tspec\tneeds-human');
@@ -287,6 +298,44 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
     await cli(['run', 'issue-5']);
     expect(out.at(-1)).toBe('issue-5\tbuild\tneeds-human');
     expect(out.some((l) => l.includes('not the text a person approved'))).toBe(true);
+  });
+});
+
+describe('the pull request on the command line', { timeout: 60_000 }, () => {
+  it('says what it publishes and where, and records a merge only once it happened', async () => {
+    await cli(['run', 'issue-5']);
+    expect(out.join('\n')).not.toContain('pushes factory/');
+    await cli(['approve-spec', 'issue-5']);
+    await cli(['run', 'issue-5']);
+    expect(out).toContain(
+      '  pr      pushes factory/issue-5 to github.com/sample/repo and opens a pull request there',
+    );
+    expect(out.at(-1)).toBe('issue-5\tmerge\twaiting-human');
+    expect(await cli(['mark-merged', 'issue-5'])).toBe(1);
+    expect(err.at(-1)).toBe('issue-5: https://github.com/sample/repo/pull/1 is not merged');
+    const back = { text: 'Other.' };
+    const branch = 'factory/issue-5';
+    const pushed = host.branches.get(branch) ?? '';
+    host.branches.set(branch, 'f'.repeat(40));
+    expect(await cli(['request-spec-changes', 'issue-5'], back)).toBe(1);
+    expect(err.at(-1)).toContain('commits the factory did not push');
+    host.branches.set(branch, pushed);
+    host.settle(1, 'merged');
+    expect(await cli(['request-spec-changes', 'issue-5'], back)).toBe(1);
+    expect(err.at(-1)).toContain('mark-merged issue-5 records it');
+    host.branches.set(branch, 'f'.repeat(40));
+    expect(await cli(['mark-merged', 'issue-5'])).toBe(0);
+    expect(out.at(-2)).toContain('commits the evidence does not cover');
+    expect(out.at(-1)).toBe('issue-5\tmerge\tdone');
+  });
+
+  it('spends nothing on a job whose base is not on the host', async () => {
+    host = new MemoryCodeHost({ published: [] });
+    expect(await cli(['run', 'issue-5'])).toBe(1);
+    expect(err.at(-1)).toMatch(/base commit \w+ is not on master at github\.com\/sample\/repo/);
+    expect(await cli(['watch'], { issues: new MemoryIssueSource([], []) })).toBe(1);
+    expect(questions).toHaveLength(0);
+    expect(runner.runs).toHaveLength(0);
   });
 });
 

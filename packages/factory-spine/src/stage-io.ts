@@ -1,7 +1,7 @@
 import { mkdir, open, realpath, rm, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { StageOutputError, UnsafePathError } from '#spine/errors.ts';
+import { DocumentRefusedError, UnsafePathError } from '#spine/errors.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
 
 export const MAX_OUTPUT_BYTES = 256 * 1024;
@@ -15,6 +15,9 @@ export const FIRST_LINE = {
   any: /^(.*)$/,
 } as const;
 export type FirstLine = keyof typeof FIRST_LINE;
+/** Longer than any verdict with marks around it; it also bounds the trimming. */
+const MAX_KEYED_LINE = 200;
+const KEYED: ReadonlySet<FirstLine> = new Set(['decision', 'verdict', 'band']);
 
 export interface StageOutput {
   readonly text: string;
@@ -59,8 +62,8 @@ export async function clearExchange(worktree: string): Promise<void> {
   await removeTree(join(worktree, OUT));
 }
 
-function fail(file: string, problem: string): never {
-  throw new StageOutputError(`the agent's ${file} ${problem}`);
+function fail(file: string, problem: string, text?: string): never {
+  throw new DocumentRefusedError(`the agent's ${file} ${problem}`, text);
 }
 
 /**
@@ -130,8 +133,19 @@ export async function readOutput(
   expect: FirstLine,
 ): Promise<StageOutput> {
   const text = await checkedText(worktree, file);
-  const first = (text.split('\n', 1)[0] ?? '').replace(/\r$/, '');
-  const match = FIRST_LINE[expect].exec(first);
-  if (match === null) fail(file, `does not start with the required line (${expect})`);
-  return { text, word: match[1] ?? '' };
+  const word = firstWord(text, expect);
+  if (word === undefined) fail(file, `does not start with the required line (${expect})`, text);
+  return { text, word };
+}
+
+/**
+ * The word the spine acts on in a document's first line; undefined when the line is not what
+ * `expect` requires. Agents set a verdict in bold or leave a space behind it; the words must
+ * still be exact.
+ */
+export function firstWord(text: string, expect: FirstLine): string | undefined {
+  const line = (text.split('\n', 1)[0] ?? '').replace(/\r$/, '');
+  if (!KEYED.has(expect)) return FIRST_LINE[expect].exec(line)?.[1];
+  if (line.length > MAX_KEYED_LINE) return undefined;
+  return FIRST_LINE[expect].exec(line.replace(/^[*_`\s]+|[*_`\s]+$/g, ''))?.[1];
 }

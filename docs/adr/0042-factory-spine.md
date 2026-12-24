@@ -60,7 +60,7 @@ Unit tests drive every transition and every refusal through the public CLI or AP
 
 ## Amendment: the orchestrator (slice 4.0)
 
-- **`xype-factory run <id>`** runs one job in the foreground until it waits for a person, needs one, ends, or reaches `pr` (until slice 4.5). One job per process; `parallel_jobs` comes later.
+- **`xype-factory run <id>`** runs one job in the foreground until it waits for a person, needs one, or ends. One job per process; `parallel_jobs` comes later.
 - **The step table.** Each agent stage is a step in code (`stage-steps.ts`): it runs its agent or the gate, checks the output and returns the event; the transition table still decides what follows. A failed agent run, a missing or invalid output, a build without a commit, or three failed gates in a row send `stage.failed`.
 - **Worktrees** live at `<XYPE_HOME or ~/.xype>/worktrees/<project>-<hash>/<id>` on `factory/<id>`, outside the project, and are removed when a job is done or rejected; the branch stays.
 - **The base.** On a job's first run the spine records the project's `HEAD` as its base and copies the committed overlay of that commit into `.factory/jobs/<id>/base/`; the job reads its config, risk rules, `checks.sh` and agent additions only from there, never from a worktree.
@@ -95,6 +95,19 @@ Decided by the owner on 2026-12-21.
 - **The gate sees only the commit.** It runs on a fresh detached checkout, which costs an install on every gate and removes the question of what else lay in the folder.
 - **Weakened checks raise the risk, they do not fail the gate.** Some are legitimate; a high band brings every reviewer on the stronger model and a person decides at the merge.
 - **A bad spec has a way back** from a stuck build, instead of only cancelling the job.
+
+## Amendment: reviews (slice 4.4)
+
+- `resume` after the last review round goes to build, not to review (ADR-0044).
+- A document of the wrong form is asked for once more in the same stage before the stage fails.
+
+## Amendment: publishing (slice 4.5)
+
+- **Code host seam.** The spine publishes through `CodeHost` (default branch, whether it holds a commit, push, evidence status, pull request). GitHub is the first adapter, through the user's own `gh` and git. Every call can be repeated, so a run that was cut off at the pull request starts that stage over. An unreachable host is not a failed stage: the job stays at `pr` and `run` goes on.
+- **The push uses no config of the project.** It runs from an empty temporary repository that borrows the project's objects, to an https address built from the checked `owner/name`, with one refspec and a lease. Hooks, `insteadOf` rules and credential helpers a stage could have planted take no part. The project's `origin` names the repository, read once before the person agrees to the run. Git asks `gh` for the sign-in; the spine never sees it. Considered: pushing from the project with overriding flags (git has no flag that switches off `insteadOf`).
+- **`run` needs the host from the start.** A base commit the host does not have is refused before anything is paid for.
+- **Back from the merge.** `spec.changes-requested` is also allowed while the pull request waits, and at the `pr` stage, also when it is active: the host may refuse the work for good.
+- **A change found between two steps stops the job before the next step** (it used to be reported after it). From this slice a step can publish, so the comparison has to come first.
 
 ## More information
 

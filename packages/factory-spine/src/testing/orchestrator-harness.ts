@@ -7,13 +7,13 @@ import { afterEach, beforeEach, expect } from 'vitest';
 import { FsJobStore } from '#spine/fs-job-store.ts';
 import type { GateRunner } from '#spine/gate.ts';
 import { JobFolder } from '#spine/job-folder.ts';
-import type { Stage } from '#spine/job.ts';
 import { Orchestrator } from '#spine/orchestrator.ts';
 import { approveSpec, specToApprove } from '#spine/owner-decisions.ts';
 import { Spine } from '#spine/spine.ts';
 import { fakeAgents, type Answers, type FakeAgentsOptions } from '#spine/testing/fake-agents.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate, type GateScript } from '#spine/testing/fake-gate.ts';
+import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { removeTestDir, sampleFactoryRepo } from '#spine/testing/git-repo.ts';
 import { recordingPath, type Recording } from '#spine/testing/runner-contract.ts';
@@ -48,6 +48,7 @@ export interface Setup {
   readonly agents?: FakeAgentsOptions;
   readonly gate?: readonly GateScript[];
   readonly recording?: Recording;
+  readonly host?: MemoryCodeHost;
 }
 
 export async function factory(setup: Setup = {}) {
@@ -56,19 +57,20 @@ export async function factory(setup: Setup = {}) {
   let gateCalls = 0;
   const scripts = setup.gate ?? ['pass'];
   const gate = new FakeGate(() => scripts[Math.min(gateCalls++, scripts.length - 1)] ?? 'pass');
+  const host = setup.host ?? new MemoryCodeHost();
   const trees = await Worktrees.open(repo, home);
-  const withGate = (used: GateRunner, stopBefore?: Stage): Orchestrator =>
+  const withGate = (used: GateRunner): Orchestrator =>
     new Orchestrator({
       spine,
       folder,
       trees,
       runner,
       gate: used,
+      host,
       clock: new FakeClock(),
       report: (line) => lines.push(line),
-      ...(stopBefore === undefined ? {} : { stopBefore }),
     });
-  return { orchestrator: withGate(gate), withGate, runner, gate, agents, trees };
+  return { orchestrator: withGate(gate), withGate, runner, gate, agents, trees, host };
 }
 
 /** The person approves the spec that waits. */

@@ -22,6 +22,7 @@ describe('pack risk rules', () => {
     ['Dockerfile'],
     ['.claude/settings.json'],
     ['CLAUDE.md'],
+    ['docs/CONTRIBUTING.md'],
     ['docs/prompts/spec.md'],
     ['.factory/checks.sh'],
     ['.env.example'],

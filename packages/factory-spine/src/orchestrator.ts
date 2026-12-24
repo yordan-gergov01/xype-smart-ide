@@ -1,5 +1,8 @@
+import { homedir, tmpdir } from 'node:os';
+
 import { agentDefinition, type AgentName } from 'factory-pack';
 
+import type { CodeHost } from '#spine/code-host.ts';
 import type { Clock } from '#spine/clock.ts';
 import {
   checkCutOffSteps,
@@ -18,7 +21,7 @@ import {
   UnsafePathError,
 } from '#spine/errors.ts';
 import { parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
-import type { GateRunner } from '#spine/gate.ts';
+import type { GateResult, GateRunner } from '#spine/gate.ts';
 import {
   changedNames,
   gitConfigDigest,
@@ -28,7 +31,7 @@ import {
 } from '#spine/integrity.ts';
 import { loadBase, promptText, snapshotBase, type JobBase } from '#spine/job-base.ts';
 import { serializeJob } from '#spine/job-file.ts';
-import type { Job, Stage } from '#spine/job.ts';
+import type { Job, RiskBand } from '#spine/job.ts';
 import { assertNothingRuns, digestOf, needsAnswers } from '#spine/owner-decisions.ts';
 import type { ClaudeRunner, StageResult, StageRun } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
@@ -40,7 +43,8 @@ import {
   type StageOutput,
 } from '#spine/stage-io.ts';
 import { StepRecord } from '#spine/step-record.ts';
-import { isStepStage, STEPS, type StageContext } from '#spine/stage-steps.ts';
+import { isStepStage, STEPS } from '#spine/stage-steps.ts';
+import type { StageContext } from '#spine/step-context.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
 import type { Worktree } from '#spine/worktrees.ts';
 
@@ -49,14 +53,14 @@ export interface OrchestratorDeps extends IntegrityDeps {
   readonly runner: ClaudeRunner;
   readonly gate: GateRunner;
   readonly clock: Clock;
+  /** Where the work is published: the place the person was shown. */
+  readonly host: CodeHost;
   readonly gateTimeoutMs?: number;
-  /** A stage this run stops before (real runs stop before review until slice 4.4). */
-  readonly stopBefore?: Stage;
 }
 
 const DEFAULT_GATE_TIMEOUT_MS = 30 * 60 * 1000;
 /** One metadata line per agent run. */
-const RUNS_FILE = 'runs.jsonl';
+export const RUNS_FILE = 'runs.jsonl';
 /** Kept under the stage output limit, so a reviewer's input is never larger than its output may be. */
 const MAX_DIFF_CHARS = 200 * 1024;
 
@@ -77,7 +81,7 @@ function failStage(reason: string): (error: unknown) => never {
 /**
  * Runs a job's stages in code (ADR-0042): picks the stage's step, runs its agent or the
  * gate, checks the output and sends the event. Stops when the job waits for a person,
- * needs one, ends, or reaches `pr` (slice 4.5). A stopped run leaves the job where it was.
+ * needs one or ends. A stopped run leaves the job where it was.
  */
 export class Orchestrator {
   readonly #deps: OrchestratorDeps;
@@ -154,7 +158,7 @@ export class Orchestrator {
   }
 
   #runnable(job: Job): boolean {
-    return job.status === 'active' && isStepStage(job.stage) && job.stage !== this.#deps.stopBefore;
+    return job.status === 'active' && isStepStage(job.stage);
   }
 
   #reportStop(job: Job): void {
@@ -165,14 +169,16 @@ export class Orchestrator {
         `${job.id}: intake has questions; resume ${job.id} shows them and takes your answers`,
       );
     }
-    if (job.status !== 'active') return;
-    if (job.stage === 'pr') {
+    if (job.status === 'needs-human' && job.history.at(-1)?.event === 'review.changes') {
       this.#deps.report(
-        `${job.id} pr: the pull request stage arrives in slice 4.5; the job waits here`,
+        `${job.id}: findings still stand; resume ${job.id} builds and reviews once more, ` +
+          `request-spec-changes ${job.id} sends the spec back`,
       );
-    } else if (job.stage === this.#deps.stopBefore) {
+    }
+    if (job.stage === 'merge') {
       this.#deps.report(
-        `${job.id} ${job.stage}: real runs stop here until slice 4.4; the job waits`,
+        `${job.id}: read the pull request, then merge ${job.id} (or mark-merged ${job.id} once ` +
+          `it is merged on the host); request-spec-changes ${job.id} sends the work back`,
       );
     }
   }
@@ -194,6 +200,11 @@ export class Orchestrator {
     this.#before = before;
     await this.#record(job.id).save(before, this.#written);
     this.#gitConfig = await gitConfigDigest(scope.root, tree.path);
+    // A change that is already there stops the step before it can use or publish anything.
+    if (between.length > 0) {
+      await this.#compare(job, scope, before, between);
+      return { type: 'stage.failed' };
+    }
     let event: FactoryEvent;
     try {
       event = await this.#runStep(job, base, tree, signal);
@@ -203,6 +214,14 @@ export class Orchestrator {
       throw error;
     }
     return (await this.#compare(job, scope, before, between)) ? event : { type: 'stage.failed' };
+  }
+
+  /** The comparison after the step, made early; `#compare` then holds what it found. */
+  async #expectUntouched(id: string): Promise<void> {
+    const now = await takeSnapshot(integrityScope(this.#deps, id));
+    if (changedNames(this.#before, now, id, this.#written).length > 0) {
+      throw new StageOutputError('something outside the job changed');
+    }
   }
 
   /** True when nothing changed outside the job; otherwise writes the hold file. */
@@ -270,29 +289,20 @@ export class Orchestrator {
   }
 
   #context(job: Job, base: JobBase, tree: Worktree, signal: AbortSignal): StageContext {
-    const { folder, trees, gate } = this.#deps;
+    const { folder, trees } = this.#deps;
     return {
       job,
       base,
       agent: (name, inputs, expect, saveAs) =>
         this.#agent({ job, base, tree, signal }, name, inputs, { expect, saveAs }),
+      report: (line) => {
+        this.#deps.report(`${job.id} ${job.stage}: ${line}`);
+      },
       read: (name) => folder.read(job.id, name),
       write: async (name, text) => {
         await this.#write(job.id, name, text);
       },
-      runGate: async () => {
-        const cwd = await trees.checkout(job.id, await trees.head(tree));
-        try {
-          const timeoutMs = this.#deps.gateTimeoutMs ?? DEFAULT_GATE_TIMEOUT_MS;
-          const run = { checksFile: base.checksFile, cwd, baseSha: base.sha, timeoutMs };
-          const result = await gate.run(run, signal);
-          await this.#assertGitConfig(tree);
-          return result;
-        } finally {
-          // A file still held open must not hide the gate's result; the next one retries.
-          await trees.dropCheckout(job.id).catch(() => undefined);
-        }
-      },
+      runGate: (band) => this.#runGate({ job, base, tree, signal }, band),
       changedPaths: () => trees.changedPaths(tree, base.sha),
       head: () => trees.head(tree),
       state: () => trees.state(tree),
@@ -300,6 +310,17 @@ export class Orchestrator {
         trees.diff(tree, base.sha, MAX_DIFF_CHARS).catch(failStage('the diff could not be made')),
       additions: () =>
         trees.additions(tree, base.sha).catch(failStage('the change could not be scanned')),
+      squash: (head, message) => trees.squash(head, base.sha, message),
+      repository: trees.root,
+      host: this.#deps.host,
+      signal,
+      privateFolders: [
+        [tree.path, '.'],
+        [trees.root, '.'],
+        [tmpdir(), '<tmp>'],
+        [homedir(), '~'],
+      ],
+      expectUntouched: () => this.#expectUntouched(job.id),
       resetToBase: () => trees.resetTo(tree, base.sha),
       commit: async (files, about) => {
         await clearExchange(tree.path);
@@ -310,6 +331,35 @@ export class Orchestrator {
       basePaths: () => trees.pathsAtBase(base.sha),
       containsBase: () => trees.containsBase(tree, base.sha),
     };
+  }
+
+  /** The checks, then from the medium band on the deep checks, on one clean checkout. */
+  async #runGate(
+    at: { job: Job; base: JobBase; tree: Worktree; signal: AbortSignal },
+    band: RiskBand,
+  ): Promise<GateResult> {
+    const { job, base, tree, signal } = at;
+    const { trees, gate } = this.#deps;
+    const cwd = await trees.checkout(job.id, await trees.head(tree));
+    const run = async (checksFile: string): Promise<GateResult> => {
+      const timeoutMs = this.#deps.gateTimeoutMs ?? DEFAULT_GATE_TIMEOUT_MS;
+      const result = await gate.run(
+        { checksFile, cwd, baseSha: base.sha, timeoutMs, band },
+        signal,
+      );
+      await this.#assertGitConfig(tree);
+      return result;
+    };
+    try {
+      const checks = await run(base.checksFile);
+      if (!checks.passed || band === 'low' || base.deepChecksFile === undefined) return checks;
+      const deep = await run(base.deepChecksFile);
+      const log = `${checks.log}\n--- deep checks ---\n${deep.log}`;
+      return { ...deep, durationMs: checks.durationMs + deep.durationMs, log };
+    } finally {
+      // A file still held open must not hide the gate's result; the next one retries.
+      await trees.dropCheckout(job.id).catch(() => undefined);
+    }
   }
 
   async #agent(

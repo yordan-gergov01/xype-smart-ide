@@ -1,4 +1,4 @@
-import { StageOutputError } from '#spine/errors.ts';
+import { DocumentRefusedError } from '#spine/errors.ts';
 
 /** A test file the person approved inside the spec; the builder cannot change it. */
 export interface PropertyTest {
@@ -16,7 +16,7 @@ const FENCE = /`{3}|~{3}/;
 const NONE = /^[^\p{L}]{0,5}none[^\p{L}]{1,5}\p{L}/iu;
 
 function fail(problem: string): never {
-  throw new StageOutputError(`the agent's spec.md ${problem}`);
+  throw new DocumentRefusedError(`the agent's spec.md ${problem}`);
 }
 
 function checkedPath(path: string): string {

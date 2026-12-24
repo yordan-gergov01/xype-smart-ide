@@ -1,6 +1,6 @@
 # factory-pack
 
-The XYPE standards pack (ADR-0043): the stage guard every stage run carries (ADR-0041), the overlay templates `init` writes, the risk rules, and the agents (prompts are skeletons until slices 4.2 and 4.4). Specs: [stage guard](../../.claude/specs/factory-pack/spec.md), [init](../../.claude/specs/factory-pack/init.md).
+The XYPE standards pack (ADR-0043): the stage guard every stage run carries (ADR-0041), the overlay templates `init` writes, the risk rules, and the agents (definitions and prompts). Specs: [stage guard](../../.claude/specs/factory-pack/spec.md), [init](../../.claude/specs/factory-pack/init.md).
 
 ## Public interface (`src/index.ts`)
 

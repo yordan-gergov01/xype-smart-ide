@@ -112,6 +112,41 @@ describe('loops back', () => {
   });
 });
 
+describe('a job sent back from its pull request', () => {
+  const opened = walk([
+    ...TO_REVIEW,
+    { type: 'review.passed' },
+    { type: 'risk.assessed', band: 'low' },
+    { type: 'pr.opened' },
+  ]);
+
+  it('starts its reviews over and raises the final band with the rule band', () => {
+    const back = walk([{ type: 'spec.changes-requested' }], opened);
+    expect(back).toMatchObject({ stage: 'spec', status: 'active', reviewRound: 0 });
+    const again = walk(
+      [
+        { type: 'spec.written' },
+        { type: 'spec.approved' },
+        { type: 'build.done' },
+        { type: 'gate.passed', band: 'high' },
+      ],
+      back,
+    );
+    expect(again).toMatchObject({ stage: 'review', ruleBand: 'high', riskBand: 'high' });
+  });
+
+  it('can also go back while the host refuses the work, but not once it is merged', () => {
+    const atPr = walk([
+      ...TO_REVIEW,
+      { type: 'review.passed' },
+      { type: 'risk.assessed', band: 'low' },
+    ]);
+    expect(walk([{ type: 'spec.changes-requested' }], atPr).stage).toBe('spec');
+    const merged = walk([{ type: 'merge.done' }], opened);
+    expect(() => apply(merged, { type: 'spec.changes-requested' })).toThrow(TransitionRefusedError);
+  });
+});
+
 describe('side exits', () => {
   it('needs a human when intake lacks information', () => {
     expect(walk([{ type: 'intake.needs-info' }])).toMatchObject({
@@ -235,7 +270,7 @@ describe('every remaining branch', () => {
     expect(apply(round1, { type: 'gate.failed' }).reviewRound).toBe(1);
   });
 
-  it('resumes a stuck second round at review, still round 2', () => {
+  it('resumes a stuck second round with a build, and reviews it as round 2 again', () => {
     const stuck = walk([
       ...TO_REVIEW,
       { type: 'review.changes' },
@@ -243,11 +278,12 @@ describe('every remaining branch', () => {
       { type: 'gate.passed', band: 'low' },
       { type: 'review.changes' },
     ]);
-    expect(apply(stuck, { type: 'resume' })).toMatchObject({
-      stage: 'review',
-      status: 'active',
-      reviewRound: 2,
-    });
+    const again = apply(stuck, { type: 'resume' });
+    expect(again).toMatchObject({ stage: 'build', status: 'active', reviewRound: 2 });
+    const built = apply(again, { type: 'build.done' });
+    const reviewed = apply(built, { type: 'gate.passed', band: 'low' });
+    expect(reviewed).toMatchObject({ stage: 'review', reviewRound: 2 });
+    expect(apply(reviewed, { type: 'review.changes' }).status).toBe('needs-human');
   });
 
   it('resumes intake after missing information', () => {

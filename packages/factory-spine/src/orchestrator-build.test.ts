@@ -21,7 +21,7 @@ import {
 useSampleFactory();
 
 // Real git on Windows is slow under a parallel test run.
-describe('a build', { timeout: 60_000 }, () => {
+describe('a build', { timeout: 120_000 }, () => {
   const TEST_FILE = 'src/x.property.test.ts';
   const withTest = (body: string): string =>
     SAMPLE_SPEC.replace(
@@ -63,7 +63,7 @@ describe('a build', { timeout: 60_000 }, () => {
     await spine.create(5);
     await orchestrator.run('issue-5', live());
     await approve();
-    expect((await orchestrator.run('issue-5', live())).stage).toBe('pr');
+    expect((await orchestrator.run('issue-5', live())).stage).toBe('merge');
     expect(found).toContain('README.md');
     expect(found).not.toContain('built');
   });
@@ -73,7 +73,7 @@ describe('a build', { timeout: 60_000 }, () => {
       agents: { builderFiles: () => ({ 'src/a.ts': 'x\n' }) },
       gate: ['fail', 'pass'],
     });
-    expect(job.stage).toBe('pr');
+    expect(job.stage).toBe('merge');
     expect(agentsRun(runner).filter((name) => name === 'builder')).toHaveLength(2);
   });
 
@@ -84,7 +84,7 @@ describe('a build', { timeout: 60_000 }, () => {
     });
     expect([job.stage, job.status]).toEqual(['build', 'needs-human']);
     await spine.decide('issue-5', { type: 'resume' });
-    expect((await orchestrator.run('issue-5', live())).stage).toBe('pr');
+    expect((await orchestrator.run('issue-5', live())).stage).toBe('merge');
     expect(agents.inputs.get('builder')?.[1]).toContain('last-problem.md');
   });
 
@@ -114,7 +114,7 @@ describe('a build', { timeout: 60_000 }, () => {
     await requestSpecChanges(spine, folder, 'issue-5', 'Test it.');
     await orchestrator.run('issue-5', live());
     await approve();
-    expect((await orchestrator.run('issue-5', live())).stage).toBe('pr');
+    expect((await orchestrator.run('issue-5', live())).stage).toBe('merge');
     expect(agents.inputs.get('spec-writer')?.[1]).toContain('previous-spec.md');
     const base = await trees.projectHead();
     const paths = await trees.changedPaths(await trees.ensure('issue-5', base), base);

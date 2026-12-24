@@ -2,6 +2,7 @@
 export { systemClock, type Clock } from '#spine/clock.ts';
 export {
   ClaudeAuthError,
+  CodeHostError,
   ConfigInvalidError,
   FactoryError,
   GateAbortedError,
@@ -48,11 +49,25 @@ export {
   type FactoryConfig,
   type StageLimits,
 } from '#spine/factory-config.ts';
+export {
+  EVIDENCE_CHECK,
+  type CodeHost,
+  type PullDraft,
+  type PullRequest,
+  type PushRequest,
+} from '#spine/code-host.ts';
+export { GhCodeHost, type GhCodeHostOptions } from '#spine/gh-code-host.ts';
+export { main as runCli, type CliIo } from '#spine/cli.ts';
+export { mergeTarget } from '#spine/cli-decide.ts';
+export type { FactoryWiring } from '#spine/cli-run.ts';
+export { realWiring } from '#spine/cli-wiring.ts';
+export { findProgram, pathDirs, type Env } from '#spine/find-program.ts';
 export { FsJobStore } from '#spine/fs-job-store.ts';
 export { MAX_GATE_LOG_CHARS, type GateResult, type GateRun, type GateRunner } from '#spine/gate.ts';
 export { higherBand, parseRiskRules, ruleBand, type RuleBand } from '#spine/risk.ts';
 export { GATE_VARIABLES, ShellGate, type ShellGateOptions } from '#spine/shell-gate.ts';
-export { GhIssueSource, type GhIssueSourceOptions } from '#spine/gh-issue-source.ts';
+export type { GhOptions } from '#spine/gh-cli.ts';
+export { GhIssueSource } from '#spine/gh-issue-source.ts';
 export { initProject } from '#spine/init.ts';
 export {
   FACTORY_LABEL,
@@ -64,6 +79,14 @@ export {
   type IssueSource,
 } from '#spine/issues.ts';
 export { JobFolder } from '#spine/job-folder.ts';
+export {
+  jobDetails,
+  jobSummary,
+  type JobCost,
+  type JobDetails,
+  type JobDocument,
+  type JobSummary,
+} from '#spine/job-view.ts';
 export { Orchestrator, type OrchestratorDeps } from '#spine/orchestrator.ts';
 export {
   answerIntake,
@@ -86,6 +109,7 @@ export {
   type Stage,
   type Status,
 } from '#spine/job.ts';
+export { fileAt, jobChanges, type ChangedFile, type JobChanges } from '#spine/job-changes.ts';
 export type { JobStore } from '#spine/job-store.ts';
 export {
   PERMISSION_MODES,
@@ -94,5 +118,6 @@ export {
   type StageResult,
   type StageRun,
 } from '#spine/runner.ts';
+export { printable } from '#spine/printable.ts';
 export { Spine } from '#spine/spine.ts';
 export { actorOf, type EventType, type FactoryEvent } from '#spine/transitions.ts';

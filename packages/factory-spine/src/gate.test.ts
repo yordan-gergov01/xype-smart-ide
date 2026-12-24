@@ -33,7 +33,7 @@ describe('ShellGate', () => {
     const result = await nodeShell(env).run({ ...folder.run('pass'), checksFile: probe }, live());
     const seen = JSON.parse(result.log) as Record<string, string>;
     const names = Object.keys(seen).map((n) => n.toUpperCase());
-    expect(seen).toMatchObject({ CI: 'true', XYPE_BASE_SHA: SAMPLE_BASE });
+    expect(seen).toMatchObject({ CI: 'true', XYPE_BASE_SHA: SAMPLE_BASE, XYPE_RULE_BAND: 'low' });
     // Windows adds a few system variables of its own (LOGONSERVER, USERNAME, ...).
     for (const name of [
       'XYPE_CANARY',

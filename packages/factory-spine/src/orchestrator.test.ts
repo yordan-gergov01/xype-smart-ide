@@ -14,6 +14,7 @@ import { Spine } from '#spine/spine.ts';
 import { fakeAgents, SAMPLE_REJECT } from '#spine/testing/fake-agents.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
+import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { removeTestDir, sampleRepo } from '#spine/testing/git-repo.ts';
 import { recordingPath } from '#spine/testing/runner-contract.ts';
@@ -35,12 +36,12 @@ import {
 useSampleFactory();
 
 // Real git on Windows is slow under a parallel test run.
-describe('Orchestrator', { timeout: 60_000 }, () => {
-  it('walks a job through every stage to the pr stage with the fake runner', async () => {
+describe('Orchestrator', { timeout: 120_000 }, () => {
+  it('walks a job through every stage to a pull request with the fake runner', async () => {
     const { job, runner, gate } = await throughApproval();
     expect([job.stage, job.status, job.ruleBand, job.riskBand]).toEqual([
-      'pr',
-      'active',
+      'merge',
+      'waiting-human',
       'low',
       'low',
     ]);
@@ -60,13 +61,14 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     const runs = (await folder.read('issue-5', 'runs.jsonl'))?.trim().split('\n') ?? [];
     expect(runs).toHaveLength(6);
     expect(JSON.parse(runs[0] ?? '{}')).toMatchObject({ agent: 'intake', costUsd: 0.0123 });
-    expect(lines.some((l) => l.includes('arrives in slice 4.5'))).toBe(true);
+    expect(lines.some((l) => l.includes('read the pull request, then merge issue-5'))).toBe(true);
   });
 
   it('gives reviewers and the risk assessor the diff against the base', async () => {
     const { agents } = await throughApproval();
     expect(agents.inputs.get('reviewer-code')?.[0]).toEqual([
       'build.md',
+      'changed-files.txt',
       'changes.diff',
       'spec.md',
     ]);
@@ -94,17 +96,6 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     expect(lines.some((l) => l.includes('git config or the worktree link changed'))).toBe(true);
   });
 
-  it('stops before the stage it is told to', async () => {
-    const parts = await factory();
-    const orchestrator = parts.withGate(parts.gate, 'build');
-    await spine.create(5);
-    await orchestrator.run('issue-5', live());
-    await approve();
-    const job = await orchestrator.run('issue-5', live());
-    expect([job.stage, job.status]).toEqual(['build', 'active']);
-    expect(lines.at(-1)).toMatch(/real runs stop here until slice 4\.4/);
-  });
-
   /** Runs issue-5 with a first agent that does `before`, answers, then stops the run. */
   async function stoppedRun(before?: () => Promise<void>): Promise<void> {
     const stop = new AbortController();
@@ -114,6 +105,7 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
       stop.abort();
     });
     const orchestrator = new Orchestrator({
+      host: new MemoryCodeHost(),
       spine,
       folder,
       trees: await Worktrees.open(repo, home),
@@ -166,7 +158,7 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
   it('sends a failed gate back to build with its log', async () => {
     const { job, gate, agents } = await throughApproval({ gate: ['fail', 'pass'] });
     expect(agents.inputs.get('builder')).toEqual([['spec.md'], ['gate.log', 'spec.md']]);
-    expect(job.stage).toBe('pr');
+    expect(job.stage).toBe('merge');
     expect(gate.runs).toHaveLength(2);
     expect(job.history.filter((h) => h.event === 'gate.failed')).toHaveLength(1);
   });
@@ -178,37 +170,8 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     expect(await folder.read('issue-5', 'gate.log')).toContain('MARK-FAIL');
   });
 
-  it('sends upheld review changes back to build and needs a person after round two', async () => {
-    const changes = {
-      'reviewer-code': ['VERDICT: CHANGES\n\nA finding.\n'],
-      refuter: ['VERDICT: CHANGES\n'],
-    };
-    const { job, runner, agents } = await throughApproval({ answers: changes });
-    expect(agents.inputs.get('builder')?.[1]).toEqual([
-      'review',
-      'review/refute.md',
-      'review/review-code.md',
-      'review/review-tests.md',
-      'spec.md',
-    ]);
-    expect([job.stage, job.status, job.reviewRound]).toEqual(['review', 'needs-human', 2]);
-    expect(agentsRun(runner).filter((a) => a === 'builder')).toHaveLength(2);
-    expect(await folder.read('issue-5', 'round-2/refute.md')).toMatch(/^VERDICT: CHANGES/);
-    const refuter = agents.inputs.get('refuter') ?? [];
-    expect(refuter.flat()).not.toContain('review/refute.md');
-    expect(refuter[0]).toContain('changes.diff');
-  });
-
-  it('passes a review whose findings the refuter refutes', async () => {
-    const { job } = await throughApproval({
-      answers: { 'reviewer-tests': ['VERDICT: CHANGES\n'], refuter: ['VERDICT: PASS\n'] },
-    });
-    expect(job.stage).toBe('pr');
-  });
-
   it('raises a lower assessed band to the rule band', async () => {
     const { job } = await throughApproval({
-      answers: { 'risk-assessor': ['BAND: low\n'] },
       agents: { builderFiles: () => ({ 'package.json': '{}\n' }) },
     });
     expect([job.ruleBand, job.riskBand]).toEqual(['medium', 'medium']);
@@ -258,6 +221,7 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     const bare = await sampleRepo({ 'README.md': 'sample\n' });
     try {
       const orchestrator = new Orchestrator({
+        host: new MemoryCodeHost(),
         spine: new Spine(new FsJobStore(bare), new FakeClock()),
         folder: new JobFolder(bare),
         trees: await Worktrees.open(bare, home),

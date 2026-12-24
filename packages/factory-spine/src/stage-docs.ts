@@ -1,4 +1,4 @@
-import { StageOutputError } from '#spine/errors.ts';
+import { DocumentRefusedError } from '#spine/errors.ts';
 import { RISK_BANDS, type RiskBand } from '#spine/job.ts';
 import { propertyTests, type PropertyTest } from '#spine/property-tests.ts';
 
@@ -29,37 +29,47 @@ const NUMBERED = /^[ \t]{0,3}(?:[-*+][ \t]+)?(?:\*\*|__)?\d{1,4}[.):]/m;
 const PROPERTY = /^[ \t]{0,3}(?:[-*+][ \t]+)?(?:\*\*|__)?P\d{1,4}[.):]/m;
 const NO_PROPERTIES = /^[^\p{L}]{0,5}none[^\p{L}]{1,5}\p{L}/iu;
 const RISK = /^[^\p{L}]{0,5}(low|medium|high)\b/iu;
-const FENCE_OPEN = /^[ \t]*(?:(?:[-*+]|\d{1,4}[.)])[ \t]+)?(`{3,}|~{3,})/;
+const FENCE_OPEN = /^[ \t]*(?:(?:[-*+]|\d{1,4}[.)])[ \t]+)?(`{3,}(?=[^`]*$)|~{3,})/;
 const FENCE_CLOSE = /^[ \t]*(`{3,}|~{3,})[ \t]*$/;
 
 function fail(file: string, problem: string): never {
-  throw new StageOutputError(`the agent's ${file} ${problem}`);
+  throw new DocumentRefusedError(`the agent's ${file} ${problem}`);
 }
 
-/** Each line with the `## ` heading it is, if any; inside a code fence nothing is a heading. */
-function* headed(text: string): Generator<{ line: string; heading: string | undefined }> {
+interface Line {
+  readonly line: string;
+  readonly heading: string | undefined;
+  /** Inside a code block, where nothing is a heading. */
+  readonly fenced: boolean;
+}
+
+/** Each line with the heading it is, if any; a code block that never closes is refused. */
+function* headed(file: string, text: string, mark: '## ' | '### '): Generator<Line> {
+  const level = new RegExp(`^ {0,3}${mark.trim()}[ \\t]+(.*)$`);
   let fence: string | undefined;
   for (const line of text.split(/\r?\n/)) {
     if (fence === undefined) {
       fence = FENCE_OPEN.exec(line)?.[1];
-      const heading = line.startsWith('## ') ? line.slice(3).trim().toLowerCase() : undefined;
-      yield { line, heading };
+      const heading = level.exec(line)?.[1]?.trim();
+      yield { line, heading, fenced: fence !== undefined };
     } else {
       if (FENCE_CLOSE.exec(line)?.[1]?.startsWith(fence) === true) fence = undefined;
-      yield { line, heading: undefined };
+      yield { line, heading: undefined, fenced: true };
     }
   }
+  if (fence !== undefined) fail(file, 'has a code block that is never closed');
 }
 
 /** The text under each `## ` heading; heading names are compared without case. */
 function sections(file: string, text: string): ReadonlyMap<string, string> {
   const found = new Map<string, string[]>();
   let body: string[] = [];
-  for (const { line, heading } of headed(text)) {
-    if (heading === undefined) {
+  for (const { line, heading: title } of headed(file, text, '## ')) {
+    if (title === undefined) {
       body.push(line);
       continue;
     }
+    const heading = title.toLowerCase();
     if (found.has(heading)) fail(file, 'has the same section twice');
     body = [];
     found.set(heading, body);
@@ -67,7 +77,34 @@ function sections(file: string, text: string): ReadonlyMap<string, string> {
   return new Map([...found].map(([name, lines]) => [name, lines.join('\n').trim()]));
 }
 
-function required(file: string, text: string, names: readonly string[]): (name: string) => string {
+/** A part of a section under its own `### ` heading. */
+export interface Part {
+  readonly title: string;
+  readonly body: string;
+}
+
+/**
+ * The parts of a section. A `### ` line inside a code block is refused: quoted code can hold
+ * a fence of its own, and the parts after it would then silently count as code.
+ */
+export function parts(file: string, section: string): readonly Part[] {
+  const found: { title: string; lines: string[] }[] = [];
+  for (const { line, heading, fenced } of headed(file, section, '### ')) {
+    if (fenced && /^\s{0,3}###\s/.test(line)) {
+      fail(file, 'has a "### " line inside a code block; quote code with a "~~~~" fence');
+    }
+    if (heading !== undefined) found.push({ title: heading, lines: [] });
+    else found.at(-1)?.lines.push(line);
+  }
+  return found.map(({ title, lines }) => ({ title, body: lines.join('\n').trim() }));
+}
+
+/** Reads a document's sections; fails when it is too long or one of `names` has no text. */
+export function required(
+  file: string,
+  text: string,
+  names: readonly string[],
+): (name: string) => string {
   if (text.length > MAX_DOC_CHARS || text.split('\n').length > MAX_DOC_LINES) {
     fail(
       file,
@@ -108,6 +145,27 @@ export function checkIntake(text: string, decision: string): void {
   }
 }
 
+/**
+ * What a review of the tests must cover: `C1` for the first acceptance criterion, `P1` for
+ * the first property, as the spec numbers them.
+ */
+export function specItems(spec: string): readonly string[] {
+  const section = required('spec.md', spec, SPEC_SECTIONS);
+  const numbers = (text: string, mark: RegExp): string[] =>
+    text
+      .split('\n')
+      .filter((line) => !/^\s{2}/.test(line) && mark.test(line))
+      .flatMap((line) => /\d+/.exec(line) ?? []);
+  const items = [
+    ...numbers(section('Acceptance criteria'), NUMBERED).map((n) => `C${n}`),
+    ...numbers(section('Properties'), PROPERTY).map((n) => `P${n}`),
+  ];
+  if (new Set(items).size !== items.length) {
+    fail('spec.md', 'uses the number of a criterion or a property twice');
+  }
+  return items;
+}
+
 /** The property test files the spec holds. */
 export function specTests(spec: string): readonly PropertyTest[] {
   return propertyTests(required('spec.md', spec, SPEC_SECTIONS)('Property tests'));
@@ -123,6 +181,7 @@ export function checkSpec(text: string, guess: RiskBand): void {
   if (!NUMBERED.test(section('Acceptance criteria'))) {
     fail('spec.md', 'has no numbered acceptance criterion');
   }
+  specItems(text);
   propertyTests(section('Property tests'));
   const properties = section('Properties');
   if (PROPERTY.test(properties)) return;

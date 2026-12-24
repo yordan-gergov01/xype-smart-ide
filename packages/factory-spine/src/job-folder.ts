@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { appendFile, mkdir, readFile, rename, rm } from 'node:fs/promises';
+import { appendFile, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { JobLockedError, UnsafePathError } from '#spine/errors.ts';
-import { codeOf, lstatIfAny, writeNew } from '#spine/fs-paths.ts';
+import { codeOf, lstatIfAny, readIfAny, renameOver, writeNew } from '#spine/fs-paths.ts';
 import { assertJobId } from '#spine/job.ts';
 
 /** Lowercase names in lowercase folders: no `..`, no absolute paths, no drive letters. */
@@ -38,12 +38,7 @@ export class JobFolder {
     const path = await this.#prepare(id, name);
     const temp = `${path}.${randomUUID()}.tmp`;
     await writeNew(temp, text);
-    try {
-      await rename(temp, path);
-    } catch (error) {
-      await rm(temp, { force: true });
-      throw error;
-    }
+    await renameOver(temp, path);
     return path;
   }
 
@@ -60,7 +55,7 @@ export class JobFolder {
     if (info.isSymbolicLink() || !info.isFile() || info.size > MAX_READ_BYTES) {
       throw new UnsafePathError(path);
     }
-    return readFile(path, 'utf8');
+    return readIfAny(path);
   }
 
   /** Removes a sub-folder of the job (never through a link); nothing when it is absent. */
