@@ -1,0 +1,330 @@
+{
+  "board": {
+    "position": "66",
+    "columns": [
+      {
+        "stage": "intake",
+        "total": 0,
+        "jobs": []
+      },
+      {
+        "stage": "spec",
+        "total": 0,
+        "jobs": []
+      },
+      {
+        "stage": "spec-approval",
+        "total": 1,
+        "jobs": [
+          {
+            "id": "1388e8e9-b0ab-4b9f-8f47-e1f180fae60e",
+            "repository": "acme/shop",
+            "issue": 4,
+            "issue_url": "https://github.com/acme/shop/issues/4",
+            "pr": null,
+            "pr_url": null,
+            "stage": "spec-approval",
+            "status": "waiting-human",
+            "review_round": 0,
+            "rule_band": null,
+            "risk_band": null,
+            "estimated_cost_usd": 1.254,
+            "created_at": "2026-12-20T10:00:00.123000Z",
+            "updated_at": "2026-12-20T10:10:00.123000Z",
+            "finished_at": null
+          }
+        ]
+      },
+      {
+        "stage": "build",
+        "total": 1,
+        "jobs": [
+          {
+            "id": "194a0853-9014-4624-a001-3d68ffe7b11d",
+            "repository": "acme/api.gateway",
+            "issue": 12,
+            "issue_url": "https://github.com/acme/api.gateway/issues/12",
+            "pr": null,
+            "pr_url": null,
+            "stage": "build",
+            "status": "active",
+            "review_round": 0,
+            "rule_band": null,
+            "risk_band": null,
+            "estimated_cost_usd": 3.254,
+            "created_at": "2026-12-20T11:00:00Z",
+            "updated_at": "2026-12-20T11:30:00Z",
+            "finished_at": null
+          }
+        ]
+      },
+      {
+        "stage": "gate",
+        "total": 0,
+        "jobs": []
+      },
+      {
+        "stage": "review",
+        "total": 1,
+        "jobs": [
+          {
+            "id": "77133e46-8395-43a3-902e-e08bb99ec776",
+            "repository": "acme/shop",
+            "issue": 5,
+            "issue_url": "https://github.com/acme/shop/issues/5",
+            "pr": null,
+            "pr_url": null,
+            "stage": "review",
+            "status": "needs-human",
+            "review_round": 1,
+            "rule_band": "high",
+            "risk_band": null,
+            "estimated_cost_usd": 3.254,
+            "created_at": "2026-12-19T12:00:00Z",
+            "updated_at": "2026-12-19T12:54:00Z",
+            "finished_at": null
+          }
+        ]
+      },
+      {
+        "stage": "risk",
+        "total": 0,
+        "jobs": []
+      },
+      {
+        "stage": "pr",
+        "total": 0,
+        "jobs": []
+      },
+      {
+        "stage": "merge",
+        "total": 1,
+        "jobs": [
+          {
+            "id": "b08d1a42-56c3-4276-ba68-c210b755fdfb",
+            "repository": "acme/shop",
+            "issue": 3,
+            "issue_url": "https://github.com/acme/shop/issues/3",
+            "pr": 52,
+            "pr_url": "https://github.com/acme/shop/pull/52",
+            "stage": "merge",
+            "status": "waiting-human",
+            "review_round": 1,
+            "rule_band": "medium",
+            "risk_band": "high",
+            "estimated_cost_usd": 3.75,
+            "created_at": "2026-12-20T07:00:00Z",
+            "updated_at": "2026-12-20T08:00:00Z",
+            "finished_at": null
+          }
+        ]
+      },
+      {
+        "stage": "verify",
+        "total": 0,
+        "jobs": []
+      }
+    ]
+  },
+  "spending": {
+    "first": "2026-12-07",
+    "last": "2026-12-20",
+    "total": {
+      "runs": 20,
+      "estimated_cost_usd": 19.012
+    },
+    "by_model": [
+      {
+        "runs": 6,
+        "estimated_cost_usd": 1.5,
+        "model": "claude-fable-5-2"
+      },
+      {
+        "runs": 11,
+        "estimated_cost_usd": 16.012,
+        "model": "claude-opus-5-5"
+      },
+      {
+        "runs": 3,
+        "estimated_cost_usd": 1.5,
+        "model": "claude-sonnet-5-5"
+      }
+    ],
+    "by_stage": [
+      {
+        "runs": 6,
+        "estimated_cost_usd": 1.5,
+        "stage": "intake"
+      },
+      {
+        "runs": 6,
+        "estimated_cost_usd": 6.012,
+        "stage": "spec"
+      },
+      {
+        "runs": 5,
+        "estimated_cost_usd": 10,
+        "stage": "build"
+      },
+      {
+        "runs": 3,
+        "estimated_cost_usd": 1.5,
+        "stage": "review"
+      }
+    ],
+    "by_day": [
+      {
+        "runs": 4,
+        "estimated_cost_usd": 3.75,
+        "day": "2026-12-11"
+      },
+      {
+        "runs": 4,
+        "estimated_cost_usd": 3.75,
+        "day": "2026-12-17"
+      },
+      {
+        "runs": 3,
+        "estimated_cost_usd": 3.254,
+        "day": "2026-12-19"
+      },
+      {
+        "runs": 9,
+        "estimated_cost_usd": 8.258,
+        "day": "2026-12-20"
+      }
+    ]
+  },
+  "cycle_time": {
+    "first": "2026-12-07",
+    "last": "2026-12-20",
+    "jobs": 2,
+    "total": {
+      "median_seconds": 6000,
+      "p90_seconds": 6000
+    },
+    "waiting": {
+      "median_seconds": 3600,
+      "p90_seconds": 3600
+    },
+    "stages": [
+      {
+        "stage": "intake",
+        "jobs": 2,
+        "working": {
+          "median_seconds": 120,
+          "p90_seconds": 120
+        },
+        "waiting": {
+          "median_seconds": 0,
+          "p90_seconds": 0
+        }
+      },
+      {
+        "stage": "spec",
+        "jobs": 2,
+        "working": {
+          "median_seconds": 480,
+          "p90_seconds": 480
+        },
+        "waiting": {
+          "median_seconds": 0,
+          "p90_seconds": 0
+        }
+      },
+      {
+        "stage": "spec-approval",
+        "jobs": 2,
+        "working": {
+          "median_seconds": 0,
+          "p90_seconds": 0
+        },
+        "waiting": {
+          "median_seconds": 1200,
+          "p90_seconds": 1200
+        }
+      },
+      {
+        "stage": "build",
+        "jobs": 2,
+        "working": {
+          "median_seconds": 900,
+          "p90_seconds": 900
+        },
+        "waiting": {
+          "median_seconds": 0,
+          "p90_seconds": 0
+        }
+      },
+      {
+        "stage": "gate",
+        "jobs": 2,
+        "working": {
+          "median_seconds": 300,
+          "p90_seconds": 300
+        },
+        "waiting": {
+          "median_seconds": 0,
+          "p90_seconds": 0
+        }
+      },
+      {
+        "stage": "review",
+        "jobs": 2,
+        "working": {
+          "median_seconds": 240,
+          "p90_seconds": 240
+        },
+        "waiting": {
+          "median_seconds": 0,
+          "p90_seconds": 0
+        }
+      },
+      {
+        "stage": "risk",
+        "jobs": 2,
+        "working": {
+          "median_seconds": 180,
+          "p90_seconds": 180
+        },
+        "waiting": {
+          "median_seconds": 0,
+          "p90_seconds": 0
+        }
+      },
+      {
+        "stage": "pr",
+        "jobs": 2,
+        "working": {
+          "median_seconds": 180,
+          "p90_seconds": 180
+        },
+        "waiting": {
+          "median_seconds": 0,
+          "p90_seconds": 0
+        }
+      },
+      {
+        "stage": "merge",
+        "jobs": 2,
+        "working": {
+          "median_seconds": 0,
+          "p90_seconds": 0
+        },
+        "waiting": {
+          "median_seconds": 2400,
+          "p90_seconds": 2400
+        }
+      }
+    ]
+  },
+  "no_cycle_time": {
+    "first": "2025-02-01",
+    "last": "2025-02-07",
+    "jobs": 0,
+    "total": null,
+    "waiting": null,
+    "stages": []
+  },
+  "stream": "event: ready\ndata: {}\nid: 64\n\nevent: job\ndata: {\"type\":\"job.transition\",\"at\":\"2026-12-19T12:50:00Z\",\"job\":{\"id\":\"77133e46-8395-43a3-902e-e08bb99ec776\",\"repository\":\"acme/shop\",\"issue\":5,\"issue_url\":\"https://github.com/acme/shop/issues/5\",\"pr\":null,\"pr_url\":null,\"stage\":\"review\",\"status\":\"needs-human\",\"review_round\":1,\"rule_band\":\"high\",\"risk_band\":null,\"estimated_cost_usd\":3.254,\"created_at\":\"2026-12-19T12:00:00Z\",\"updated_at\":\"2026-12-19T12:54:00Z\",\"finished_at\":null}}\nid: 65\n\nevent: job\ndata: {\"type\":\"job.transition\",\"at\":\"2026-12-19T12:54:00Z\",\"job\":{\"id\":\"77133e46-8395-43a3-902e-e08bb99ec776\",\"repository\":\"acme/shop\",\"issue\":5,\"issue_url\":\"https://github.com/acme/shop/issues/5\",\"pr\":null,\"pr_url\":null,\"stage\":\"review\",\"status\":\"needs-human\",\"review_round\":1,\"rule_band\":\"high\",\"risk_band\":null,\"estimated_cost_usd\":3.254,\"created_at\":\"2026-12-19T12:00:00Z\",\"updated_at\":\"2026-12-19T12:54:00Z\",\"finished_at\":null}}\nid: 66\n\n"
+}

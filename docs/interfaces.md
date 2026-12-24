@@ -17,6 +17,7 @@ Conventions:
 | observability | `Metrics` | `common_lib`, with the first factory metrics (ADR-0011) | planned (5) |
 | runner | `ClaudeRunner` | `packages/factory-spine/src/runner.ts` (ADR-0041); `ClaudeProcessRunner` adapter, `FakeRunner`, `fake-claude.mjs` and the contract suite in `src/testing/` | implemented |
 | jobs | `JobStore`, `Clock`; `Spine` on top | `packages/factory-spine/src/` (ADR-0042); `FsJobStore` adapter, `MemoryJobStore` and `FakeClock` in `src/testing/` | implemented |
+| dashboard | `Hub`, `Host` | `clients/webview-ui/src/hub/hub.ts`, `clients/webview-ui/src/host/host.ts` (ADR-0051); `HttpHub` adapter, `MemoryHub`, a loopback hub and the contract suite in `src/hub/testing/` | implemented (the browser host; the IDE's in 5.4) |
 | gate | `Gate` | `packages/factory-spine` | planned (3.6) |
 | risk | `RiskRules` | `packages/factory-spine` (ADR-0044) | planned (3.6) |
 | issues | `IssueSource`; `admitIssue`, `issueFile` | `packages/factory-spine/src/issues.ts` (ADR-0042); `GhIssueSource` adapter, `MemoryIssueSource`, `fake-gh.mjs` and the contract suite in `src/testing/` | implemented (GitHub; Jira in Phase 6) |
