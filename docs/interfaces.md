@@ -14,7 +14,7 @@ Conventions:
 | Shared | `XypeError`, `DependencyUnavailableError`, `Clock` (+ `SystemClock`), `SecretBytes` | `server/common_lib/errors.py`, `clock.py`, `secret_bytes.py`; `FakeClock` in `tests/support` | implemented |
 | auth | `CredentialVerifier`, `UserStore`, `RefreshTokenStore`, `RateLimiter`; values `Principal`, `Credential`, `AccessClaims` | `backend/services/auth/` (seams), `backend/dal/auth/` (adapters), `common_lib/auth.py` (values and errors) | implemented |
 | health | `DependencyProbe` | `backend/services/health/`; adapters in `backend/dal/health/` | implemented |
-| observability | `Metrics` | `common_lib`, with the first factory metrics (ADR-0011) | planned (5) |
+| runs | `RunStore`, `RunQueries`, `FactoryMetrics`; `RunService` and `JobFeed` on top | `backend/services/runs/` (seams), `backend/dal/runs/` and `backend/core/metrics.py` (adapters), `common_lib/factory.py` and `common_lib/runs.py` (values); fake and contract suite in `tests/support` | implemented |
 | runner | `ClaudeRunner` | `packages/factory-spine/src/runner.ts` (ADR-0041); `ClaudeProcessRunner` adapter, `FakeRunner`, `fake-claude.mjs` and the contract suite in `src/testing/` | implemented |
 | jobs | `JobStore`, `Clock`; `Spine` on top | `packages/factory-spine/src/` (ADR-0042); `FsJobStore` adapter, `MemoryJobStore` and `FakeClock` in `src/testing/` | implemented |
 | gate | `Gate` | `packages/factory-spine` | planned (3.6) |
@@ -79,6 +79,106 @@ class DependencyProbe(Protocol):
     dependency cannot be reached; any other exception is a bug in the probe."""
     name: str
     async def check(self) -> None: ...
+```
+
+## event API (ADR-0047, slice 5.1)
+
+What a spine sends and the dashboard reads. Everything needs `Authorization: Bearer <access token>` (ADR-0014) and stays within the token's team.
+
+### `POST /api/v1/events`
+
+```ts
+interface EventsRequest { events: FactoryEventBody[] }   // 1 to 100, all or nothing, body <= 128 KiB
+interface EventsResponse { accepted: number; ignored: number }   // ignored: already stored
+
+interface Common {
+  event_id: string;                      // UUID, the same on every retry of this event
+  job: {
+    repository: string;                  // GitHub owner/name in LOWERCASE
+    issue: number;
+    created_at: string;                  // job.json createdAt; part of the job's identity
+  };
+  at: string;                            // ISO 8601 with an offset (Date.toISOString())
+}
+
+type FactoryEventBody = Common & (
+  | { type: 'job.created' }              // at = createdAt; shows the job during intake
+  | { type: 'job.transition';
+      seq: number;                       // 1 for the first history entry, 2 for the second, ...
+      name: EventType;                   // the spine's: 'intake.accepted', 'spec.written', ...
+      actor: Actor;
+      left: { stage: Stage; status: Status; since: string };  // the job before: since = its updatedAt
+      entered: { stage: Stage; status: Status };              // the job after
+      review_round: number;              // after the transition
+      band?: RiskBand;                   // required on gate.passed and risk.assessed, else absent
+      pr?: number }                      // optional on pr.opened, else absent
+  | { type: 'agent.finished';            // one runs.jsonl line, without its session id
+      stage: Stage; agent: AgentName;
+      model: string;                     // claude-..., fable, opus, sonnet or haiku; send others as 'other'
+      outcome: 'success' | 'error_max_turns' | 'error_max_budget_usd' | 'error_during_execution' | 'other';
+      is_error: boolean;
+      turns: number; duration_ms: number;   // whole numbers: round duration_ms
+      estimated_cost_usd: number }
+  | { type: 'verdict.recorded';          // one lens of one review round
+      lens: ReviewLens; review_round: number; verdict: 'pass' | 'changes' }
+);
+```
+
+An unknown field, an unknown word, a wrong type or a time more than 10 minutes ahead refuses the whole batch. Events may arrive late, repeated and in any order. Any of them creates the project and the job.
+
+| Answer | Meaning for the sender |
+|---|---|
+| 200 | Stored; drop the batch |
+| 401 `invalid_token` | Refresh the token, send again |
+| 429 `rate_limited`, 503 `unavailable` | Keep the batch, send again later (429: after `Retry-After`) |
+| 413 `body_too_large`, 422 `invalid_request` | Never retry as is: send the events one by one and drop the refused one |
+
+For slice 5.2:
+
+- `event_id` must be the same on every retry: save it with the unsent event, or derive it (UUIDv5) from the repository, job id, `createdAt`, the type, and what is unique within the type: `seq` for a transition, the line number in `runs.jsonl` for a run, the round and lens for a verdict.
+- A `HistoryEntry` has neither the band nor the pull request number, so `job.json` alone cannot rebuild `gate.passed`, `risk.assessed` and `pr.opened`: save both with the unsent event.
+- `repository` comes from the project's `origin` remote, never from a path or a file.
+
+### Reads
+
+| Route | Answer |
+|---|---|
+| `GET /api/v1/board?per_stage=` | Open jobs by stage (`columns[].total`, the newest `per_stage` jobs), and `position` to follow the stream from |
+| `GET /api/v1/jobs?stage=&status=&after=&limit=` | Jobs, newest first; `next` is the next `after`, or null |
+| `GET /api/v1/jobs/{id}` | One job |
+| `GET /api/v1/jobs/{id}/history?after=&limit=` | Its events by their own time, oldest first, whatever order they arrived in; paged the same way |
+| `GET /api/v1/spending?from=&to=` | Estimated cost and runs: `total`, `by_model` (the 20 costliest, the rest as `other`), `by_stage`, `by_day` |
+| `GET /api/v1/cycle-time?from=&to=` | Median and 90th percentile of the jobs merged in the window: `total`, `waiting` (for a person), and working and waiting time per stage |
+
+Page sizes go up to 100. Windows are whole UTC days, both included, at most 366; the last 30 days by default. A missing job and another team's job both answer 404 `not_found`.
+
+### `GET /api/v1/stream?job_id=`
+
+Server-sent events, for the team or for one job:
+
+```text
+event: ready          first message; its id is where the stream starts
+event: job            data: { type, at, job }   job as in GET /jobs/{id}, as it stands now
+: ping                every 15 s without events
+```
+
+- Load the board, then open the stream with the header `Last-Event-ID: <position>`; without the header it starts now.
+- Read it with `fetch`: `EventSource` cannot send the token, and the token never goes in the URL.
+- The stream ends when the access token expires (at most 15 minutes) or the store fails. Refresh the token and reconnect with the last `id`. At most 10 streams per user and hub process.
+
+### Seams
+
+```python
+class RunStore(Protocol):
+    async def append(self, reporter: Principal, events: Sequence[FactoryEvent]) -> Appended: ...
+
+class RunQueries(Protocol):              # position, board, jobs, job, history, feed, spending, cycle_time
+    async def feed(self, team_id: UUID, *, after: int, job_id: UUID | None, limit: int) -> Sequence[FeedEntry]: ...
+
+class FactoryMetrics(Protocol):          # fixed labels only (rule 08)
+    def accepted(self, event: FactoryEvent) -> None: ...
+    def ignored(self, count: int) -> None: ...
+    def streams(self, open_streams: int) -> None: ...
 ```
 
 ## overlay and config (ADR-0043)
