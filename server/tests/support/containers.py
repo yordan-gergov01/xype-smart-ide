@@ -1,10 +1,12 @@
-"""Testcontainers for the stores, configured as deploy/docker-compose.yml runs them: the
-compose file's images, users, entrypoints, commands, tmpfs mounts and bind-mounted
-scripts and configuration (TLS-only listeners), with certificates from a throwaway dev CA
-instead of deploy/certs/ (ADR-0036). Named data volumes are left out: tests start empty.
+"""Testcontainers for the stores and the edge proxy, configured as deploy/docker-compose.yml
+runs them: the compose file's images, users, entrypoints, commands, tmpfs mounts and
+bind-mounted scripts and configuration (TLS-only listeners), with certificates from a
+throwaway dev CA instead of deploy/certs/ (ADR-0036). Named data volumes are left out:
+tests start empty.
 """
 
 import re
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -37,15 +39,22 @@ def _mounts(name: str, *, skip: set[str]) -> dict[Path, str]:
     return mounts
 
 
-def _service(name: str, *, skip: set[str] | None = None) -> DockerContainer:
+def _service(
+    name: str,
+    *,
+    skip: set[str] | None = None,
+    image: str | None = None,
+    **docker_options: Any,  # reason: passed on to the Docker SDK
+) -> DockerContainer:
     service = SERVICES[name]
     # One call: `with_kwargs` replaces earlier keyword arguments.
-    container = DockerContainer(service["image"]).with_kwargs(
+    container = DockerContainer(image or service["image"]).with_kwargs(
         user=service["user"],
-        entrypoint=service["entrypoint"],
+        entrypoint=service.get("entrypoint"),
         cap_drop=["ALL"],
         security_opt=["no-new-privileges:true"],
         **({"hostname": service["hostname"]} if "hostname" in service else {}),
+        **docker_options,
     )
     for entry in service.get("tmpfs", []):
         path, _, options = entry.partition(":")
@@ -80,3 +89,19 @@ def redis(env: dict[str, str]) -> DockerContainer:
     user."""
     container = _service("redis").with_envs(**env)
     return _ready(container, 6379, "Ready to accept connections tls")
+
+
+def edge() -> DockerContainer:
+    """Port 8443, TLS only: the edge proxy with the dashboard, built as compose builds it.
+    `backend` resolves to the container itself, where nothing listens, so a request that
+    the proxy forwards gets a 502."""
+    build, image = SERVICES["edge"]["build"], "xype-edge:test"
+    # The CLI, because the SDK's builder does not read Dockerfile.dockerignore.
+    subprocess.run(  # noqa: S603 - fixed arguments
+        ["docker", "build", "--quiet", "--tag", image, "--file", build["dockerfile"], "."],  # noqa: S607
+        cwd=DEPLOY / build["context"],
+        check=True,
+        timeout=600,
+    )
+    container = _service("edge", image=image, read_only=True, extra_hosts={"backend": "127.0.0.1"})
+    return _ready(container, 8443, "ready for start up")

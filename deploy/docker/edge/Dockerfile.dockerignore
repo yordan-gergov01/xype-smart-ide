@@ -1,0 +1,26 @@
+# The context is the repository root: only what the Dockerfile copies gets in, never
+# secrets, certificates, jobs, worktrees or installed packages.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!clients/*/package.json
+!packages/*/package.json
+!clients/webview-ui/index.html
+!clients/webview-ui/tsconfig.json
+!clients/webview-ui/vite.config.ts
+!clients/webview-ui/src/
+!packages/design-tokens/assets/
+!packages/design-tokens/src/
+
+**/node_modules/
+**/dist/
+**/testing/
+**/*.test.ts
+**/*.test.tsx
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx

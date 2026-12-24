@@ -45,11 +45,11 @@ Supply chain (rule 07):
 - **SBOM:** CycloneDX from Syft (`anchore/sbom-action`), kept as a workflow artifact. Dependency snapshots and release uploads are off, so the workflow stays `contents: read`.
 - Both actions are pinned by commit SHA. The OSV-Scanner action runs a container image pinned by tag inside that commit, and the SBOM action downloads Syft at run time; both run with a read-only token that checkouts do not keep (`persist-credentials: false`).
 
-CI also runs the testcontainers integration tests (Postgres, Redis, migrations, probes).
+CI also runs the testcontainers integration tests (Postgres, Redis, migrations, probes, and the edge proxy with the dashboard).
 
 CI shape (revised 2026-12-16, owner's decision):
 - **One required check, `ci-ok`**, on a master ruleset (PR only, squash only, no force-push or deletion). It fails when any job failed or was cancelled; skipped jobs pass.
-- **Path-gated jobs:** on PRs the Python and integration jobs run only when `server/`, `deploy/`, `tools/` or the workflows change; the Node job always runs (prettier checks docs too). Pushes to master run everything.
+- **Path-gated jobs:** on PRs the Python and integration jobs run only when `server/`, `deploy/`, `tools/`, the workflows or what goes into the edge image (the dashboard, the design tokens, npm's manifests and lockfile) change; the Node job always runs (prettier checks docs too). Pushes to master run everything.
 - **Dependency scan** on dependency changes, on master and weekly; **SBOM** on master only. An expired `osv-scanner.toml` entry therefore fails on master, on a dependency PR or in the weekly run, not on every PR.
 - **Workflow lint:** zizmor in pre-commit and CI, same pinned version.
 - **No release automation** before the first installer (Phase 8); it comes back then with its own decision.

@@ -28,6 +28,23 @@ NO_PORTS = {"postgres", "redis", "backend", "migrate"}
 PINNED_IMAGE = re.compile(r"^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
 
 
+def dockerfile(name: str) -> str:
+    """The Dockerfile of a service whose image the stack builds."""
+    build = SERVICES[name]["build"]
+    path = DEPLOY / str(build["context"]) / str(build["dockerfile"])
+    return path.read_text("utf-8")
+
+
+def base_images(name: str) -> list[str]:
+    """What the build pulls: every `FROM` that is not an earlier stage, with its ARG."""
+    text = dockerfile(name)
+    args = dict(re.findall(r"^ARG (\w+)=(\S+)$", text, re.MULTILINE))
+    stages = re.findall(r"^FROM (\S+) AS (\w+)$", text, re.MULTILINE)
+    assert len(stages) == len(re.findall(r"^\s*FROM\s", text, re.MULTILINE | re.IGNORECASE))
+    names = {stage for _, stage in stages}
+    return [args.get(source.strip("${}"), source) for source, _ in stages if source not in names]
+
+
 def compose_variables() -> set[str]:
     text = (DEPLOY / "docker-compose.yml").read_text("utf-8")
     return set(re.findall(r"(?<!\$)\$\{([A-Z0-9_]+)", text))
@@ -47,10 +64,9 @@ def test_service_is_hardened(name: str) -> None:
     if service.get("image") == SERVICES["backend"]["image"]:
         service = {**SERVICES["backend"], **service}  # runs the backend's built image
     if "build" in service:
-        dockerfile = ROOT / "server" / service["build"]["dockerfile"]
-        base = re.search(r"^ARG PYTHON_IMAGE=(\S+)$", dockerfile.read_text("utf-8"), re.MULTILINE)
-        assert base, "built images start from a pinned base image"
-        assert PINNED_IMAGE.match(base.group(1))
+        images = base_images("backend" if name == "migrate" else name)
+        assert images, "built images start from a pinned base image"
+        assert all(PINNED_IMAGE.match(image) for image in images), images
     else:
         assert PINNED_IMAGE.match(service["image"]), "image must be pinned by tag and digest"
     assert service["read_only"] is True
@@ -156,10 +172,37 @@ def test_edge_and_backend_serve_https_only() -> None:
     assert "proxy_ssl_verify on;" in nginx
     assert "http://" not in nginx
     assert SERVICES["edge"]["ports"] == ["127.0.0.1:${BACKEND_PORT:-8000}:8443"]
-    dockerfile = (ROOT / "server" / "backend" / "Dockerfile").read_text("utf-8")
-    assert '"--ssl-certfile", "/certs/tls.crt"' in dockerfile
+    assert '"--ssl-certfile", "/certs/tls.crt"' in dockerfile("backend")
     for name in ("backend", "edge"):
         assert "https://127.0.0.1" in " ".join(SERVICES[name]["healthcheck"]["test"])
+
+
+def test_the_dashboard_is_built_with_the_repository_node_version() -> None:
+    version = (ROOT / ".nvmrc").read_text("utf-8").strip()
+    assert base_images("edge")[0].startswith(f"node:{version}-")
+
+
+def test_the_edge_build_gets_only_the_dashboard() -> None:
+    ignore = DEPLOY / "docker" / "edge" / "Dockerfile.dockerignore"
+    rules = [r for r in ignore.read_text("utf-8").splitlines() if r and not r.startswith("#")]
+    allowed = [rule for rule in rules if rule.startswith("!")]
+    # A new entry here is a decision: the context is the whole repository.
+    assert set(allowed) == {
+        "!package.json",
+        "!package-lock.json",
+        "!tsconfig.base.json",
+        "!clients/*/package.json",
+        "!packages/*/package.json",
+        "!clients/webview-ui/index.html",
+        "!clients/webview-ui/tsconfig.json",
+        "!clients/webview-ui/vite.config.ts",
+        "!clients/webview-ui/src/",
+        "!packages/design-tokens/assets/",
+        "!packages/design-tokens/src/",
+    }
+    # Everything is out first, and what must stay out comes last, so no `!` undoes it.
+    assert rules[: len(allowed) + 1] == ["*", *allowed]
+    assert {"**/.env", "**/.env.*", "**/*.key", "**/*.pem"} <= set(rules[len(allowed) + 1 :])
 
 
 def test_prometheus_scrapes_the_backend_over_verified_https() -> None:
