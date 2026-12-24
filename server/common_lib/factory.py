@@ -266,10 +266,16 @@ class JobState:
     def _merged(self, event: StageTransition) -> "JobState":
         ruled = event.band if event.name is TransitionName.GATE_PASSED else None
         assessed = event.band if event.name is TransitionName.RISK_ASSESSED else None
+        rule_band = higher_band(self.rule_band, ruled)
+        risk_band = higher_band(self.risk_band, assessed)
+        if risk_band is not None:
+            # As in the spine: a job sent back from its pull request keeps its final band,
+            # which rises with the rule band at the next gate.
+            risk_band = higher_band(risk_band, rule_band)
         return replace(
             self,
-            rule_band=higher_band(self.rule_band, ruled),
-            risk_band=higher_band(self.risk_band, assessed),
+            rule_band=rule_band,
+            risk_band=risk_band,
             # Numbers only grow, so the highest is the newest pull request.
             pr=max(event.pr or 0, self.pr or 0) or None,
         )

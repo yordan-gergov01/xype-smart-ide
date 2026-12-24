@@ -1,6 +1,7 @@
 """The factory's vocabulary matches the spine's and the pack's, and a job's state folds
 from its events in any order."""
 
+import itertools
 import random
 import re
 from datetime import UTC, datetime, timedelta
@@ -72,6 +73,21 @@ def test_a_late_lower_band_never_lowers_the_band() -> None:
     high = job.move(TransitionName.GATE_PASSED, Stage.REVIEW, band=RiskBand.HIGH)
     assert state.after(high).after(low).rule_band is RiskBand.HIGH
     assert state.after(low).after(high).rule_band is RiskBand.HIGH
+
+
+def test_the_final_band_rises_with_a_later_gate() -> None:
+    """A job sent back from its pull request passes a riskier gate before it is assessed
+    again; the spine raises the final band at once."""
+    job, new = JobScript(START), JobState.new(START)
+    first = job.move(TransitionName.GATE_PASSED, Stage.REVIEW, band=RiskBand.LOW)
+    assessed = job.move(TransitionName.RISK_ASSESSED, Stage.PR, band=RiskBand.MEDIUM)
+    second = job.move(TransitionName.GATE_PASSED, Stage.REVIEW, band=RiskBand.HIGH)
+    assert new.after(first).risk_band is None
+    for order in itertools.permutations([first, assessed, second]):
+        state = new
+        for step in order:
+            state = state.after(step)
+        assert (state.rule_band, state.risk_band) == (RiskBand.HIGH, RiskBand.HIGH)
 
 
 def test_a_clock_set_back_gives_no_negative_time() -> None:
