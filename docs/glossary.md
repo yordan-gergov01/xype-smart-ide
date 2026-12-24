@@ -185,7 +185,7 @@ _Avoid_: package (means a Python distribution here)
 
 **SecretBytes**: a buffer holding a credential or key that never prints its content and is wiped right after use.
 
-**Edge proxy**: the only container with a published API port; it forwards to the backend, which has no route outside the stack.
+**Edge proxy**: the only container with a published API port; it serves the dashboard and forwards the API to the backend, which has no route outside the stack.
 
 **Principal**: who is calling, as the hub authorizes it: user, team and role.
 
