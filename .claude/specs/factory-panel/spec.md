@@ -1,0 +1,44 @@
+# Spec: the Factory panel (slice 4.6)
+
+Implements brief §2.1, §2.8 and the IDE side of §1.3; ADR-0050. Builds on the spine's command line (spec `orchestrator`).
+
+## Board
+
+The view "Factory" in the activity bar lists the jobs of the first folder of the workspace, from `.factory/jobs/`:
+
+| Group | Jobs |
+|---|---|
+| Needs you | Waiting for an approval or a merge, stuck, with questions, or held by the integrity check |
+| Running | The job's `run.lock` exists |
+| Ready to run | Active, and nothing runs |
+| Finished | Done or rejected |
+
+It follows the job files (read at most every 300 ms). When a job file is broken, the board says which instead of the jobs, never nothing. A project without `.factory/config.json` gets a button that sets it up; one without jobs gets "New Job from Issue" and "Watch for Issues".
+
+## A job's page
+
+Title, stage, risk band, estimated cost, the stages, and every document of the job; the one the next step needs is open. All text is shown as text with every line kept. The written words and the opened documents survive a redraw; the words are dropped once the job moves on.
+
+| Job | Buttons, the next step first |
+|---|---|
+| Active | Run, Cancel; at the pull request stage also Send back |
+| Spec waits | Approve spec, Send back, Cancel |
+| Intake has questions | Send answers, Cancel |
+| Stuck | Try again, Send back (after the approval), Cancel |
+| Pull request waits | Merge, Record a merge made on GitHub, Send back, Cancel |
+| Merged, not verified | Run or Try again, Finish without proof (instead of Cancel, which is refused for merged work) |
+| Held | Cancel; the page says what changed and what to do |
+| Running or finished | None |
+
+"Open pull request" and "Show code changes" appear whenever there is one.
+
+## Rules
+
+- A decision runs the command of the same name with a modal question; what the command refuses, the panel shows as the reason.
+- An approval or an answer holds only for the text the page showed, a merge only for the pull request and commit it showed. A click on an older drawing of the page does nothing.
+- `run`, `watch` and `login` open a terminal; a second one of the same name is refused while the first runs.
+- Commands of the extension: `create`, `watch`, `refresh`, `run`, `open`, `changes`, `init`, `login`. Decisions about a job are not commands: they are taken on its page only.
+
+## Not in this slice
+
+The home page's running jobs and the Factory-first layout of the IDE (brief §8.2), several projects in one window, and the dashboard in the IDE (5.4).

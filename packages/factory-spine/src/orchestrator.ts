@@ -65,7 +65,7 @@ export interface OrchestratorDeps extends IntegrityDeps {
 const DEFAULT_GATE_TIMEOUT_MS = 30 * 60 * 1000;
 const BROWSER_CHECK_MS = 60_000;
 /** One metadata line per agent run. */
-const RUNS_FILE = 'runs.jsonl';
+export const RUNS_FILE = 'runs.jsonl';
 /** Kept under the stage output limit, so a reviewer's input is never larger than its output may be. */
 const MAX_DIFF_CHARS = 200 * 1024;
 
@@ -188,8 +188,8 @@ export class Orchestrator {
     }
     if (job.stage === 'merge') {
       this.#deps.report(
-        `${job.id}: read the pull request and merge it on the host, then mark-merged ${job.id}; ` +
-          `request-spec-changes ${job.id} sends the work back`,
+        `${job.id}: read the pull request, then merge ${job.id} (or mark-merged ${job.id} once ` +
+          `it is merged on the host); request-spec-changes ${job.id} sends the work back`,
       );
     }
   }

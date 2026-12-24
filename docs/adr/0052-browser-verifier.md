@@ -37,6 +37,8 @@ Chosen option: **1**. A test file is ordinary Node code: it can open any connect
 - **When it is deployed** only the person knows. `run` names the address and asks. An address that does not answer costs nothing and leaves the job where it is.
 - **`playwright-core`** is a new runtime dependency of the spine, loaded only by the check's program. It drives the installed Edge, Chrome or Chromium, so nothing is downloaded and the browser is updated by its maker. Its test runner is not needed.
 
+- **In the installed IDE** the build bundles the check's program and copies `playwright-core` unchanged, with its licence, next to the command line (ADR-0050): it is too large and too dynamic to bundle. The panel offers *Finish without proof* where *Cancel* would be refused.
+
 ### Consequences
 
 - Good: a passed check needs no trust in the agent's honesty, and the network limit does not depend on what the page tries.

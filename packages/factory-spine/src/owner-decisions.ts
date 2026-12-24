@@ -49,6 +49,18 @@ export async function assertNothingRuns(
   }
 }
 
+/** Does `work` while this job is locked and no other job runs. */
+export function whileNothingRuns<T>(
+  { spine, folder }: { readonly spine: Spine; readonly folder: JobFolder },
+  id: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  return folder.locked(id, LOCK, async () => {
+    await assertNothingRuns(spine, folder, id);
+    return work();
+  });
+}
+
 async function specText(folder: JobFolder, id: string): Promise<string> {
   const text = await folder.read(id, SPEC);
   if (text === undefined) throw new FactoryError(`${id} has no ${SPEC}`);
@@ -74,8 +86,7 @@ export async function approveSpec(
   id: string,
   seen: string,
 ): Promise<Job> {
-  return folder.locked(id, LOCK, async () => {
-    await assertNothingRuns(spine, folder, id);
+  return whileNothingRuns({ spine, folder }, id, async () => {
     if ((await specToApprove(spine, folder, id)) !== seen) {
       throw new FactoryError(`${id}: ${SPEC} changed while you read it; read it again`);
     }
@@ -115,8 +126,7 @@ export async function requestSpecChanges(
   text: string,
 ): Promise<Job> {
   const words = given(text);
-  return folder.locked(id, LOCK, async () => {
-    await assertNothingRuns(spine, folder, id);
+  return whileNothingRuns({ spine, folder }, id, async () => {
     if (!canSendSpecBack(await spine.get(id))) {
       throw new FactoryError(`${id} has no spec to send back now`);
     }
@@ -138,8 +148,7 @@ export async function answerIntake(
   answer: { readonly seen: string; readonly text: string },
 ): Promise<Job> {
   const words = given(answer.text);
-  return folder.locked(id, LOCK, async () => {
-    await assertNothingRuns(spine, folder, id);
+  return whileNothingRuns({ spine, folder }, id, async () => {
     if (!needsAnswers(await spine.get(id))) throw new FactoryError(`${id} has no open questions`);
     if ((await folder.read(id, 'intake.md')) !== answer.seen) {
       throw new FactoryError(`${id}: the questions changed while you read them; read them again`);
@@ -177,23 +186,22 @@ async function skip(spine: Spine, folder: JobFolder, id: string): Promise<Job | 
   return spine.send(id, { type: 'verify.skipped' });
 }
 
+/** `recordMerge` for a caller that holds the job's lock. */
+export async function recordMergeLocked(spine: Spine, folder: JobFolder, id: string): Promise<Job> {
+  const merged = await spine.decide(id, { type: 'merge.done' });
+  // The merge stays recorded; what a hold may have changed must not end the job.
+  await refuseHeld(folder, id, await spine.list());
+  return (await skip(spine, folder, id)) ?? merged;
+}
+
 /** Records the merge a person made; the job then waits to be verified, or is done. */
-export async function recordMerge(spine: Spine, folder: JobFolder, id: string): Promise<Job> {
-  return folder.locked(id, LOCK, async () => {
-    await assertNothingRuns(spine, folder, id);
-    const merged = await spine.decide(id, { type: 'merge.done' });
-    // The merge stays recorded; what a hold may have changed must not end the job.
-    await refuseHeld(folder, id, await spine.list());
-    return (await skip(spine, folder, id)) ?? merged;
-  });
+export function recordMerge(spine: Spine, folder: JobFolder, id: string): Promise<Job> {
+  return whileNothingRuns({ spine, folder }, id, () => recordMergeLocked(spine, folder, id));
 }
 
 /** Closes merged work whose criteria were not all proven, as the person decided. */
-export async function finishUnverified(spine: Spine, folder: JobFolder, id: string): Promise<Job> {
-  return folder.locked(id, LOCK, async () => {
-    await assertNothingRuns(spine, folder, id);
-    return spine.decide(id, { type: 'verify.waived' });
-  });
+export function finishUnverified(spine: Spine, folder: JobFolder, id: string): Promise<Job> {
+  return whileNothingRuns({ spine, folder }, id, () => spine.decide(id, { type: 'verify.waived' }));
 }
 
 /** The approved spec, for every stage after approval; any other text fails the stage. */

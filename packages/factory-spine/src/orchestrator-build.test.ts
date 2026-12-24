@@ -21,7 +21,7 @@ import {
 useSampleFactory();
 
 // Real git on Windows is slow under a parallel test run.
-describe('a build', { timeout: 60_000 }, () => {
+describe('a build', { timeout: 120_000 }, () => {
   const TEST_FILE = 'src/x.property.test.ts';
   const withTest = (body: string): string =>
     SAMPLE_SPEC.replace(

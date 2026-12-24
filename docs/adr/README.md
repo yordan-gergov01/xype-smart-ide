@@ -34,6 +34,7 @@ The factory (Phase 3, approved by the owner on 2026-12-16):
 | [0044](0044-risk-and-evidence-merge.md) | Risk bands and merge by evidence | Accepted | §3.5–§3.9, §3.12, §3.13 |
 | [0045](0045-metadata-only-hub.md) | Hub: metadata only, webhooks, run store | Accepted | §2.5, §2.8, §5.1 |
 | [0046](0046-dashboard.md) | Dashboard: one React app in the IDE and in the browser | Accepted | §1.4, §2.6 |
+| [0050](0050-factory-panel.md) | Factory panel: the spine's own commands behind the IDE's dialogs, shipped with the extension | Accepted | §2.1, §2.8, §1.3 |
 
 The standalone IDE (Phase 8):
 

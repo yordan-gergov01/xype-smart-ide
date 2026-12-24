@@ -1,0 +1,63 @@
+// What a person can do with a job now. Only what the page offers is done, and the spine
+// decides again when it is.
+
+import type { JobDetails, JobSummary } from 'factory-spine';
+
+export const ACTIONS = {
+  run: 'Run',
+  approve: 'Approve spec',
+  answer: 'Send answers',
+  resume: 'Try again',
+  merge: 'Merge',
+  'send-back': 'Send back',
+  pull: 'Open pull request',
+  changes: 'Show code changes',
+  'record-merge': 'Record a merge made on GitHub',
+  finish: 'Finish without proof',
+  cancel: 'Cancel job',
+} as const;
+
+export type ActionId = keyof typeof ACTIONS;
+
+/** The actions that send the words written in the job's page. */
+export const WITH_TEXT: ReadonlySet<ActionId> = new Set(['answer', 'send-back']);
+
+export function isActionId(value: unknown): value is ActionId {
+  return typeof value === 'string' && Object.hasOwn(ACTIONS, value);
+}
+
+const WAITING: Readonly<Partial<Record<JobSummary['job']['stage'], readonly ActionId[]>>> = {
+  'spec-approval': ['approve'],
+  merge: ['merge', 'record-merge'],
+};
+
+function nextSteps({ job, needsAnswers }: JobSummary): readonly ActionId[] {
+  if (job.status === 'active') return ['run'];
+  if (job.status === 'waiting-human') return WAITING[job.stage] ?? [];
+  return [needsAnswers ? 'answer' : 'resume'];
+}
+
+/** Merged work can no longer be cancelled, only closed without a full check. */
+const endOf = ({ job }: JobSummary): ActionId => (job.stage === 'verify' ? 'finish' : 'cancel');
+
+/** The next step comes first; a running or finished job has none. */
+export function actionsOf(summary: JobSummary): readonly ActionId[] {
+  const { status } = summary.job;
+  if (summary.running || status === 'done' || status === 'rejected') return [];
+  // Nothing goes on until a person has looked at what changed.
+  const end = endOf(summary);
+  if (summary.held !== undefined) return [end];
+  return [...nextSteps(summary), ...(summary.canSendSpecBack ? (['send-back'] as const) : []), end];
+}
+
+/** Every button of the job's page, with the ones that only show something before the last. */
+export function offeredActions(details: JobDetails, hasChanges: boolean): readonly ActionId[] {
+  const actions = actionsOf(details);
+  const end = endOf(details);
+  return [
+    ...actions.filter((action) => action !== end),
+    ...(details.pull === undefined ? [] : (['pull'] as const)),
+    ...(hasChanges ? (['changes'] as const) : []),
+    ...actions.filter((action) => action === end),
+  ];
+}

@@ -1,6 +1,7 @@
 import { statSync } from 'node:fs';
-import { lstat, open, rm } from 'node:fs/promises';
+import { lstat, open, readFile, rename, rm } from 'node:fs/promises';
 import type { Stats } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 export function codeOf(error: unknown): string | undefined {
   return error instanceof Error && 'code' in error ? String(error.code) : undefined;
@@ -12,6 +13,43 @@ export async function lstatIfAny(path: string): Promise<Stats | undefined> {
     if (codeOf(error) === 'ENOENT') return undefined;
     throw error;
   });
+}
+
+/** The file's text; undefined when it was removed since the caller looked. */
+export async function readIfAny(path: string): Promise<string | undefined> {
+  return readFile(path, 'utf8').catch((error: unknown) => {
+    if (codeOf(error) === 'ENOENT') return undefined;
+    throw error;
+  });
+}
+
+export type Rename = (from: string, to: string) => Promise<void>;
+
+/** Windows refuses a rename over a file that a scanner, an editor or the panel holds open. */
+const RETRYABLE = new Set(['EPERM', 'EBUSY', 'EACCES']);
+const RENAME_ATTEMPTS = 5;
+
+/**
+ * Renames the temporary file `from` over `to`, again after a moment while Windows says the
+ * file is held; when it cannot, removes `from` and throws.
+ */
+export async function renameOver(
+  from: string,
+  to: string,
+  { move = rename, delayMs = 50 }: { readonly move?: Rename; readonly delayMs?: number } = {},
+): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await move(from, to);
+      return;
+    } catch (error) {
+      if (attempt >= RENAME_ATTEMPTS || !RETRYABLE.has(codeOf(error) ?? '')) {
+        await rm(from, { force: true });
+        throw error;
+      }
+      await sleep(delayMs * attempt);
+    }
+  }
 }
 
 /** Creates `path` exclusively (never through an existing file or link) and writes `text`. */

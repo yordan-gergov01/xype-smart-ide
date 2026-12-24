@@ -1,0 +1,26 @@
+# Runbook: the Factory panel
+
+For the owner's check at the end. It uses your Claude plan only where a terminal asks first.
+
+## Start it
+
+- Installed XYPE IDE: open the project folder and trust it. Nothing else to install but Git, GitHub CLI (`gh auth login`) and Claude Code.
+- From this repository: `npm ci`, `npm run build`, then `F5`. This needs Node.js 24.2 or newer on `PATH`.
+
+## Check
+
+| Do | Pass when |
+|---|---|
+| Open Factory in the activity bar | The board shows the project's jobs, or a button to set the factory up or start a job |
+| New Job from Issue, with an issue labelled `factory` | The job is under "Ready to run" |
+| Run Job | A terminal shows the plan and asks; after `y` the job is under "Running" |
+| Open the job when its spec waits | The spec is open; hidden characters show as codes |
+| Send back with a sentence, then run again | The new spec answers it |
+| Approve spec, and answer Cancel in the dialog | Nothing changed |
+| Approve spec | The job is ready to run; "Run" in the message starts it |
+| Show code changes after the build | The IDE's diff editor shows the files |
+| Merge once the checks on GitHub are green | The pull request is merged and the job is under "Finished" |
+| Merge while the checks are red or still run (the repository must require them) | A message says GitHub refused; the job still waits |
+| Tab through a job's page, and switch to a high-contrast theme | Every button is reachable and visible |
+
+If a job stays under "Running" though its terminal is closed, see [first-real-run](first-real-run.md), "If the terminal was closed".

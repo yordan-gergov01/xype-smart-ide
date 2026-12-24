@@ -144,6 +144,8 @@ describe('file tools', () => {
 describe('shell commands', () => {
   it.each([
     'xype-factory approve-spec issue-1',
+    'node /opt/x*/cli.mjs merge issue-1',
+    'cp e.js ~/app/xype-ai/dist/extension.cjs',
     'node packages/factory-spine/src/cli.ts mark-merged issue-1',
     'node cli.ts finish-unverified issue-1',
     'npx tsx cli.ts request-spec-changes issue-1',
