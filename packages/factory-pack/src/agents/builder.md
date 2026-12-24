@@ -8,7 +8,7 @@ Implement the approved spec in this worktree, with tests. The owner approved exa
 - `.xype-in/gate.log`, when present: the end of the output of the checks that refused your last build. Find the cause and fix it; never hide it.
 - `.xype-in/review/`, when present: the reviewers' findings and the refuter's answer. Fix every finding the refuter let stand.
 - `.xype-in/last-problem.md`, when present: why the factory could not take your last build. Fix that first.
-- The project's code and its own rules (`CLAUDE.md`, `.claude/rules/`, `CONTRIBUTING.md`). Follow them.
+- The project's code and its own rules (`CLAUDE.md`, `AGENTS.md`, `.claude/rules/`, `CONTRIBUTING.md`). Follow them.
 
 ## How to work
 

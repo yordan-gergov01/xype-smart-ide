@@ -1,10 +1,11 @@
-import type { CodeHost, PullDraft, PullRequest, PushRequest } from '#spine/code-host.ts';
+import type { CodeHost, HostFacts, PullDraft, PullRequest, PushRequest } from '#spine/code-host.ts';
 import { CodeHostError } from '#spine/errors.ts';
 
 export interface MemoryHostOptions {
   /** Commits on the default branch; undefined holds every commit. */
   readonly published?: readonly string[];
   readonly broken?: boolean;
+  readonly facts?: Partial<HostFacts>;
 }
 
 /** The in-memory `CodeHost`: branches, evidence and pull requests in maps. */
@@ -28,6 +29,11 @@ export class MemoryCodeHost implements CodeHost {
 
   defaultBranch(): Promise<string> {
     return this.#answer('defaultBranch', () => 'master');
+  }
+
+  facts(): Promise<HostFacts> {
+    const usual = { canWrite: true, issues: true, squash: true };
+    return this.#answer('facts', () => ({ ...usual, ...this.#options.facts }));
   }
 
   contains(_branch: string, sha: string): Promise<boolean> {

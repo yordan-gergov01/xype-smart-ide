@@ -55,8 +55,7 @@ function commandsOf(factory: Factory, dist: string): Readonly<Record<string, Com
     changes: withJob(jobs.changes),
     watch: () => inTerminal('watch'),
     login: () => inTerminal('login'),
-    init: () =>
-      take(factory, { kind: 'init' }, 'The factory settings are in .factory: commit them.'),
+    setup: () => inTerminal('setup'),
     create: () => createJob(factory),
     refresh: () => {
       factory.refresh();

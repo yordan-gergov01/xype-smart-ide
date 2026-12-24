@@ -59,7 +59,12 @@ describe('the shipped command line', () => {
   });
 
   it('brings every file the spine starts by its path', async () => {
-    for (const name of ['job-object.ps1', 'launch.ts', 'agents/builder.md']) {
+    for (const name of [
+      'job-object.ps1',
+      'launch.ts',
+      'agents/builder.md',
+      'agents/shared/project-docs.md',
+    ]) {
       expect((await readFile(join(dist, 'xype-factory', name), 'utf8')).length).toBeGreaterThan(0);
     }
   });

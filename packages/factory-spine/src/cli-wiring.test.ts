@@ -22,6 +22,14 @@ describe('asking in the terminal', () => {
     await expect(askText(terminal, 'Your answers')).resolves.toBe('one');
   });
 
+  it('stops the command on Ctrl+C instead of taking it for an answer', async () => {
+    const terminal = typed('one\n');
+    Object.assign(terminal.output, { isTTY: true });
+    const answer = askText(terminal, 'Your answers');
+    terminal.input.write('\u0003');
+    await expect(answer).rejects.toThrow('Stopped.');
+  });
+
   it('agrees only on y or yes', async () => {
     await expect(askYesNo(typed('Yes\n'), 'Run?')).resolves.toBe(true);
     await expect(askYesNo(typed('\n'), 'Run?')).resolves.toBe(false);

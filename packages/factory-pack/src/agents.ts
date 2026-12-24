@@ -76,7 +76,12 @@ export function agentDefinition(name: AgentName): AgentDefinition {
   return AGENTS[name];
 }
 
-/** The pack's prompt for an agent; a project's overlay text is appended after it. */
+/**
+ * The pack's prompt for an agent, with what every agent does first: read the project's
+ * documentation. A project's overlay text is appended after it.
+ */
 export function agentPrompt(name: AgentName): string {
-  return readFileSync(new URL(`./agents/${name}.md`, import.meta.url), 'utf8');
+  const text = (file: string): string =>
+    readFileSync(new URL(`./agents/${file}.md`, import.meta.url), 'utf8');
+  return `${text(name)}${text('shared/project-docs')}`;
 }

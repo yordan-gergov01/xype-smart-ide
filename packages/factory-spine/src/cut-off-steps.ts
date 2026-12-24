@@ -2,6 +2,7 @@ import { IntegrityHoldError } from '#spine/errors.ts';
 import { takeSnapshot, type IntegrityScope } from '#spine/integrity.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
 import type { Job } from '#spine/job.ts';
+import { printable } from '#spine/printable.ts';
 import { StepRecord } from '#spine/step-record.ts';
 import type { Worktrees } from '#spine/worktrees.ts';
 
@@ -58,7 +59,7 @@ export async function refuseHeld(
     if (names === undefined) continue;
     if (job.id !== id && names.split(', ').every((name) => name.startsWith('jobs/'))) continue;
     throw new IntegrityHoldError(
-      `${job.id}: an earlier step changed ${names}. Inspect and undo that, then delete ` +
+      `${job.id}: an earlier step changed ${printable(names)}. Inspect and undo that, then delete ` +
         `.factory/jobs/${job.id}/${HOLD_FILE} to run on.`,
     );
   }
