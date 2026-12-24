@@ -47,6 +47,18 @@ export async function assertNothingRuns(
   }
 }
 
+/** Does `work` while this job is locked and no other job runs. */
+export function whileNothingRuns<T>(
+  { spine, folder }: { readonly spine: Spine; readonly folder: JobFolder },
+  id: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  return folder.locked(id, LOCK, async () => {
+    await assertNothingRuns(spine, folder, id);
+    return work();
+  });
+}
+
 async function specText(folder: JobFolder, id: string): Promise<string> {
   const text = await folder.read(id, SPEC);
   if (text === undefined) throw new FactoryError(`${id} has no ${SPEC}`);
@@ -72,8 +84,7 @@ export async function approveSpec(
   id: string,
   seen: string,
 ): Promise<Job> {
-  return folder.locked(id, LOCK, async () => {
-    await assertNothingRuns(spine, folder, id);
+  return whileNothingRuns({ spine, folder }, id, async () => {
     if ((await specToApprove(spine, folder, id)) !== seen) {
       throw new FactoryError(`${id}: ${SPEC} changed while you read it; read it again`);
     }
@@ -113,8 +124,7 @@ export async function requestSpecChanges(
   text: string,
 ): Promise<Job> {
   const words = given(text);
-  return folder.locked(id, LOCK, async () => {
-    await assertNothingRuns(spine, folder, id);
+  return whileNothingRuns({ spine, folder }, id, async () => {
     if (!canSendSpecBack(await spine.get(id))) {
       throw new FactoryError(`${id} has no spec to send back now`);
     }
@@ -136,8 +146,7 @@ export async function answerIntake(
   answer: { readonly seen: string; readonly text: string },
 ): Promise<Job> {
   const words = given(answer.text);
-  return folder.locked(id, LOCK, async () => {
-    await assertNothingRuns(spine, folder, id);
+  return whileNothingRuns({ spine, folder }, id, async () => {
     if (!needsAnswers(await spine.get(id))) throw new FactoryError(`${id} has no open questions`);
     if ((await folder.read(id, 'intake.md')) !== answer.seen) {
       throw new FactoryError(`${id}: the questions changed while you read them; read them again`);

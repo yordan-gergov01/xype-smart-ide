@@ -14,7 +14,7 @@ import {
 } from '#spine/cli-run.ts';
 import { realWiring } from '#spine/cli-wiring.ts';
 import { systemClock, type Clock } from '#spine/clock.ts';
-import { checkCutOffSteps } from '#spine/cut-off-steps.ts';
+import { checkCutOffSteps, refuseHeld } from '#spine/cut-off-steps.ts';
 import { FactoryError } from '#spine/errors.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
 import { initProject } from '#spine/init.ts';
@@ -53,6 +53,7 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   list                         list jobs
   approve-spec <id>            read and approve the spec (human, interactive terminal only)
   request-spec-changes <id>    send the spec, or a pull request that waits, back (human)
+  merge <id>                   merge the job's pull request and record it (human)
   mark-merged <id>             record the merge once GitHub has it (human)
   resume <id>                  resume a job that needs a human, or answer intake (human)
   cancel <id>                  stop a job (human)
@@ -134,14 +135,16 @@ async function run(spine: Spine, parsed: Parsed, io: CliIo, root: string): Promi
   return 0;
 }
 
-const CHANGES_JOBS = new Set([
-  ...Object.keys(HUMAN_COMMANDS),
+/** A person decides nothing on a record that may be forged, but may always cancel. */
+const NEEDS_CLEAN_RECORD = new Set([
   'approve-spec',
   'request-spec-changes',
-  'create',
-  'run',
-  'watch',
+  'resume',
+  'merge',
+  'mark-merged',
 ]);
+
+const CHANGES_JOBS = new Set([...NEEDS_CLEAN_RECORD, 'cancel', 'create', 'run', 'watch']);
 
 /** The commands that need the real adapters; undefined for the others. */
 async function wired(
@@ -154,6 +157,9 @@ async function wired(
     const { watch, xypeHome } = wiring.wiring;
     const trees = await Worktrees.open(wiring.root, xypeHome);
     await checkCutOffSteps({ folder, trees, watch, report: wiring.out });
+    if (arg !== undefined && NEEDS_CLEAN_RECORD.has(command)) {
+      await refuseHeld(folder, arg, await wiring.spine.list());
+    }
   }
   if (command === 'create') {
     wiring.out(jobLine(await createFromIssue(issueNumber(arg), wiring)));

@@ -33,7 +33,11 @@ const ENV_FILE = /(^|[^\w.])\.env(?![\w-]|\.example\b)/i;
 /** @type {readonly [RegExp, string][]} */
 const SHELL_RULES = [
   [/xype-factory|factory-spine|factory-pack/i, 'the factory CLI and pack are for people'],
-  [/\b(approve-spec|request-spec-changes|mark-merged)\b/i, 'human decisions are for people'],
+  [/xype-ai[\\/]+dist/i, 'the factory CLI and pack are for people'],
+  [
+    /\b(approve-spec|request-spec-changes|mark-merged)\b|\b(merge|resume|cancel)\s+issue-\d/i,
+    'human decisions are for people',
+  ],
   [/(^|[^\w.-])\.factory([^\w.-]|$)/i, '.factory/ belongs to the spine'],
   [/(^|[^\w.-])\.git([\\/]|\s|$)|\.gitconfig|core\.(hookspath|fsmonitor)/i, 'git internals'],
   [/(^|[\s;&|(`])gh(\.exe)?(\s|$)/i, 'agents do not use gh'],
@@ -196,7 +200,12 @@ function checkPaths(tool, input, place, problem, needsPath) {
 /** @param {unknown} command @param {Place} place @returns {Decision} */
 function checkShell(command, place) {
   if (typeof command !== 'string') return deny('no command to check');
-  const text = command.replaceAll('\\', '/').toLowerCase();
+  // The spellings of one path in Git Bash and PowerShell: escaped or quoted spaces, `/c/`.
+  const text = command
+    .replace(/\\(?= )|['"]/g, '')
+    .replaceAll('\\', '/')
+    .toLowerCase()
+    .replace(/(^|[\s=:;&|(`])\/([a-z])(?=\/)/g, '$1$2:');
   if (text.includes(place.packDir.replaceAll('\\', '/').toLowerCase())) return deny('the pack');
   const hit = SHELL_RULES.find(([rule]) => rule.test(command));
   return hit === undefined ? ALLOW : deny(hit[1]);

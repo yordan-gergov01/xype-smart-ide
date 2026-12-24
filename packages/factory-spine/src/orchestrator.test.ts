@@ -36,7 +36,7 @@ import {
 useSampleFactory();
 
 // Real git on Windows is slow under a parallel test run.
-describe('Orchestrator', { timeout: 60_000 }, () => {
+describe('Orchestrator', { timeout: 120_000 }, () => {
   it('walks a job through every stage to a pull request with the fake runner', async () => {
     const { job, runner, gate } = await throughApproval();
     expect([job.stage, job.status, job.ruleBand, job.riskBand]).toEqual([
@@ -61,7 +61,7 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     const runs = (await folder.read('issue-5', 'runs.jsonl'))?.trim().split('\n') ?? [];
     expect(runs).toHaveLength(6);
     expect(JSON.parse(runs[0] ?? '{}')).toMatchObject({ agent: 'intake', costUsd: 0.0123 });
-    expect(lines.some((l) => l.includes('read the pull request and merge it'))).toBe(true);
+    expect(lines.some((l) => l.includes('read the pull request, then merge issue-5'))).toBe(true);
   });
 
   it('gives reviewers and the risk assessor the diff against the base', async () => {
