@@ -8,6 +8,7 @@ import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
+import { JobFolder } from '#spine/job-folder.ts';
 import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
 import { commitFiles } from '#spine/testing/git-repo.ts';
 import {
@@ -102,5 +103,17 @@ describe('a project with an address', { timeout: 120_000 }, () => {
     expect(asked.at(-1)).toContain('although not every criterion is proven');
     expect(out.at(-1)).toBe('issue-5\tverify\tdone');
     expect(await tree()).toBeUndefined();
+  });
+
+  it('goes no further on a held job, but lets a person close it', async () => {
+    await commitFiles(repo, verifyConfig(ADDRESS));
+    const { cli, out, err } = await merged();
+    expect(await cli(['mark-merged', ID])).toBe(0);
+    await new JobFolder(repo).write(ID, 'integrity-hold.txt', 'jobs/issue-5/pull.json\n');
+    expect(await cli(['resume', ID])).toBe(1);
+    expect(err.at(-1)).toContain('an earlier step changed jobs/issue-5/pull.json');
+    expect(await cli(['finish-unverified', ID])).toBe(0);
+    expect(out).toContain('issue-5: nothing was checked in a browser');
+    expect((await spine.get(ID)).status).toBe('done');
   });
 });

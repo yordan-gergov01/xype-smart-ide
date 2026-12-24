@@ -3,17 +3,9 @@ reaches a response, log line or span (rule 07, rule 08)."""
 
 import httpx
 import pytest
-from support.backend import Harness, HarnessFactory, emitted
+from support.backend import Harness, HarnessFactory, emitted, new_client
 
-from backend.core.auth import client_admin
 from common_lib.auth import NewClient
-from common_lib.clock import SystemClock
-
-
-async def new_client(harness: Harness) -> NewClient:
-    admin = client_admin(harness.settings, harness.auth.deps, SystemClock())
-    await admin.create_team("Web")
-    return await admin.create_client(team="Web", email="d@x.test", display_name="D")
 
 
 async def login(http: httpx.AsyncClient, client: NewClient) -> dict[str, object]:

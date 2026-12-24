@@ -41,6 +41,10 @@ class BackendSettings(PostgresSettings):
     auth_family_max_age_s: int = Field(default=90 * DAY, ge=DAY, le=365 * DAY)
     # Requests per user and minute.
     rate_limit_per_minute: int = Field(default=200, ge=1, le=100_000)
+    # Factory events per user and minute; at least one full batch (ADR-0047).
+    event_limit_per_minute: int = Field(default=1000, ge=100, le=1_000_000)
+    # Request bodies over this are refused; a full batch of events is about 60 KB.
+    max_body_bytes: int = Field(default=128 * 1024, ge=1024, le=1024 * 1024)
     # Failed logins per client id and minute before it must wait.
     auth_login_failures_per_minute: int = Field(default=10, ge=1, le=1000)
 

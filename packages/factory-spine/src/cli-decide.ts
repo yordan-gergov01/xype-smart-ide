@@ -1,7 +1,7 @@
 import { parsePull, PULL_FILE, type OpenedPull, type PullRequest } from '#spine/code-host.ts';
 import { jobLine, reportMerged, type FactoryCommand } from '#spine/cli-run.ts';
 import { FactoryError } from '#spine/errors.ts';
-import { REPORT_FILE } from '#spine/verify-report.ts';
+import { proofText, REPORT_FILE } from '#spine/verify-report.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import {
   answerIntake,
@@ -125,8 +125,7 @@ async function checkReplaceable(
 const closeUnverified: Decide = async (id, folder, command) => {
   const { spine, out, wiring } = command;
   if (!canWaive(await spine.get(id))) throw new FactoryError(`${id} has no merged work to close`);
-  const report = (await folder.read(id, REPORT_FILE)) ?? '';
-  out(report === '' ? `${id}: nothing was checked in a browser` : printable(report));
+  out(proofText(id, (await folder.read(id, REPORT_FILE)) ?? ''));
   if (!(await wiring.confirm(`Close ${id} although not every criterion is proven? [y/N] `))) {
     out('Not closed; the job stays where it was.');
     return 0;

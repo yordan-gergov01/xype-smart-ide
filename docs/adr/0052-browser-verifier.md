@@ -1,6 +1,6 @@
 # 0052 — Browser verifier: checks as data, run by the spine's own program
 
-- Status: Proposed
+- Status: Accepted (the owner, 2026-12-24)
 - Date: 2026-12-23
 - Deciders: project owner
 - Brief reference: §3.10, §5.3, §5.5

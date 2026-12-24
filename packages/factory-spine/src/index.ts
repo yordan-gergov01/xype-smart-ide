@@ -125,5 +125,6 @@ export {
   type StageRun,
 } from '#spine/runner.ts';
 export { printable } from '#spine/printable.ts';
+export { proofText } from '#spine/verify-report.ts';
 export { Spine } from '#spine/spine.ts';
 export { actorOf, type EventType, type FactoryEvent } from '#spine/transitions.ts';

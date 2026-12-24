@@ -1,7 +1,7 @@
 // A person's decisions, taken by the spine's own commands with the IDE's dialogs in the
 // place of the terminal: every check the command line makes holds here too.
 
-import { printable, runCli, type FactoryWiring } from 'factory-spine';
+import { printable, proofText, runCli, type FactoryWiring } from 'factory-spine';
 
 export type Decision =
   /** `seen` is the text the page showed; any other text is not approved. */
@@ -10,7 +10,9 @@ export type Decision =
   | { readonly kind: 'send-back'; readonly id: string; readonly text: string }
   /** `seen` is the pull request the page showed, as `mergeTarget` writes it. */
   | { readonly kind: 'merge'; readonly id: string; readonly seen: string }
-  | { readonly kind: 'resume' | 'record-merge' | 'finish' | 'cancel'; readonly id: string }
+  | { readonly kind: 'resume' | 'record-merge' | 'cancel'; readonly id: string }
+  /** `seen` is the report of the browser checks, empty when there is none. */
+  | { readonly kind: 'finish'; readonly id: string; readonly seen: string }
   | { readonly kind: 'create'; readonly issue: string }
   | { readonly kind: 'init' };
 
@@ -76,6 +78,12 @@ function answerTo(
   return ['Merge', [question, seen, ...notes].join('\n\n')];
 }
 
+/** The text the command prints before its question, as the page showed it. */
+function shownText(decision: Decision): string | undefined {
+  if (decision.kind === 'finish') return proofText(decision.id, decision.seen);
+  return 'seen' in decision ? printable(decision.seen) : undefined;
+}
+
 function argumentsOf(decision: Decision): readonly string[] {
   if (decision.kind === 'init') return [];
   return [decision.kind === 'create' ? decision.issue : decision.id];
@@ -93,7 +101,7 @@ export async function decide(
 
   const said: string[] = [];
   let stopped: Outcome | undefined;
-  const seen = 'seen' in decision ? printable(decision.seen) : undefined;
+  const seen = shownText(decision);
   /** What the command said besides the text the person has on the page. */
   const notes = (): readonly string[] => said.filter((line) => line !== seen);
   /** The command has just printed the text it is about to act on. */

@@ -33,11 +33,12 @@ function decisionOf({ action, text }: PageRequest, shown: JobDetails): Decision 
       return { kind: action, id, seen: textOf(shown, 'intake.md'), text };
     case 'send-back':
       return { kind: action, id, text };
+    case 'finish':
+      return { kind: action, id, seen: textOf(shown, 'verify.md') };
     case 'merge':
       return shown.pull && { kind: action, id, seen: mergeTarget(shown.pull) };
     case 'resume':
     case 'record-merge':
-    case 'finish':
     case 'cancel':
       return { kind: action, id };
     default:

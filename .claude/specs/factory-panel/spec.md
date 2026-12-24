@@ -27,7 +27,7 @@ Title, stage, risk band, estimated cost, the stages, and every document of the j
 | Stuck | Try again, Send back (after the approval), Cancel |
 | Pull request waits | Merge, Record a merge made on GitHub, Send back, Cancel |
 | Merged, not verified | Run or Try again, Finish without proof (instead of Cancel, which is refused for merged work) |
-| Held | Cancel; the page says what changed and what to do |
+| Held | Cancel, or Finish without proof once merged; the page says what changed and what to do |
 | Running or finished | None |
 
 "Open pull request" and "Show code changes" appear whenever there is one.

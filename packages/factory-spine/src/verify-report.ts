@@ -1,8 +1,13 @@
 import type { BrowserResult } from '#spine/browser-checker.ts';
 import type { BrowserCheck, CheckPlan } from '#spine/browser-checks.ts';
+import { printable } from '#spine/printable.ts';
 
 /** What the checks of the deployed change showed, for the person. */
 export const REPORT_FILE = 'verify.md';
+
+/** What a person reads before closing merged work: the checks' report, or that there is none. */
+export const proofText = (id: string, report: string): string =>
+  report === '' ? `${id}: nothing was checked in a browser` : printable(report);
 
 export interface CheckedStep {
   readonly check: BrowserCheck;

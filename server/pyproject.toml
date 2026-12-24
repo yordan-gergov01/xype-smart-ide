@@ -120,7 +120,8 @@ name = "The shared library outside models imports no web, cache, HTTP or ORM cod
 type = "forbidden"
 source_modules = [
     "common_lib.auth", "common_lib.clock", "common_lib.correlation", "common_lib.errors",
-    "common_lib.logging_config", "common_lib.secret_bytes", "common_lib.settings",
+    "common_lib.factory",
+    "common_lib.logging_config", "common_lib.runs", "common_lib.secret_bytes", "common_lib.settings",
     "common_lib.tls", "common_lib.tracing",
 ]
 forbidden_modules = [
@@ -164,3 +165,21 @@ forbidden_modules = [
     "backend.api", "backend.core", "common_lib.models", "fastapi", "starlette",
     "sqlalchemy", "redis",
 ]
+
+# Other features see a feature through its package only (rule 03).
+[[tool.importlinter.contracts]]
+name = "The run store's service is used through its public package"
+type = "protected"
+protected_modules = [
+    "backend.services.runs.ports", "backend.services.runs.service", "backend.services.runs.feed",
+]
+allowed_importers = ["backend.services.runs"]
+
+[[tool.importlinter.contracts]]
+name = "The run store's adapters are used through their public package"
+type = "protected"
+protected_modules = [
+    "backend.dal.runs.queries", "backend.dal.runs.reports", "backend.dal.runs.rows",
+    "backend.dal.runs.store",
+]
+allowed_importers = ["backend.dal.runs"]

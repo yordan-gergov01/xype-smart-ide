@@ -10,11 +10,13 @@ import httpx
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from backend.core.auth import peppers
+from backend.core.auth import client_admin, peppers
 from backend.core.settings import BackendSettings
 from backend.main import create_app
 from backend.services.auth import AuthDependencies, ClientCredentialVerifier
 from backend.services.health import DependencyProbe
+from backend.services.runs import FeedPolicy, RunDependencies
+from common_lib.auth import NewClient
 from common_lib.clock import Clock, SystemClock
 from common_lib.errors import DependencyUnavailableError
 from support.auth import (
@@ -24,6 +26,7 @@ from support.auth import (
     FakeRefreshTokenStore,
     FakeUserStore,
 )
+from support.runs import FakeRunStore
 from support.tls import ca_file
 
 
@@ -98,18 +101,48 @@ class Harness:
     """An app plus everything a test needs to inspect what it emitted."""
 
     def __init__(
-        self, probes: Sequence[DependencyProbe], logs: io.StringIO, **settings: object
+        self,
+        probes: Sequence[DependencyProbe],
+        logs: io.StringIO,
+        *,
+        clock: Clock | None = None,
+        **settings: object,
     ) -> None:
         self.logs = logs
         self.settings = make_settings(**settings)
         self.auth = FakeAuth(self.settings)
-        self.app = create_app(self.settings, probes=probes, auth=self.auth.deps)
+        self.runs = FakeRunStore()
+        self.app = create_app(
+            self.settings,
+            probes=probes,
+            auth=self.auth.deps,
+            runs=RunDependencies(self.runs, self.runs),
+            feed_policy=FeedPolicy(poll_seconds=0.01),
+            clock=clock,
+        )
         self.spans = InMemorySpanExporter()
         self.app.state.tracer_provider.add_span_processor(SimpleSpanProcessor(self.spans))
 
     def client(self) -> httpx.AsyncClient:
         transport = httpx.ASGITransport(app=self.app, raise_app_exceptions=False)
         return httpx.AsyncClient(transport=transport, base_url="http://backend.test")
+
+
+async def new_client(harness: Harness, *, team: str = "Web", name: str = "d") -> NewClient:
+    """A client an admin created, with its team when it is the first."""
+    admin = client_admin(harness.settings, harness.auth.deps, SystemClock())
+    if await harness.auth.users.find_team(team) is None:
+        await admin.create_team(team)
+    return await admin.create_client(team=team, email=f"{name}@x.test", display_name="D")
+
+
+async def bearer(harness: Harness, *, team: str = "Web", name: str = "d") -> dict[str, str]:
+    """The `Authorization` header of a new client, logged in."""
+    client = await new_client(harness, team=team, name=name)
+    body = {"client_id": client.client_id, "client_secret": client.client_secret}
+    async with harness.client() as http:
+        pair = (await http.post("/api/v1/auth/token", json=body)).json()
+    return {"Authorization": f"Bearer {pair['access_token']}"}
 
 
 def emitted(harness: Harness) -> str:

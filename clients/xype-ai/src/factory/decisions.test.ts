@@ -204,6 +204,7 @@ describe('merging', () => {
   });
 
   const merge = (seen = mergeTarget(pull)): Decision => ({ kind: 'merge', id, seen });
+  const finish = (seen = ''): Decision => ({ kind: 'finish', id, seen });
 
   it('asks with the pull request the page showed, then merges and records it', async () => {
     expect(await take(merge(), false)).toEqual({ done: false, message: '' });
@@ -235,9 +236,22 @@ describe('merging', () => {
     expect((await take(merge())).message).toContain('once the change is deployed');
     expect(await stage()).toBe('verify');
     expect(await take({ kind: 'cancel', id })).toMatchObject({ done: false });
-    expect(await take({ kind: 'finish', id }, false)).toEqual({ done: false, message: '' });
+    expect(await take(finish(), false)).toEqual({ done: false, message: '' });
     expect(questions.at(-1)).toBe('Close issue-5 although not every criterion is proven?');
-    expect(await take({ kind: 'finish', id })).toMatchObject({ done: true });
+    expect(await take(finish())).toEqual({ done: true, message: `${id}\tverify\tdone` });
+    expect((await spine.get(id)).status).toBe('done');
+  });
+
+  it('finishes only on the report the page showed, and does not repeat it, on a held job too', async () => {
+    await writeBase('https://test.example.com');
+    await take(merge());
+    const report = '# Browser checks\n\n1. failed\n2. failed\n';
+    await folder.write(id, 'verify.md', report);
+    expect((await take(finish())).message).toContain('changed while you read it');
+    expect(await stage()).toBe('verify');
+    await folder.write(id, 'integrity-hold.txt', 'jobs/issue-5/pull.json\n');
+    expect((await take({ kind: 'resume', id })).message).toContain('an earlier step changed');
+    expect(await take(finish(report))).toEqual({ done: true, message: `${id}\tverify\tdone` });
     expect((await spine.get(id)).status).toBe('done');
   });
 

@@ -67,6 +67,7 @@ describe('actionsOf', () => {
     expect(actionsOf(verify)).toEqual(['run', 'finish']);
     const unproven = sampleJob({ stage: 'verify', status: 'needs-human' });
     expect(actionsOf(unproven)).toEqual(['resume', 'finish']);
+    expect(actionsOf(sampleJob({ stage: 'verify' }, { held: 'git/hooks' }))).toEqual(['finish']);
   });
 });
 
