@@ -53,6 +53,8 @@
         "packages/factory-spine/src/browser-*.ts",
         "packages/factory-spine/src/browser/**",
         "packages/factory-spine/src/playwright-checker.ts",
+        "packages/factory-spine/src/explore*.ts",
+        "packages/factory-spine/src/proposal*.ts",
         "packages/factory-spine/src/factory-config.ts",
         "packages/factory-spine/src/owner-decisions.ts",
         "packages/factory-spine/src/cli-*.ts",

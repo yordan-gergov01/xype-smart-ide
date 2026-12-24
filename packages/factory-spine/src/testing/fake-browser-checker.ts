@@ -1,22 +1,46 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import type { BrowserChecker, BrowserResult, BrowserRun, Problem } from '#spine/browser-checker.ts';
+import type {
+  BrowserChecker,
+  BrowserExplorer,
+  BrowserResult,
+  BrowserRun,
+  BrowserVisit,
+  PageView,
+  Problem,
+} from '#spine/browser-checker.ts';
 import { RunnerAbortedError } from '#spine/errors.ts';
 import { checkedOrigin } from '#spine/factory-config.ts';
 
 /** What a scripted check does: it passes, or it ends with a problem. */
 export type CheckScript = 'pass' | Problem;
 
+export const SAMPLE_VIEW: PageView = {
+  path: '/projects',
+  title: 'Sample',
+  outline: '- heading "Projects" [level=1]\n- textbox "Name"',
+  scriptErrors: 0,
+  serverErrors: 0,
+};
+
 /**
  * A checker that returns a scripted result in-process. Spine tests use it; it passes the
  * same contract as the Playwright adapter. `runs` keeps every check it was asked to run.
  */
-export class FakeBrowserChecker implements BrowserChecker {
+export class FakeBrowserChecker implements BrowserChecker, BrowserExplorer {
   readonly runs: BrowserRun[] = [];
+  /** What every visited page shows. */
+  view: PageView = SAMPLE_VIEW;
   readonly #scriptFor: (check: BrowserRun) => CheckScript;
 
   constructor(script: CheckScript | ((check: BrowserRun) => CheckScript) = 'pass') {
     this.#scriptFor = typeof script === 'string' ? () => script : script;
+  }
+
+  async visit(check: BrowserRun, signal: AbortSignal): Promise<BrowserVisit> {
+    const result = await this.run(check, signal);
+    const shown = result.outcome !== 'not-checked' && result.problem !== 'away';
+    return { result, view: shown && result.problem !== 'timeout' ? this.view : undefined };
   }
 
   async run(check: BrowserRun, signal: AbortSignal): Promise<BrowserResult> {

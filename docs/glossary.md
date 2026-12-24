@@ -71,7 +71,7 @@ _Avoid_: orchestrator agent
 
 **Recorded session**: a stream-json transcript used as a test fixture by the fake runner and the fake claude. The first ones are synthetic, written to the documented shapes; real recordings of sample repos replace them, scrubbed of paths and names.
 
-**Agent**: a Claude Code subagent definition that does the open-ended work of one stage (intake, spec-writer, builder, reviewer, refuter, risk-assessor, verifier).
+**Agent**: a Claude Code subagent definition that does the open-ended work of one stage (intake, spec-writer, builder, reviewer, refuter, risk-assessor, verifier, explorer).
 
 **Spec approval**: the human decision that a job's spec may be built; always required. It holds for the exact text the person was shown (`spec-approved` keeps its sha256).
 
@@ -129,6 +129,17 @@ _Avoid_: browser test, test script
 **Browser checker** (`BrowserChecker`): the seam that runs one browser check: Playwright with an installed browser now.
 
 **Waived**: how merged work ends when a person closes it although not every criterion is proven (`verify.waived`).
+
+**Explorer**: the agent that looks for problems at the configured address; it asks for visits as data and reads what the pages showed, without a browser, network or code of its own.
+
+**Night**: one run of `explore` or `explore-unattended`, with one set of caps for all its rounds.
+_Avoid_: exploration run, session
+
+**Reproduced finding**: a problem the explorer claims and the tool confirmed: the wrong state shown in two new browsers, the right one missing at the same place.
+
+**Proposal**: a GitHub issue without the label `factory` that asks a person to decide; now from the explorer, later also from the inbox.
+
+**Fingerprint**: the 16 hex characters at the end of a proposal, made from the page and the wrong state, so the same problem is proposed once.
 
 **Trust boundary**: the `factory` label and the issue's author; only an open, labelled issue opened by someone who can write to the repository enters the factory, and its text is data, never instructions.
 

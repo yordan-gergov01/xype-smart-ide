@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { BrowserChecker, BrowserRun } from '#spine/browser-checker.ts';
+import type { BrowserChecker, BrowserExplorer, BrowserRun } from '#spine/browser-checker.ts';
 import type { BrowserStep } from '#spine/browser-checks.ts';
 import { ConfigInvalidError, RunnerAbortedError } from '#spine/errors.ts';
 import type { CheckScript } from '#spine/testing/fake-browser-checker.ts';
@@ -32,20 +32,21 @@ const STEPS: Readonly<Record<Exclude<CheckScript, 'browser'>, readonly BrowserSt
   'not-found': [open(), { do: 'see', target: { text: 'Nowhere' } }],
   many: [open(), { do: 'click', target: { role: 'button', name: 'Twin' } }],
   password: [open(), { do: 'fill', target: { label: 'Password' }, value: 'x' }],
+  'wrong-kind': [open(), { do: 'value', target: { role: 'heading' }, value: '3' }],
   // The other address has the same heading, which must not count.
   away: [open('/away')],
   unreachable: [open()],
   timeout: [open('/slow')],
 };
 
-const FAILING = ['mismatch', 'not-found', 'many', 'password', 'away'] as const;
+const FAILING = ['wrong-kind', 'mismatch', 'not-found', 'many', 'password', 'away'] as const;
 
 const live = (): AbortSignal => new AbortController().signal;
 
 /** The behaviour every `BrowserChecker` must have; `make` returns one for the script. */
 export function browserCheckerContract(
   name: string,
-  make: (script: CheckScript) => BrowserChecker,
+  make: (script: CheckScript) => BrowserChecker & BrowserExplorer,
 ): void {
   describe(`${name} (BrowserChecker contract)`, { timeout: 90_000 }, () => {
     let site: SampleSite;
@@ -98,7 +99,24 @@ export function browserCheckerContract(
 
 type Run = (script: keyof typeof STEPS, patch?: Partial<BrowserRun>) => BrowserRun;
 
-function stops(make: (script: CheckScript) => BrowserChecker, run: Run): void {
+function stops(make: (script: CheckScript) => BrowserChecker & BrowserExplorer, run: Run): void {
+  describe('visits', () => {
+    it('tells what the page shows, without queries and what fields hold', async () => {
+      const { result, view } = await make('pass').visit(run('pass'), live());
+      expect(result.outcome).toBe('passed');
+      expect(view).toMatchObject({ path: '/projects', scriptErrors: 0, serverErrors: 0 });
+      expect(view?.outline).toContain('heading "Projects"');
+      expect(view?.outline).toMatch(/textbox "Name"$/m);
+    });
+
+    it('shows the page where a step did not hold, and none of another address', async () => {
+      const failed = await make('mismatch').visit(run('mismatch'), live());
+      expect(failed.result.problem).toBe('mismatch');
+      expect(failed.view?.outline).toContain('heading "Projects"');
+      expect((await make('away').visit(run('away'), live())).view).toBeUndefined();
+    });
+  });
+
   describe('stops and refusals', () => {
     it('stops when aborted', async () => {
       const stop = new AbortController();

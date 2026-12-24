@@ -46,7 +46,7 @@ Verification (Phase 7):
 
 | # | Title | Status | Brief |
 |---|---|---|---|
-| [0052](0052-browser-verifier.md) | Browser verifier: checks as data, run by the spine's own program | Proposed | §3.10, §5.3, §5.5 |
+| [0052](0052-browser-verifier.md) | Browser verifier: checks as data, run by the spine's own program (amendment: nightly explorer) | Proposed | §3.10, §5.2, §5.3, §5.5 |
 
 Planned (written in the phase that makes the decision):
 
@@ -54,4 +54,3 @@ Planned (written in the phase that makes the decision):
 |---|---|
 | Event API and schema of the run store | 5 |
 | Webhook intake and inbox proposals (Jira, Slack, Sentry) | 6 |
-| Nightly explorer (an amendment to 0052) | 7 |

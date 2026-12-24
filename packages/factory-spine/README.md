@@ -18,6 +18,7 @@ The spine of the XYPE software factory (ADR-0042): each job's state machine, its
 | `specToApprove`, `approveSpec`, `requestSpecChanges`, `answerIntake`, `needsAnswers` | The person's decisions that carry text (slice 4.2); the CLI uses them now, the Factory panel later. An approval holds only for the text that was shown |
 | `CodeHost`, `EVIDENCE_CHECK` | Publishing the work (slice 4.5): `GhCodeHost` is the GitHub adapter over `gh` and git, `MemoryCodeHost` and `fake-gh.mjs` the fakes; both pass `src/testing/code-host-contract.ts` |
 | `BrowserChecker`, `recordMerge`, `finishUnverified` | Checking merged work in a browser (ADR-0052): `PlaywrightChecker` is the adapter, `FakeBrowserChecker` the fake; both pass `src/testing/browser-checker-contract.ts`. Record a merge with `recordMerge`, which also ends the job of a project without an address |
+| `ProposalHost` | Where the explorer's proposals go (ADR-0052): `GhProposalHost` is the GitHub adapter, `MemoryProposalHost` and `fake-gh.mjs` the fakes; both pass `src/testing/proposal-host-contract.ts` |
 | `ClaudeAuth`, `findClaude`, `assertSubscription` | Finding the user's `claude` and its sign-in method; `ClaudeCliAuth` is the adapter, `FakeClaudeAuth` the fake; both pass `src/testing/auth-contract.ts` |
 | `Clock`, `systemClock` | The time seam |
 | `FactoryError` and subclasses | Every refusal is typed |
@@ -43,6 +44,8 @@ node packages/factory-spine/src/cli.ts watch --root <project>
 `run` checks the integrity of the shared git folder, other refs and the job folder around every step, and runs git without hooks. It needs an interactive terminal, `claude` signed in with a Claude subscription (`claude.ai`), and a committed `.factory/` overlay; it shows the models and caps and asks before anything runs. Ctrl+C stops the running stage; `run` again continues. Worktrees go to `XYPE_HOME` (default `~/.xype`); `claude` is found without configuration (`XYPE_CLAUDE_PATH` overrides). The base commit must be on GitHub's default branch, which `run` checks before anything is paid for. After risk it pushes the reviewed files as one commit to `factory/<id>`, sets the status `factory/evidence` on it and opens a pull request with the evidence; if GitHub cannot be reached, the job stays at `pr` and `run` continues. `mark-merged` works only once GitHub says the pull request is merged.
 
 After the merge `run` checks the spec's acceptance criteria in an installed browser at the address of the config's `verify` block; without one `mark-merged` ends the job as skipped. `finish-unverified` closes merged work whose criteria are not all proven ([runbook](../../docs/runbooks/verify.md), [spec](../../.claude/specs/verifier/spec.md)).
+
+`explore` looks for problems at the same address and proposes the reproduced ones as issues without the label `factory`; it asks before it spends and before it creates any. `explore-unattended` does it without questions once a person allowed it with `allow-unattended-explore` ([runbook](../../docs/runbooks/explore.md), [spec](../../.claude/specs/explorer/spec.md)).
 
 `init` writes the project's `.factory/` overlay from the pack (`config.json`, `checks.sh`, `deep-checks.sh`, `risk.json`, `README.md`) and adds `.factory/jobs/` to `.gitignore`; it refuses, writing nothing, when an overlay file exists or a path is a link. `parseFactoryConfig` validates `config.json`.
 

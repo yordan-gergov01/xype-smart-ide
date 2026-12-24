@@ -28,7 +28,15 @@ export {
   TransitionRefusedError,
   UnsafePathError,
 } from '#spine/errors.ts';
-export type { BrowserChecker, BrowserResult, BrowserRun, Problem } from '#spine/browser-checker.ts';
+export type {
+  BrowserChecker,
+  BrowserExplorer,
+  BrowserResult,
+  BrowserRun,
+  BrowserVisit,
+  PageView,
+  Problem,
+} from '#spine/browser-checker.ts';
 export type { BrowserCheck, BrowserStep, CheckPlan, Target } from '#spine/browser-checks.ts';
 export {
   ClaudeCliAuth,
@@ -52,6 +60,7 @@ export {
   type FactoryConfig,
   type StageLimits,
   type VerifyConfig,
+  type ExploreConfig,
 } from '#spine/factory-config.ts';
 export {
   EVIDENCE_CHECK,
@@ -61,6 +70,7 @@ export {
   type PushRequest,
 } from '#spine/code-host.ts';
 export { GhCodeHost, type GhCodeHostOptions } from '#spine/gh-code-host.ts';
+export type { KnownProposal, ProposalDraft, ProposalHost } from '#spine/proposal-host.ts';
 export { FsJobStore } from '#spine/fs-job-store.ts';
 export { MAX_GATE_LOG_CHARS, type GateResult, type GateRun, type GateRunner } from '#spine/gate.ts';
 export { higherBand, parseRiskRules, ruleBand, type RuleBand } from '#spine/risk.ts';

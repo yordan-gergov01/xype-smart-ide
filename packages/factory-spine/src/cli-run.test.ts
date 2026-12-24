@@ -100,6 +100,7 @@ function wiring(options: Options): FactoryWiring {
         ? Promise.reject(new IssueSourceError('gh was not found'))
         : Promise.resolve(options.issues),
     host: () => Promise.resolve(host),
+    proposals: () => Promise.reject(new Error('unused')),
     watchEvery: 0,
   };
 }

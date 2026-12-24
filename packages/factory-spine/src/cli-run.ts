@@ -1,14 +1,16 @@
 import { assertSubscription, type ClaudeAuth } from '#spine/claude-auth.ts';
 import { requirePublishedBase, type CodeHost } from '#spine/code-host.ts';
-import type { BrowserChecker } from '#spine/browser-checker.ts';
+import type { BrowserChecker, BrowserExplorer } from '#spine/browser-checker.ts';
 import type { Clock } from '#spine/clock.ts';
 import { ClaudeAuthError, FactoryError } from '#spine/errors.ts';
 import { AGENT_STAGES, type FactoryConfig, type StageLimits } from '#spine/factory-config.ts';
+import { consentFile, exploreFolder } from '#spine/explore-state.ts';
 import type { GateRunner } from '#spine/gate.ts';
 import type { IssueSource } from '#spine/issues.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { Orchestrator } from '#spine/orchestrator.ts';
 import { skipVerify } from '#spine/owner-decisions.ts';
+import type { ProposalHost } from '#spine/proposal-host.ts';
 import type { ClaudeRunner } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
 import { Worktrees } from '#spine/worktrees.ts';
@@ -21,8 +23,8 @@ import type { Job } from '#spine/job.ts';
 export interface FactoryWiring {
   readonly claude: { readonly auth: ClaudeAuth; readonly runner: ClaudeRunner } | undefined;
   readonly gate: GateRunner;
-  /** Checks deployed work in a browser. */
-  readonly browser: BrowserChecker;
+  /** Checks and explores deployed work in a browser. */
+  readonly browser: BrowserChecker & BrowserExplorer;
   readonly xypeHome: string;
   /** Starts `claude auth login` in this terminal; resolves with its exit code. */
   readonly login: () => Promise<number>;
@@ -37,6 +39,8 @@ export interface FactoryWiring {
   readonly issues: (root: string) => Promise<IssueSource>;
   /** Where the project's work is published; CodeHostError when it has no such place. */
   readonly host: (root: string) => Promise<CodeHost>;
+  /** Where the explorer's proposals go; CodeHostError when the project has no such place. */
+  readonly proposals: (root: string) => Promise<ProposalHost>;
   /** Milliseconds between two polls of `watch`. */
   readonly watchEvery: number;
 }
@@ -64,14 +68,20 @@ export function runPlan(config: FactoryConfig): string[] {
   return AGENT_STAGES.map((stage) => planLine(stage, config.stages[stage]));
 }
 
-function planLine(stage: string, limits: StageLimits): string {
+export function planLine(stage: string, limits: StageLimits, per = 'run'): string {
   const strong = limits.modelHighRisk === undefined ? '' : ` (high risk: ${limits.modelHighRisk})`;
-  return `  ${stage.padEnd(7)} ${limits.model}${strong}, at most ${String(limits.maxTurns)} turns and $${limits.maxBudgetUsd.toFixed(2)} per run`;
+  return `  ${stage.padEnd(7)} ${limits.model}${strong}, at most ${String(limits.maxTurns)} turns and $${limits.maxBudgetUsd.toFixed(2)} per ${per}`;
 }
 
 /** One job line for the terminal: id, stage and status only. */
 export function jobLine(job: Job): string {
   return `${job.id}\t${job.stage}\t${job.status}`;
+}
+
+/** What the integrity check watches: also the consent a stage could forge for the explorer. */
+export function watchedBy(wiring: FactoryWiring, trees: Worktrees): ReadonlyMap<string, string> {
+  const consent = consentFile(exploreFolder(wiring.xypeHome, trees.key));
+  return new Map([...wiring.watch, ['xype/explore-unattended', consent]]);
 }
 
 /** The orchestrator for this project with the given runner and the wiring's adapters. */
@@ -81,17 +91,18 @@ export async function orchestratorFor(
   host: CodeHost,
 ): Promise<Orchestrator> {
   const { wiring } = command;
+  const trees = await Worktrees.open(command.root, wiring.xypeHome);
   return new Orchestrator({
     spine: command.spine,
     folder: new JobFolder(command.root),
-    trees: await Worktrees.open(command.root, wiring.xypeHome),
+    trees,
     runner,
     gate: wiring.gate,
     browser: wiring.browser,
     host,
     clock: command.clock,
     report: command.out,
-    watch: wiring.watch,
+    watch: watchedBy(wiring, trees),
   });
 }
 

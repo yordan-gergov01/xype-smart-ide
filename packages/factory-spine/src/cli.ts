@@ -4,11 +4,13 @@ import { resolve } from 'node:path';
 import { overlayFiles } from 'factory-pack';
 
 import { decideWithText } from '#spine/cli-decide.ts';
+import { EXPLORE_COMMANDS, exploreCommand } from '#spine/cli-explore.ts';
 import { createFromIssue, watchIssues } from '#spine/cli-intake.ts';
 import {
   factoryCommand,
   jobLine,
   removeFinishedWorktree,
+  watchedBy,
   type FactoryCommand,
   type FactoryWiring,
 } from '#spine/cli-run.ts';
@@ -49,6 +51,10 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   create <issue>               start a job for GitHub issue <issue> (open, labelled factory,
                                opened by someone who can write to the repository)
   watch                        run new factory issues up to spec approval, at most 5 (asks first)
+  explore                      look for problems at the test deployment and propose issues
+                               (asks before it starts and before it creates any)
+  allow-unattended-explore     let explore-unattended create issues without asking (human)
+  explore-unattended           explore without questions, for a schedule you make by hand
   show <id>                    print a job
   list                         list jobs
   approve-spec <id>            read and approve the spec (human, interactive terminal only)
@@ -66,7 +72,7 @@ const HUMAN_COMMANDS: Readonly<Record<string, FactoryEvent>> = {
   cancel: { type: 'cancel' },
 };
 
-const NO_ARGUMENT = new Set(['list', 'init', 'auth', 'login', 'watch']);
+const NO_ARGUMENT = new Set(['list', 'init', 'auth', 'login', 'watch', ...EXPLORE_COMMANDS]);
 
 class UsageError extends Error {}
 
@@ -144,6 +150,8 @@ const CHANGES_JOBS = new Set([
   'create',
   'run',
   'watch',
+  // They change none, but use the same guard and plan as a job.
+  ...EXPLORE_COMMANDS,
 ]);
 
 /** The commands that need the real adapters; undefined for the others. */
@@ -154,8 +162,8 @@ async function wired(
   if (CHANGES_JOBS.has(command)) {
     const folder = new JobFolder(wiring.root);
     await assertNothingRuns(wiring.spine, folder);
-    const { watch, xypeHome } = wiring.wiring;
-    const trees = await Worktrees.open(wiring.root, xypeHome);
+    const trees = await Worktrees.open(wiring.root, wiring.wiring.xypeHome);
+    const watch = watchedBy(wiring.wiring, trees);
     await checkCutOffSteps({ folder, trees, watch, report: wiring.out });
   }
   if (command === 'create') {
@@ -163,6 +171,8 @@ async function wired(
     return 0;
   }
   if (command === 'watch') return watchIssues(wiring);
+  const explored = await exploreCommand(command, wiring);
+  if (explored !== undefined) return explored;
   return (await decideWithText(command, arg ?? '', wiring)) ?? factoryCommand(command, arg, wiring);
 }
 
