@@ -13,7 +13,7 @@ import {
   GateRefusedError,
   GitError,
   IssueSourceError,
-  type FactoryError,
+  FactoryError,
 } from '#spine/errors.ts';
 import { envValue, findProgram, pathDirs, type Env } from '#spine/find-program.ts';
 import type { GateRunner } from '#spine/gate.ts';
@@ -107,8 +107,8 @@ export interface Terminal {
 }
 
 /**
- * Asks in the terminal and reads lines until `last` says so or the input ends; Ctrl+C
- * answers nothing.
+ * Asks in the terminal and reads lines until `last` says so or the input ends. Ctrl+C is
+ * not an answer: the command stops there.
  */
 function askLines(
   { input, output }: Terminal,
@@ -117,9 +117,9 @@ function askLines(
 ): Promise<string> {
   const rl = createInterface({ input, output });
   const lines: string[] = [];
-  return new Promise((done) => {
+  return new Promise((done, stop) => {
     rl.on('SIGINT', () => {
-      lines.length = 0;
+      stop(new FactoryError('Stopped.'));
       rl.close();
     });
     rl.on('line', (line) => {

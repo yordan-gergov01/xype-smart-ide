@@ -65,7 +65,7 @@ describe('xype-factory merge', { timeout: 120_000 }, () => {
     expect(said.at(-1)).toBe('issue-5 has no pull request that waits');
     await approve();
     await orchestrator.run(ID, live());
-  });
+  }, 120_000);
 
   it('merges the commit the evidence covers once the person agrees, and records it', async () => {
     expect(await cli('merge', true, false)).toBe(1);

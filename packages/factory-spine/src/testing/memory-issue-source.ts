@@ -8,11 +8,13 @@ export class MemoryIssueSource implements IssueSource {
   readonly #broken: boolean;
   /** Calls to `labelled`, so a test can stop a watch after some polls. */
   polls = 0;
+  readonly labels: Set<string>;
 
   constructor(issues: readonly IssueRecord[], writers: readonly string[], broken = false) {
     this.#issues = [...issues];
     this.#writers = new Set(writers);
     this.#broken = broken;
+    this.labels = new Set(issues.flatMap((issue) => issue.labels));
   }
 
   /** A new issue arrives between polls. */
@@ -25,6 +27,16 @@ export class MemoryIssueSource implements IssueSource {
     return this.#answer(() =>
       this.#issues.filter((i) => i.open && i.labels.includes(label)).map((i) => i.number),
     );
+  }
+
+  hasLabel(label: string): Promise<boolean> {
+    return this.#answer(() => this.labels.has(label));
+  }
+
+  addLabel(label: string): Promise<void> {
+    return this.#answer(() => {
+      this.labels.add(label);
+    });
   }
 
   get(issue: number): Promise<IssueRecord> {

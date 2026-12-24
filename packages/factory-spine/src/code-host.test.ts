@@ -68,6 +68,15 @@ async function oneCommit(): Promise<{ repository: string; sha: string }> {
 }
 
 codeHostContract('GhCodeHost', fakeGh);
+it('reports what the repository forbids, and no write access it cannot see', async () => {
+  const { host, data } = await fakeGh({ published: '', broken: false });
+  const start = JSON.parse(readFileSync(data, 'utf8')) as Record<string, unknown>;
+  const settings = { has_issues: false, allow_squash_merge: false, permissions: null };
+  writeFileSync(data, JSON.stringify({ ...start, settings }));
+  const nothing = { canWrite: false, issues: false, squash: false };
+  await expect(host.facts(live())).resolves.toEqual(nothing);
+});
+
 codeHostContract('MemoryCodeHost', ({ published, broken }) => {
   const host = new MemoryCodeHost({ published: [published], broken });
   return Promise.resolve({

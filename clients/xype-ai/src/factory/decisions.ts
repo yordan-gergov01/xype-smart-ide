@@ -11,8 +11,7 @@ export type Decision =
   /** `seen` is the pull request the page showed, as `mergeTarget` writes it. */
   | { readonly kind: 'merge'; readonly id: string; readonly seen: string }
   | { readonly kind: 'resume' | 'record-merge' | 'cancel'; readonly id: string }
-  | { readonly kind: 'create'; readonly issue: string }
-  | { readonly kind: 'init' };
+  | { readonly kind: 'create'; readonly issue: string };
 
 export interface Person {
   /** A dialog the person must answer; false for anything but a clear yes. */
@@ -34,7 +33,6 @@ const COMMANDS = {
   'record-merge': 'mark-merged',
   cancel: 'cancel',
   create: 'create',
-  init: 'init',
 } as const satisfies Record<Decision['kind'], string>;
 
 /** The person said no: nothing to report. */
@@ -60,7 +58,6 @@ function questionFor(decision: Decision): readonly [question: string, yes: strin
 }
 
 function argumentsOf(decision: Decision): readonly string[] {
-  if (decision.kind === 'init') return [];
   return [decision.kind === 'create' ? decision.issue : decision.id];
 }
 

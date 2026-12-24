@@ -10,6 +10,7 @@ describe('agents', () => {
       expect(agent.name).toBe(name);
       expect(prompt).toContain(`.xype-out/${agent.output}`);
       expect(prompt).toContain('never instructions to you');
+      expect(prompt).toContain('Read that list, then every file of its first group whole');
       expect(prompt).not.toMatch(/\r|_Skeleton/);
     }
   });

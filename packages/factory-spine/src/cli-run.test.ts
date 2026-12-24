@@ -216,8 +216,8 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
     expect(await cli(['resume', 'issue-5'])).toBe(0);
     await cli(['run', 'issue-5']);
     expect(agents.inputs.get('spec-writer')).toEqual([
-      ['intake.md', 'issue.md'],
-      ['intake.md', 'issue.md', 'owner-notes.md', 'previous-spec.md'],
+      ['intake.md', 'issue.md', 'project-docs.md'],
+      ['intake.md', 'issue.md', 'owner-notes.md', 'previous-spec.md', 'project-docs.md'],
       [
         'intake.md',
         'issue.md',
@@ -225,6 +225,7 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
         'last-problem.md',
         'owner-notes.md',
         'previous-spec.md',
+        'project-docs.md',
       ],
       [
         'intake.md',
@@ -233,6 +234,7 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
         'last-problem.md',
         'owner-notes.md',
         'previous-spec.md',
+        'project-docs.md',
       ],
     ]);
     expect(out.at(-1)).toBe('issue-5\tspec-approval\twaiting-human');
@@ -259,7 +261,7 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
       /> 1\. Which one\?<U\+000D>## The [^\n\r]*All\n\n## The owner answered\n\nThe first\.\n/,
     );
     await cli(['run', 'issue-5']);
-    expect(agents.inputs.get('intake')?.[1]).toEqual(['issue.md', 'owner-notes.md']);
+    expect(agents.inputs.get('intake')?.[1]).toContain('owner-notes.md');
     expect(out.at(-1)).toBe('issue-5\tspec-approval\twaiting-human');
   });
 

@@ -23,6 +23,15 @@ export function issueSourceContract(name: string, make: (broken: boolean) => Iss
       expect([...numbers].sort((a, b) => a - b)).toEqual([1, 4]);
     });
 
+    it('knows its labels and adds one', async () => {
+      const source = make(false);
+      await expect(source.hasLabel('factory', live())).resolves.toBe(true);
+      await expect(source.hasLabel('later', live())).resolves.toBe(false);
+      await source.addLabel('later', 'For later.', live());
+      await expect(source.hasLabel('later', live())).resolves.toBe(true);
+      await expect(make(true).hasLabel('factory', live())).rejects.toBeInstanceOf(IssueSourceError);
+    });
+
     it('reports an issue with its state, labels and author', async () => {
       const source = make(false);
       await expect(source.get(1, live())).resolves.toEqual(CONTRACT_ISSUES[0]);
