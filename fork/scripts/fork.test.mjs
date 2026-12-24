@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { bundleExtension } from './bundle.mjs';
+import { bundleExtension, bundleNode } from './bundle.mjs';
 import { FORK, readJson } from './cli.mjs';
 import { forbiddenParts } from './package-check.mjs';
 import { applyOverlay, assertPrivate } from './product.mjs';
@@ -100,6 +100,17 @@ test('an unbuilt extension, or an icon outside "files", stops the bundle', () =>
     'dist/extension.cjs': 'x',
   });
   assert.throws(() => bundleExtension(noTheme, temp()), /dark\.json/);
+});
+
+test('Node.js goes next to the command line, with its licence', () => {
+  const release = write(temp(), { 'node.exe': 'x', LICENSE: 'MIT' });
+  const node = path.join(release, 'node.exe');
+  const dist = write(temp(), { 'xype-factory/cli.mjs': 'x' });
+  bundleNode(node, dist);
+  assert.ok(existsSync(path.join(dist, 'node/node.exe')));
+  assert.equal(readFileSync(path.join(dist, 'node/LICENSE'), 'utf8'), 'MIT');
+  assert.throws(() => bundleNode(node, temp()), /not built/);
+  assert.throws(() => bundleNode(path.join(temp(), 'node.exe'), dist), /LICENSE/);
 });
 
 test('parts that may not be shipped are found in the archive and on disk', () => {

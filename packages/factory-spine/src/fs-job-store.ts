@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
+import { mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 
 import {
   JobExistsError,
@@ -11,22 +10,23 @@ import {
   ProjectNotFoundError,
   UnsafePathError,
 } from '#spine/errors.ts';
-import { codeOf, lstatIfAny, writeNew } from '#spine/fs-paths.ts';
+import {
+  codeOf,
+  lstatIfAny,
+  readIfAny,
+  renameOver,
+  writeNew,
+  type Rename,
+} from '#spine/fs-paths.ts';
 import { MAX_JOB_FILE_BYTES, assertValidJob, parseJob, serializeJob } from '#spine/job-file.ts';
 import { assertJobId, byAge, isJobId, type Job } from '#spine/job.ts';
 import type { JobStore } from '#spine/job-store.ts';
-
-export type Rename = (from: string, to: string) => Promise<void>;
 
 export interface FsJobStoreOptions {
   /** Replaced in tests to simulate a file held open by another program. */
   readonly rename?: Rename;
   readonly retryDelayMs?: number;
 }
-
-/** Windows refuses a rename over a file that a scanner or editor holds open for a moment. */
-const RETRYABLE = new Set(['EPERM', 'EBUSY', 'EACCES']);
-const RENAME_ATTEMPTS = 5;
 
 /**
  * Jobs as `<root>/.factory/jobs/<id>/job.json`. `.factory`, `jobs` and each job folder must
@@ -37,13 +37,12 @@ const RENAME_ATTEMPTS = 5;
  */
 export class FsJobStore implements JobStore {
   readonly #dirs: readonly string[];
-  readonly #rename: Rename;
-  readonly #retryDelayMs: number;
+  readonly #rename: { readonly move?: Rename; readonly delayMs?: number };
 
   constructor(root: string, options: FsJobStoreOptions = {}) {
     this.#dirs = [join(root, '.factory'), join(root, '.factory', 'jobs')];
-    this.#rename = options.rename ?? rename;
-    this.#retryDelayMs = options.retryDelayMs ?? 50;
+    const { rename: move, retryDelayMs: delayMs } = options;
+    this.#rename = { ...(move && { move }), ...(delayMs !== undefined && { delayMs }) };
   }
 
   async create(job: Job): Promise<void> {
@@ -115,7 +114,9 @@ export class FsJobStore implements JobStore {
     if (info === undefined) return undefined;
     if (info.isSymbolicLink() || !info.isFile()) throw new UnsafePathError(path);
     if (info.size > MAX_JOB_FILE_BYTES) throw new JobFileInvalidError(path, 'too large');
-    const job = parseJob(await readFile(path, 'utf8'), path);
+    const text = await readIfAny(path);
+    if (text === undefined) return undefined;
+    const job = parseJob(text, path);
     if (job.id !== id) throw new JobFileInvalidError(path, `holds ${job.id}, not ${id}`);
     return job;
   }
@@ -128,24 +129,7 @@ export class FsJobStore implements JobStore {
     assertValidJob(job, join(dir, 'job.json'));
     const temp = join(dir, `job.json.${String(process.pid)}.${randomUUID()}.tmp`);
     await writeNew(temp, serializeJob(job));
-    try {
-      await this.#renameWithRetry(temp, join(dir, 'job.json'));
-    } catch (error) {
-      await rm(temp, { force: true });
-      throw error;
-    }
-  }
-
-  async #renameWithRetry(from: string, to: string): Promise<void> {
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        await this.#rename(from, to);
-        return;
-      } catch (error) {
-        if (attempt >= RENAME_ATTEMPTS || !RETRYABLE.has(codeOf(error) ?? '')) throw error;
-        await sleep(this.#retryDelayMs * attempt);
-      }
-    }
+    await renameOver(temp, join(dir, 'job.json'), this.#rename);
   }
 
   async #locked<T>(id: string, work: () => Promise<T>): Promise<T> {

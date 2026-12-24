@@ -1,7 +1,15 @@
 // Which files of an extension go into the IDE. The manifest's own `files` list decides, so
 // an extension that grows a folder ships it without a change here.
 
-import { cpSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 
 import { readJson } from './cli.mjs';
@@ -59,6 +67,25 @@ function missingFiles(source, manifest, files) {
         !isFile(source, name) ||
         !shipped.some((entry) => name === entry || name.startsWith(entry + path.sep)),
     );
+}
+
+/**
+ * Puts a Node.js with its licence next to the factory's command line (ADR-0050): the IDE's
+ * own executable cannot run it, and a clean machine has no other.
+ *
+ * @param {string} executable the `node.exe` of an unpacked Node.js release
+ * @param {string} dist the extension's `dist` folder in the package
+ */
+export function bundleNode(executable, dist) {
+  if (!isFile(dist, 'xype-factory/cli.mjs')) {
+    throw new BundleError(`${dist}: the factory's command line is not built.`);
+  }
+  const license = path.join(path.dirname(executable), 'LICENSE');
+  if (!existsSync(license)) throw new BundleError(`${executable}: no LICENSE beside it.`);
+  const target = path.join(dist, 'node');
+  mkdirSync(target, { recursive: true });
+  copyFileSync(executable, path.join(target, 'node.exe'));
+  copyFileSync(license, path.join(target, 'LICENSE'));
 }
 
 /**

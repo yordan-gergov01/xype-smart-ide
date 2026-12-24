@@ -2,7 +2,7 @@
 // `issue view` and `api repos/<repo>/collaborators/<login>/permission` from the JSON file
 // named by FAKE_GH_DATA ({ repo, issues: [gh issue objects], writers: [logins], broken }).
 // For the code host it also answers, on that repository, `repos/<repo>`, `compare`,
-// `statuses` and `pulls` (list, create, change, read), and keeps `pulls` and `statuses` in
+// `statuses` and `pulls` (list, create, change, read, merge), and keeps `pulls` and `statuses` in
 // the same file; a pull request's head is read from the bare repository `remote`. A commit
 // outside `published` answers 404 as `gh` does: JSON on stdout, exit code 1.
 // Every call must name the host github.com. It refuses GH_HOST and GH_REPO (the adapter strips them) and a missing
@@ -74,6 +74,24 @@ function listPulls(data, url) {
   return print(open.map((p) => pullShape(data, p)));
 }
 
+/** @param {Data} data @param {number} number */
+function mergePull(data, number) {
+  const pull = data.pulls?.find((p) => p.number === number);
+  if (pull === undefined) return notFound();
+  const { sha, merge_method } = input();
+  if (
+    pull.state !== 'open' ||
+    merge_method !== 'squash' ||
+    pullShape(data, pull).head.sha !== sha
+  ) {
+    print({ message: 'Head branch was modified', status: '409' });
+    return 1;
+  }
+  Object.assign(pull, { state: 'closed', merged_at: '2026-12-23T00:00:00Z' });
+  save(data);
+  return print({ merged: true });
+}
+
 /** @param {Data} data @param {URL} url @param {string} method */
 function pullsCommand(data, url, method) {
   const pulls = (data.pulls ??= []);
@@ -87,6 +105,14 @@ function pullsCommand(data, url, method) {
   if (method === 'PATCH') Object.assign(pull, input());
   save(data);
   return print(pullShape(data, pull));
+}
+
+/** @param {Data} data @param {URL} url */
+function pullRoutes(data, url) {
+  const method = option('--method') ?? '';
+  const merged = /^\/pulls\/(\d+)\/merge$/.exec(url.pathname)?.[1];
+  if (merged !== undefined && method === 'PUT') return mergePull(data, Number(merged));
+  return pullsCommand(data, url, method);
 }
 
 /** @param {Data} data @param {string} sha */
@@ -106,8 +132,7 @@ function hostCommand(data, path) {
   }
   const sha = /^\/statuses\/([0-9a-f]{40})$/.exec(url.pathname)?.[1];
   if (sha !== undefined) return statusCommand(data, sha);
-  if (!url.pathname.startsWith('/pulls')) return 2;
-  return pullsCommand(data, url, option('--method') ?? '');
+  return url.pathname.startsWith('/pulls') ? pullRoutes(data, url) : 2;
 }
 
 /** @param {Data} data */

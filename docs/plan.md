@@ -65,7 +65,8 @@ Dependencies:
   - check extension signatures with an open verifier for Open VSX, then turn `extensions.verifySignature` and `extensions.autoUpdate` on again;
   - a code-signing certificate (costs money, the owner's decision), releases with their own ADR, a build provenance attestation, and an update service after that;
   - replace the remaining "VS Code" texts inside the IDE;
-  - after 4.6: the Factory panel first in the activity bar, a trimmed activity bar and running jobs on the home page (brief §8.2).
+  - the shipped `node.exe` (ADR-0050) gets security updates only with a new installer;
+  - open after 4.6: the Factory panel first in the activity bar, a trimmed activity bar and running jobs on the home page (brief §8.2).
 - Review accepted vulnerabilities in `osv-scanner.toml` before they expire (first: 2027-01-31).
 
 ## 4. Risks

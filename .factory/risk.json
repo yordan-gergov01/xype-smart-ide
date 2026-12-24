@@ -53,7 +53,15 @@
         "packages/factory-spine/src/public-text.ts",
         "packages/factory-spine/src/push.ts",
         "packages/factory-spine/src/code-host.ts",
-        "packages/factory-spine/src/gh-*.ts"
+        "packages/factory-spine/src/gh-*.ts",
+        "packages/factory-spine/src/cli-decide.ts",
+        "packages/factory-spine/src/owner-decisions.ts",
+        "packages/factory-spine/src/cli-wiring.ts",
+        "packages/factory-spine/src/job-changes.ts",
+        "packages/factory-spine/src/job-view.ts",
+        "clients/xype-ai/src/**",
+        "fork/scripts/**",
+        "clients/xype-ai/scripts/**"
       ]
     },
     {

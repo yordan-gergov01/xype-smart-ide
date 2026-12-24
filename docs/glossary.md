@@ -29,6 +29,8 @@ _Avoid_: VS Code (Microsoft's product, built from the same source)
 
 **Product overlay**: `fork/product.json`, the values that replace Code-OSS's own names, ids and gallery.
 
+**Factory panel**: the `xype-ai` view in the IDE: the board of a project's jobs and a page per job, read from `.factory/jobs/`.
+
 **Built-in extension**: an extension shipped inside the IDE, which a user cannot uninstall: `xype-ai` and `xype-home`.
 
 **Design tokens**: the named brand colours and fonts from xype.io that every XYPE surface uses.

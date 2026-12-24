@@ -4,6 +4,9 @@ import { isRecord, onlyKeys } from '#spine/fields.ts';
 /** The status the required check asks for on a factory pull request (ADR-0044). */
 export const EVIDENCE_CHECK = 'factory/evidence';
 
+export const SHA = /^[0-9a-f]{40}$/;
+export const BRANCH = /^[A-Za-z0-9_][A-Za-z0-9._/-]{0,199}$/;
+
 export interface PullRequest {
   readonly number: number;
   readonly url: string;
@@ -47,6 +50,11 @@ export interface CodeHost {
   /** Opens the pull request, or gives the open one of that branch this title and body. */
   openPull(draft: PullDraft, signal: AbortSignal): Promise<PullRequest>;
   pull(number: number, signal: AbortSignal): Promise<PullRequest>;
+  /**
+   * Merges the pull request as one commit, only while `head` is still the top of its branch.
+   * The host's own rules (required checks, reviews) still decide.
+   */
+  merge(number: number, head: string, signal: AbortSignal): Promise<void>;
 }
 
 /**
@@ -81,12 +89,13 @@ export function parsePull(text: string): OpenedPull {
   if (isRecord(value) && onlyKeys(value, ['number', 'url', 'head', 'into'])) {
     const { number, url, head, into } = value;
     const numbered = typeof number === 'number' && Number.isSafeInteger(number) && number > 0;
-    if (numbered && isLink(url) && typeof head === 'string' && typeof into === 'string') {
+    if (numbered && matches(url, LINK) && matches(head, SHA) && matches(into, BRANCH)) {
       return { number, url, head, into };
     }
   }
   throw new FactoryError(`${PULL_FILE} is not what the factory wrote`);
 }
 
-const isLink = (value: unknown): value is string =>
-  typeof value === 'string' && /^https:\/\/[^\s\p{C}]+$/u.test(value);
+const LINK = /^https:\/\/[A-Za-z0-9.-]+(?:\/[A-Za-z0-9._-]+)+$/;
+const matches = (value: unknown, shape: RegExp): value is string =>
+  typeof value === 'string' && shape.test(value);

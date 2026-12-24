@@ -1,12 +1,13 @@
 // Runs between upstream's packaging and its installer step:
 //   node fork/scripts/finish-package.mjs --package <VSCode-win32-x64 folder>
-// It adds the built-in XYPE extensions and refuses a package that may not be shipped.
+// It adds the built-in XYPE extensions, the Node.js this script runs on for the factory's
+// command line (.nvmrc), and refuses a package that may not be shipped.
 
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { bundleExtension } from './bundle.mjs';
+import { bundleExtension, bundleNode } from './bundle.mjs';
 import { FORK, REPO, log, readJson } from './cli.mjs';
 import { forbiddenParts } from './package-check.mjs';
 import { assertPrivate } from './product.mjs';
@@ -25,3 +26,5 @@ assertPrivate(readJson(path.join(app, 'product.json')));
 for (const source of readJson(path.join(FORK, 'extensions.json'))) {
   log(`Built in: ${bundleExtension(path.join(REPO, source), path.join(app, 'extensions'))}`);
 }
+bundleNode(process.execPath, path.join(app, 'extensions/xype-ai/dist'));
+log(`Built in: Node.js ${process.version} for the factory`);

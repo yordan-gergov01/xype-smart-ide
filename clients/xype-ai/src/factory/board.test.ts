@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+
+import { actionsOf } from './actions.ts';
+import { board, stateOf } from './board.ts';
+import { parseRequest } from './request.ts';
+import { sampleJob } from './testing/sample.ts';
+
+const ready = sampleJob({ id: 'issue-1' });
+const running = sampleJob({ id: 'issue-2', stage: 'build' }, { running: true });
+const spec = sampleJob(
+  { id: 'issue-3', stage: 'spec-approval', status: 'waiting-human' },
+  { canSendSpecBack: true },
+);
+const merge = sampleJob(
+  { id: 'issue-4', stage: 'merge', status: 'waiting-human' },
+  { canSendSpecBack: true },
+);
+const asked = sampleJob({ id: 'issue-6', status: 'needs-human' }, { needsAnswers: true });
+const stuck = sampleJob({ id: 'issue-7', stage: 'gate', status: 'needs-human' });
+const held = sampleJob(
+  { id: 'issue-8', stage: 'build', status: 'needs-human' },
+  { held: 'git/hooks', canSendSpecBack: true },
+);
+const done = sampleJob({ id: 'issue-9', stage: 'merge', status: 'done' });
+const stopped = sampleJob({ id: 'issue-10', status: 'rejected' });
+
+describe('board', () => {
+  it('groups jobs by who has to act, and leaves empty groups out', () => {
+    const jobs = [ready, running, spec, merge, asked, stuck, held, done, stopped];
+    const names = board(jobs).map(({ name, jobs }) => [name, jobs.map(({ job }) => job.id)]);
+    expect(names).toEqual([
+      ['Needs you', ['issue-3', 'issue-4', 'issue-6', 'issue-7', 'issue-8']],
+      ['Running', ['issue-2']],
+      ['Ready to run', ['issue-1']],
+      ['Finished', ['issue-9', 'issue-10']],
+    ]);
+    expect(board([done]).map(({ name }) => name)).toEqual(['Finished']);
+  });
+
+  it('says in words where a job is', () => {
+    expect([ready, spec, asked, stuck, held, done, stopped].map(stateOf)).toEqual([
+      'intake',
+      'spec approval: waits for you',
+      'intake: has questions',
+      'checks: needs you',
+      'build: held',
+      'done',
+      'stopped at intake',
+    ]);
+  });
+});
+
+describe('actionsOf', () => {
+  it('puts the next step first', () => {
+    expect(actionsOf(ready)).toEqual(['run', 'cancel']);
+    expect(actionsOf(spec)).toEqual(['approve', 'send-back', 'cancel']);
+    expect(actionsOf(merge)).toEqual(['merge', 'record-merge', 'send-back', 'cancel']);
+    expect(actionsOf(asked)).toEqual(['answer', 'cancel']);
+    expect(actionsOf(stuck)).toEqual(['resume', 'cancel']);
+  });
+
+  it('offers nothing while a job runs or once it ended, and no way on for a held one', () => {
+    for (const job of [running, done, stopped]) expect(actionsOf(job)).toEqual([]);
+    expect(actionsOf(held)).toEqual(['cancel']);
+  });
+});
+
+describe('parseRequest', () => {
+  it('takes only known actions, with words only where they belong', () => {
+    const page = 'abc';
+    const run = { page, action: 'run', text: 'x' };
+    expect(parseRequest(run)).toEqual({ ...run, text: '' });
+    const answer = { page, action: 'answer', text: 'Yes' };
+    expect(parseRequest(answer)).toEqual(answer);
+    for (const bad of [
+      null,
+      'run',
+      {},
+      { action: 'run' },
+      { page, action: 'toString' },
+      { page, action: 'answer' },
+      { page, action: 'answer', text: 'x'.repeat(20_001) },
+    ]) {
+      expect(parseRequest(bad)).toBeUndefined();
+    }
+  });
+});

@@ -6,7 +6,7 @@ import { StepRecord } from '#spine/step-record.ts';
 import type { Worktrees } from '#spine/worktrees.ts';
 
 /** Written when the integrity check fails; `run` refuses while it exists. */
-const HOLD_FILE = 'integrity-hold.txt';
+export const HOLD_FILE = 'integrity-hold.txt';
 
 export interface IntegrityDeps {
   readonly folder: JobFolder;
