@@ -1,5 +1,5 @@
-// Starts the installed IDE with an empty profile and checks that it is XYPE IDE with its
-// extensions active:
+// Checks that the factory's command line works as installed, then starts the installed IDE
+// with an empty profile and checks that it is XYPE IDE with its extensions active:
 //   node fork/scripts/smoke.mjs --app <install folder> --out <folder for logs>
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -38,6 +38,21 @@ async function waitForExtensions(logs, expected) {
   throw new Error(`After ${String(TIMEOUT_MS / 1000)} s: ${problems.join(', ')}`);
 }
 
+/**
+ * The factory's command line as the panel starts it: with the Node.js in the package.
+ *
+ * @param {string} app
+ * @param {string} project
+ */
+function checkFactory(app, project) {
+  const dist = path.join(app, 'resources/app/extensions/xype-ai/dist');
+  mkdirSync(project, { recursive: true });
+  const cli = path.join(dist, 'xype-factory/cli.mjs');
+  const result = spawnSync(path.join(dist, 'node/node.exe'), [cli, 'init', '--root', project]);
+  if (result.status !== 0)
+    throw new Error(`xype-factory init: ${String(result.error ?? result.stderr)}`);
+}
+
 /** @param {string} file */
 function screenshot(file) {
   const script = path.join(FORK, 'scripts/screenshot.ps1');
@@ -63,6 +78,7 @@ const expected = sources.map((source) => {
   return `${manifest.publisher}.${manifest.name}`;
 });
 
+checkFactory(values.app, path.join(out, 'project'));
 const ide = spawn(
   path.join(values.app, `${nameShort}.exe`),
   ['--user-data-dir', path.join(out, 'profile'), '--logsPath', logs, '--new-window'],

@@ -16,7 +16,7 @@ npm run build -w webview-ui   # dist/
 npm test -w webview-ui
 ```
 
-Against a running hub (docs/runbooks/local-dev.md), which must include the event API of slice 5.1. `XYPE_HUB_URL` is where the development server forwards `/api`; Node checks the hub's certificate against the dev CA. In PowerShell, from the repository root, in a terminal of its own (the CA stays trusted in it):
+Against a running hub (docs/runbooks/local-dev.md). `XYPE_HUB_URL` is where the development server forwards `/api`; Node checks the hub's certificate against the dev CA. In PowerShell, from the repository root, in a terminal of its own (the CA stays trusted in it):
 
 ```powershell
 $env:XYPE_HUB_URL = 'https://localhost:8000'
@@ -34,7 +34,7 @@ npm run dev -w webview-ui
 
 ## Remaining step: serving the build from the hub
 
-Not done in 5.3, because the reads it needs are in slice 5.1. The edge proxy (`deploy/docker/edge/nginx.conf`) answers 404 for everything except `/healthz` and `/api/v1/`. To serve the dashboard:
+Not part of 5.3; a slice of its own. The edge proxy (`deploy/docker/edge/nginx.conf`) answers 404 for everything except `/healthz` and `/api/v1/`. To serve the dashboard:
 
 1. Serve `dist/` read-only on the **same origin** as `/api/v1/`; the hub allows no other origin. The build uses relative addresses, so any path works.
 2. Send the policy of `vite.config.ts` as a `Content-Security-Policy` header with `frame-ancestors 'none'` added, which a page cannot set for itself, and `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.

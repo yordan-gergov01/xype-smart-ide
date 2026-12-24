@@ -21,7 +21,7 @@ useSampleFactory();
 const MEDIUM = { builderFiles: () => ({ 'package.json': '{}\n' }) };
 
 // Real git on Windows is slow under a parallel test run.
-describe('the review and risk stages', { timeout: 60_000 }, () => {
+describe('the review and risk stages', { timeout: 120_000 }, () => {
   it('sends upheld changes back to build and needs a person after round two', async () => {
     const { job, runner, agents } = await throughApproval({
       answers: { 'reviewer-code': [SAMPLE_CHANGES], refuter: [sampleAnswers('stands', 'code')] },

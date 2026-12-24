@@ -4,6 +4,7 @@ Order, outermost first (see `backend.main`):
 
     RequestContextMiddleware   correlation id, server span, RED metrics, access line
     UnhandledErrorMiddleware   unexpected exception -> logged by type, generic 500
+    BodyLimitMiddleware        a body over the limit -> 413 before it is all in memory
 
 Nothing here reads or logs a request or response body, query string, headers other
 than the correlation and trace ones, or an exception message. Every label and span
@@ -20,6 +21,7 @@ from prometheus_client import CollectorRegistry, Counter, Histogram
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from backend.api.errors import BodyTooLargeError
 from common_lib.correlation import (
     CORRELATION_ID_HEADER,
     is_valid_correlation_id,
@@ -32,6 +34,8 @@ logger = structlog.get_logger(__name__)
 
 # Probed every few seconds; their access lines would drown everything else.
 QUIET_ROUTES = frozenset({"/healthz", "/readyz", "/metrics"})
+# Open for minutes by design; their duration would drown the latency of real requests.
+STREAMING_ROUTES = frozenset({"/api/v1/stream"})
 UNMATCHED_ROUTE = "<unmatched>"
 # Any other method token a client sends is reported as _OTHER (bounded cardinality).
 KNOWN_METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"})
@@ -119,7 +123,8 @@ class RequestContextMiddleware:
     def _record(self, method: str, route: str, status: int, duration: float) -> None:
         """RED metrics and the metadata-only access line."""
         self.metrics.requests.labels(method, route, str(status)).inc()
-        self.metrics.duration.labels(method, route).observe(duration)
+        if route not in STREAMING_ROUTES:
+            self.metrics.duration.labels(method, route).observe(duration)
         log = access_logger.debug if route in QUIET_ROUTES else access_logger.info
         log(
             "http.request",
@@ -167,6 +172,35 @@ class UnhandledErrorMiddleware:
                 status_code=HTTPStatus.INTERNAL_SERVER_ERROR,
             )
             await response(scope, receive, send)
+
+
+class BodyLimitMiddleware:
+    """Refuses a request body over `max_bytes` while it is being read, by its declared
+    length or, for a chunked or lying one, by the bytes that arrive."""
+
+    def __init__(self, app: ASGIApp, *, max_bytes: int) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        declared = dict(scope["headers"]).get(b"content-length", b"0")
+        too_large = declared.isdigit() and int(declared[:20]) > self.max_bytes
+        received = 0
+
+        async def limited_receive() -> Message:
+            nonlocal received
+            if too_large:
+                raise BodyTooLargeError
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > self.max_bytes:
+                raise BodyTooLargeError
+            return message
+
+        await self.app(scope, limited_receive, send)
 
 
 def _finish_span(span: Span, method: str, route: str, status: int, correlation_id: str) -> None:

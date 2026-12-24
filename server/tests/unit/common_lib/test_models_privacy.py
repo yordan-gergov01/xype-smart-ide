@@ -18,7 +18,28 @@ REVIEWED_TEXT_COLUMNS = {
     "users.role": "enum (CHECK)",
     "users.client_id": "credential id, not the secret",
     "users.client_secret_hash": "peppered HMAC-SHA256 of a random secret (ADR-0014)",
+    # The run store (ADR-0047). A CHECK holds every one of them to its words or pattern.
+    "projects.repository": "GitHub owner/name, lowercase (CHECK pattern: no spaces)",
+    "jobs.stage": "enum (CHECK)",
+    "jobs.status": "enum (CHECK)",
+    "jobs.rule_band": "enum (CHECK)",
+    "jobs.risk_band": "enum (CHECK)",
+    "job_events.type": "enum (CHECK)",
+    "stage_transitions.name": "enum (CHECK)",
+    "stage_transitions.actor": "enum (CHECK)",
+    "stage_transitions.from_stage": "enum (CHECK)",
+    "stage_transitions.from_status": "enum (CHECK)",
+    "stage_transitions.to_stage": "enum (CHECK)",
+    "stage_transitions.to_status": "enum (CHECK)",
+    "stage_transitions.band": "enum (CHECK)",
+    "agent_runs.stage": "enum (CHECK)",
+    "agent_runs.agent": "enum (CHECK)",
+    "agent_runs.model": "a Claude model's id or alias, or `other` (CHECK pattern)",
+    "agent_runs.outcome": "enum (CHECK)",
+    "verdicts.lens": "enum (CHECK)",
+    "verdicts.verdict": "enum (CHECK)",
 }
+RUN_STORE = ("projects", "jobs", "job_events", "stage_transitions", "agent_runs", "verdicts")
 
 
 def _columns_of(kind: tuple[type, ...], *, exclude: tuple[type, ...] = ()) -> set[str]:
@@ -58,3 +79,12 @@ def test_hashes_are_hmac_hex_with_a_check() -> None:
 def test_no_column_holds_bytes() -> None:
     """No content column of any kind: the hub never stores payloads (rule 07)."""
     assert _columns_of((LargeBinary,)) == set()
+
+
+def test_every_run_store_text_column_has_a_check() -> None:
+    """These rows come from many machines: the database itself refuses free text."""
+    for column in REVIEWED_TEXT_COLUMNS:
+        table, name = column.split(".")
+        if table in RUN_STORE:
+            checks = {c.name for c in Base.metadata.tables[table].constraints}
+            assert f"ck_{table}_{name}" in checks, column

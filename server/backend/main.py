@@ -18,14 +18,24 @@ from redis.asyncio import Redis
 
 from backend.api.auth import router as auth_router
 from backend.api.errors import register_error_handlers
+from backend.api.events import router as events_router
 from backend.api.health import router as health_router
-from backend.api.middleware import HttpMetrics, RequestContextMiddleware, UnhandledErrorMiddleware
+from backend.api.jobs import router as jobs_router
+from backend.api.middleware import (
+    BodyLimitMiddleware,
+    HttpMetrics,
+    RequestContextMiddleware,
+    UnhandledErrorMiddleware,
+)
 from backend.core.auth import auth_dependencies, auth_service
 from backend.core.connections import Database, create_database, create_redis_client
+from backend.core.metrics import PrometheusFactoryMetrics
 from backend.core.settings import BackendSettings
 from backend.dal.health import DatabaseProbe, RedisProbe
+from backend.dal.runs import SqlRunQueries, SqlRunStore
 from backend.services.auth import AuthDependencies
 from backend.services.health import DependencyProbe, HealthService
+from backend.services.runs import FeedPolicy, JobFeed, RunDependencies, RunService
 from common_lib.clock import Clock, SystemClock
 from common_lib.logging_config import configure_logging
 from common_lib.settings import load_settings
@@ -62,11 +72,19 @@ _NO_DOCS: dict[str, Any] = {  # reason: Any - unpacked into FastAPI's keyword ar
 }
 
 
+def _run_dependencies(database: Database) -> RunDependencies:
+    return RunDependencies(
+        store=SqlRunStore(database.write_sessions), queries=SqlRunQueries(database.read_sessions)
+    )
+
+
 def create_app(
     settings: BackendSettings | None = None,
     *,
     probes: Sequence[DependencyProbe] | None = None,
     auth: AuthDependencies | None = None,
+    runs: RunDependencies | None = None,
+    feed_policy: FeedPolicy | None = None,
     clock: Clock | None = None,
 ) -> FastAPI:
     """Build the app. Settings come from the environment unless given; tests pass fakes."""
@@ -86,7 +104,16 @@ def create_app(
         probes, timeout_seconds=settings.readiness_timeout_seconds
     )
     app.state.auth_service = auth_service(settings, auth, clock)
-    _mount(app, tracer, HttpMetrics(registry))
+    runs, metrics = runs or _run_dependencies(database), PrometheusFactoryMetrics(registry)
+    app.state.run_service = RunService(
+        runs,
+        limiter=auth.limiter,
+        metrics=metrics,
+        clock=clock,
+        events_per_minute=settings.event_limit_per_minute,
+    )
+    app.state.job_feed = JobFeed(runs.queries, metrics=metrics, clock=clock, policy=feed_policy)
+    _mount(app, tracer, HttpMetrics(registry), max_body_bytes=settings.max_body_bytes)
     return app
 
 
@@ -111,11 +138,14 @@ def _lifespan(
     return lifespan
 
 
-def _mount(app: FastAPI, tracer: Tracer, metrics: HttpMetrics) -> None:
+def _mount(app: FastAPI, tracer: Tracer, metrics: HttpMetrics, *, max_body_bytes: int) -> None:
     """Routes, error handlers and middleware."""
     app.include_router(health_router)
     app.include_router(auth_router)
+    app.include_router(events_router)
+    app.include_router(jobs_router)
     register_error_handlers(app)
     # Starlette runs the last added middleware first, so this list is innermost first.
+    app.add_middleware(BodyLimitMiddleware, max_bytes=max_body_bytes)
     app.add_middleware(UnhandledErrorMiddleware)
     app.add_middleware(RequestContextMiddleware, tracer=tracer, metrics=metrics)

@@ -39,7 +39,7 @@ Check by hand what the runner cannot:
 | Extensions view: `@builtin xype` | XYPE AI and XYPE Home |
 | Open a folder, close, start again | The project is listed on the home page |
 | VS Code on the same PC, if any | Its settings and extensions are untouched |
-| The factory on a project (from slice 4.6) | A job runs with your own Claude Code |
+| The factory on a project ([factory-panel](factory-panel.md)) | A job runs with your own Claude Code, without Node.js installed on the machine |
 | Uninstall from Windows settings | The program is gone; `%APPDATA%\XYPE IDE` and `%USERPROFILE%\.xype-ide` stay |
 
 ## Update upstream

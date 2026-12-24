@@ -62,6 +62,14 @@ export class MemoryCodeHost implements CodeHost {
     return this.#answer('pull', () => this.#pull(number));
   }
 
+  merge(number: number, head: string): Promise<void> {
+    return this.#answer('merge', () => {
+      const { state, head: top } = this.#pull(number);
+      if (state !== 'open' || top !== head) throw new CodeHostError('the host refused the merge');
+      this.settle(number, 'merged');
+    });
+  }
+
   /** A person merges or closes the pull request on the host. */
   settle(number: number, state: 'merged' | 'closed'): void {
     const pull = this.pulls[number - 1];

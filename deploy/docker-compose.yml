@@ -173,6 +173,7 @@ services:
       AUTH_PEPPER_CURRENT: ${AUTH_PEPPER_CURRENT:?generate AUTH_PEPPER_CURRENT, see docs/runbooks/local-dev.md}
       AUTH_PEPPER_PREVIOUS: ${AUTH_PEPPER_PREVIOUS:-}
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-200}
+      EVENT_LIMIT_PER_MINUTE: ${EVENT_LIMIT_PER_MINUTE:-1000}
     # Serves TLS with this certificate (the image's command) and verifies the stores.
     volumes:
       # Fails at start when the dev CA was not created (docs/runbooks/local-dev.md).

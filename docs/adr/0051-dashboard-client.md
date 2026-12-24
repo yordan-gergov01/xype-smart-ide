@@ -1,6 +1,6 @@
 # 0051 — Dashboard client: a hub seam per host, tokens in memory, events as signals
 
-- Status: Proposed
+- Status: Accepted (the owner, 2026-12-24)
 - Date: 2026-12-23
 - Deciders: project owner
 - Brief reference: §1.4, §2.6

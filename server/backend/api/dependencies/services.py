@@ -8,6 +8,7 @@ from fastapi import Request
 
 from backend.services.auth import AuthService
 from backend.services.health import HealthService
+from backend.services.runs import JobFeed, RunService
 
 
 def get_health_service(request: Request) -> HealthService:
@@ -18,3 +19,13 @@ def get_health_service(request: Request) -> HealthService:
 def get_auth_service(request: Request) -> AuthService:
     service: AuthService = request.app.state.auth_service
     return service
+
+
+def get_run_service(request: Request) -> RunService:
+    service: RunService = request.app.state.run_service
+    return service
+
+
+def get_job_feed(request: Request) -> JobFeed:
+    feed: JobFeed = request.app.state.job_feed
+    return feed
