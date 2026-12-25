@@ -1,4 +1,5 @@
 import { assertSubscription, type ClaudeAuth } from '#spine/claude-auth.ts';
+import type { HubAccess } from '#spine/cli-hub.ts';
 import { requirePublishedBase, type CodeHost } from '#spine/code-host.ts';
 import type { BrowserChecker } from '#spine/browser-checker.ts';
 import type { Clock } from '#spine/clock.ts';
@@ -39,6 +40,8 @@ export interface FactoryWiring {
   readonly host: (root: string) => Promise<CodeHost>;
   /** Milliseconds between two polls of `watch`. */
   readonly watchEvery: number;
+  /** The hub this user's jobs are reported to; undefined when none is configured. */
+  readonly hub?: HubAccess | undefined;
 }
 
 export interface FactoryCommand {

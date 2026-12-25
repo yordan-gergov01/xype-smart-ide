@@ -29,6 +29,11 @@ export type Rename = (from: string, to: string) => Promise<void>;
 const RETRYABLE = new Set(['EPERM', 'EBUSY', 'EACCES']);
 const RENAME_ATTEMPTS = 5;
 
+/** True for the errors Windows gives while another program holds or deletes a file. */
+export function isHeld(error: unknown): boolean {
+  return RETRYABLE.has(codeOf(error) ?? '');
+}
+
 /**
  * Renames the temporary file `from` over `to`, again after a moment while Windows says the
  * file is held; when it cannot, removes `from` and throws.
@@ -43,7 +48,7 @@ export async function renameOver(
       await move(from, to);
       return;
     } catch (error) {
-      if (attempt >= RENAME_ATTEMPTS || !RETRYABLE.has(codeOf(error) ?? '')) {
+      if (attempt >= RENAME_ATTEMPTS || !isHeld(error)) {
         await rm(from, { force: true });
         throw error;
       }

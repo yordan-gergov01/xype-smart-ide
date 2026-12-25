@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 
 import { refuseAfterTrial } from '#spine/checks-trial.ts';
 import { decideWithText } from '#spine/cli-decide.ts';
+import { hubReporting, hubStatus } from '#spine/cli-hub.ts';
 import { createFromIssue, watchIssues } from '#spine/cli-intake.ts';
 import {
   factoryCommand,
@@ -53,6 +54,7 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   watch                        run new factory issues up to spec approval, at most 5 (asks first)
   show <id>                    print a job
   list                         list jobs
+  hub                          show whether jobs are reported to the hub, and send what waits
   scores                       how well the factory works here, from its own jobs
   approve-spec <id>            read and approve the spec (human, interactive terminal only)
   request-spec-changes <id>    send the spec, or a pull request that waits, back (human)
@@ -70,7 +72,7 @@ const HUMAN_COMMANDS: Readonly<Record<string, FactoryEvent>> = {
   cancel: { type: 'cancel' },
 };
 
-const NO_ARGUMENT = new Set(['list', 'scores', 'init', 'setup', 'auth', 'login', 'watch']);
+const NO_ARGUMENT = new Set(['list', 'scores', 'init', 'setup', 'auth', 'login', 'watch', 'hub']);
 
 class UsageError extends Error {}
 
@@ -164,27 +166,29 @@ const CHANGES_JOBS = new Set([
   'setup',
 ]);
 
-/** The commands that need the real adapters; undefined for the others. */
-async function wired(
-  { command, arg }: Parsed,
-  wiring: FactoryCommand,
-): Promise<number | undefined> {
-  if (CHANGES_JOBS.has(command)) {
-    const folder = new JobFolder(wiring.root);
-    await assertNothingRuns(wiring.spine, folder);
-    const { watch, xypeHome } = wiring.wiring;
-    const trees = await Worktrees.open(wiring.root, xypeHome);
-    if (!ENDS_JOB.has(command)) await refuseAfterTrial(trees, watch);
-    await checkCutOffSteps({ folder, trees, watch, report: wiring.out });
-    if (arg !== undefined && NEEDS_CLEAN_RECORD.has(command)) {
-      await refuseHeld(folder, arg, await wiring.spine.list());
-    }
+/** Before a command that changes jobs: nothing else runs and no step or trial left a doubt. */
+async function refuseUnsafeStart({ command, arg }: Parsed, wiring: FactoryCommand): Promise<void> {
+  const folder = new JobFolder(wiring.root);
+  await assertNothingRuns(wiring.spine, folder);
+  const { watch, xypeHome } = wiring.wiring;
+  const trees = await Worktrees.open(wiring.root, xypeHome);
+  if (!ENDS_JOB.has(command)) await refuseAfterTrial(trees, watch);
+  await checkCutOffSteps({ folder, trees, watch, report: wiring.out });
+  if (arg !== undefined && NEEDS_CLEAN_RECORD.has(command)) {
+    await refuseHeld(folder, arg, await wiring.spine.list());
   }
+}
+
+/** The commands that need the real adapters; undefined for the others. */
+async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | undefined> {
+  const { command, arg } = parsed;
+  if (CHANGES_JOBS.has(command)) await refuseUnsafeStart(parsed, wiring);
   if (command === 'create') {
     wiring.out(jobLine(await createFromIssue(issueNumber(arg), wiring)));
     return 0;
   }
   if (command === 'watch') return watchIssues(wiring);
+  if (command === 'hub') return hubStatus(wiring);
   if (command === 'setup') return setUpProject(wiring);
   return (await decideWithText(command, arg ?? '', wiring)) ?? factoryCommand(command, arg, wiring);
 }
@@ -204,7 +208,14 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
   try {
     const parsed = parse(argv);
     const root = resolve(io.cwd, parsed.root ?? '.');
-    return await run(new Spine(new FsJobStore(root), io.clock ?? systemClock), parsed, io, root);
+    const hub = await hubReporting(root, CHANGES_JOBS.has(parsed.command) ? io.wiring : undefined);
+    const spine = new Spine(new FsJobStore(root), io.clock ?? systemClock, hub.observer);
+    try {
+      return await run(spine, parsed, io, root);
+    } finally {
+      // The command is over; what the hub does not take now waits for the next one.
+      await hub.finish();
+    }
   } catch (error) {
     if (error instanceof UsageError) {
       io.err(`${error.message}\n\n${USAGE}`);

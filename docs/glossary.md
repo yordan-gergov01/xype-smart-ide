@@ -170,6 +170,10 @@ _Avoid_: job store (that is the spine's local `JobStore`)
 
 **Ledger**: the hub's `job_events` table, one row per accepted factory event; it makes repeats harmless and orders the live stream.
 
+**Outbox**: the folder in the user's XYPE home where factory events wait until the hub has them (ADR-0053).
+
+**Job observer**: what the spine tells about a job after each change; it has no say in the job.
+
 **Position**: an event's place in the ledger; a client resumes the live stream from the last one it saw.
 
 **Live stream**: the server-sent events of `GET /api/v1/stream`: a team's jobs as they change.

@@ -23,7 +23,7 @@ Conventions:
 | issues | `IssueSource`; `admitIssue`, `issueFile` | `packages/factory-spine/src/issues.ts` (ADR-0042); `GhIssueSource` adapter, `MemoryIssueSource`, `fake-gh.mjs` and the contract suite in `src/testing/` | implemented (GitHub; Jira in Phase 6) |
 | code host | `CodeHost` | `packages/factory-spine/src/code-host.ts` (ADR-0042); `GhCodeHost` adapter, `MemoryCodeHost`, `fake-gh.mjs` and the contract suite in `src/testing/` | implemented (GitHub) |
 | browser checks | `BrowserChecker` | `packages/factory-spine/src/browser-checker.ts` (ADR-0052); `PlaywrightChecker` adapter, `FakeBrowserChecker` and the contract suite in `src/testing/` | implemented |
-| events | `EventSink` (the hub, or nothing) | `packages/factory-spine` (ADR-0045) | planned (5.2) |
+| events | `EventSink` (the hub), `JobObserver` | `packages/factory-spine/src/` (ADR-0053); `HubEventSink` adapter, `MemoryEventSink`, `FakeHub` and the contract suite in `src/testing/` | implemented |
 
 Planned interfaces are sketches; each is fixed in the slice that gives it a real adapter, with its fake and contract suite.
 
@@ -134,13 +134,9 @@ An unknown field, an unknown word, a wrong type or a time more than 10 minutes a
 | 200 | Stored; drop the batch |
 | 401 `invalid_token` | Refresh the token, send again |
 | 429 `rate_limited`, 503 `unavailable` | Keep the batch, send again later (429: after `Retry-After`) |
-| 413 `body_too_large`, 422 `invalid_request` | Never retry as is: send the events one by one and drop the refused one |
+| 413 `body_too_large`, 422 `invalid_request` | Never retry as is: send the events one by one and set the refused one aside, for a newer hub |
 
-For slice 5.2:
-
-- `event_id` must be the same on every retry: save it with the unsent event, or derive it (UUIDv5) from the repository, job id, `createdAt`, the type, and what is unique within the type: `seq` for a transition, the line number in `runs.jsonl` for a run, the round and lens for a verdict.
-- A `HistoryEntry` has neither the band nor the pull request number, so `job.json` alone cannot rebuild `gate.passed`, `risk.assessed` and `pr.opened`: save both with the unsent event.
-- `repository` comes from the project's `origin` remote, never from a path or a file.
+How the spine sends them: "events" below. A new word in the spine (an event, stage, agent or lens) must reach the hub first: `common_lib/factory.py` and the CHECKs.
 
 ### Reads
 
@@ -258,6 +254,29 @@ function issueFile(issue: Issue, nonce?: string): string;                    // 
 ```
 
 `admitIssue` refuses (`IssueRefusedError`) an issue that is closed, lacks the `factory` label, exceeds GitHub's sizes, has no https link, or was opened by someone without write access. `GhIssueSource({ executable, repo, env })` runs `gh` by absolute path without a shell, in an empty temporary folder, always naming the host (`--repo github.com/owner/name`, `api --hostname github.com`; the repository from the project's `origin` on github.com), without `GH_HOST` and `GH_REPO`, and refuses an answer whose link is not an issue of that repository; errors name the command only. Both adapters pass `src/testing/issue-source-contract.ts`.
+
+## events (ADR-0053, slice 5.2)
+
+```ts
+interface JobObserver {                 // told after the change is on disk; never throws, never waits for a network
+  created(job: Job): Promise<void>;
+  moved(before: Job, event: FactoryEvent, after: Job): Promise<void>;
+  agentRan(job: Job, run: AgentRun): Promise<void>;
+  reviewed(job: Job, lens: ReviewLens, verdict: 'PASS' | 'CHANGES', at: Date): Promise<void>;
+}
+
+interface EventSink {                   // never throws for what the other side does
+  send(events: readonly HubEvent[], signal: AbortSignal): Promise<SinkResult>;   // 1 to 100, all or nothing
+  check(signal: AbortSignal): Promise<SinkTrouble | undefined>;
+}
+type SinkResult =
+  | { outcome: 'stored' }
+  | { outcome: 'refused' }              // the same batch would be refused again
+  | { outcome: 'later'; trouble: SinkTrouble; afterMs?: number };
+type SinkTrouble = 'unreachable' | 'busy' | 'sign-in';
+```
+
+`new Spine(store, clock, observer?)`; the orchestrator uses the spine's observer. `HubReporter` is the observer that turns changes into events; `HubSender` saves them in the `EventOutbox` and sends them in the background; `FactoryWiring.hub` holds the sink, undefined when no hub is set up. Use: `docs/runbooks/hub-events.md`.
 
 ## runner (ADR-0041)
 
