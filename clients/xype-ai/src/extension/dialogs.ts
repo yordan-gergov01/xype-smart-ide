@@ -7,9 +7,9 @@ function plain(message: string): string {
   return printable(message).replaceAll('\t', ' ').replaceAll('](', '] (');
 }
 
-export function showError(error: unknown): void {
+export function showError(error: unknown, from = 'Factory'): void {
   const message = error instanceof Error ? error.message : String(error);
-  void vscode.window.showErrorMessage(`Factory: ${plain(message)}`);
+  void vscode.window.showErrorMessage(`${from}: ${plain(message)}`);
 }
 
 export function showInformation(

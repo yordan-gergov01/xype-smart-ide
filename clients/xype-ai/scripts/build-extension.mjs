@@ -3,12 +3,14 @@
 //   xype-factory/   the factory's command line with the pack's and the spine's files beside
 //                   it, at the places their code looks for them, so the installed IDE needs
 //                   no checkout. The stage guard refuses commands that name this folder.
+//   dashboard/      the dashboard's page (clients/webview-ui) for a tab of the IDE
 
 import { cp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { build } from 'esbuild';
+import { buildDashboard } from 'webview-ui/build';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = path.resolve(process.argv[2] ?? path.join(root, 'dist'));
@@ -58,3 +60,4 @@ for (const folder of ['agents', 'hooks', 'templates']) {
 for (const file of ['job-object.ps1', 'launch.ts']) {
   await cp(path.join(spine, file), path.join(factory, file));
 }
+await buildDashboard(path.join(dist, 'dashboard'));

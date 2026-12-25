@@ -9,7 +9,16 @@
     "resolveJsonModule": true,
     "exactOptionalPropertyTypes": true,
     "allowImportingTsExtensions": true,
+    "allowJs": true,
+    "checkJs": true,
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "page.test.ts", "vite.config.ts", "vitest.config.ts"]
+  "include": [
+    "scripts/**/*.mjs",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "page.test.ts",
+    "vite.config.ts",
+    "vitest.config.ts"
+  ]
 }

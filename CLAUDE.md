@@ -18,7 +18,7 @@ Requirements: [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md) · Plan: [docs/plan
 | `server/backend/` | The hub: REST `/api/v1` in `api/` → `services/<feature>/` → `dal/<feature>/`; `main.py` and `admin_cli.py` are its composition roots |
 | `server/common_lib/` | Shared by the hub: errors, settings, logging, tracing, auth values, ORM models |
 | `server/migrations/`, `server/tests/` | Alembic; tests (`unit/`, `integration/`, `architecture/`) |
-| `clients/xype-ai/` | VS Code extension: the Factory panel |
+| `clients/xype-ai/` | VS Code extension: the Factory panel, and the dashboard in a tab |
 | `clients/xype-home/` | VS Code extension: the IDE's themes, home page and default settings |
 | `packages/design-tokens/` | Brand colours, fonts and the mark from xype.io |
 | `clients/webview-ui/` | The dashboard, React + TS + Vite: Board, Spending, Cycle time |

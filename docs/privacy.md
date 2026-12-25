@@ -17,6 +17,7 @@ Code does leave the developer's machine: the user's own Claude Code sends what i
 | Anthropic | What the user's Claude Code sends, under the user's terms | — |
 | Hub Postgres | Teams, users, client-secret and refresh-token HMACs; repository names (`owner/name`), issue and PR numbers, who reported a job, stages, agent and model names, verdicts, risk bands, times, estimated cost; from Phase 6 inbox proposals | Code, file names, specs, reviews, transcripts, prompts, issue bodies |
 | The dashboard's browser tab | The hub's metadata while it is open, and the session's tokens, both in memory only | Anything in browser storage or cookies; tokens or secrets in an address. The person's own password manager may keep the client secret |
+| The IDE's dashboard (ADR-0054) | In the IDE's encrypted storage, with a key from the system: the hub's address, the client id and the client secret, until the person signs out. In memory: the tokens, in the extension, and the hub's metadata, in the open tab. The client secret passes through the tab while it is typed | Tokens on disk or in the page; the secret in settings, files or logs |
 | Hub Redis | Rate-limit counters keyed by user id, and login-failure counters keyed by an HMAC of the client id | Anything else |
 | Logs, traces, metrics | Ids, stages, sizes, latencies, counts, fixed error codes | Bodies, code, names, specs, reviews, tokens |
 
@@ -27,6 +28,7 @@ Code does leave the developer's machine: the user's own Claude Code sends what i
 - **Job files are plaintext on disk.** `.factory/jobs/` holds specs and reviews in clear on the developer's machine; disk encryption is the user's.
 - **Repository names.** The hub stores each project's `owner/name` and the issue and PR numbers, and derives the links. A name can reveal something about a project. The hub accepts only `owner/name` in GitHub's characters, but cannot tell that from a short `folder/file`; the spine takes it from the git remote. Issue titles are not stored.
 - **A team sees its team.** Every member reads all of the team's jobs, costs and times. The hub keeps which user reported a job, but its API does not show it.
+- **The saved client secret.** Programs with the user's rights can try to read what the IDE saved for the dashboard. With it one reads the team's metadata and reports false job events in the user's name; `rotate-secret` ends it (ADR-0054).
 - **Revocation window.** A disabled user's access token stays valid for up to 15 minutes (ADR-0014).
 - **Memory wiping** of credentials is best effort in Python (`server/common_lib/secret_bytes.py`).
 - **Settings in the worktree.** Stage runs are set to load only the user's settings and the pack's, so a worktree's `.claude/settings.json` should not be able to pick a provider or endpoint, and the pack blanks those variables over the user's own. This rests on undocumented behaviour until the owner's check with the real `claude` (ADR-0041).

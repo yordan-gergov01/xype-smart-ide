@@ -125,6 +125,17 @@ warning comes back after a certificate is renewed; compare again.
 The dashboard's development server needs no such step: it checks the hub's certificate
 against the dev CA itself (`clients/webview-ui/README.md`).
 
+In the IDE, run `XYPE: Open Dashboard`. Set the hub in your user settings first (a project's
+settings are ignored), with the full path of the dev CA. Copy `ca.crt` out of the repository
+first, so that nothing that runs in the project can replace it:
+
+```json
+"xype.hub.url": "https://localhost:8000",
+"xype.hub.caFile": "C:\\Users\\<you>\\.xype\\hub-ca.crt"
+```
+
+The IDE keeps the client id and secret, encrypted, until you sign out (ADR-0054).
+
 ## Client credentials
 
 An admin creates one client per developer (ADR-0014). The secret is printed once; hand

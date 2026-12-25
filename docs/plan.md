@@ -69,7 +69,8 @@ Dependencies:
   - open after 4.6: the Factory panel first in the activity bar, a trimmed activity bar and running jobs on the home page (brief §8.2).
 - Dashboard (phase 5, ADR-0051):
   - Inbox comes with Phase 6; Productivity needs its own definition and a hub report first;
-  - a sign-out route in the hub that revokes the token family; until then signing out only forgets the tokens.
+  - a sign-out route in the hub that revokes the token family; until then signing out only forgets the tokens;
+  - in the IDE: one place for the hub's address, now a setting for the dashboard and `XYPE_HUB_URL` for reporting jobs (ADR-0053, ADR-0054).
 - Review accepted vulnerabilities in `osv-scanner.toml` before they expire (first: 2027-01-31).
 
 ## 4. Risks

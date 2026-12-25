@@ -19,6 +19,8 @@ _Avoid_: repo (when the factory's view of it is meant)
 
 **Dashboard host** (`Host`): where the dashboard runs, a browser tab or an IDE webview; it decides how the hub is reached and who picks the theme (ADR-0051).
 
+**Relay** (`HubRelay`): the extension's half of the dashboard in the IDE; it does on the hub what the page asks for in messages, and nothing else (ADR-0054).
+
 **Factory panel**: the view in the IDE where a developer sees jobs, reads specs and evidence, and approves.
 
 **Home**: the page XYPE IDE shows in an empty window: start actions and recent projects.
