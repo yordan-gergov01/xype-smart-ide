@@ -21,6 +21,14 @@ test('the build puts the policy into the page', () => {
   ]);
 });
 
+test('the server that serves the build sends the same policy, and forbids framing', () => {
+  const nginx = read('../../deploy/docker/edge/nginx.conf');
+  const headers = [
+    ...nginx.matchAll(/^\s*add_header Content-Security-Policy "([^"]*)" always;$/gm),
+  ];
+  expect(headers.map(([, policy]) => policy)).toEqual([`${POLICY}; frame-ancestors 'none'`]);
+});
+
 test('the development server sends secrets to another machine over https only', () => {
   expect(() => hubProxy('http://hub.example:8000')).toThrow('https');
   expect(Object.keys(hubProxy('https://hub.example'))).toEqual(['/api/v1/']);

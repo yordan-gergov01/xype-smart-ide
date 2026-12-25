@@ -48,6 +48,29 @@ export class GhIssueSource implements IssueSource {
     });
   }
 
+  async hasLabel(label: string, signal: AbortSignal): Promise<boolean> {
+    const path = this.#labels(`/${encodeURIComponent(label)}`);
+    const what = 'gh api (reading a label)';
+    // A label GitHub does not know answers 404 as JSON, and exit code 1.
+    const answer = await this.#gh.json([...path, '--method', 'GET'], signal, {
+      what,
+      okCodes: [1],
+    });
+    if (isRecord(answer) && answer.status === '404') return false;
+    if (isRecord(answer) && typeof answer.name === 'string') return true;
+    throw new IssueSourceError(`${what} failed`);
+  }
+
+  async addLabel(label: string, about: string, signal: AbortSignal): Promise<void> {
+    const input = { name: label, description: about, color: '5319e7' };
+    const what = 'gh api (creating a label)';
+    await this.#gh.json([...this.#labels(''), '--method', 'POST'], signal, { what, input });
+  }
+
+  #labels(rest: string): readonly string[] {
+    return ['api', '--hostname', GITHUB, `repos/${this.#gh.repo}/labels${rest}`];
+  }
+
   async get(issue: number, signal: AbortSignal): Promise<IssueRecord> {
     const fields = 'number,title,body,url,state,labels,author';
     const repo = `${GITHUB}/${this.#gh.repo}`;

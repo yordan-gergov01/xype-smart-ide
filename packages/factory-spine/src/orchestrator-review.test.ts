@@ -27,6 +27,7 @@ describe('the review and risk stages', { timeout: 120_000 }, () => {
       answers: { 'reviewer-code': [SAMPLE_CHANGES], refuter: [sampleAnswers('stands', 'code')] },
     });
     expect(agents.inputs.get('builder')?.[1]).toEqual([
+      'project-docs.md',
       'review',
       'review/refute.md',
       'review/review-code.md',

@@ -58,7 +58,7 @@ describe('the verify stage', { timeout: 120_000 }, () => {
     expect(after.history.at(-1)?.event).toBe('verify.passed');
     expect(await report()).toMatch(/^RESULT: every criterion passed\n[^]*## C1: passed/);
     expect(agents.inputs.get('verifier')).toEqual([
-      ['build.md', 'changed-files.txt', 'changes.diff', 'spec.md'],
+      ['build.md', 'changed-files.txt', 'changes.diff', 'project-docs.md', 'spec.md'],
     ]);
     expect(await lstatIfAny(trees.place(ID).path)).toBeUndefined();
   });

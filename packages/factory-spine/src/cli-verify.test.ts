@@ -1,3 +1,5 @@
+import { rm, writeFile } from 'node:fs/promises';
+
 import { describe, expect, it } from 'vitest';
 
 import { main } from '#spine/cli.ts';
@@ -62,7 +64,7 @@ async function merged(script: CheckScript = 'pass') {
       wiring: wiring(yes, signedIn),
     });
   const tree = () => lstatIfAny(trees.place(ID).path);
-  return { ...said, cli, runner, tree };
+  return { ...said, cli, runner, tree, trees };
 }
 
 describe('a project without an address', { timeout: 120_000 }, () => {
@@ -107,9 +109,14 @@ describe('a project with an address', { timeout: 120_000 }, () => {
 
   it('goes no further on a held job, but lets a person close it', async () => {
     await commitFiles(repo, verifyConfig(ADDRESS));
-    const { cli, out, err } = await merged();
+    const { cli, out, err, trees } = await merged();
     expect(await cli(['mark-merged', ID])).toBe(0);
+    await writeFile(trees.trial.hold, 'git/config\n');
+    expect(await cli(['run', ID])).toBe(1);
+    expect(err.at(-1)).toContain('the trial of the checks changed git/config');
     await new JobFolder(repo).write(ID, 'integrity-hold.txt', 'jobs/issue-5/pull.json\n');
+    expect(await cli(['finish-unverified', ID], { yes: false })).toBe(0);
+    await rm(trees.trial.hold);
     expect(await cli(['resume', ID])).toBe(1);
     expect(err.at(-1)).toContain('an earlier step changed jobs/issue-5/pull.json');
     expect(await cli(['finish-unverified', ID])).toBe(0);

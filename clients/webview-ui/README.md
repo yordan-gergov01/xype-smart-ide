@@ -16,7 +16,7 @@ npm run build -w webview-ui   # dist/
 npm test -w webview-ui
 ```
 
-Against a running hub (docs/runbooks/local-dev.md). `XYPE_HUB_URL` is where the development server forwards `/api`; Node checks the hub's certificate against the dev CA. In PowerShell, from the repository root, in a terminal of its own (the CA stays trusted in it):
+The development server against a running hub (docs/runbooks/local-dev.md). `XYPE_HUB_URL` is where the development server forwards `/api`; Node checks the hub's certificate against the dev CA. In PowerShell, from the repository root, in a terminal of its own (the CA stays trusted in it):
 
 ```powershell
 $env:XYPE_HUB_URL = 'https://localhost:8000'
@@ -32,15 +32,13 @@ npm run dev -w webview-ui
 - Colours come from `packages/design-tokens`. `warning` is too pale for text on white, so it only marks.
 - A new stage, status or band in the spine needs the same word in `src/hub/hub.ts`; a test compares them.
 
-## Remaining step: serving the build from the hub
+## Served by the hub
 
-Not part of 5.3; a slice of its own. The edge proxy (`deploy/docker/edge/nginx.conf`) answers 404 for everything except `/healthz` and `/api/v1/`. To serve the dashboard:
+The hub's edge proxy serves the build on the API's own origin (ADR-0034); how to open it is in docs/runbooks/local-dev.md. `deploy/docker/edge/Dockerfile` builds it from the locked dependencies, and `nginx.conf` next to it sends the headers.
 
-1. Serve `dist/` read-only on the **same origin** as `/api/v1/`; the hub allows no other origin. The build uses relative addresses, so any path works.
-2. Send the policy of `vite.config.ts` as a `Content-Security-Policy` header with `frame-ancestors 'none'` added, which a page cannot set for itself, and `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.
-3. `index.html` with `Cache-Control: no-cache`; files in `assets/` have a hash in their name and may be cached for good.
-4. Turn on HTTP/2 at the edge: each open tab holds one connection for its stream, and browsers allow about six per origin over HTTP/1.1.
-5. Extend `server/tests/unit/deploy/test_compose.py` and the local-dev runbook.
+- The policy lives in `vite.config.ts` and again in `nginx.conf`, with `frame-ancestors 'none'` added; `page.test.ts` compares them.
+- `/` is checked again on every load; files in `assets/` have a hash in their name and are cached for a year.
+- A new file or folder that the build needs must also be allowed in `Dockerfile.dockerignore`.
 
 ## For slice 5.4 (the IDE)
 

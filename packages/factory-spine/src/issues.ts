@@ -36,6 +36,8 @@ export interface Issue {
 export interface IssueSource {
   /** Numbers of the open issues that carry `label`, at most 100. */
   labelled(label: string, signal: AbortSignal): Promise<readonly number[]>;
+  hasLabel(label: string, signal: AbortSignal): Promise<boolean>;
+  addLabel(label: string, about: string, signal: AbortSignal): Promise<void>;
   /** One issue; IssueSourceError when it does not exist or the source cannot answer. */
   get(issue: number, signal: AbortSignal): Promise<IssueRecord>;
   /** The person can write to the repository (write, maintain or admin). */

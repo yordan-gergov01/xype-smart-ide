@@ -17,6 +17,15 @@ export interface PullRequest {
   readonly state: 'open' | 'closed' | 'merged';
 }
 
+/** What the repository lets this person and the factory do. */
+export interface HostFacts {
+  /** The person can push, so the factory can publish and issues of theirs are admitted. */
+  readonly canWrite: boolean;
+  readonly issues: boolean;
+  /** Pull requests can be merged as one commit, the only way `merge` does it. */
+  readonly squash: boolean;
+}
+
 export interface PushRequest {
   /** The project folder, whose repository holds the commit. */
   readonly repository: string;
@@ -41,6 +50,7 @@ export interface CodeHost {
   /** The host and repository, for the person: `github.com/owner/name`. */
   readonly name: string;
   defaultBranch(signal: AbortSignal): Promise<string>;
+  facts(signal: AbortSignal): Promise<HostFacts>;
   /** The branch on the host holds this commit. */
   contains(branch: string, sha: string, signal: AbortSignal): Promise<boolean>;
   /** Refused when the branch holds a commit that is not in `known`. */

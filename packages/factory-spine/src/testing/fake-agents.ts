@@ -18,9 +18,10 @@ export interface FakeAgentsOptions {
 }
 
 export const SAMPLE_INTAKE =
-  'DECISION: accept\n\n## Summary\n\nSample.\n\n## Affected areas\n\n- `src/`: sample\n\n' +
+  'DECISION: accept\n\n## Summary\n\nSample.\n\n## Project docs\n\n- `README.md`: sample\n\n## Affected areas\n\n- `src/`: sample\n\n' +
   '## Risk guess\n\nlow: sample.\n';
-export const SAMPLE_QUESTIONS = 'DECISION: needs-info\n\n## Questions\n\n1. Which one?\n';
+export const SAMPLE_QUESTIONS =
+  'DECISION: needs-info\n\n## Project docs\n\n- `README.md`: silent\n\n## Questions\n\n1. Which one?\n';
 export const SAMPLE_REJECT = 'DECISION: reject\n\n## Reason\n\nAlready done.\n';
 export const SAMPLE_SPEC =
   '# feat: sample change\n\n## Problem\n\nSample.\n\n## Scope\n\nSample.\n\n## Out of scope\n\nThe rest.\n\n' +

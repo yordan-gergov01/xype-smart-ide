@@ -2,7 +2,7 @@
 // `issue view` and `api repos/<repo>/collaborators/<login>/permission` from the JSON file
 // named by FAKE_GH_DATA ({ repo, issues: [gh issue objects], writers: [logins], broken }).
 // For the code host it also answers, on that repository, `repos/<repo>`, `compare`,
-// `statuses` and `pulls` (list, create, change, read, merge), and keeps `pulls` and `statuses` in
+// `statuses`, `labels` and `pulls` (list, create, change, read, merge), and keeps `pulls` and `statuses` in
 // the same file; a pull request's head is read from the bare repository `remote`. A commit
 // outside `published` answers 404 as `gh` does: JSON on stdout, exit code 1.
 // Every call must name the host github.com. It refuses GH_HOST and GH_REPO (the adapter strips them) and a missing
@@ -14,7 +14,7 @@ import { join } from 'node:path';
 /**
  * @typedef {{ number: number, state: string, labels: { name: string }[] }} GhIssue
  * @typedef {{ number: number, title: string, body: string, head: string, base: string, state: string, merged_at: string | null }} GhPull
- * @typedef {{ repo: string, issues: GhIssue[], writers: string[], broken: boolean, published?: string[], remote?: string, pulls?: GhPull[], statuses?: Record<string, unknown>[] }} Data
+ * @typedef {{ repo: string, issues: GhIssue[], writers: string[], broken: boolean, published?: string[], remote?: string, pulls?: GhPull[], statuses?: Record<string, unknown>[], labels?: string[], settings?: Record<string, unknown> }} Data
  */
 
 const args = process.argv.slice(2);
@@ -123,9 +123,26 @@ function statusCommand(data, sha) {
 }
 
 /** @param {Data} data @param {string} path */
+function labelCommand(data, path) {
+  const known = (data.labels ??= data.issues.flatMap((i) => i.labels.map((l) => l.name)));
+  if (option('--method') === 'GET') {
+    const name = path.slice('/labels/'.length);
+    return known.includes(name) ? print({ name }) : notFound();
+  }
+  const { name } = input();
+  known.push(name);
+  save(data);
+  return print({ name });
+}
+
+/** @param {Data} data @param {string} path */
 function hostCommand(data, path) {
   const url = new URL(`https://api.invalid${path}`);
-  if (path === '') return print({ default_branch: 'master' });
+  if (path === '') {
+    const settings = { has_issues: true, allow_squash_merge: true, permissions: { push: true } };
+    return print({ default_branch: 'master', ...settings, ...data.settings });
+  }
+  if (path.startsWith('/labels')) return labelCommand(data, path);
   const compared = /^\/compare\/master\.\.\.([0-9a-f]{40})$/.exec(url.pathname)?.[1];
   if (compared !== undefined) {
     return data.published?.includes(compared) ? print({ status: 'behind' }) : notFound();

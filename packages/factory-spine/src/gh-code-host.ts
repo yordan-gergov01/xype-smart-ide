@@ -3,6 +3,7 @@ import {
   EVIDENCE_CHECK,
   SHA,
   type CodeHost,
+  type HostFacts,
   type PullDraft,
   type PullRequest,
   type PushRequest,
@@ -60,6 +61,17 @@ export class GhCodeHost implements CodeHost {
     const found = fields(await this.#api('GET', '', signal), 'api').default_branch;
     if (typeof found !== 'string' || !BRANCH.test(found)) fail('gh named no usable default branch');
     return found;
+  }
+
+  async facts(signal: AbortSignal): Promise<HostFacts> {
+    const found = fields(await this.#api('GET', '', signal), 'api');
+    const mine = isRecord(found.permissions) ? found.permissions : {};
+    return {
+      canWrite: mine.push === true,
+      issues: found.has_issues === true,
+      // Left out for people who cannot see the setting: then only a refused merge tells.
+      squash: found.allow_squash_merge !== false,
+    };
   }
 
   async contains(branch: string, sha: string, signal: AbortSignal): Promise<boolean> {

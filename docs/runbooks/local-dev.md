@@ -1,6 +1,6 @@
 # Local development stack
 
-`deploy/docker-compose.yml` runs the hub: the backend behind an edge proxy, PostgreSQL 16
+`deploy/docker-compose.yml` runs the hub: the backend behind an edge proxy that also serves the dashboard, PostgreSQL 16
 and Redis, plus Prometheus, Grafana and the OpenTelemetry collector in the
 `observability` profile. Design: ADR-0034, ADR-0011, ADR-0045.
 
@@ -73,16 +73,18 @@ access; nothing that handles job data does.
 docker compose -f deploy/docker-compose.yml --env-file deploy/env/.env ps -a
 ```
 
-The first `up` builds the backend image from `server/` (add `--build` after server
-changes).
+The first `up` builds the backend image from `server/` and the edge image with the
+dashboard (add `--build` after changes in `server/`, `clients/webview-ui/`,
+`packages/design-tokens/`, `package-lock.json` or `deploy/docker/edge/Dockerfile`).
 
 | URL | What |
 |---|---|
+| `https://localhost:8000/` | The dashboard (below) |
 | `https://localhost:8000/healthz` | Backend liveness (through the edge proxy, HTTPS only; port `BACKEND_PORT`) |
 | `http://127.0.0.1:3001` | Grafana (observability profile; `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`) |
 | `http://127.0.0.1:9090` | Prometheus (observability profile); scrapes the backend's `/metrics` |
 
-The edge proxy serves only `/healthz` and `/api/v1/`. Readiness (200, or 503 naming the
+The edge proxy serves only the dashboard, `/healthz` and `/api/v1/`. Readiness (200, or 503 naming the
 unavailable dependency) and metrics stay inside the stack:
 
 ```bash
@@ -101,6 +103,27 @@ and the backend publish no ports. Reach them with
 ```bash
 docker compose -f deploy/docker-compose.yml --env-file deploy/env/.env exec postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
+
+## The dashboard
+
+Open `https://localhost:8000/` and sign in with a client id and secret (next section).
+
+The browser warns first, because it does not know the dev CA, and the CA must not go into
+the OS trust store (ADR-0036). Before you continue, open the certificate from the warning
+page and compare the certificate's SHA-256 fingerprint (not the public key's; ignore case and
+colons) with the one this prints:
+
+```bash
+python -c "import hashlib, pathlib, ssl; print(hashlib.sha256(ssl.PEM_cert_to_DER_cert(pathlib.Path('deploy/certs/edge/tls.crt').read_text())).hexdigest())"
+```
+
+If they differ, do not type the secret. The proxy may still serve a certificate from before
+a renewal: run `up -d --force-recreate edge` and compare again. If they still differ,
+something else answers on the port. The
+warning comes back after a certificate is renewed; compare again.
+
+The dashboard's development server needs no such step: it checks the hub's certificate
+against the dev CA itself (`clients/webview-ui/README.md`).
 
 ## Client credentials
 
@@ -170,7 +193,7 @@ Measured with `docker stats --no-stream` (Docker Desktop, CPU only):
 | postgres (empty) | 384 MiB | 37–54 MiB |
 | redis | 96 MiB | 9 MiB |
 | backend (idle) | 256 MiB | 76 MiB |
-| edge (nginx) | 32 MiB | 4 MiB |
+| edge (nginx, serving the dashboard) | 32 MiB | 13 MiB |
 | **Default stack** | **768 MiB** | **≈ 0.13–0.15 GiB** |
 | grafana | 512 MiB | 258–314 MiB (thrashed at a 256 MiB limit on first start) |
 | prometheus | 256 MiB | 49 MiB |
