@@ -9,7 +9,9 @@
         "tsconfig*.json",
         "**/tsconfig*.json",
         "eslint.config.*",
-        "**/vitest.config.*",
+        "**/vitest.*config.*",
+        "stryker.config.*",
+        "server/tests/contracts/**",
         ".prettierrc*",
         ".prettierignore",
         ".jscpd.json",
@@ -90,6 +92,8 @@
         "packages/factory-spine/src/job-file.ts",
         "packages/factory-spine/src/fs-job-store.ts",
         "packages/factory-spine/src/risk.ts",
+        "packages/factory-spine/src/glob.ts",
+        "packages/factory-spine/src/review-docs.ts",
         "packages/factory-spine/src/cli.ts"
       ]
     },

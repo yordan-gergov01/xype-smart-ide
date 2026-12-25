@@ -18,11 +18,15 @@
     "build": "npm run --silent build -w xype-ai && npm run --silent build -w xype-home && npm run --silent build -w webview-ui",
     "test": "node --test .claude/hooks/hooks.test.mjs fork/scripts/fork.test.mjs && npm test --workspaces --if-present",
     "dup": "jscpd",
+    "mutation": "stryker run",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run build && npm test && npm run dup"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@stryker-mutator/core": "10.2.0",
+    "@stryker-mutator/vitest-runner": "10.2.0",
     "@types/node": "24.19.2",
+    "@vitest/coverage-v8": "5.1.0",
     "eslint": "10.16.0",
     "globals": "17.14.0",
     "jscpd": "5.4.2",

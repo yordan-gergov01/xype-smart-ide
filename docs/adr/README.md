@@ -51,6 +51,12 @@ Verification (Phase 7):
 |---|---|---|---|
 | [0052](0052-browser-verifier.md) | Browser verifier: checks as data, run by the spine's own program | Accepted | §3.10, §5.3, §5.5 |
 
+Measurement (Phase 9):
+
+| # | Title | Status | Brief |
+|---|---|---|---|
+| [0055](0055-deep-checks.md) | Deep checks of this repository: mutation testing, counterexamples, static analysis | Accepted (the owner, 2026-12-25) | §3.4, §7.7 |
+
 Planned (written in the phase that makes the decision):
 
 | Topic | Phase |
