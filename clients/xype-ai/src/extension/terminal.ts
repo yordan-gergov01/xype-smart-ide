@@ -22,8 +22,14 @@ function ownEnvironment(env: NodeJS.ProcessEnv): Record<string, string> {
   return {
     ...Object.fromEntries(path.map(([name, value]) => [name, value ?? ''])),
     NODE_OPTIONS: '',
+    NODE_TLS_REJECT_UNAUTHORIZED: '',
     XYPE_HOME: own('XYPE_HOME'),
     XYPE_CLAUDE_PATH: own('XYPE_CLAUDE_PATH'),
+    // Otherwise a project could name its own address for the person's client secret.
+    XYPE_HUB_URL: own('XYPE_HUB_URL'),
+    XYPE_HUB_CA_FILE: own('XYPE_HUB_CA_FILE'),
+    XYPE_HUB_CLIENT_ID: own('XYPE_HUB_CLIENT_ID'),
+    XYPE_HUB_CLIENT_SECRET: own('XYPE_HUB_CLIENT_SECRET'),
   };
 }
 

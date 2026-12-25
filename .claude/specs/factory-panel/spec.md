@@ -26,7 +26,8 @@ Title, stage, risk band, estimated cost, the stages, and every document of the j
 | Intake has questions | Send answers, Cancel |
 | Stuck | Try again, Send back (after the approval), Cancel |
 | Pull request waits | Merge, Record a merge made on GitHub, Send back, Cancel |
-| Held | Cancel; the page says what changed and what to do |
+| Merged, not verified | Run or Try again, Finish without proof (instead of Cancel, which is refused for merged work) |
+| Held | Cancel, or Finish without proof once merged; the page says what changed and what to do |
 | Running or finished | None |
 
 "Open pull request" and "Show code changes" appear whenever there is one.
@@ -36,7 +37,7 @@ Title, stage, risk band, estimated cost, the stages, and every document of the j
 - A decision runs the command of the same name with a modal question; what the command refuses, the panel shows as the reason.
 - An approval or an answer holds only for the text the page showed, a merge only for the pull request and commit it showed. A click on an older drawing of the page does nothing.
 - `run`, `watch` and `login` open a terminal; a second one of the same name is refused while the first runs.
-- Commands of the extension: `create`, `watch`, `refresh`, `run`, `open`, `changes`, `init`, `login`. Decisions about a job are not commands: they are taken on its page only.
+- Commands of the extension: `create`, `watch`, `refresh`, `run`, `open`, `changes`, `setup` (in the terminal, like `run`), `login`. Decisions about a job are not commands: they are taken on its page only.
 
 ## Not in this slice
 

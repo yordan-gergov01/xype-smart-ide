@@ -4,7 +4,10 @@ from its events in any order."""
 import itertools
 import random
 import re
+from collections.abc import Iterable
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -12,13 +15,19 @@ from support.runs import JobScript, whole_job
 
 from common_lib.factory import (
     AgentName,
+    EventType,
+    FactoryEvent,
     JobState,
     Lens,
     RiskBand,
     Stage,
     Status,
     TransitionName,
+    Verdict,
+    event_seq,
+    event_type,
 )
+from common_lib.runs import history_order
 
 PACKAGES = Path(__file__).resolve().parents[4] / "packages"
 START = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
@@ -54,17 +63,90 @@ def test_transitions_match_the_spines_events() -> None:
     assert re.findall(r"type: '([^']+)'", union) == [str(name) for name in TransitionName]
 
 
+def _folded(events: Iterable[FactoryEvent]) -> JobState:
+    state = JobState.new(START)
+    for event in events:
+        state = state.after(event)
+    return state
+
+
+def test_a_new_job_waits_for_its_intake() -> None:
+    assert JobState.new(START) == JobState(
+        seq=0,
+        stage=Stage.INTAKE,
+        status=Status.ACTIVE,
+        review_round=0,
+        rule_band=None,
+        risk_band=None,
+        pr=None,
+        estimated_cost_usd=Decimal(0),
+        updated_at=START,
+        finished_at=None,
+    )
+
+
+def test_a_whole_job_folds_into_where_it_ended() -> None:
+    events = whole_job(START)
+    merged, end = START + timedelta(minutes=100), START + timedelta(minutes=160)
+    done = JobState(
+        seq=10,
+        stage=Stage.VERIFY,
+        status=Status.DONE,
+        review_round=1,
+        rule_band=RiskBand.MEDIUM,
+        risk_band=RiskBand.HIGH,
+        pr=52,
+        estimated_cost_usd=Decimal("3.75"),
+        updated_at=end,
+        finished_at=end,
+    )
+    assert _folded(events) == done
+    before = replace(done, seq=9, status=Status.ACTIVE, updated_at=merged, finished_at=None)
+    assert _folded(events[:-1]) == before
+
+
+def test_a_repeated_place_in_the_history_changes_nothing() -> None:
+    first = JobScript(START).move(TransitionName.INTAKE_ACCEPTED, Stage.SPEC)
+    other = JobScript(START).move(TransitionName.INTAKE_REJECTED, Stage.INTAKE, Status.REJECTED)
+    assert _folded([first, other]).stage is Stage.SPEC
+
+
+def test_the_newest_pull_request_stays() -> None:
+    job = JobScript(START)
+    old = job.move(TransitionName.PR_OPENED, Stage.MERGE, pr=1)
+    new = job.move(TransitionName.PR_OPENED, Stage.MERGE, pr=2)
+    assert [_folded(order).pr for order in ([old, new], [new, old])] == [2, 2]
+
+
+def test_events_of_one_moment_have_a_fixed_order() -> None:
+    job = JobScript(START)
+    step = job.move(TransitionName.INTAKE_ACCEPTED, Stage.SPEC)
+    events: list[FactoryEvent] = [
+        job.created(),
+        job.ran(AgentName.INTAKE, "opus", "0"),
+        job.verdict(Lens.CODE, Verdict.PASS),
+        step,
+        job.move(TransitionName.SPEC_WRITTEN, Stage.SPEC_APPROVAL),
+    ]
+    assert [event_type(event) for event in events] == [
+        EventType.JOB_CREATED,
+        EventType.AGENT_FINISHED,
+        EventType.VERDICT_RECORDED,
+        EventType.JOB_TRANSITION,
+        EventType.JOB_TRANSITION,
+    ]
+    assert [event_seq(event) for event in events] == [0, None, None, 1, 2]
+    late_first = events[::-1]
+    assert sorted(late_first, key=history_order) == events
+    assert history_order(step) == (START, 3, 1, step.event_id)
+
+
 def test_state_does_not_depend_on_the_order_of_events() -> None:
     events = whole_job(START)
-    expected = JobState.new(START)
-    for event in events:
-        expected = expected.after(event)
+    expected = _folded(events)
     for seed in range(50):
         shuffled = random.Random(seed).sample(events, len(events))  # noqa: S311 - a test order
-        state = JobState.new(START)
-        for event in shuffled:
-            state = state.after(event)
-        assert state == expected, seed
+        assert _folded(shuffled) == expected, seed
 
 
 def test_a_late_lower_band_never_lowers_the_band() -> None:
@@ -84,9 +166,7 @@ def test_the_final_band_rises_with_a_later_gate() -> None:
     second = job.move(TransitionName.GATE_PASSED, Stage.REVIEW, band=RiskBand.HIGH)
     assert new.after(first).risk_band is None
     for order in itertools.permutations([first, assessed, second]):
-        state = new
-        for step in order:
-            state = state.after(step)
+        state = _folded(order)
         assert (state.rule_band, state.risk_band) == (RiskBand.HIGH, RiskBand.HIGH)
 
 

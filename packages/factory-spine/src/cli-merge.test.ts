@@ -3,6 +3,7 @@ import { rm } from 'node:fs/promises';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { main } from '#spine/cli.ts';
+import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
@@ -34,6 +35,7 @@ const cli = (command: string, answer = true, interactive = true): Promise<number
     wiring: {
       claude: undefined,
       gate: new FakeGate('pass'),
+      browser: new FakeBrowserChecker(),
       xypeHome: home,
       login: () => Promise.resolve(1),
       confirm: async (question) => {
@@ -65,7 +67,7 @@ describe('xype-factory merge', { timeout: 120_000 }, () => {
     expect(said.at(-1)).toBe('issue-5 has no pull request that waits');
     await approve();
     await orchestrator.run(ID, live());
-  });
+  }, 120_000);
 
   it('merges the commit the evidence covers once the person agrees, and records it', async () => {
     expect(await cli('merge', true, false)).toBe(1);
@@ -77,7 +79,8 @@ describe('xype-factory merge', { timeout: 120_000 }, () => {
     expect(questions.at(-1)).toBe('Merge this pull request of issue-5? [y/N] ');
     expect(said).toContain(`https://github.com/sample/repo/pull/1 at commit ${head} into master`);
     expect(host.pulls[0]?.state).toBe('merged');
-    expect(said.at(-1)).toBe('issue-5\tmerge\tdone');
+    expect(said.at(-2)).toContain('verify skipped');
+    expect(said.at(-1)).toBe('issue-5\tverify\tdone');
   });
 
   it('refuses a branch that moved or a closed pull request, and asks nothing', async () => {

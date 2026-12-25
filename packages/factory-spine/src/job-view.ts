@@ -3,14 +3,15 @@ import { REVIEW_LENSES } from 'factory-pack';
 import { parsePull, PULL_FILE, type OpenedPull } from '#spine/code-host.ts';
 import { HOLD_FILE } from '#spine/cut-off-steps.ts';
 import { FactoryError } from '#spine/errors.ts';
-import { isRecord } from '#spine/fields.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
 import { MAX_REVIEW_ROUNDS, type Job } from '#spine/job.ts';
 import { RUNS_FILE } from '#spine/orchestrator.ts';
 import { needsAnswers, OWNER_NOTES } from '#spine/owner-decisions.ts';
 import { CONTESTED, REFUTE } from '#spine/review-steps.ts';
+import { jsonLines } from '#spine/run-lines.ts';
 import { LAST_PROBLEM } from '#spine/step-context.ts';
 import { canSendSpecBack } from '#spine/transitions.ts';
+import { REPORT_FILE } from '#spine/verify-report.ts';
 
 /** A job as a person sees it in a list, from its own files only; nothing is changed. */
 export interface JobSummary {
@@ -70,6 +71,7 @@ function documentNames(): readonly (readonly [string, string])[] {
   return [
     [LAST_PROBLEM, 'Last problem'],
     ['spec.md', 'Spec'],
+    [REPORT_FILE, 'Browser checks'],
     ['evidence.md', 'Evidence'],
     ['risk.md', 'Risk'],
     ['rule-band.md', 'Risk rules'],
@@ -89,15 +91,6 @@ function documentNames(): readonly (readonly [string, string])[] {
   ];
 }
 
-/** A line that cannot be read costs the page one number, not its buttons. */
-function parsed(line: string): unknown {
-  try {
-    return JSON.parse(line) as unknown;
-  } catch {
-    return undefined;
-  }
-}
-
 function openedPull(text: string | undefined): OpenedPull | undefined {
   if (text === undefined) return undefined;
   try {
@@ -110,12 +103,9 @@ function openedPull(text: string | undefined): OpenedPull | undefined {
 }
 
 function costOf(runs: string): JobCost {
-  // A line without its end is still being written.
-  const lines = runs.split('\n').slice(0, -1);
-  const costs = lines.flatMap((line) => {
-    const value = parsed(line);
-    return isRecord(value) && typeof value.costUsd === 'number' ? [value.costUsd] : [];
-  });
+  const costs = jsonLines(runs).flatMap(({ costUsd }) =>
+    typeof costUsd === 'number' ? [costUsd] : [],
+  );
   return { runs: costs.length, estimatedUsd: costs.reduce((sum, cost) => sum + cost, 0) };
 }
 

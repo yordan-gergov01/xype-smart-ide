@@ -6,14 +6,17 @@ import { createInterface } from 'node:readline';
 
 import { ClaudeCliAuth, findClaude, startLogin } from '#spine/claude-auth.ts';
 import { ClaudeProcessRunner } from '#spine/claude-process-runner.ts';
+import type { BrowserChecker } from '#spine/browser-checker.ts';
 import type { CodeHost } from '#spine/code-host.ts';
+import { hubAccess } from '#spine/cli-hub.ts';
 import type { FactoryWiring } from '#spine/cli-run.ts';
 import {
+  BrowserCheckError,
   CodeHostError,
   GateRefusedError,
   GitError,
   IssueSourceError,
-  type FactoryError,
+  FactoryError,
 } from '#spine/errors.ts';
 import { envValue, findProgram, pathDirs, type Env } from '#spine/find-program.ts';
 import type { GateRunner } from '#spine/gate.ts';
@@ -22,6 +25,8 @@ import { GhCodeHost } from '#spine/gh-code-host.ts';
 import { GhIssueSource } from '#spine/gh-issue-source.ts';
 import { gitValue } from '#spine/git.ts';
 import { githubRepo, type IssueSource } from '#spine/issues.ts';
+import { withoutHub } from '#spine/hub-settings.ts';
+import { BROWSER_PROGRAM, findBrowser, PlaywrightChecker } from '#spine/playwright-checker.ts';
 import { STEP_FILES } from '#spine/process-group.ts';
 import { ShellGate } from '#spine/shell-gate.ts';
 
@@ -43,6 +48,14 @@ function shellGate(env: Env): GateRunner {
   };
 }
 
+/** A checker that refuses to start when no browser was found, so only `verify` needs one. */
+function browserChecker(env: Env): BrowserChecker {
+  const browser = findBrowser(env, process.platform);
+  if (browser !== undefined) return new PlaywrightChecker({ browser, env });
+  const missing = 'no browser was found for the checks (install Microsoft Edge or Google Chrome)';
+  return { run: () => Promise.reject(new BrowserCheckError(missing)) };
+}
+
 /**
  * Files a stage's shell could change to reach later stages or the person's own sessions:
  * the pack with its stage guard and, as the IDE ships it (ADR-0050), the command line, the
@@ -55,6 +68,7 @@ function watchedFiles(env: Env, home: string): ReadonlyMap<string, string> {
   const pack = dirname(dirname(STAGE_GUARD_HOOK));
   return new Map([
     ['pack', pack],
+    ['spine/browser', BROWSER_PROGRAM],
     ['panel/extension', join(pack, '..', 'extension.cjs')],
     ['panel/node', join(pack, '..', 'node')],
     ...STEP_FILES.map((file): [string, string] => [`spine/${basename(file)}`, file]),
@@ -107,8 +121,8 @@ export interface Terminal {
 }
 
 /**
- * Asks in the terminal and reads lines until `last` says so or the input ends; Ctrl+C
- * answers nothing.
+ * Asks in the terminal and reads lines until `last` says so or the input ends. Ctrl+C is
+ * not an answer: the command stops there.
  */
 function askLines(
   { input, output }: Terminal,
@@ -117,9 +131,9 @@ function askLines(
 ): Promise<string> {
   const rl = createInterface({ input, output });
   const lines: string[] = [];
-  return new Promise((done) => {
+  return new Promise((done, stop) => {
     rl.on('SIGINT', () => {
-      lines.length = 0;
+      stop(new FactoryError('Stopped.'));
       rl.close();
     });
     rl.on('line', (line) => {
@@ -147,7 +161,9 @@ export async function askText(terminal: Terminal, question: string): Promise<str
 }
 
 /** The real adapters, built only by a composition root: the CLI's entry or the Factory panel. */
-export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
+export function realWiring(all: Env, signal: AbortSignal): FactoryWiring {
+  // Only the hub's adapter sees the hub's variables.
+  const env = withoutHub(all);
   const home = homedir();
   const terminal = { input: process.stdin, output: process.stdout };
   let file: string | undefined;
@@ -168,6 +184,7 @@ export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
             runner: new ClaudeProcessRunner({ executable, env }),
           },
     gate: shellGate(env),
+    browser: browserChecker(env),
     xypeHome: named !== undefined && isAbsolute(named) ? named : join(home, '.xype'),
     login: () => (executable === undefined ? Promise.resolve(1) : startLogin(executable, env)),
     confirm: (question) => askYesNo(terminal, question),
@@ -177,5 +194,6 @@ export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
     issues: (root) => githubIssues(env, root),
     host: (root) => githubHost(env, root),
     watchEvery: WATCH_EVERY_MS,
+    hub: hubAccess(all),
   };
 }

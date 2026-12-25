@@ -197,27 +197,28 @@ class FakeRunStore:
 
     async def cycle_time(self, team_id: uuid.UUID, window: Window) -> CycleTime:
         self._check()
-        done = [
-            card
-            for card in self._cards(team_id)
-            if card.state.status is Status.DONE
-            and card.state.finished_at
-            and _within(card.state.finished_at, window)
-        ]
-        if not done:
+        merges: dict[uuid.UUID, StageTransition] = {}
+        for stored in self._events:
+            event = stored.event
+            if (
+                stored.team_id == team_id
+                and isinstance(event, StageTransition)
+                and event.name is TransitionName.MERGE_DONE
+                and _within(event.at, window)
+            ):
+                first = merges.get(stored.job_id, event)
+                merges[stored.job_id] = min(first, event, key=lambda merge: merge.seq)
+        if not merges:
             return CycleTime(0, None, None, ())
         times: dict[Stage, dict[uuid.UUID, list[float]]] = defaultdict(dict)
         for stored in self._events:
             event = stored.event
-            if isinstance(event, StageTransition) and stored.job_id in {c.id for c in done}:
+            merge = merges.get(stored.job_id)
+            if merge and isinstance(event, StageTransition) and event.seq <= merge.seq:
                 spent = times[event.from_stage].setdefault(stored.job_id, [0.0, 0.0])
                 spent[event.from_status in HUMAN_STATUSES] += event.duration_ms / 1000
-        waits = [sum(jobs.get(c.id, [0.0, 0.0])[1] for jobs in times.values()) for c in done]
-        totals = [
-            (c.state.finished_at - c.created_at).total_seconds()
-            for c in done
-            if c.state.finished_at
-        ]
+        waits = [sum(jobs.get(job, [0.0, 0.0])[1] for jobs in times.values()) for job in merges]
+        totals = [(m.at - m.job.created_at).total_seconds() for m in merges.values()]
         stages = [
             StageTime(
                 stage,
@@ -228,7 +229,7 @@ class FakeRunStore:
             for stage in Stage
             if stage in times
         ]
-        return CycleTime(len(done), _spread(totals), _spread(waits), stages)
+        return CycleTime(len(merges), _spread(totals), _spread(waits), stages)
 
 
 def _within(at: datetime, window: Window) -> bool:
@@ -308,7 +309,8 @@ OPUS, SONNET = "claude-opus-5-5", "claude-sonnet-5-5"
 
 def whole_job(created_at: datetime, *, issue: int = 7) -> list[FactoryEvent]:
     """A job from its creation to the merge, in 100 minutes: 60 of them waiting for a
-    person (20 for the spec, 40 for the merge). It costs 3.75."""
+    person (20 for the spec, 40 for the merge). It costs 3.75. An hour later its deployed
+    change is verified."""
     job, name = JobScript(created_at, issue=issue), TransitionName
     return [
         job.created(),
@@ -325,5 +327,6 @@ def whole_job(created_at: datetime, *, issue: int = 7) -> list[FactoryEvent]:
         job.move(name.REVIEW_PASSED, Stage.RISK),
         job.wait(3).move(name.RISK_ASSESSED, Stage.PR, band=RiskBand.HIGH),
         job.wait(3).move(name.PR_OPENED, Stage.MERGE, Status.WAITING_HUMAN, pr=52),
-        job.wait(40).move(name.MERGE_DONE, Stage.MERGE, Status.DONE, actor=Actor.HUMAN),
+        job.wait(40).move(name.MERGE_DONE, Stage.VERIFY, actor=Actor.HUMAN),
+        job.wait(60).move(name.VERIFY_PASSED, Stage.VERIFY, Status.DONE),
     ]

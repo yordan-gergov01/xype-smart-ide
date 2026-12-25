@@ -73,6 +73,10 @@ class TransitionName(StrEnum):
     RISK_ASSESSED = "risk.assessed"
     PR_OPENED = "pr.opened"
     MERGE_DONE = "merge.done"
+    VERIFY_PASSED = "verify.passed"
+    VERIFY_FAILED = "verify.failed"
+    VERIFY_SKIPPED = "verify.skipped"
+    VERIFY_WAIVED = "verify.waived"
     STAGE_FAILED = "stage.failed"
     RESUME = "resume"
     CANCEL = "cancel"
@@ -92,6 +96,7 @@ class AgentName(StrEnum):
     REVIEWER_UX = "reviewer-ux"
     REFUTER = "refuter"
     RISK_ASSESSOR = "risk-assessor"
+    VERIFIER = "verifier"
 
 
 class RunOutcome(StrEnum):

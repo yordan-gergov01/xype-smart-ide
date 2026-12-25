@@ -8,6 +8,7 @@ import { clashes } from '#spine/property-tests.ts';
 import { leaksIn, leaksOf } from '#spine/leaks.ts';
 import { clearReviews, review, reviewInputs, risk } from '#spine/review-steps.ts';
 import { higherBand, ruleBand } from '#spine/risk.ts';
+import { projectDocs } from '#spine/project-docs.ts';
 import { checkIntake, checkSpec, riskGuess, specTests } from '#spine/stage-docs.ts';
 import {
   checked,
@@ -19,6 +20,7 @@ import {
   type Step,
   type StepStage,
 } from '#spine/step-context.ts';
+import { verify } from '#spine/verify-step.ts';
 import type { ProjectFile } from '#spine/work-commit.ts';
 
 /** Failed gates in a row before the job needs a person. */
@@ -61,8 +63,9 @@ const BUILD_PROBLEM = 'build-problem.md';
 const intake: Step = async (ctx) => {
   const inputs = await issueInputs(ctx);
   const run = { agent: 'intake', inputs, expect: 'decision', saveAs: 'intake.md' } as const;
+  const docs = projectDocs(await ctx.basePaths());
   const decision = await document(ctx, run, ({ text, word }) => {
-    checkIntake(text, word);
+    checkIntake(text, word, docs);
     return word;
   });
   if (decision === 'accept') return { type: 'intake.accepted' };
@@ -185,6 +188,7 @@ export const STEPS: Readonly<Record<StepStage, Step>> = {
   review,
   risk,
   pr,
+  verify,
 };
 
 export function isStepStage(stage: Stage): stage is StepStage {

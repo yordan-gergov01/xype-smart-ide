@@ -42,6 +42,9 @@ export default tseslint.config(
       'server',
       'fork/vscode',
       'fork/VSCode-*',
+      // Copies of the repository: other sessions' worktrees and mutation testing's sandbox.
+      '.claude/worktrees',
+      '.stryker-tmp',
     ],
   },
   {

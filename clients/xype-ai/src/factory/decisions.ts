@@ -1,7 +1,7 @@
 // A person's decisions, taken by the spine's own commands with the IDE's dialogs in the
 // place of the terminal: every check the command line makes holds here too.
 
-import { printable, runCli, type FactoryWiring } from 'factory-spine';
+import { printable, proofText, runCli, type FactoryWiring } from 'factory-spine';
 
 export type Decision =
   /** `seen` is the text the page showed; any other text is not approved. */
@@ -11,8 +11,9 @@ export type Decision =
   /** `seen` is the pull request the page showed, as `mergeTarget` writes it. */
   | { readonly kind: 'merge'; readonly id: string; readonly seen: string }
   | { readonly kind: 'resume' | 'record-merge' | 'cancel'; readonly id: string }
-  | { readonly kind: 'create'; readonly issue: string }
-  | { readonly kind: 'init' };
+  /** `seen` is the report of the browser checks, empty when there is none. */
+  | { readonly kind: 'finish'; readonly id: string; readonly seen: string }
+  | { readonly kind: 'create'; readonly issue: string };
 
 export interface Person {
   /** A dialog the person must answer; false for anything but a clear yes. */
@@ -32,9 +33,9 @@ const COMMANDS = {
   resume: 'resume',
   merge: 'merge',
   'record-merge': 'mark-merged',
+  finish: 'finish-unverified',
   cancel: 'cancel',
   create: 'create',
-  init: 'init',
 } as const satisfies Record<Decision['kind'], string>;
 
 /** The person said no: nothing to report. */
@@ -59,8 +60,29 @@ function questionFor(decision: Decision): readonly [question: string, yes: strin
   }
 }
 
+/** The words of a question the command itself asks, for a dialog. */
+function answerTo(
+  decision: Decision,
+  question: string,
+  notes: readonly string[],
+): readonly [yes: string, words: string] {
+  if (decision.kind === 'approve') {
+    const words = `Approve the spec of ${decision.id} as you just read it?`;
+    return ['Approve', [words, ...notes].join('\n\n')];
+  }
+  // The page shows the browser checks; a dialog is too small for them.
+  if (decision.kind === 'finish') return ['Finish', question];
+  const seen = decision.kind === 'merge' ? printable(decision.seen) : '';
+  return ['Merge', [question, seen, ...notes].join('\n\n')];
+}
+
+/** The text the command prints before its question, as the page showed it. */
+function shownText(decision: Decision): string | undefined {
+  if (decision.kind === 'finish') return proofText(decision.id, decision.seen);
+  return 'seen' in decision ? printable(decision.seen) : undefined;
+}
+
 function argumentsOf(decision: Decision): readonly string[] {
-  if (decision.kind === 'init') return [];
   return [decision.kind === 'create' ? decision.issue : decision.id];
 }
 
@@ -76,7 +98,7 @@ export async function decide(
 
   const said: string[] = [];
   let stopped: Outcome | undefined;
-  const seen = 'seen' in decision ? printable(decision.seen) : undefined;
+  const seen = shownText(decision);
   /** What the command said besides the text the person has on the page. */
   const notes = (): readonly string[] => said.filter((line) => line !== seen);
   /** The command has just printed the text it is about to act on. */
@@ -94,11 +116,8 @@ export async function decide(
       ...wiring,
       confirm: async (question) => {
         if (!sawIt()) return false;
-        const [yes, words] =
-          decision.kind === 'approve'
-            ? ['Approve', `Approve the spec of ${decision.id} as you just read it?`]
-            : ['Merge', `${question.replace(/\s*\[y\/N\]\s*$/, '')}\n\n${seen ?? ''}`];
-        const agreed = await person.confirm([words, ...notes()].join('\n\n'), yes);
+        const [yes, words] = answerTo(decision, question.replace(/\s*\[y\/N\]\s*$/, ''), notes());
+        const agreed = await person.confirm(words, yes);
         if (!agreed) stopped = NOT_TAKEN;
         return agreed;
       },

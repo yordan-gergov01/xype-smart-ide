@@ -12,7 +12,7 @@ export const FIRST_LINE = {
   verdict: /^VERDICT: (PASS|CHANGES)$/,
   band: /^BAND: (low|medium|high)$/,
   title: /^# (\S.*)$/,
-  any: /^(.*)$/,
+  any: /^([^]*)$/,
 } as const;
 export type FirstLine = keyof typeof FIRST_LINE;
 /** Longer than any verdict with marks around it; it also bounds the trimming. */

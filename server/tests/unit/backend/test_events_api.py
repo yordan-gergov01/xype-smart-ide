@@ -39,8 +39,8 @@ async def test_a_batch_is_stored_once(hub: Harness) -> None:
         first = await http.post(URL, json=body, headers=headers)
         again = await http.post(URL, json=body, headers=headers)
         listed = (await http.get("/api/v1/jobs", headers=headers)).json()["jobs"]
-    assert (first.status_code, first.json()) == (200, {"accepted": 15, "ignored": 0})
-    assert again.json() == {"accepted": 0, "ignored": 15}
+    assert (first.status_code, first.json()) == (200, {"accepted": 16, "ignored": 0})
+    assert again.json() == {"accepted": 0, "ignored": 16}
     assert [(job["issue"], job["status"]) for job in listed] == [(7, "done")]
 
 
@@ -203,10 +203,10 @@ async def test_accepted_events_are_counted_once(hub: Harness) -> None:
             await http.post(URL, json=body, headers=headers)
         metrics = (await http.get("/metrics")).text
     for line in (
-        'xype_factory_events_total{outcome="accepted"} 15.0',
-        'xype_factory_events_total{outcome="ignored"} 15.0',
+        'xype_factory_events_total{outcome="accepted"} 16.0',
+        'xype_factory_events_total{outcome="ignored"} 16.0',
         'xype_factory_transitions_total{outcome="waiting-human",stage="spec"} 1.0',
-        'xype_factory_transitions_total{outcome="done",stage="merge"} 1.0',
+        'xype_factory_transitions_total{outcome="active",stage="merge"} 1.0',
         'xype_factory_stage_duration_seconds_sum{stage="spec-approval",status="waiting-human"} '
         "1200.0",
         "xype_factory_review_rounds_count 1.0",

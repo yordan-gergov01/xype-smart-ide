@@ -57,6 +57,13 @@ _Avoid_: orchestrator agent
 
 **Base**: the project commit a job started from; the job's copy of the committed overlay of that commit lives in `.factory/jobs/<id>/base/`.
 
+**Project docs**: `project-docs.md`, the list of a project's own documentation that the spine makes from the base commit; every agent reads it before anything else.
+
+**Mutant**: a copy of the code with one deliberate mistake; a test must fail on it. The **mutation score** is the share of mutants the tests noticed.
+
+**Scores**: what `xype-factory scores` counts from the jobs on this machine (first-time shares, stops, cost, reviewers' findings); counts only, never one total.
+_Avoid_: rating, grade
+
 **Exchange folders**: `.xype-in/` (inputs the spine writes for a stage) and `.xype-out/` (the one file an agent writes) in a worktree; rewritten every run and never committed.
 
 **Integrity check**: the snapshot the spine takes around every agent run and gate (shared git hooks and config, refs other than the job's branch, the job folder); a change the spine did not make fails the stage.
@@ -77,7 +84,7 @@ _Avoid_: orchestrator agent
 
 **Recorded session**: a stream-json transcript used as a test fixture by the fake runner and the fake claude. The first ones are synthetic, written to the documented shapes; real recordings of sample repos replace them, scrubbed of paths and names.
 
-**Agent**: a Claude Code subagent definition that does the open-ended work of one stage (intake, spec-writer, builder, reviewer, refuter, risk-assessor).
+**Agent**: a Claude Code subagent definition that does the open-ended work of one stage (intake, spec-writer, builder, reviewer, refuter, risk-assessor, verifier).
 
 **Spec approval**: the human decision that a job's spec may be built; always required. It holds for the exact text the person was shown (`spec-approved` keeps its sha256).
 
@@ -111,7 +118,7 @@ _Avoid_: orchestrator agent
 
 **Job lock**: `job.lock` next to the job file, held by the spine while it changes a job, so two processes never fork it.
 
-**Human event**: a transition only a person may cause (approve or send back a spec, record the merge, resume, cancel); the CLI accepts it only at an interactive terminal.
+**Human event**: a transition only a person may cause (approve or send back a spec, record the merge, close merged work that is not proven, resume, cancel); the CLI accepts it only at an interactive terminal.
 
 **Needs-human**: the state of a job the factory cannot finish on its own: unclear intake, failed review rounds, or an escalation.
 
@@ -124,6 +131,17 @@ _Avoid_: orchestrator agent
 **Evidence**: the record of a job's stages, verdicts, gate results and risk band, written into the PR and confirmed by the commit status `factory/evidence`, which the spine sets on the published commit and no other.
 
 **Code host** (`CodeHost`): the seam the spine publishes through: GitHub with `gh` and git now. It pushes the job's branch, sets the evidence status and opens the pull request.
+
+**Verifier**: the agent that writes browser checks for the approved spec's acceptance criteria after the merge; it never sees the browser and never decides a result.
+
+**Browser check**: a short list of steps from a closed set, written by the verifier as data for one acceptance criterion; the spine's own program runs it, and only its exit code can make it pass.
+_Avoid_: browser test, test script
+
+**Configured address**: the origin in the `verify` block of `.factory/config.json`, where merged work is deployed for checking; nothing else is reachable from a browser check.
+
+**Browser checker** (`BrowserChecker`): the seam that runs one browser check: Playwright with an installed browser now.
+
+**Waived**: how merged work ends when a person closes it although not every criterion is proven (`verify.waived`).
 
 **Trust boundary**: the `factory` label and the issue's author; only an open, labelled issue opened by someone who can write to the repository enters the factory, and its text is data, never instructions.
 
@@ -138,6 +156,10 @@ _Avoid_: rules pack
 
 **Overlay**: a project's `.factory/` folder: its `checks.sh`, risk rules, standards additions and `config.json`; it overrides the pack. `xype-factory init` creates it from the pack's templates and never overwrites it.
 
+**Setup**: `xype-factory setup`; gets a project ready for its first job: proposes its checks, reports what is missing and tries the checks. It may be run again.
+
+**Trial** (of the checks): one run of `checks.sh` on a clean checkout of the current commit, before any job, to see that the project passes its own checks.
+
 **Factory config**: `.factory/config.json`: parallel jobs, review rounds, and model, turn and budget caps per agent stage; validated strictly when read.
 
 **Hub**: the metadata-only service that collects job events across projects, receives webhooks, keeps the inbox and serves the dashboard.
@@ -150,11 +172,15 @@ _Avoid_: job store (that is the spine's local `JobStore`)
 
 **Ledger**: the hub's `job_events` table, one row per accepted factory event; it makes repeats harmless and orders the live stream.
 
+**Outbox**: the folder in the user's XYPE home where factory events wait until the hub has them (ADR-0053).
+
+**Job observer**: what the spine tells about a job after each change; it has no say in the job.
+
 **Position**: an event's place in the ledger; a client resumes the live stream from the last one it saw.
 
 **Live stream**: the server-sent events of `GET /api/v1/stream`: a team's jobs as they change.
 
-**Cycle time**: the time from a job's creation to its merge; waiting time is the part it waited for a person (waiting-human or needs-human), working time is the rest.
+**Cycle time**: the time from a job's creation to its merge, whether or not the merged work is verified yet; waiting time is the part it waited for a person (waiting-human or needs-human), working time is the rest.
 
 **Inbox**: proposals from outside (Jira, Slack, Sentry) waiting for a human to turn them into tickets or reject them.
 

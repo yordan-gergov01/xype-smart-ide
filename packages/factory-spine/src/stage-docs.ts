@@ -4,8 +4,8 @@ import { propertyTests, type PropertyTest } from '#spine/property-tests.ts';
 
 /** The sections `intake.md` must have for each decision. */
 export const INTAKE_SECTIONS = {
-  accept: ['Summary', 'Affected areas', 'Risk guess'],
-  'needs-info': ['Questions'],
+  accept: ['Summary', 'Project docs', 'Affected areas', 'Risk guess'],
+  'needs-info': ['Project docs', 'Questions'],
   reject: ['Reason'],
 } as const;
 
@@ -26,6 +26,7 @@ export const MAX_DOC_CHARS = 32_768;
 
 /** A list marker or emphasis agents put before a number; `.`, `)` or `:` may follow it. */
 const NUMBERED = /^[ \t]{0,3}(?:[-*+][ \t]+)?(?:\*\*|__)?\d{1,4}[.):]/m;
+const INDENTED = /^\s{2,}(?:[-*+]\s+)?(?:\*\*|__)?\d{1,4}[.):]/;
 const PROPERTY = /^[ \t]{0,3}(?:[-*+][ \t]+)?(?:\*\*|__)?P\d{1,4}[.):]/m;
 const NO_PROPERTIES = /^[^\p{L}]{0,5}none[^\p{L}]{1,5}\p{L}/iu;
 const RISK = /^[^\p{L}]{0,5}(low|medium|high)\b/iu;
@@ -129,18 +130,29 @@ export function riskGuess(intake: string): RiskBand {
 
 /** Intake's numbered questions, to keep next to the person's answers. */
 export function questionsOf(intake: string): string {
-  return required('intake.md', intake, INTAKE_SECTIONS['needs-info'])('Questions');
+  return required('intake.md', intake, ['Questions'])('Questions');
 }
 
-/** Refuses an `intake.md` without the sections its decision needs. */
-export function checkIntake(text: string, decision: string): void {
+/** Intake starts from the project's documentation; an answer that names none of it did not. */
+function checkDocsRead(section: string, docs: readonly string[]): void {
+  if (docs.length > 0 && !docs.some((path) => section.includes(`\`${path}\``))) {
+    fail(
+      'intake.md',
+      'names no file of project-docs.md in backticks under "## Project docs"; read them first',
+    );
+  }
+}
+
+/** Refuses an `intake.md` without the sections its decision needs; `docs` are the project's. */
+export function checkIntake(text: string, decision: string, docs: readonly string[]): void {
   if (decision === 'accept') {
-    required('intake.md', text, INTAKE_SECTIONS.accept);
+    checkDocsRead(required('intake.md', text, INTAKE_SECTIONS.accept)('Project docs'), docs);
     riskGuess(text);
   } else if (decision === 'reject') {
     required('intake.md', text, INTAKE_SECTIONS.reject);
   } else {
     const section = required('intake.md', text, INTAKE_SECTIONS['needs-info']);
+    checkDocsRead(section('Project docs'), docs);
     if (!NUMBERED.test(section('Questions'))) fail('intake.md', 'has no numbered question');
   }
 }
@@ -178,8 +190,16 @@ export function specTests(spec: string): readonly PropertyTest[] {
  */
 export function checkSpec(text: string, guess: RiskBand): void {
   const section = required('spec.md', text, SPEC_SECTIONS);
-  if (!NUMBERED.test(section('Acceptance criteria'))) {
+  const criteria = section('Acceptance criteria');
+  if (!NUMBERED.test(criteria)) {
     fail('spec.md', 'has no numbered acceptance criterion');
+  }
+  // `specItems` takes an indented number for a part of the criterion above it.
+  if (criteria.split('\n').some((line) => INDENTED.test(line))) {
+    fail(
+      'spec.md',
+      'has an indented numbered line under "## Acceptance criteria"; start each at the margin',
+    );
   }
   specItems(text);
   propertyTests(section('Property tests'));

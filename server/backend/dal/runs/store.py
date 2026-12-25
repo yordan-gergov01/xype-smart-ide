@@ -42,6 +42,8 @@ async def _lock_team(session: AsyncSession, team_id: uuid.UUID) -> None:
     uncommitted and never see it. It also makes the checks below free of races. The mode
     does not block inserts that only reference the team (new users). A writer that waits
     too long gives its connection back and the spine tries again (503)."""
+    # The value is this module's own number; SET takes no bound parameter.
+    # nosemgrep: avoid-sqlalchemy-text
     await session.execute(text(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT_MS}ms'"))
     await session.execute(select(Team.id).where(Team.id == team_id).with_for_update(key_share=True))
 

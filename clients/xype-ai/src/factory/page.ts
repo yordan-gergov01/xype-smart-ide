@@ -80,7 +80,9 @@ function documentToRead({ job, needsAnswers, documents }: JobDetails): string | 
         ? 'intake.md'
         : job.stage === 'merge'
           ? 'evidence.md'
-          : 'last-problem.md';
+          : job.stage === 'verify'
+            ? 'verify.md'
+            : 'last-problem.md';
   return documents.some(({ name }) => name === wanted) ? wanted : documents[0]?.name;
 }
 
@@ -93,6 +95,8 @@ function notice({ job, running, held }: JobDetails): string {
   return '<p class="notice">The job runs in the terminal. If nothing runs there any more, Run continues it after you delete its run.lock file.</p>';
 }
 
+const isEnd = (action: ActionId): boolean => action === 'cancel' || action === 'finish';
+
 const button = (action: ActionId, main: boolean): string =>
   `<button data-action="${action}"${main ? ' class="main"' : ''}>${ACTIONS[action]}</button>`;
 
@@ -101,7 +105,7 @@ function controls(details: JobDetails, hasChanges: boolean): string {
   const actions = offeredActions(details, hasChanges);
   const plain = actions.filter((action) => !WITH_TEXT.has(action));
   const written = actions.find((action) => WITH_TEXT.has(action));
-  const bar = plain.map((action) => button(action, action === next && action !== 'cancel'));
+  const bar = plain.map((action) => button(action, action === next && !isEnd(action)));
   const words =
     written === undefined
       ? ''

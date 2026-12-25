@@ -73,9 +73,28 @@ describe('the shipped command line', () => {
   });
 
   it('brings every file the spine starts by its path', async () => {
-    for (const name of ['job-object.ps1', 'launch.ts', 'agents/builder.md']) {
+    for (const name of [
+      'job-object.ps1',
+      'launch.ts',
+      'agents/builder.md',
+      'agents/shared/project-docs.md',
+    ]) {
       expect((await readFile(join(dist, 'xype-factory', name), 'utf8')).length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('the browser checks', () => {
+  it('start from the shipped files alone and say when the browser does not work', async () => {
+    const input = join(place, 'input.json');
+    const steps = [{ do: 'open', path: '/' }];
+    // Not a browser: the program and its driver still have to load and answer.
+    const check = { browser: process.execPath, origin: 'http://127.0.0.1:9', steps, stepMs: 1000 };
+    await writeFile(input, JSON.stringify(check));
+    const program = join(dist, 'xype-factory', 'browser', 'check.ts');
+    const ended = await node([program, input]);
+    expect(ended.code).toBe(2);
+    expect(ended.out).toContain('"problem":"browser"');
   });
 });
 

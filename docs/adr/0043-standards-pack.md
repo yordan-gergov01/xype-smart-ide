@@ -39,6 +39,17 @@ Chosen option: **1**.
 
 Tests for `init` and for the merge of pack and overlay; this repository carries its own `.factory/` from slice 3.5b.
 
+## Amendment: setup proposes the checks (slice 3.7, 2026-12-24)
+
+The factory must work for any project quickly (the owner's requirement). A template that fails until someone writes a script stood in the way, and `run` noticed it only at the gate, after intake, spec and build were paid for.
+
+- `setup` leads a person from nothing to the first job. `init` stays for scripts. Both write a `checks.sh` made from the project's manifests; without a known one, `setup` takes the commands the person types and `init` leaves the failing template.
+- Detection only reads, and is fixed code, not an agent: it costs nothing and gives the same answer twice. It proposes; the person agrees, commits the file and owns it. Text from the project never becomes shell text.
+- `run` and `watch` refuse a project whose committed checks are still the template.
+- The checks can be tried once on a clean checkout before any job, after a yes, because they run the project's code. The integrity check of a job's step (ADR-0041) surrounds the trial.
+- Agents know a project from its own documentation. The spine looks for it in every job's base commit, by file name, and gives every agent the list; each prompt starts with reading it. Looking is code, so every agent gets the list and the instruction; whether it read the files cannot be proven. Intake's answer must name at least one of them. Only names are listed: the text stays data from the project and changes no agent's task or limits.
+- The pack's risk rules put the files that say how a project is checked (Makefiles, build wrappers, test and lint settings) at least in the medium band, since generated checks lean on them.
+
 ## Pros and cons of the options
 
 ### Pack plus overlay

@@ -87,10 +87,15 @@ downloads its base images and npm packages). A network guard refuses every
 connection from the test process to another machine (`tests/support/network_guard.py`, ADR-0012).
 Coverage must stay at 85% or more.
 
+The weekly deep checks (ADR-0055) need `requirements/deep.txt`: `crosshair check
+tests/contracts/factory_rules.py` looks for a counterexample to the hub's rules, and `mutmut run`
+alters `common_lib/factory.py` and `runs.py` and expects a test to fail. On Windows mutmut starts a
+process per mutant and is slow.
+
 ## Adding or upgrading a dependency
 
 Add the direct dependency to the right `.in` file with a one-line reason, then recompile.
-Service files come first, `dev.in` last, because it is constrained by them:
+Service files come first, then `dev.in`, then `deep.in`, because each is constrained by the one before:
 
 ```bash
 uv pip compile --universal --generate-hashes --python-version 3.12 requirements/dev.in -o requirements/dev.txt

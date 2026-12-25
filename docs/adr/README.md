@@ -37,6 +37,7 @@ The factory (Phase 3, approved by the owner on 2026-12-16):
 | [0047](0047-event-api-and-run-store.md) | Event API and run store: a ledger of strict events, polled for live updates | Accepted | §1.4, §2.5, §2.6, §5.1 |
 | [0050](0050-factory-panel.md) | Factory panel: the spine's own commands behind the IDE's dialogs, shipped with the extension | Accepted | §2.1, §2.8, §1.3 |
 | [0051](0051-dashboard-client.md) | Dashboard client: a hub seam per host, tokens in memory, events as signals | Accepted | §1.4, §2.6 |
+| [0053](0053-spine-hub-events.md) | Spine to hub: a local outbox, sent in the background, signed in from the environment | Accepted | §2.2, §2.8, §5.1 |
 | [0054](0054-dashboard-in-the-ide.md) | Dashboard in the IDE: the extension asks the hub, the sign-in is kept in the IDE's secret storage | Accepted | §1.4, §2.6 |
 
 The standalone IDE (Phase 8):
@@ -46,9 +47,21 @@ The standalone IDE (Phase 8):
 | [0048](0048-code-oss-fork.md) | Code-OSS fork: a pinned release, small patches, Open VSX, no Copilot | Accepted | §2.7, §8.1–§8.3 |
 | [0049](0049-design-tokens.md) | Design tokens: one JSON from xype.io, themes generated over upstream's | Accepted | §8.1, §8.2 |
 
+Verification (Phase 7):
+
+| # | Title | Status | Brief |
+|---|---|---|---|
+| [0052](0052-browser-verifier.md) | Browser verifier: checks as data, run by the spine's own program | Accepted | §3.10, §5.3, §5.5 |
+
+Measurement (Phase 9):
+
+| # | Title | Status | Brief |
+|---|---|---|---|
+| [0055](0055-deep-checks.md) | Deep checks of this repository: mutation testing, counterexamples, static analysis | Accepted (the owner, 2026-12-25) | §3.4, §7.7 |
+
 Planned (written in the phase that makes the decision):
 
 | Topic | Phase |
 |---|---|
 | Webhook intake and inbox proposals (Jira, Slack, Sentry) | 6 |
-| Browser verifier and explorer | 7 |
+| Nightly explorer (an amendment to 0052) | 7 |

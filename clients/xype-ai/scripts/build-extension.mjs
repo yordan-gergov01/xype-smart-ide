@@ -6,6 +6,7 @@
 //   dashboard/      the dashboard's page (clients/webview-ui) for a tab of the IDE
 
 import { cp, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -53,6 +54,20 @@ await build({
   format: 'esm',
   outdir: factory,
   outExtension: { '.js': '.mjs' },
+});
+// The program of the browser checks runs on its own; its driver is too large and too
+// dynamic to bundle, so it goes along as it is, with its licence.
+await build({
+  ...common,
+  entryPoints: [path.join(spine, 'browser', 'check.ts')],
+  target: 'node24',
+  format: 'esm',
+  external: ['playwright-core'],
+  outfile: path.join(factory, 'browser', 'check.ts'),
+});
+const driver = createRequire(path.join(spine, 'cli.ts')).resolve('playwright-core/package.json');
+await cp(path.dirname(driver), path.join(factory, 'node_modules', 'playwright-core'), {
+  recursive: true,
 });
 for (const folder of ['agents', 'hooks', 'templates']) {
   await cp(path.join(pack, folder), path.join(factory, folder), { recursive: true });

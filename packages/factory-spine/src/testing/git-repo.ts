@@ -51,13 +51,14 @@ export async function sampleRepo(files: Readonly<Record<string, string>>): Promi
   return dir;
 }
 
-/** A sample project with the pack's overlay committed, as `init` and a commit leave it. */
+/** A sample project with the overlay committed, as `setup` and a commit leave it. */
 export async function sampleFactoryRepo(
   extra: Readonly<Record<string, string>> = {},
 ): Promise<string> {
   const overlay = Object.fromEntries(overlayFiles().map((f) => [`.factory/${f.name}`, f.content]));
   return sampleRepo({
     ...overlay,
+    '.factory/checks.sh': 'echo checked\n',
     '.gitignore': '.factory/jobs/\n',
     'README.md': 'sample\n',
     ...extra,

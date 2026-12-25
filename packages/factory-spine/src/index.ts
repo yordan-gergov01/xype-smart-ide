@@ -1,6 +1,7 @@
 // The spine's public interface (rule 03); other packages import only from here.
 export { systemClock, type Clock } from '#spine/clock.ts';
 export {
+  BrowserCheckError,
   ClaudeAuthError,
   CodeHostError,
   ConfigInvalidError,
@@ -27,6 +28,8 @@ export {
   TransitionRefusedError,
   UnsafePathError,
 } from '#spine/errors.ts';
+export type { BrowserChecker, BrowserResult, BrowserRun, Problem } from '#spine/browser-checker.ts';
+export type { BrowserCheck, BrowserStep, CheckPlan, Target } from '#spine/browser-checks.ts';
 export {
   ClaudeCliAuth,
   SUBSCRIPTION,
@@ -48,6 +51,7 @@ export {
   type AgentStage,
   type FactoryConfig,
   type StageLimits,
+  type VerifyConfig,
 } from '#spine/factory-config.ts';
 export {
   EVIDENCE_CHECK,
@@ -60,6 +64,10 @@ export { GhCodeHost, type GhCodeHostOptions } from '#spine/gh-code-host.ts';
 export { main as runCli, type CliIo } from '#spine/cli.ts';
 export { mergeTarget } from '#spine/cli-decide.ts';
 export type { FactoryWiring } from '#spine/cli-run.ts';
+export type { EventSink, SinkResult, SinkTrouble } from '#spine/event-sink.ts';
+export type { HubEvent } from '#spine/hub-events.ts';
+export { withoutHub } from '#spine/hub-settings.ts';
+export { NO_OBSERVER, type JobObserver } from '#spine/job-observer.ts';
 export { realWiring } from '#spine/cli-wiring.ts';
 export { findProgram, pathDirs, type Env } from '#spine/find-program.ts';
 export { FsJobStore } from '#spine/fs-job-store.ts';
@@ -91,7 +99,9 @@ export { Orchestrator, type OrchestratorDeps } from '#spine/orchestrator.ts';
 export {
   answerIntake,
   approveSpec,
+  finishUnverified,
   needsAnswers,
+  recordMerge,
   requestSpecChanges,
   specToApprove,
 } from '#spine/owner-decisions.ts';
@@ -119,5 +129,6 @@ export {
   type StageRun,
 } from '#spine/runner.ts';
 export { printable } from '#spine/printable.ts';
+export { proofText } from '#spine/verify-report.ts';
 export { Spine } from '#spine/spine.ts';
 export { actorOf, type EventType, type FactoryEvent } from '#spine/transitions.ts';

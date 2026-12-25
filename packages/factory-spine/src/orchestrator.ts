@@ -2,7 +2,9 @@ import { homedir, tmpdir } from 'node:os';
 
 import { agentDefinition, type AgentName } from 'factory-pack';
 
+import type { BrowserChecker } from '#spine/browser-checker.ts';
 import type { CodeHost } from '#spine/code-host.ts';
+import { refuseAfterTrial } from '#spine/checks-trial.ts';
 import type { Clock } from '#spine/clock.ts';
 import {
   checkCutOffSteps,
@@ -12,7 +14,7 @@ import {
   type IntegrityDeps,
 } from '#spine/cut-off-steps.ts';
 import {
-  ConfigInvalidError,
+  DocumentRefusedError,
   GateAbortedError,
   GitError,
   RunnerAbortedError,
@@ -20,7 +22,7 @@ import {
   StageOutputError,
   UnsafePathError,
 } from '#spine/errors.ts';
-import { parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
+import { limitsFor, parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
 import type { GateResult, GateRunner } from '#spine/gate.ts';
 import {
   changedNames,
@@ -29,10 +31,18 @@ import {
   type IntegrityScope,
   type IntegritySnapshot,
 } from '#spine/integrity.ts';
-import { loadBase, promptText, snapshotBase, type JobBase } from '#spine/job-base.ts';
+import {
+  committedOverlay,
+  loadBase,
+  promptText,
+  snapshotBase,
+  type JobBase,
+} from '#spine/job-base.ts';
 import { serializeJob } from '#spine/job-file.ts';
+import { leaksIn, unescaped } from '#spine/leaks.ts';
 import type { Job, RiskBand } from '#spine/job.ts';
 import { assertNothingRuns, digestOf, needsAnswers } from '#spine/owner-decisions.ts';
+import { docsList, PROJECT_DOCS } from '#spine/project-docs.ts';
 import type { ClaudeRunner, StageResult, StageRun } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
 import {
@@ -52,6 +62,7 @@ export interface OrchestratorDeps extends IntegrityDeps {
   readonly spine: Spine;
   readonly runner: ClaudeRunner;
   readonly gate: GateRunner;
+  readonly browser: BrowserChecker;
   readonly clock: Clock;
   /** Where the work is published: the place the person was shown. */
   readonly host: CodeHost;
@@ -59,6 +70,7 @@ export interface OrchestratorDeps extends IntegrityDeps {
 }
 
 const DEFAULT_GATE_TIMEOUT_MS = 30 * 60 * 1000;
+const BROWSER_CHECK_MS = 60_000;
 /** One metadata line per agent run. */
 export const RUNS_FILE = 'runs.jsonl';
 /** Kept under the stage output limit, so a reviewer's input is never larger than its output may be. */
@@ -112,10 +124,7 @@ export class Orchestrator {
       return { sha: base.sha, config: base.config };
     }
     const sha = await trees.projectHead();
-    const text = await trees.readAtBase(sha, '.factory/config.json');
-    if (text === undefined)
-      throw new ConfigInvalidError('the project has no committed .factory/config.json');
-    return { sha, config: parseFactoryConfig(text) };
+    return { sha, config: parseFactoryConfig((await committedOverlay(trees, sha)).config) };
   }
 
   /** Removes the worktree of a finished (done or rejected) job; the branch stays. */
@@ -134,6 +143,7 @@ export class Orchestrator {
         await this.cleanUp(job);
         return job;
       }
+      await refuseAfterTrial(this.#deps.trees, this.#deps.watch ?? new Map<string, string>());
       await checkCutOffSteps(this.#deps);
       await refuseHeld(folder, id, await spine.list());
       await snapshotBase(folder, this.#deps.trees, id, baseSha);
@@ -173,6 +183,12 @@ export class Orchestrator {
       this.#deps.report(
         `${job.id}: findings still stand; resume ${job.id} builds and reviews once more, ` +
           `request-spec-changes ${job.id} sends the spec back`,
+      );
+    }
+    if (job.stage === 'verify' && job.status === 'needs-human') {
+      this.#deps.report(
+        `${job.id}: the merged change is not proven; resume ${job.id} checks again, ` +
+          `finish-unverified ${job.id} shows the result and closes the job`,
       );
     }
     if (job.stage === 'merge') {
@@ -302,7 +318,13 @@ export class Orchestrator {
       write: async (name, text) => {
         await this.#write(job.id, name, text);
       },
+      reviewed: (lens, verdict) =>
+        this.#deps.spine.observer.reviewed(job, lens, verdict, this.#deps.clock.now()),
       runGate: (band) => this.#runGate({ job, base, tree, signal }, band),
+      browse: (steps) => {
+        const origin = base.config.verify?.address ?? '';
+        return this.#deps.browser.run({ origin, steps, timeoutMs: BROWSER_CHECK_MS }, signal);
+      },
       changedPaths: () => trees.changedPaths(tree, base.sha),
       head: () => trees.head(tree),
       state: () => trees.state(tree),
@@ -370,7 +392,10 @@ export class Orchestrator {
   ): Promise<StageOutput> {
     const { job, tree, signal } = at;
     const stage = await this.#stageRun(at, name);
-    await prepareExchange(tree.path, inputs);
+    const { trees } = this.#deps;
+    const { sha } = at.base;
+    const docs = docsList(await trees.pathsAtBase(sha), await trees.changedPaths(tree, sha));
+    await prepareExchange(tree.path, { ...inputs, [PROJECT_DOCS]: docs });
     this.#deps.report(
       `${job.id} ${job.stage}: ${name} (${stage.model}, at most ${String(stage.maxTurns)} turns, $${stage.maxBudgetUsd.toFixed(2)})`,
     );
@@ -385,6 +410,15 @@ export class Orchestrator {
     await this.#checkTree(name, tree, before.head);
     const definition = agentDefinition(name);
     const out = await readOutput(tree.path, definition.output, output.expect);
+    if (name === 'verifier') {
+      const leaks = leaksIn(`${out.text}\n${unescaped(out.text)}`);
+      // Refused before it is kept anywhere, and never handed back to the agent.
+      if (leaks.length > 0) {
+        throw new DocumentRefusedError(
+          `the agent's ${definition.output} holds ${leaks.join(', ')}`,
+        );
+      }
+    }
     await this.#write(job.id, output.saveAs, out.text);
     return out;
   }
@@ -409,7 +443,7 @@ export class Orchestrator {
   ): Promise<StageRun> {
     const { job, base, tree } = at;
     const definition = agentDefinition(name);
-    const limits = base.config.stages[definition.stage];
+    const limits = limitsFor(base.config, definition.stage);
     const strong = definition.stage === 'review' && job.ruleBand === 'high';
     return {
       prompt:
@@ -432,8 +466,9 @@ export class Orchestrator {
 
   /** One metadata line per agent run (ids, counts, cost); never text (brief §5). */
   async #noteRun(job: Job, name: AgentName, stage: StageRun, result: StageResult): Promise<void> {
+    const at = this.#deps.clock.now();
     const line = {
-      at: this.#deps.clock.now().toISOString(),
+      at: at.toISOString(),
       stage: job.stage,
       agent: name,
       model: stage.model,
@@ -447,5 +482,6 @@ export class Orchestrator {
     const text = JSON.stringify(line);
     await this.#deps.folder.append(job.id, RUNS_FILE, text);
     this.#runs += `${text}\n`;
+    await this.#deps.spine.observer.agentRan(job, { at, agent: name, model: stage.model, result });
   }
 }
