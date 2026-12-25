@@ -8,10 +8,12 @@ interface SignInProps {
   readonly hub: Hub;
   /** The session ended by itself, so the person may wonder why they are here. */
   readonly ended: boolean;
+  /** How long the session lasts, from the host. */
+  readonly note: string;
   readonly onSignedIn: () => void;
 }
 
-export function SignIn({ hub, ended, onSignedIn }: SignInProps) {
+export function SignIn({ hub, ended, note, onSignedIn }: SignInProps) {
   const { submit, busy, problem } = useSignIn(hub, onSignedIn);
   // `post`, so that a form sent without this script never puts the secret in an address.
   return (
@@ -34,10 +36,7 @@ export function SignIn({ hub, ended, onSignedIn }: SignInProps) {
       <button type="submit" className="primary" aria-disabled={busy}>
         {busy ? 'Signing in…' : 'Sign in'}
       </button>
-      <p className="quiet">
-        An admin of your hub gives you both. This tab forgets the session when you close or reload
-        it.
-      </p>
+      <p className="quiet">An admin of your hub gives you both. {note}</p>
     </form>
   );
 }

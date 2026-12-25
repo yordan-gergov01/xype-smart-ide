@@ -27,7 +27,7 @@ function open(): void {
   };
   render(
     <StrictMode>
-      <App host={{ hub, watchTheme }} />
+      <App host={{ hub, watchTheme, sessionNote: 'Until you sign out.' }} />
     </StrictMode>,
   );
 }

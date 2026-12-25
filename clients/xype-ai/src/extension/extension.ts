@@ -9,12 +9,18 @@ import type { Decision } from '@/factory/decisions';
 
 import { BoardView } from './board-view.ts';
 import { provideChanges, showChanges } from './changes-view.ts';
+import { Dashboard } from './dashboard.ts';
 import { showError, showInformation } from './dialogs.ts';
 import { Factory } from './factory.ts';
 import { jobPanels, type JobCommands } from './job-panel.ts';
 import { runInTerminal } from './terminal.ts';
 
 export function activate(context: vscode.ExtensionContext): void {
+  const dashboard = new Dashboard(context.extensionPath, context.secrets);
+  context.subscriptions.push(
+    dashboard,
+    vscode.commands.registerCommand('xype.dashboard.open', () => dashboard.open()),
+  );
   const root = vscode.workspace.workspaceFolders?.find(({ uri }) => uri.scheme === 'file');
   const factory = root === undefined ? undefined : new Factory(root.uri.fsPath);
   const view = vscode.window.createTreeView('xype.factory.board', {

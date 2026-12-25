@@ -25,7 +25,8 @@
     "esbuild": "0.28.2",
     "factory-pack": "0.1.0",
     "factory-spine": "0.0.0",
-    "vitest": "5.1.0"
+    "vitest": "5.1.0",
+    "webview-ui": "0.1.0"
   },
   "activationEvents": [
     "onStartupFinished"
@@ -38,6 +39,23 @@
     "virtualWorkspaces": false
   },
   "contributes": {
+    "configuration": {
+      "title": "XYPE Hub",
+      "properties": {
+        "xype.hub.url": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "The address of your team's hub, for the dashboard: `https://` and the host, with nothing after it. Only your own settings count, never a project's."
+        },
+        "xype.hub.caFile": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "For a hub on this machine: the full path of the CA certificate to trust, such as a copy of the local stack's `ca.crt`. Leave it empty to trust the certificates the IDE trusts. Keep the file outside your projects."
+        }
+      }
+    },
     "taskDefinitions": [
       {
         "type": "xype-factory",
@@ -87,6 +105,12 @@
       }
     ],
     "commands": [
+      {
+        "command": "xype.dashboard.open",
+        "title": "Open Dashboard",
+        "category": "XYPE",
+        "icon": "$(graph)"
+      },
       {
         "command": "xype.factory.create",
         "title": "New Job from Issue",
@@ -157,6 +181,11 @@
           "command": "xype.factory.refresh",
           "when": "view == xype.factory.board",
           "group": "navigation@3"
+        },
+        {
+          "command": "xype.dashboard.open",
+          "when": "view == xype.factory.board",
+          "group": "navigation@4"
         },
         {
           "command": "xype.factory.login",

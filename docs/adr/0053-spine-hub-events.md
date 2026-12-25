@@ -38,7 +38,7 @@ Chosen option: **1**, with **environment variables** for the secret (the owner's
 ### Consequences
 
 - Good: no service to install, and the hub can be away for weeks.
-- Good: XYPE stores no secret, as ADR-0014 asks.
+- Good: the spine stores no secret. (The IDE keeps one for the dashboard, ADR-0054.)
 - Bad: a program with the user's rights, a stage's shell included, can try to read the variables from the spine's process, or from where the user keeps them (`setx` writes them to the registry in clear). The secret opens only this user's view of the team's metadata; `rotate-secret` ends it.
 - Bad: every factory project of an environment with these variables is reported, by its repository name.
 - Bad: a process that dies between the job file and the outbox loses that event. The next transition corrects the job's stage in the hub; the lost entry stays missing from its history.

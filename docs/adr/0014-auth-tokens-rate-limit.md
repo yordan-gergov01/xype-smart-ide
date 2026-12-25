@@ -2,7 +2,7 @@
 
 - Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-10
-- Revised: 2026-12-16 for the factory pivot (ADR-0040)
+- Revised: 2026-12-16 for the factory pivot (ADR-0040); 2026-12-24, the IDE does not store its refresh token (ADR-0054)
 - Deciders: project owner
 - Brief reference: §2.5, §5
 
@@ -35,7 +35,7 @@ Chosen option: **1**, because it keeps the hot path local (one signature check) 
 - An admin runs a backend CLI (`create-client`, `disable-client`, `rotate-secret`). It creates a `users` row with `client_id` and a random 256-bit `client_secret`, and prints the secret once.
 - The secret is stored as `HMAC-SHA256(pepper, secret)` with the pepper id (`users.client_secret_hash`). A slow password hash adds nothing for a 256-bit random secret, and would make the login endpoint a CPU target.
 - The admin dashboard (Phase 7) calls the same service.
-- The extension keeps `client_secret` and its refresh token in VS Code `SecretStorage` (the OS keychain), never in settings or files.
+- The extension keeps `client_id` and `client_secret` in VS Code `SecretStorage` (encrypted, with a key from the system), never in settings or files. Its tokens stay in memory: windows share that storage, and a refresh token used twice ends the session (ADR-0054).
 
 ### Endpoints
 
