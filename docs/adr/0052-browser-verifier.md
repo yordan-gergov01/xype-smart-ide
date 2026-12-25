@@ -53,7 +53,7 @@ Chosen option: **1**. A test file is ordinary Node code: it can open any connect
 
 `playwright-checker.test.ts` runs the shared contract against the fake and the real browser, and a page that tries images, frames, `fetch`, redirects, web sockets, beacons, forms, popups, service workers and media connections to a second address of this machine, which must get neither a connection nor a datagram. `orchestrator-verify.test.ts` takes a job from the issue to a verified merge against a local page. `browser-checks.test.ts` covers refused documents.
 
-## Amendment: the nightly explorer (slice 7.2, Proposed)
+## Amendment: the nightly explorer (slice 7.2; accepted by the owner, 2026-12-25)
 
 - **Rounds instead of a browser for the agent.** The `explorer` writes visits as data, the spine makes them through the same proxy, and the agent reads what the pages showed in its next run. It gets no browser tool, no MCP server and no network, so the stage guard is not opened; it only learned the names of the new commands. Considered: a browser MCP server (needs `--strict-mcp-config` lifted and lets a page steer the agent's next click directly).
 - **Pages reach an agent here.** For the verifier that never happens. What a page shows is capped, with every field emptied first, between marker lines with a nonce, and withheld when it holds a known sign-in shape. A page can still talk the agent into something: into visits and clicks on the same deployment, and into a proposal with words of the page's choice, new ones every night. In a watched night a person reads that before it is public; in a night without questions only afterwards, up to the cap of proposals.
