@@ -3,7 +3,12 @@ import { requirePublishedBase, type CodeHost } from '#spine/code-host.ts';
 import type { BrowserChecker, BrowserExplorer } from '#spine/browser-checker.ts';
 import type { Clock } from '#spine/clock.ts';
 import { ClaudeAuthError, FactoryError } from '#spine/errors.ts';
-import { AGENT_STAGES, type FactoryConfig, type StageLimits } from '#spine/factory-config.ts';
+import {
+  AGENT_STAGES,
+  type FactoryConfig,
+  type StageLimits,
+  type VerifyConfig,
+} from '#spine/factory-config.ts';
 import { watchedBy } from '#spine/explore-state.ts';
 import type { GateRunner } from '#spine/gate.ts';
 import type { IssueSource } from '#spine/issues.ts';
@@ -13,6 +18,7 @@ import { skipVerify } from '#spine/owner-decisions.ts';
 import type { ProposalHost } from '#spine/proposal-host.ts';
 import type { ClaudeRunner } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
+import type { TestAccountStore } from '#spine/test-account.ts';
 import { Worktrees } from '#spine/worktrees.ts';
 import type { Job } from '#spine/job.ts';
 
@@ -31,6 +37,10 @@ export interface FactoryWiring {
   readonly confirm: (question: string) => Promise<boolean>;
   /** Reads the person's lines, blank ones too; empty when they gave none. */
   readonly ask: (question: string) => Promise<string>;
+  /** Reads one line exactly as typed; a `hidden` one does not show. */
+  readonly line: (question: string, hidden: boolean) => Promise<string>;
+  /** Where the project's test account for the browser checks is kept. */
+  readonly accounts: TestAccountStore;
   /** Fires on Ctrl+C or SIGTERM. */
   readonly signal: AbortSignal;
   /** Files the integrity check also watches (the pack's hooks, user-level settings). */
@@ -73,6 +83,9 @@ export function planLine(stage: string, limits: StageLimits, per = 'run'): strin
   return `  ${stage.padEnd(7)} ${limits.model}${strong}, at most ${String(limits.maxTurns)} turns and $${limits.maxBudgetUsd.toFixed(2)} per ${per}`;
 }
 
+export const signInWords = ({ signIn }: VerifyConfig): string =>
+  signIn === undefined ? 'without a sign-in' : 'signs the test account in';
+
 /** One job line for the terminal: id, stage and status only. */
 export function jobLine(job: Job): string {
   return `${job.id}\t${job.stage}\t${job.status}`;
@@ -93,6 +106,7 @@ export async function orchestratorFor(
     runner,
     gate: wiring.gate,
     browser: wiring.browser,
+    accounts: wiring.accounts,
     host,
     clock: command.clock,
     report: command.out,
@@ -113,7 +127,8 @@ async function showPlan(
       `${id} is merged. The verifier writes checks on your Claude plan, and a browser runs them:`,
     );
     out(planLine('verify', config.verify));
-    out(`  browser opens only ${address}, without a sign-in, and clicks and types there`);
+    const signIn = signInWords(config.verify);
+    out(`  browser opens only ${address}, ${signIn}, and clicks and types there`);
     out(`Say yes only once the merged change is deployed at ${address}.`);
     return;
   }

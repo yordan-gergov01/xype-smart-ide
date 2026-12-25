@@ -55,7 +55,7 @@ The program (`src/browser/`) gets the gate's allowlist of environment variables,
 
 ## Limits
 
-- Pages behind a sign-in are not checked.
+- Pages behind a sign-in are checked only with a test account (spec `preview-check`).
 - Known sign-in shapes are refused; an unknown one that the agent writes into a step would stand in the job folder.
 - The checks act on a real deployment; use a test environment.
 - `playwright-core` itself is not watched by the integrity check, like the rest of `node_modules`.

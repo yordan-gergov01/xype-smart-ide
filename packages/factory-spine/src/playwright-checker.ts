@@ -12,6 +12,7 @@ import {
   type BrowserResult,
   type BrowserRun,
   type BrowserVisit,
+  type CheckRun,
   type PageView,
   type Problem,
 } from '#spine/browser-checker.ts';
@@ -159,31 +160,34 @@ export class PlaywrightChecker implements BrowserChecker, BrowserExplorer {
     this.#options = options;
   }
 
-  async run(check: BrowserRun, signal: AbortSignal): Promise<BrowserResult> {
+  async run(check: CheckRun, signal: AbortSignal): Promise<BrowserResult> {
     return (await this.#go(check, signal, false)).result;
   }
 
-  visit(check: BrowserRun, signal: AbortSignal): Promise<BrowserVisit> {
-    return this.#go(check, signal, true);
+  /** Never signed in: what the page shows goes to an agent. */
+  visit({ origin, steps, timeoutMs }: BrowserRun, signal: AbortSignal): Promise<BrowserVisit> {
+    return this.#go({ origin, steps, timeoutMs }, signal, true);
   }
 
-  async #go(check: BrowserRun, signal: AbortSignal, look: boolean): Promise<BrowserVisit> {
+  async #go(check: CheckRun, signal: AbortSignal, look: boolean): Promise<BrowserVisit> {
     checkRun(check);
     const { browser, env, stepMs = STEP_MS } = this.#options;
     const folder = await mkdtemp(join(tmpdir(), 'xype-check-'));
     try {
       const input = join(folder, 'input.json');
       const page = join(folder, 'page.json');
-      const { origin, steps, timeoutMs } = check;
+      const { origin, steps, timeoutMs, signIn } = check;
+      const signedIn = signIn !== undefined;
       await writeFile(
         input,
-        JSON.stringify({ browser, origin, steps, stepMs, ...(look && { look: page }) }),
+        JSON.stringify({ browser, origin, steps, stepMs, signedIn, ...(look && { look: page }) }),
       );
       const program = {
         file: process.execPath,
         args: [CHECK, input],
         cwd: folder,
         env: checkEnv(env, folder),
+        ...(signedIn && { input: JSON.stringify(signIn) }),
       };
       const ending = await runToEnd(program, { timeoutMs, graceMs: GRACE_MS }, signal);
       if (ending.aborted) throw new RunnerAbortedError('the browser check was stopped');

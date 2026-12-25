@@ -128,12 +128,19 @@ _Avoid_: rating, grade
 
 **Code host** (`CodeHost`): the seam the spine publishes through: GitHub with `gh` and git now. It pushes the job's branch, sets the evidence status and opens the pull request.
 
-**Verifier**: the agent that writes browser checks for the approved spec's acceptance criteria after the merge; it never sees the browser and never decides a result.
+**Verifier**: the agent that writes browser checks for the approved spec's acceptance criteria, before or after the merge; it never sees the browser and never decides a result.
 
 **Browser check**: a short list of steps from a closed set, written by the verifier as data for one acceptance criterion; the spine's own program runs it, and only its exit code can make it pass.
 _Avoid_: browser test, test script
 
 **Configured address**: the origin in the `verify` block of `.factory/config.json`, where merged work is deployed for checking; nothing else is reachable from a browser check.
+
+**Preview address**: the origin in `verify.preview` where a pull request is deployed before its merge, fixed or with the pull request's number.
+
+**Check before the merge** (`check-preview`): the browser checks at the preview address while a job waits for its merge. Its result counts for one commit only and moves no job.
+_Avoid_: preview test, pre-merge gate
+
+**Test account**: the account the browser checks sign in with, kept in the system's credential store (`TestAccountStore`), never seen by an agent.
 
 **Browser checker** (`BrowserChecker`): the seam that runs one browser check: Playwright with an installed browser now.
 

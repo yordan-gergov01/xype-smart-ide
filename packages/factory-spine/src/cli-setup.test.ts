@@ -14,6 +14,7 @@ import { git } from '#spine/git.ts';
 import { ShellGate } from '#spine/shell-gate.ts';
 import { fakeAgents } from '#spine/testing/fake-agents.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
+import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
@@ -64,6 +65,8 @@ function wiring(world: World): FactoryWiring {
     gate: world.gate ?? new FakeGate('pass'),
     browser: new FakeBrowserChecker(() => 'pass'),
     proposals: () => Promise.resolve(new MemoryProposalHost()),
+    line: () => Promise.reject(new Error('unused')),
+    accounts: new MemoryAccountStore(),
     xypeHome: home,
     login: () => Promise.resolve(0),
     confirm: (question) => {

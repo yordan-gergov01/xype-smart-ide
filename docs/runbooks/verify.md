@@ -1,6 +1,6 @@
-# Check a deployed change (slice 7.1)
+# Check a deployed change (slices 7.1 and 7.3)
 
-After you merge a job's pull request and the change is deployed, the factory checks the spec's acceptance criteria in a browser on this machine. Only the owner runs it, by hand, on their Claude plan.
+The factory checks the spec's acceptance criteria in a browser on this machine: after the merge, once the change is deployed, and before it when the project deploys its pull requests. Only the owner runs it, by hand, on their Claude plan.
 
 ## Once per project
 
@@ -19,7 +19,49 @@ After you merge a job's pull request and the change is deployed, the factory che
 
 2. Microsoft Edge, Google Chrome or Chromium is installed. Windows has Edge.
 
-Pages behind a sign-in cannot be checked. For what the verifier should know about the deployment (a path prefix, a page to start from), write `.factory/agents/verifier.md`; never a password.
+3. For checks before the merge, add where a pull request is deployed. `{number}` stands for its number; leave it out for one staging address:
+
+   ```json
+   "preview": { "address": "https://pr-{number}.example.com", "version": "/version.txt" }
+   ```
+
+   The page `version` shows the full id of the deployed commit, 40 characters and nothing else. In a GitHub Actions workflow for pull requests that is `${{ github.event.pull_request.head.sha }}`, **not** `github.sha`, which is a merge commit; check out that commit too.
+
+4. For pages behind a sign-in, describe the page as you see it:
+
+   ```json
+   "sign_in": { "path": "/login", "user": "Email", "password": "Password", "button": "Sign in", "done": "Log out" }
+   ```
+
+   `user` and `password` are the labels of the fields, `button` the button's text, `done` a text that is there only once you are signed in. Commit it, then run this in a terminal of your own and type the account there:
+
+   ```powershell
+   node packages/factory-spine/src/cli.ts save-test-account
+   ```
+
+   Make an account for tests, with a password used nowhere else and no real data. It is kept in the Windows Credential Manager. Any program you run can read it there, the project's own code included, and the deployment gets it. `forget-test-account` deletes it. A sign-in through another site, a second factor or a CAPTCHA does not work.
+
+For what the verifier should know about the deployment (a path prefix, a page to start from), write `.factory/agents/verifier.md`; never a password.
+
+## Before the merge
+
+When the job waits for its merge and the pull request is deployed:
+
+```powershell
+node packages/factory-spine/src/cli.ts check-preview issue-<n>
+```
+
+In the IDE: *Check before merge* on the job's page. It asks first, since the verifier writes the checks on your Claude plan; the same checks are used again after the merge. Then read `.factory/jobs/issue-<n>/preview.md`. The job does not move, and the merge stays your decision: `merge` says above its question what came out, and the commit on GitHub gets the status `factory/preview`. Do not make that status a required check.
+
+| You see | Do |
+|---|---|
+| `N of N criteria passed on this commit` | Read the steps in `preview.md`, then decide |
+| `the rest is NOT proven` | See which step failed. A real problem: `request-spec-changes`. A wrong check or a slow deployment: `check-preview` again; the verifier corrects checks that fail again |
+| `does not show commit ...` | The deployment is older, or its page shows the merge commit or more than the id |
+| `is no longer open at commit ...` | Someone pushed, closed or merged the pull request meanwhile |
+| `only for the earlier commit ...` | The pull request has a new commit; check again |
+| `no test account is saved ...` | `save-test-account`, also after a change of the addresses or of `sign_in`; it covers open jobs too, which keep the settings they started with |
+| `the test account could not sign in` | Sign in there yourself. Compare the labels in `sign_in` letter by letter, or save the account again |
 
 ## Per job
 
@@ -55,6 +97,7 @@ Pages behind a sign-in cannot be checked. For what the verifier should know abou
 | `wrong-kind` | The element cannot do that, such as the value of a heading |
 | `away` | The page went to another address, such as a sign-in service |
 | `password` | The step would type into a password field |
+| `sign-in` | The test account could not sign in for this check |
 | `timeout` | The check took over 60 seconds |
 | `unreachable` | That page did not load, or a gateway answered for it, though the address answers |
 | `browser` | The browser stopped working on that page, though it works on the first one |
@@ -64,3 +107,5 @@ Pages behind a sign-in cannot be checked. For what the verifier should know abou
 1. A job of a project with an address: all criteria pass and the job ends at `verify done`.
 2. The same address switched off: `run` stops before the verifier starts.
 3. A criterion that is broken on purpose in the deployment: the job needs you, and `verify.md` names the step.
+4. A pull request of a project with a preview: `check-preview` passes, `merge` says so, and a new push makes the result one of an earlier commit.
+5. A page behind a sign-in, with a test account saved on this machine; then `forget-test-account`, and the entry is gone from the Credential Manager.

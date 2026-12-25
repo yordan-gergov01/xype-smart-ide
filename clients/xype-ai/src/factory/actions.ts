@@ -9,6 +9,7 @@ export const ACTIONS = {
   answer: 'Send answers',
   resume: 'Try again',
   merge: 'Merge',
+  check: 'Check before merge',
   'send-back': 'Send back',
   pull: 'Open pull request',
   changes: 'Show code changes',
@@ -56,6 +57,8 @@ export function offeredActions(details: JobDetails, hasChanges: boolean): readon
   const end = endOf(details);
   return [
     ...actions.filter((action) => action !== end),
+    // Only where the project names an address for pull requests, while this one can be merged.
+    ...(details.preview !== undefined && actions.includes('merge') ? (['check'] as const) : []),
     ...(details.pull === undefined ? [] : (['pull'] as const)),
     ...(hasChanges ? (['changes'] as const) : []),
     ...actions.filter((action) => action === end),

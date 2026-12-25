@@ -5,6 +5,7 @@ import { refuseAfterTrial } from '#spine/checks-trial.ts';
 import { decideWithText } from '#spine/cli-decide.ts';
 import { EXPLORE_COMMANDS, exploreCommand } from '#spine/cli-explore.ts';
 import { createFromIssue, watchIssues } from '#spine/cli-intake.ts';
+import { ACCOUNT_COMMANDS, previewCommand } from '#spine/cli-preview.ts';
 import {
   factoryCommand,
   jobLine,
@@ -62,10 +63,14 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   scores                       how well the factory works here, from its own jobs
   approve-spec <id>            read and approve the spec (human, interactive terminal only)
   request-spec-changes <id>    send the spec, or a pull request that waits, back (human)
+  check-preview <id>           check the pull request in a browser where it is deployed, before
+                               you merge it (human; needs verify.preview in the config)
   merge <id>                   merge the job's pull request and record it (human)
   mark-merged <id>             record the merge once GitHub has it (human); then run <id>
                                checks the deployed change in a browser
   finish-unverified <id>       close merged work whose criteria are not all proven (human)
+  save-test-account            keep a test account for the browser checks (human)
+  forget-test-account          delete it from this machine (human)
   resume <id>                  resume a job that needs a human, or answer intake (human)
   cancel <id>                  stop a job (human)
 `;
@@ -85,6 +90,7 @@ const NO_ARGUMENT = new Set([
   'login',
   'watch',
   ...EXPLORE_COMMANDS,
+  ...ACCOUNT_COMMANDS,
 ]);
 
 class UsageError extends Error {}
@@ -163,6 +169,7 @@ const NEEDS_CLEAN_RECORD = new Set([
   'approve-spec',
   'request-spec-changes',
   'resume',
+  'check-preview',
   'merge',
   'mark-merged',
 ]);
@@ -179,6 +186,7 @@ const CHANGES_JOBS = new Set([
   'setup',
   // They change none, but use the same guard and plan as a job.
   ...EXPLORE_COMMANDS,
+  'save-test-account',
 ]);
 
 /** Refuses while something runs, or after something changed what it must not. */
@@ -204,8 +212,9 @@ async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | u
   }
   if (command === 'watch') return watchIssues(wiring);
   if (command === 'setup') return setUpProject(wiring);
-  const explored = await exploreCommand(command, wiring);
-  if (explored !== undefined) return explored;
+  const other =
+    (await exploreCommand(command, wiring)) ?? (await previewCommand(command, arg, wiring));
+  if (other !== undefined) return other;
   return (await decideWithText(command, arg ?? '', wiring)) ?? factoryCommand(command, arg, wiring);
 }
 

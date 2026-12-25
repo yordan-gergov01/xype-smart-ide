@@ -2,8 +2,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { Locator, Page, Response } from 'playwright-core';
 
-import type { Problem } from '#spine/browser-checker.ts';
-import type { BrowserStep, Target } from '#spine/browser-checks.ts';
+import type { Problem, SignIn } from '#spine/browser-checker.ts';
+import type { BrowserStep, ProgramStep, Target } from '#spine/browser-checks.ts';
 
 /** A step that did not pass, with the fixed word the report shows. */
 export class StepProblem extends Error {
@@ -16,7 +16,12 @@ export class StepProblem extends Error {
 }
 
 const POLL_MS = 100;
+/** For a field that can be used now; waiting longer would give the page time to change. */
+const TYPE_MS = 500;
+const HOLDS_VALUE = 'input, textarea, select';
 const FIELD = 'input, textarea, [contenteditable]';
+/** Where the test account's password may go: only what hides it. */
+const HIDDEN = 'input[type=password i]';
 /** Also one that a page shows in clear text. */
 const PASSWORD = 'input[type=password i], input[autocomplete*=password i]';
 /** Text as a person sees it: runs of white space count as one space. */
@@ -62,7 +67,7 @@ export class StepDriver {
   }
 
   /** Does the step, or throws the `StepProblem` that says why it did not pass. */
-  async take(step: BrowserStep): Promise<void> {
+  async take(step: ProgramStep): Promise<void> {
     try {
       await this.#take(step);
     } catch (error) {
@@ -77,7 +82,43 @@ export class StepDriver {
     }
   }
 
-  async #take(step: BrowserStep): Promise<void> {
+  /**
+   * Signs the test account in on the configured page. The names and the password come from the
+   * person's own settings, never from an agent; anything unexpected ends without typing.
+   */
+  async signIn(at: SignIn): Promise<void> {
+    const exact = { exact: true };
+    const page = this.#page;
+    const done = page.getByText(at.done, exact).first();
+    try {
+      await this.#load(() => page.goto(new URL(at.path, this.#origin).href));
+      const password = page.getByLabel(at.password, exact).and(page.locator(HIDDEN));
+      await password.waitFor();
+      if (await done.isVisible()) throw new StepProblem('sign-in');
+      this.#expectAt(at.path);
+      await page.getByLabel(at.user, exact).fill(at.account.name);
+      // One element from here on: a page that changes meanwhile gets no second one to fill.
+      const field = await password.elementHandle();
+      this.#expectAt(at.path);
+      await field.fill(at.account.password, { timeout: TYPE_MS });
+      await page.getByRole('button', { name: at.button, ...exact }).click();
+      await done.waitFor();
+    } catch (error) {
+      if (this.#crashed || page.isClosed()) throw new StepProblem('browser');
+      // A sign-in page that leads to another host is there, but not one the checks can use.
+      const missing = error instanceof StepProblem && error.problem === 'unreachable';
+      if (missing && !this.#away) throw error;
+      throw new StepProblem('sign-in');
+    }
+  }
+
+  #expectAt(path: string): void {
+    const { origin, pathname } = new URL(this.#page.url());
+    if (this.#away || origin !== this.#origin || pathname !== path)
+      throw new StepProblem('sign-in');
+  }
+
+  async #take(step: ProgramStep): Promise<void> {
     switch (step.do) {
       case 'open':
         return this.#load(() => this.#page.goto(new URL(step.path, this.#origin).href));
@@ -87,6 +128,10 @@ export class StepDriver {
         return this.#page.keyboard.press(step.key);
       case 'at':
         return this.#until(() => Promise.resolve(this.#path() === step.path));
+      case 'shows-only':
+        return this.#until(
+          async () => plain(await this.#page.locator('body').innerText()) === step.text,
+        );
       default:
         return this.#element(step, find(this.#page, step.target));
     }
@@ -111,6 +156,12 @@ export class StepDriver {
         return this.#until(async () => plain(await at.innerText()).includes(plain(step.text)));
       case 'value':
         await at.waitFor();
+        // A label would lead to its field, also to one for a password.
+        if ((await at.and(this.#page.locator(HOLDS_VALUE)).count()) === 0) {
+          throw new StepProblem('wrong-kind');
+        }
+        // Pass or fail would tell the agent about it, guess by guess.
+        await this.#refusePassword(at);
         return this.#until(async () => (await at.inputValue()) === step.value);
       case 'state':
         await at.waitFor();
@@ -133,13 +184,16 @@ export class StepDriver {
 
   /**
    * The match itself must be a field, since filling a label would fill the field it belongs
-   * to; and never one for a password: pages behind a sign-in are out of reach on purpose
-   * (ADR-0052).
+   * to; and never one for a password: only the program itself signs in (ADR-0056).
    */
   async #expectField(at: Locator): Promise<void> {
     await at.waitFor();
-    if ((await at.and(this.#page.locator(PASSWORD)).count()) > 0) throw new StepProblem('password');
+    await this.#refusePassword(at);
     if ((await at.and(this.#page.locator(FIELD)).count()) === 0) throw new StepProblem('mismatch');
+  }
+
+  async #refusePassword(at: Locator): Promise<void> {
+    if ((await at.and(this.#page.locator(PASSWORD)).count()) > 0) throw new StepProblem('password');
   }
 
   #path(): string {
@@ -157,7 +211,12 @@ export class StepDriver {
   /** Waits until `holds` is true; the page may still be loading its data. */
   async #until(holds: () => Promise<boolean>): Promise<void> {
     const end = Date.now() + this.#stepMs;
-    while (!(await holds())) {
+    const held = (): Promise<boolean> =>
+      holds().catch((error: unknown) => {
+        // The element was found before; the page only stopped answering about it.
+        throw wordFor(error) === 'not-found' ? new StepProblem('mismatch') : error;
+      });
+    while (!(await held())) {
       if (Date.now() >= end) throw new StepProblem('mismatch');
       await sleep(POLL_MS);
     }

@@ -15,6 +15,7 @@ import {
 } from '#spine/cut-off-steps.ts';
 import {
   DocumentRefusedError,
+  FactoryError,
   GateAbortedError,
   GitError,
   RunnerAbortedError,
@@ -41,10 +42,14 @@ import {
 import { serializeJob } from '#spine/job-file.ts';
 import { leaksIn, unescaped } from '#spine/leaks.ts';
 import type { Job, RiskBand } from '#spine/job.ts';
-import { assertNothingRuns, digestOf, needsAnswers } from '#spine/owner-decisions.ts';
+import { browseWith } from '#spine/browse.ts';
+import { assertNothingRuns, digestOf } from '#spine/owner-decisions.ts';
+import { checkPreview, type PreviewRecord } from '#spine/preview-check.ts';
 import { docsList, PROJECT_DOCS } from '#spine/project-docs.ts';
 import type { ClaudeRunner, StageResult, StageRun } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
+import { stopNote } from '#spine/stop-notes.ts';
+import type { TestAccountStore } from '#spine/test-account.ts';
 import {
   clearExchange,
   prepareExchange,
@@ -55,7 +60,6 @@ import {
 import { StepRecord } from '#spine/step-record.ts';
 import { isStepStage, STEPS } from '#spine/stage-steps.ts';
 import type { StageContext } from '#spine/step-context.ts';
-import type { FactoryEvent } from '#spine/transitions.ts';
 import type { Worktree } from '#spine/worktrees.ts';
 
 export interface OrchestratorDeps extends IntegrityDeps {
@@ -63,6 +67,7 @@ export interface OrchestratorDeps extends IntegrityDeps {
   readonly runner: ClaudeRunner;
   readonly gate: GateRunner;
   readonly browser: BrowserChecker;
+  readonly accounts: TestAccountStore;
   readonly clock: Clock;
   /** Where the work is published: the place the person was shown. */
   readonly host: CodeHost;
@@ -70,7 +75,6 @@ export interface OrchestratorDeps extends IntegrityDeps {
 }
 
 const DEFAULT_GATE_TIMEOUT_MS = 30 * 60 * 1000;
-const BROWSER_CHECK_MS = 60_000;
 /** One metadata line per agent run. */
 export const RUNS_FILE = 'runs.jsonl';
 /** Kept under the stage output limit, so a reviewer's input is never larger than its output may be. */
@@ -89,6 +93,15 @@ function failStage(reason: string): (error: unknown) => never {
     throw error;
   };
 }
+
+/** One step's job, with what all steps of a run share. */
+interface At {
+  readonly job: Job;
+  readonly base: JobBase;
+  readonly tree: Worktree;
+  readonly signal: AbortSignal;
+}
+type Work<T> = (ctx: StageContext) => Promise<T>;
 
 /**
  * Runs a job's stages in code (ADR-0042): picks the stage's step, runs its agent or the
@@ -143,69 +156,60 @@ export class Orchestrator {
         await this.cleanUp(job);
         return job;
       }
-      await refuseAfterTrial(this.#deps.trees, this.#deps.watch ?? new Map<string, string>());
-      await checkCutOffSteps(this.#deps);
-      await refuseHeld(folder, id, await spine.list());
-      await snapshotBase(folder, this.#deps.trees, id, baseSha);
-      const base = await loadBase(folder, id);
-      const tree = await this.#deps.trees.ensure(id, base.sha);
-      this.#lastAfter = undefined;
-      this.#runs = (await folder.read(id, RUNS_FILE)) ?? '';
-      while (this.#runnable(job)) {
-        const event = await this.#step(job, base, tree, signal);
+      const at = await this.#open(id, signal, baseSha);
+      while (job.status === 'active' && isStepStage(job.stage)) {
+        const stage = STEPS[job.stage];
+        const event = (await this.#step({ ...at, job }, stage)) ?? { type: 'stage.failed' };
         // A Ctrl+C can end claude or the checks before the stop reaches them as an abort.
         if (signal.aborted) throw new RunnerAbortedError('the run was stopped');
         job = await spine.send(id, event);
       }
-      this.#reportStop(job);
+      const note = stopNote(job);
+      if (note !== undefined) this.#deps.report(note);
       await this.cleanUp(job);
       return job;
     });
+  }
+
+  /** Checks the pull request where it is deployed; the job stays at its merge (ADR-0056). */
+  async checkPreview(id: string, signal: AbortSignal): Promise<PreviewRecord | undefined> {
+    const { folder, spine } = this.#deps;
+    return folder.locked(id, 'run.lock', async () => {
+      await assertNothingRuns(spine, folder, id);
+      const job = await spine.get(id);
+      if (job.stage !== 'merge' || job.status !== 'waiting-human') {
+        throw new FactoryError(`${id} has no pull request that waits`);
+      }
+      return this.#step({ ...(await this.#open(id, signal)), job }, checkPreview);
+    });
+  }
+
+  /** What every step of a job needs, once nothing stands in the way of going on with it. */
+  async #open(id: string, signal: AbortSignal, baseSha?: string): Promise<Omit<At, 'job'>> {
+    const { folder, spine, trees, watch } = this.#deps;
+    await refuseAfterTrial(trees, watch ?? new Map<string, string>());
+    await checkCutOffSteps(this.#deps);
+    await refuseHeld(folder, id, await spine.list());
+    await snapshotBase(folder, trees, id, baseSha);
+    const base = await loadBase(folder, id);
+    const tree = await trees.ensure(id, base.sha);
+    this.#lastAfter = undefined;
+    this.#runs = (await folder.read(id, RUNS_FILE)) ?? '';
+    return { base, tree, signal };
   }
 
   #record(id: string): StepRecord {
     return new StepRecord(this.#deps.trees.recordPath(id));
   }
 
-  #runnable(job: Job): boolean {
-    return job.status === 'active' && isStepStage(job.stage);
-  }
-
-  #reportStop(job: Job): void {
-    if (job.stage === 'spec-approval') {
-      this.#deps.report(`${job.id}: the spec waits; approve-spec ${job.id} shows it and asks`);
-    } else if (needsAnswers(job)) {
-      this.#deps.report(
-        `${job.id}: intake has questions; resume ${job.id} shows them and takes your answers`,
-      );
-    }
-    if (job.status === 'needs-human' && job.history.at(-1)?.event === 'review.changes') {
-      this.#deps.report(
-        `${job.id}: findings still stand; resume ${job.id} builds and reviews once more, ` +
-          `request-spec-changes ${job.id} sends the spec back`,
-      );
-    }
-    if (job.stage === 'verify' && job.status === 'needs-human') {
-      this.#deps.report(
-        `${job.id}: the merged change is not proven; resume ${job.id} checks again, ` +
-          `finish-unverified ${job.id} shows the result and closes the job`,
-      );
-    }
-    if (job.stage === 'merge') {
-      this.#deps.report(
-        `${job.id}: read the pull request, then merge ${job.id} (or mark-merged ${job.id} once ` +
-          `it is merged on the host); request-spec-changes ${job.id} sends the work back`,
-      );
-    }
-  }
-
   /**
    * One stage inside the integrity check: a change outside the job's worktree and branch
    * (git hooks or config, other refs, job folders beyond what the spine wrote, the watched
    * files) during the step, or since the previous step of this run (a process a stage left
-   * behind), fails the stage.
+   * behind), fails the stage, which returns undefined.
    */
-  async #step(job: Job, base: JobBase, tree: Worktree, signal: AbortSignal): Promise<FactoryEvent> {
+  async #step<T>(at: At, work: Work<T>): Promise<T | undefined> {
+    const { job, tree } = at;
     const scope = integrityScope(this.#deps, job.id);
     const before = await takeSnapshot(scope);
     // Between steps the spine itself only rewrote the job file (the event it sent).
@@ -219,17 +223,17 @@ export class Orchestrator {
     // A change that is already there stops the step before it can use or publish anything.
     if (between.length > 0) {
       await this.#compare(job, scope, before, between);
-      return { type: 'stage.failed' };
+      return undefined;
     }
-    let event: FactoryEvent;
+    let result: T | undefined;
     try {
-      event = await this.#runStep(job, base, tree, signal);
+      result = await this.#runStep(at, work);
     } catch (error) {
       // A stopped run still compares, so a change made before Ctrl+C is held, not adopted.
       await this.#compare(job, scope, before, between);
       throw error;
     }
-    return (await this.#compare(job, scope, before, between)) ? event : { type: 'stage.failed' };
+    return (await this.#compare(job, scope, before, between)) ? result : undefined;
   }
 
   /** The comparison after the step, made early; `#compare` then holds what it found. */
@@ -258,27 +262,22 @@ export class Orchestrator {
     return changed.length === 0;
   }
 
-  /** The step itself; a failed agent, gate or output becomes `stage.failed`, a stop is rethrown. */
-  async #runStep(
-    job: Job,
-    base: JobBase,
-    tree: Worktree,
-    signal: AbortSignal,
-  ): Promise<FactoryEvent> {
-    if (!isStepStage(job.stage)) throw new StageOutputError(`no step for ${job.stage}`);
+  /** The step itself; undefined when its agent, gate or output failed. A stop is rethrown. */
+  async #runStep<T>(at: At, work: Work<T>): Promise<T | undefined> {
+    const { job, tree, signal } = at;
     try {
-      return await STEPS[job.stage](this.#context(job, base, tree, signal));
+      return await work(this.#context(at));
     } catch (error) {
       if (signal.aborted) throw new RunnerAbortedError('the run was stopped');
       if (error instanceof RunnerAbortedError || error instanceof GateAbortedError) throw error;
       if (error instanceof StageOutputError || error instanceof RunnerError) {
         this.#deps.report(`${job.id} ${job.stage}: failed: ${error.message}`);
-        return { type: 'stage.failed' };
+        return undefined;
       }
       // What an agent left can break git; a person then resumes or sends the spec back.
       if (error instanceof GitError || error instanceof UnsafePathError) {
         this.#deps.report(`${job.id} ${job.stage}: failed: git could not read the worktree`);
-        return { type: 'stage.failed' };
+        return undefined;
       }
       throw error;
     } finally {
@@ -304,13 +303,13 @@ export class Orchestrator {
     return this.#deps.folder.write(id, name, text);
   }
 
-  #context(job: Job, base: JobBase, tree: Worktree, signal: AbortSignal): StageContext {
+  #context(at: At): StageContext {
+    const { job, base, tree, signal } = at;
     const { folder, trees } = this.#deps;
     return {
       job,
       base,
-      agent: (name, inputs, expect, saveAs) =>
-        this.#agent({ job, base, tree, signal }, name, inputs, { expect, saveAs }),
+      agent: (name, inputs, expect, saveAs) => this.#agent(at, name, inputs, { expect, saveAs }),
       report: (line) => {
         this.#deps.report(`${job.id} ${job.stage}: ${line}`);
       },
@@ -318,11 +317,8 @@ export class Orchestrator {
       write: async (name, text) => {
         await this.#write(job.id, name, text);
       },
-      runGate: (band) => this.#runGate({ job, base, tree, signal }, band),
-      browse: (steps) => {
-        const origin = base.config.verify?.address ?? '';
-        return this.#deps.browser.run({ origin, steps, timeoutMs: BROWSER_CHECK_MS }, signal);
-      },
+      runGate: (band) => this.#runGate(at, band),
+      browse: browseWith(this.#deps, at),
       changedPaths: () => trees.changedPaths(tree, base.sha),
       head: () => trees.head(tree),
       state: () => trees.state(tree),
@@ -354,10 +350,7 @@ export class Orchestrator {
   }
 
   /** The checks, then from the medium band on the deep checks, on one clean checkout. */
-  async #runGate(
-    at: { job: Job; base: JobBase; tree: Worktree; signal: AbortSignal },
-    band: RiskBand,
-  ): Promise<GateResult> {
+  async #runGate(at: At, band: RiskBand): Promise<GateResult> {
     const { job, base, tree, signal } = at;
     const { trees, gate } = this.#deps;
     const cwd = await trees.checkout(job.id, await trees.head(tree));
@@ -383,7 +376,7 @@ export class Orchestrator {
   }
 
   async #agent(
-    at: { job: Job; base: JobBase; tree: Worktree; signal: AbortSignal },
+    at: At,
     name: AgentName,
     inputs: Readonly<Record<string, string>>,
     output: { expect: FirstLine; saveAs: string },

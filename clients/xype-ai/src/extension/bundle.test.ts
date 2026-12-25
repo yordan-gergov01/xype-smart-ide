@@ -62,6 +62,7 @@ describe('the shipped command line', () => {
     for (const name of [
       'job-object.ps1',
       'launch.ts',
+      'credential.ps1',
       'agents/builder.md',
       'agents/shared/project-docs.md',
     ]) {

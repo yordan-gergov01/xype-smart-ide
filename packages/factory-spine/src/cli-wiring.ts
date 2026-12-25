@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, join } from 'node:path';
 
 import { STAGE_GUARD_HOOK } from 'factory-pack';
 import { createInterface } from 'node:readline';
+import { Writable } from 'node:stream';
 
 import { ClaudeCliAuth, findClaude, startLogin } from '#spine/claude-auth.ts';
 import { ClaudeProcessRunner } from '#spine/claude-process-runner.ts';
@@ -29,6 +30,8 @@ import { githubRepo, type IssueSource } from '#spine/issues.ts';
 import { BROWSER_PROGRAM, findBrowser, PlaywrightChecker } from '#spine/playwright-checker.ts';
 import { STEP_FILES } from '#spine/process-group.ts';
 import { ShellGate } from '#spine/shell-gate.ts';
+import { noAccountStore } from '#spine/test-account.ts';
+import { CREDENTIAL_SCRIPT, WindowsAccountStore } from '#spine/windows-account-store.ts';
 
 /** `/bin/sh`, or on Windows Git for Windows' `sh.exe` from an absolute `PATH` entry. */
 export function findShell(env: Env, platform: NodeJS.Platform): string | undefined {
@@ -70,6 +73,7 @@ function watchedFiles(env: Env, home: string): ReadonlyMap<string, string> {
   return new Map([
     ['pack', pack],
     ['spine/browser', BROWSER_PROGRAM],
+    ['spine/credential.ps1', CREDENTIAL_SCRIPT],
     ['panel/extension', join(pack, '..', 'extension.cjs')],
     ['panel/node', join(pack, '..', 'node')],
     ...STEP_FILES.map((file): [string, string] => [`spine/${basename(file)}`, file]),
@@ -165,6 +169,38 @@ export async function askText(terminal: Terminal, question: string): Promise<str
   return text.replace(/(^|\n)[ \t]*\.$/, '').trim();
 }
 
+/** One line as typed. A hidden one has no echo; Ctrl+C and an ended input stop the command. */
+export function askLine(
+  { input, output }: Terminal,
+  question: string,
+  hidden: boolean,
+): Promise<string> {
+  const nowhere = new Writable({
+    write: (_chunk, _encoding, done) => {
+      done();
+    },
+  });
+  // With `terminal`, readline reads key by key and writes the echo itself: to nowhere.
+  const rl = createInterface({ input, output: hidden ? nowhere : output, terminal: true });
+  return new Promise((done, stop) => {
+    rl.once('line', (line) => {
+      done(line);
+      rl.close();
+    });
+    rl.on('SIGINT', () => {
+      rl.close();
+    });
+    rl.once('close', () => {
+      if (hidden) output.write('\n');
+      // Does nothing after a line.
+      stop(new FactoryError('Stopped.'));
+    });
+    if (hidden) output.write(question);
+    rl.setPrompt(hidden ? '' : question);
+    rl.prompt();
+  });
+}
+
 /** The real adapters, built only by a composition root: the CLI's entry or the Factory panel. */
 export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
   const home = homedir();
@@ -192,6 +228,8 @@ export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
     login: () => (executable === undefined ? Promise.resolve(1) : startLogin(executable, env)),
     confirm: (question) => askYesNo(terminal, question),
     ask: (question) => askText(terminal, question),
+    line: (question, hidden) => askLine(terminal, question, hidden),
+    accounts: process.platform === 'win32' ? new WindowsAccountStore() : noAccountStore(),
     signal,
     watch: watchedFiles(env, home),
     issues: (root) => githubIssues(env, root),

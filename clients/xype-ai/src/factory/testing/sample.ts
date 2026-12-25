@@ -36,6 +36,7 @@ export function sampleDetails(
 ): JobDetails {
   return {
     pull: undefined,
+    preview: undefined,
     cost: { runs: 0, estimatedUsd: 0 },
     documents: [],
     ...summary,

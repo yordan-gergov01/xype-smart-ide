@@ -42,10 +42,15 @@ export type BrowserStep =
   | { readonly do: 'state'; readonly target: Target; readonly is: (typeof STATES)[number] }
   | { readonly do: 'at'; readonly path: string };
 
+/** What only the spine itself asks for: no agent's document can hold it. */
+export type ProgramStep = BrowserStep | { readonly do: 'shows-only'; readonly text: string };
+
 /** A check of one acceptance criterion (`C1`). */
 export interface BrowserCheck {
   readonly criterion: string;
   readonly title: string;
+  /** Only when true: the program signs the test account in before the first step. */
+  readonly signedIn?: true;
   readonly steps: readonly BrowserStep[];
 }
 
@@ -174,9 +179,11 @@ export function expectationOf(value: unknown, what: string, shown: boolean): Bro
   return step;
 }
 
-function checkOf(value: unknown, index: number): BrowserCheck {
+function checkOf(value: unknown, index: number, canSignIn: boolean): BrowserCheck {
   const what = `check ${String(index + 1)}`;
-  const { criterion, title, steps } = record(value, ['criterion', 'title', 'steps'], what);
+  const keys = ['criterion', 'title', 'steps', ...(canSignIn ? ['signedIn'] : [])];
+  const { criterion, title, steps, signedIn = false } = record(value, keys, what);
+  if (typeof signedIn !== 'boolean') fail(`needs true or false in "signedIn" of ${what}`);
   const read = stepsOf(steps, what);
   if (!EXPECTS.has(read.at(-1)?.do ?? '')) fail(`must end ${what} with an expectation`);
   const loaded = read.findLastIndex((step) => step.do === 'open' || step.do === 'reload');
@@ -186,7 +193,12 @@ function checkOf(value: unknown, index: number): BrowserCheck {
         'an empty page passes "gone" and "at" too',
     );
   }
-  return { criterion: text(criterion, what, 10), title: text(title, what), steps: read };
+  return {
+    criterion: text(criterion, what, 10),
+    title: text(title, what),
+    ...(signedIn && { signedIn }),
+    steps: read,
+  };
 }
 
 /** The agent's JSON with exactly these lists. */
@@ -205,16 +217,21 @@ export function parsed(document: string, keys: readonly string[]): Fields {
 
 /**
  * Reads the verifier's document. Every criterion of the approved spec is there: with checks,
- * or with a reason why a browser cannot check it, never both and never left out.
+ * or with a reason why a browser cannot check it, never both and never left out. Only with a
+ * test account may a check ask to be signed in.
  */
-export function parseCheckPlan(document: string, criteria: readonly string[]): CheckPlan {
+export function parseCheckPlan(
+  document: string,
+  criteria: readonly string[],
+  canSignIn = false,
+): CheckPlan {
   const { checks, unchecked } = parsed(document, ['checks', 'unchecked']);
   if (!Array.isArray(checks) || !Array.isArray(unchecked)) {
     fail('needs the lists "checks" and "unchecked"');
   }
   if (checks.length > MAX_CHECKS) fail(`has more than ${String(MAX_CHECKS)} checks`);
   const plan: CheckPlan = {
-    checks: checks.map(checkOf),
+    checks: checks.map((check, i) => checkOf(check, i, canSignIn)),
     unchecked: unchecked.map((item, i) => {
       const what = `unchecked ${String(i + 1)}`;
       const { criterion, reason } = record(item, ['criterion', 'reason'], what);

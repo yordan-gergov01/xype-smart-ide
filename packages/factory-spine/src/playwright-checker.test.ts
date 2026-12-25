@@ -3,13 +3,19 @@ import { tmpdir } from 'node:os';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import type { BrowserRun } from '#spine/browser-checker.ts';
 import type { BrowserStep } from '#spine/browser-checks.ts';
 import { BrowserCheckError } from '#spine/errors.ts';
 import { findBrowser, PlaywrightChecker } from '#spine/playwright-checker.ts';
 import { browserCheckerContract } from '#spine/testing/browser-checker-contract.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { cleanOutline } from '#spine/browser/look.ts';
-import { sampleSite, type SampleSite } from '#spine/testing/sample-site.ts';
+import {
+  SAMPLE_ACCOUNT,
+  SAMPLE_SIGN_IN,
+  sampleSite,
+  type SampleSite,
+} from '#spine/testing/sample-site.ts';
 
 const browser = findBrowser(process.env, process.platform);
 const checker = (stepMs = 5000): PlaywrightChecker =>
@@ -84,6 +90,12 @@ describe('PlaywrightChecker', { timeout: 90_000 }, () => {
     expect(clear).toMatchObject({ outcome: 'failed', step: 2, problem: 'password' });
   });
 
+  it('does not call an element missing that it found, when the page then stops answering', async () => {
+    const read: BrowserStep = { do: 'read', target: { role: 'heading' }, text: 'Something else' };
+    const result = await checker(4000).run(run([{ do: 'open', path: '/busy' }, read]), live());
+    expect(result).toMatchObject({ outcome: 'failed', step: 2, problem: 'mismatch' });
+  });
+
   it('takes the answer of a gateway for no answer, and leaves no browser profile', async () => {
     const left = async () =>
       (await readdir(tmpdir())).filter((name) => /^(playwright_|xype-check-)/.test(name)).length;
@@ -115,6 +127,63 @@ describe('PlaywrightChecker', { timeout: 90_000 }, () => {
     );
     expect(result).toMatchObject({ outcome: 'passed' });
     expect(view).toBeUndefined();
+  });
+
+  it('signs the test account in, and leaves its password in no result and no file', async () => {
+    const steps: readonly BrowserStep[] = [
+      { do: 'open', path: '/private' },
+      { do: 'see', target: { role: 'heading', name: 'Private' } },
+    ];
+    const signIn = { ...SAMPLE_SIGN_IN, account: SAMPLE_ACCOUNT };
+    const result = await checker().run({ ...run(steps), signIn }, live());
+    expect(result).toMatchObject({ outcome: 'passed' });
+    expect(JSON.stringify(result)).not.toContain('Tr0ub4dor');
+    // Without it the same steps do not hold, and a visit never signs in.
+    expect(await checker().run(run(steps), live())).toMatchObject({ problem: 'not-found' });
+    const visit = await checker().visit({ ...run(steps), signIn } as BrowserRun, live());
+    expect(visit.result).toMatchObject({ problem: 'not-found' });
+  });
+
+  it('compares no password for an agent, and sees whether a page shows one text only', async () => {
+    const guess: readonly BrowserStep[] = [
+      { do: 'open', path: '/login' },
+      { do: 'value', target: { label: 'Password' }, value: '' },
+    ];
+    expect(await checker().run(run(guess), live())).toMatchObject({ step: 2, problem: 'password' });
+    // Nor through the label, which the browser would follow to its field.
+    const throughLabel: readonly BrowserStep[] = [
+      { do: 'open', path: '/orders' },
+      { do: 'value', target: { text: 'Secret' }, value: 'Private Password' },
+    ];
+    const label = await checker().run(run(throughLabel), live());
+    expect(label).toMatchObject({ outcome: 'failed', step: 2, problem: 'wrong-kind' });
+    site.version = 'a'.repeat(40);
+    const shows = (text: string) =>
+      checker(1500).run(
+        {
+          ...run([{ do: 'open', path: '/version.txt' }]),
+          steps: [
+            { do: 'open', path: '/version.txt' },
+            { do: 'shows-only', text },
+          ],
+        },
+        live(),
+      );
+    expect(await shows(site.version)).toMatchObject({ outcome: 'passed' });
+    site.version = `${'a'.repeat(40)} next: ${'b'.repeat(40)}`;
+    expect(await shows('b'.repeat(40))).toMatchObject({ problem: 'mismatch' });
+  });
+
+  it('types nothing on another page than the configured one, nor into a field that shows it', async () => {
+    const before = site.typed();
+    const steps: readonly BrowserStep[] = [{ do: 'open', path: '/' }];
+    for (const path of ['/moved', '/away', '/shown', '/orders']) {
+      const signIn = { ...SAMPLE_SIGN_IN, path, account: SAMPLE_ACCOUNT };
+      const result = await checker(1500).run({ ...run(steps), signIn }, live());
+      expect(result, path).toMatchObject({ outcome: 'failed', step: null, problem: 'sign-in' });
+    }
+    expect(site.typed()).toBe(before);
+    expect(site.strays()).toBe(0);
   });
 
   it('checks nothing when the browser does not start', async () => {

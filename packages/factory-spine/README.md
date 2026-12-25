@@ -18,6 +18,7 @@ The spine of the XYPE software factory (ADR-0042): each job's state machine, its
 | `specToApprove`, `approveSpec`, `requestSpecChanges`, `answerIntake`, `needsAnswers` | The person's decisions that carry text (slice 4.2); the CLI uses them, and the Factory panel through it. An approval holds only for the text that was shown |
 | `CodeHost`, `EVIDENCE_CHECK` | Publishing the work (slice 4.5): `GhCodeHost` is the GitHub adapter over `gh` and git, `MemoryCodeHost` and `fake-gh.mjs` the fakes; both pass `src/testing/code-host-contract.ts` |
 | `BrowserChecker`, `recordMerge`, `finishUnverified` | Checking merged work in a browser (ADR-0052): `PlaywrightChecker` is the adapter, `FakeBrowserChecker` the fake; both pass `src/testing/browser-checker-contract.ts`. Record a merge with `recordMerge`, which also ends the job of a project without an address |
+| `TestAccountStore` | The account the browser checks sign in with (ADR-0056): `WindowsAccountStore` is the adapter for the Credential Manager, `MemoryAccountStore` the fake; both pass `src/testing/account-store-contract.ts` |
 | `ProposalHost` | Where the explorer's proposals go (ADR-0052): `GhProposalHost` is the GitHub adapter, `MemoryProposalHost` and `fake-gh.mjs` the fakes; both pass `src/testing/proposal-host-contract.ts` |
 | `ClaudeAuth`, `findClaude`, `assertSubscription` | Finding the user's `claude` and its sign-in method; `ClaudeCliAuth` is the adapter, `FakeClaudeAuth` the fake; both pass `src/testing/auth-contract.ts` |
 | `runCli`, `realWiring`, `FactoryWiring` | The command line as a function: the Factory panel gives it the IDE's dialogs as `confirm` and `ask` (ADR-0050) |
@@ -49,6 +50,8 @@ node packages/factory-spine/src/cli.ts watch --root <project>
 
 After the merge `run` checks the spec's acceptance criteria in an installed browser at the address of the config's `verify` block; without one `mark-merged` ends the job as skipped. `finish-unverified` closes merged work whose criteria are not all proven ([runbook](../../docs/runbooks/verify.md), [spec](../../.claude/specs/verifier/spec.md)).
 
+`check-preview` runs the same checks before the merge, where the pull request is deployed (`verify.preview`), and only for the commit that would be merged; `merge` and the panel say what came out. `save-test-account` keeps an account for pages behind a sign-in, `forget-test-account` deletes it ([runbook](../../docs/runbooks/verify.md), [spec](../../.claude/specs/preview-check/spec.md)).
+
 `explore` looks for problems at the same address and proposes the reproduced ones as issues without the label `factory`; it asks before it spends and before it creates any. `explore-unattended` does it without questions once a person allowed it with `allow-unattended-explore` ([runbook](../../docs/runbooks/explore.md), [spec](../../.claude/specs/explorer/spec.md)).
 
 `setup` gets any project on github.com ready for its first job and says what is missing ([runbook](../../docs/runbooks/new-project.md)): it proposes `checks.sh` from the project's manifests or takes the commands a person types, and tries them on a clean checkout. `run` and `watch` refuse a project whose `checks.sh` is still the template.
@@ -59,7 +62,7 @@ After the merge `run` checks the spec's acceptance criteria in an installed brow
 
 `approve-spec` shows the spec (invisible characters as codes) and asks; `request-spec-changes` asks what should change; `resume` after intake's questions asks for the answers. The words, finished with a line that holds only a dot, go to `owner-notes.md` in the job folder.
 
-`approve-spec`, `request-spec-changes`, `merge`, `mark-merged`, `finish-unverified`, `resume` and `cancel` are human decisions and run only at an interactive terminal. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Every stage run carries the pack's stage guard, which refuses these commands and writes to `.factory/`; its shell matching is best effort (see the pack's spec).
+`approve-spec`, `request-spec-changes`, `merge`, `mark-merged`, `finish-unverified`, `check-preview`, `save-test-account`, `forget-test-account`, `resume` and `cancel` are human decisions and run only at an interactive terminal. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Every stage run carries the pack's stage guard, which refuses these commands and writes to `.factory/`; its shell matching is best effort (see the pack's spec).
 
 Exit codes: 0 ok, 1 refused or invalid, 2 usage. An unexpected system error (disk full, no access) prints its stack and also exits 1.
 

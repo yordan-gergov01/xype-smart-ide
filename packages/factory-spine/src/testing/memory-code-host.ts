@@ -14,6 +14,8 @@ export class MemoryCodeHost implements CodeHost {
   readonly branches = new Map<string, string>();
   /** The evidence description per commit. */
   readonly evidence = new Map<string, string>();
+  /** The result of the checks before the merge per commit. */
+  readonly previews = new Map<string, { readonly passed: boolean; readonly description: string }>();
   readonly pulls: (PullDraft & { state: PullRequest['state'] })[] = [];
   /** The calls so far, by name. */
   readonly calls: string[] = [];
@@ -53,6 +55,12 @@ export class MemoryCodeHost implements CodeHost {
   confirmEvidence(sha: string, description: string): Promise<void> {
     return this.#answer('confirmEvidence', () => {
       this.evidence.set(sha, description);
+    });
+  }
+
+  reportPreview(sha: string, passed: boolean, description: string): Promise<void> {
+    return this.#answer('reportPreview', () => {
+      this.previews.set(sha, { passed, description });
     });
   }
 

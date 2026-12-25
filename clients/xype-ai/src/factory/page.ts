@@ -86,12 +86,15 @@ function documentToRead({ job, needsAnswers, documents }: JobDetails): string | 
   return documents.some(({ name }) => name === wanted) ? wanted : documents[0]?.name;
 }
 
-function notice({ job, running, held }: JobDetails): string {
+function notice({ job, running, held, preview }: JobDetails): string {
   if (held !== undefined) {
     const file = `.factory/jobs/${job.id}/integrity-hold.txt`;
     return `<p class="notice" role="alert">An earlier step changed something outside the job: ${shown(held)}. Look at it and undo it, then delete ${file} to go on.</p>`;
   }
-  if (!running) return '';
+  if (!running) {
+    const matters = job.stage === 'merge' && preview !== undefined;
+    return matters ? `<p class="notice">${shown(preview)}</p>` : '';
+  }
   return '<p class="notice">The job runs in the terminal. If nothing runs there any more, Run continues it after you delete its run.lock file.</p>';
 }
 

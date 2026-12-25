@@ -13,12 +13,14 @@ export interface Program {
   readonly args: readonly string[];
   readonly cwd: string;
   readonly env: Readonly<Record<string, string>>;
+  /** Written to its standard input: the only way for a secret, which no other process sees. */
+  readonly input?: string;
 }
 
 /** Everything one step starts; once `end` resolves, none of it runs. */
 export interface ProcessGroup {
   /**
-   * Starts the step's program, without input. Attach listeners in the same turn the
+   * Starts the step's program. Attach listeners in the same turn the
    * promise resolves: no event comes before that. One that cannot start emits `error`.
    */
   start(program: Program): Promise<ChildProcess>;
@@ -37,6 +39,15 @@ const HELPER_END_MS = 15_000;
 /** The helper's exit code after it ended the job as asked (job-object.ps1). */
 const ENDED_AS_ASKED = 42;
 
+const inputOf = ({ input }: Program): 'ignore' | 'pipe' =>
+  input === undefined ? 'ignore' : 'pipe';
+
+function give(child: ChildProcess, { input }: Program): void {
+  // One that ended without reading it is judged by its exit code.
+  child.stdin?.on('error', () => undefined);
+  child.stdin?.end(input);
+}
+
 const hasEnded = (child: ChildProcess): boolean =>
   child.exitCode !== null || child.signalCode !== null;
 
@@ -44,15 +55,17 @@ const hasEnded = (child: ChildProcess): boolean =>
 class PosixGroup implements ProcessGroup {
   #child: ChildProcess | undefined;
 
-  start({ file, args, cwd, env }: Program): Promise<ChildProcess> {
+  start(program: Program): Promise<ChildProcess> {
+    const { file, args, cwd, env } = program;
     const child = spawn(file, args, {
       cwd,
       env,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: [inputOf(program), 'pipe', 'pipe'],
       shell: false,
       detached: true,
     });
     this.#child = child;
+    give(child, program);
     return Promise.resolve(child);
   }
 
@@ -75,6 +88,16 @@ function helperEnv(root: string): Record<string, string> {
   };
 }
 
+/** Windows' own PowerShell, by its path in the system folder, with only what it needs. */
+export function windowsPowerShell(): {
+  readonly file: string;
+  readonly env: Record<string, string>;
+} {
+  const root = process.env.SystemRoot ?? 'C:\\Windows';
+  const file = join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  return { file, env: helperEnv(root) };
+}
+
 /**
  * Windows: a helper process holds a job object that Windows closes, ending all in it, when
  * the helper goes, also when the spine itself dies. The program starts through `launch.ts`,
@@ -87,13 +110,12 @@ class WindowsJob implements ProcessGroup {
   #ending: Promise<void> | undefined;
 
   constructor() {
-    const root = process.env.SystemRoot ?? 'C:\\Windows';
-    const shell = join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    const { file: shell, env } = windowsPowerShell();
     const flags = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', HELPER];
     this.#helper = spawn(shell, flags, {
       stdio: ['pipe', 'pipe', 'ignore'],
       windowsHide: true,
-      env: helperEnv(root),
+      env,
     });
     this.#helper.on('error', () => {
       this.#lines.close();
@@ -110,11 +132,12 @@ class WindowsJob implements ProcessGroup {
     return this;
   }
 
-  async start({ file, args, cwd, env }: Program): Promise<ChildProcess> {
+  async start(program: Program): Promise<ChildProcess> {
+    const { file, args, cwd, env } = program;
     const child = spawn(process.execPath, [LAUNCHER, file, ...args], {
       cwd,
       env,
-      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+      stdio: [inputOf(program), 'pipe', 'pipe', 'ipc'],
       shell: false,
       windowsHide: true,
     });
@@ -136,6 +159,7 @@ class WindowsJob implements ProcessGroup {
       child.emit('error', error);
     });
     child.send('go', ignore);
+    give(child, program);
     return child;
   }
 

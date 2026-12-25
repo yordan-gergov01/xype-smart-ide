@@ -1,4 +1,5 @@
-import type { BrowserStep } from '#spine/browser-checks.ts';
+import type { ProgramStep } from '#spine/browser-checks.ts';
+import type { SignInConfig } from '#spine/factory-config.ts';
 
 /** Why a check did not pass. Fixed words only: nothing the page says is ever repeated. */
 export const PROBLEMS = [
@@ -14,6 +15,8 @@ export const PROBLEMS = [
   'away',
   /** The step would type into a password field. */
   'password',
+  /** The test account could not sign in, or the page was not the configured one. */
+  'sign-in',
   /** The whole check took too long. */
   'timeout',
   /** The configured address did not answer, or its certificate is not valid. */
@@ -26,7 +29,7 @@ export type Problem = (typeof PROBLEMS)[number];
 export interface BrowserRun {
   /** The configured address, the only one the browser can reach: an origin. */
   readonly origin: string;
-  readonly steps: readonly BrowserStep[];
+  readonly steps: readonly ProgramStep[];
   readonly timeoutMs: number;
 }
 
@@ -45,9 +48,24 @@ export interface BrowserResult {
   readonly durationMs: number;
 }
 
-/** Runs one check in a new browser without any sign-in or history. */
+export interface TestAccount {
+  readonly name: string;
+  readonly password: string;
+}
+
+/** The configured sign-in page and the account that goes in there. */
+export interface SignIn extends SignInConfig {
+  readonly account: TestAccount;
+}
+
+export interface CheckRun extends BrowserRun {
+  /** Signs in before the first step; never named in a result. */
+  readonly signIn?: SignIn;
+}
+
+/** Runs one check in a new browser without history, signed in only when told to. */
 export interface BrowserChecker {
-  run(check: BrowserRun, signal: AbortSignal): Promise<BrowserResult>;
+  run(check: CheckRun, signal: AbortSignal): Promise<BrowserResult>;
 }
 
 /** What a page looked like after the steps of a visit: text of the page, so data only. */
