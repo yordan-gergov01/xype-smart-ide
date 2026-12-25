@@ -37,8 +37,8 @@ Title, stage, risk band, estimated cost, the stages, and every document of the j
 - A decision runs the command of the same name with a modal question; what the command refuses, the panel shows as the reason.
 - An approval or an answer holds only for the text the page showed, a merge only for the pull request and commit it showed. A click on an older drawing of the page does nothing.
 - `run`, `watch` and `login` open a terminal; a second one of the same name is refused while the first runs.
-- Commands of the extension: `create`, `watch`, `refresh`, `run`, `open`, `changes`, `setup` (in the terminal, like `run`), `login`. Decisions about a job are not commands: they are taken on its page only.
+- Commands of the extension: `create`, `watch`, `refresh`, `run`, `open`, `changes`, `setup` (in the terminal, like `run`), `login`. Decisions about a job are not commands: they are taken on its page only. `unfinished`, hidden from the palette, answers the home page.
 
 ## Not in this slice
 
-The home page's running jobs and the Factory-first layout of the IDE (brief §8.2), several projects in one window, and the dashboard in the IDE (5.4).
+Several projects in one window, and the dashboard in the IDE (5.4). The home page's jobs and the Factory-first layout (brief §8.2) came in Phase 8: ADR-0048, ADR-0049, `clients/xype-home/README.md`.

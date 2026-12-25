@@ -163,9 +163,20 @@
         "title": "Sign In to Claude",
         "category": "XYPE Factory",
         "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.unfinished",
+        "title": "Unfinished Jobs for the Home Page",
+        "category": "XYPE Factory"
       }
     ],
     "menus": {
+      "commandPalette": [
+        {
+          "command": "xype.factory.unfinished",
+          "when": "false"
+        }
+      ],
       "view/title": [
         {
           "command": "xype.factory.create",

@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import * as vscode from 'vscode';
 
 import type { Decision } from '@/factory/decisions';
+import { unfinishedJobs } from '@/factory/project-jobs';
+import { rememberProject, trustedProjects } from '@/factory/trusted-projects';
 
 import { BoardView } from './board-view.ts';
 import { provideChanges, showChanges } from './changes-view.ts';
@@ -20,6 +22,9 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     dashboard,
     vscode.commands.registerCommand('xype.dashboard.open', () => dashboard.open()),
+    vscode.commands.registerCommand('xype.factory.unfinished', (of: unknown) =>
+      unfinishedJobs(of, trustedProjects(context.globalState)),
+    ),
   );
   const root = vscode.workspace.workspaceFolders?.find(({ uri }) => uri.scheme === 'file');
   const factory = root === undefined ? undefined : new Factory(root.uri.fsPath);
@@ -28,6 +33,7 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   context.subscriptions.push(view);
   if (factory === undefined) return;
+  void rememberProject(context.globalState, factory.root).then(undefined, showError);
   context.subscriptions.push(factory, provideChanges(factory));
   const dist = join(context.extensionPath, 'dist');
   for (const [name, command] of Object.entries(commandsOf(factory, dist))) {
