@@ -45,7 +45,7 @@ Chosen option: **1**.
 - Good: the first run found real gaps: no test held the size limits of the risk rules, the stages a spec may be sent back from, or most forms of an escape hatch. With the tests added here the weakest module notices 76% of the mistakes (review documents), the job transitions 96% and the hub's rules 94%.
 - Good: a planted mistake in the hub's rule for pull request numbers was found by CrossHair in seconds.
 - Bad: a weekly run reports a gap up to a week after its merge.
-- Bad: StrykerJS adds about two hundred development packages to the lockfile; none is shipped.
+- Bad: StrykerJS adds about two hundred development packages to the lockfile; none is shipped. Two of them, minimatch and qs, had known vulnerabilities, so `overrides` in `package.json` gives Stryker the fixed versions; remove it once a Stryker release asks for fixed versions itself.
 
 ### Confirmation
 
