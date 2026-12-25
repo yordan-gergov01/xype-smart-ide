@@ -192,7 +192,7 @@ function initProject(root: string, files: readonly OverlayFile[]): Promise<strin
 function parseFactoryConfig(text: string): FactoryConfig;   // ConfigInvalidError
 ```
 
-`xype-factory init [--root <dir>]` writes `.factory/config.json`, `checks.sh` (fails until filled in) and `README.md`, and adds `.factory/jobs/` to `.gitignore` when missing. Spec: `.claude/specs/factory-pack/init.md`.
+`xype-factory init [--root <dir>]` writes `.factory/config.json`, `checks.sh` (from the project's manifests, or a template that fails until filled in) and `README.md`, and adds `.factory/jobs/` to `.gitignore` when missing. Spec: `.claude/specs/factory-pack/init.md`. `xype-factory setup` does the same with a person, reports what a first job still needs and tries the checks: `.claude/specs/project-setup/spec.md`.
 
 ## gate and risk (ADR-0044)
 
@@ -241,6 +241,8 @@ interface Issue {                      // admitted
 
 interface IssueSource {
   labelled(label: string, signal: AbortSignal): Promise<readonly number[]>;  // open, at most 100
+  hasLabel(label: string, signal: AbortSignal): Promise<boolean>;
+  addLabel(label: string, about: string, signal: AbortSignal): Promise<void>; // only `setup`, after a yes
   get(issue: number, signal: AbortSignal): Promise<IssueRecord>;            // IssueSourceError if missing
   canWrite(login: string, signal: AbortSignal): Promise<boolean>;           // write, maintain or admin
 }

@@ -27,7 +27,7 @@ A person must follow jobs, approve specs and merge from the IDE (plan, slice 4.6
 
 Chosen option: **1**.
 
-- **Decisions.** Approve, answer, send back, resume, merge, record a merge, cancel, create and init call `runCli` with the IDE's modal dialogs in the place of the terminal's questions. Every check of the command line holds; there is no second copy and no option that skips a question. The extension is a composition root beside the command line's entry: both build the real adapters with `realWiring`. What the command says before its question stands in the dialog.
+- **Decisions.** Approve, answer, send back, resume, merge, record a merge, cancel and create call `runCli` with the IDE's modal dialogs in the place of the terminal's questions. Every check of the command line holds; there is no second copy and no option that skips a question. The extension is a composition root beside the command line's entry: both build the real adapters with `realWiring`. What the command says before its question stands in the dialog.
 - **What was read is what is approved.** The extension keeps the text the page showed. The command prints the text it is about to act on; if they differ, nothing is asked. The spine compares once more and binds the approval to the text's digest.
 - **A touched record decides nothing.** After a cut-off step the first command compares what was there before. From this slice on every decision but `cancel` is refused while the job, or something all jobs share, is held.
 - **Runs.** `run`, `watch` and `login` start in a terminal the person sees, without a shell. They show models, caps and the place of publication and ask there.

@@ -14,7 +14,7 @@ Decisions: ADR-0046, ADR-0051. The hub's contract: `docs/interfaces.md`, "event 
 ## Out of scope
 
 - Inbox (Phase 6) and Productivity (no definition yet).
-- The IDE's host (5.4), and serving the build from the hub (the remaining step in the module's README).
+- The IDE's host (5.4). Serving the build from the hub came after 5.3, as a slice of its own (ADR-0034).
 
 ## Acceptance criteria
 

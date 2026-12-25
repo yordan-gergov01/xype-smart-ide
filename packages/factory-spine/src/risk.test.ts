@@ -57,6 +57,11 @@ describe('pack risk rules', () => {
     ['server/requirements/dev.txt'],
     ['apps/.web/package.json'],
     ['yarn.lock'],
+    ['Makefile'],
+    ['manage.py'],
+    ['gradlew.bat'],
+    ['src/App.csproj'],
+    ['web/vitest.config.ts'],
   ])('puts the dependency file %s in medium', (path) => {
     expect(band(path)).toBe('medium');
   });

@@ -3,6 +3,7 @@ import { homedir, tmpdir } from 'node:os';
 import { agentDefinition, type AgentName } from 'factory-pack';
 
 import type { CodeHost } from '#spine/code-host.ts';
+import { refuseAfterTrial } from '#spine/checks-trial.ts';
 import type { Clock } from '#spine/clock.ts';
 import {
   checkCutOffSteps,
@@ -12,7 +13,6 @@ import {
   type IntegrityDeps,
 } from '#spine/cut-off-steps.ts';
 import {
-  ConfigInvalidError,
   GateAbortedError,
   GitError,
   RunnerAbortedError,
@@ -29,10 +29,17 @@ import {
   type IntegrityScope,
   type IntegritySnapshot,
 } from '#spine/integrity.ts';
-import { loadBase, promptText, snapshotBase, type JobBase } from '#spine/job-base.ts';
+import {
+  committedOverlay,
+  loadBase,
+  promptText,
+  snapshotBase,
+  type JobBase,
+} from '#spine/job-base.ts';
 import { serializeJob } from '#spine/job-file.ts';
 import type { Job, RiskBand } from '#spine/job.ts';
 import { assertNothingRuns, digestOf, needsAnswers } from '#spine/owner-decisions.ts';
+import { docsList, PROJECT_DOCS } from '#spine/project-docs.ts';
 import type { ClaudeRunner, StageResult, StageRun } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
 import {
@@ -112,10 +119,7 @@ export class Orchestrator {
       return { sha: base.sha, config: base.config };
     }
     const sha = await trees.projectHead();
-    const text = await trees.readAtBase(sha, '.factory/config.json');
-    if (text === undefined)
-      throw new ConfigInvalidError('the project has no committed .factory/config.json');
-    return { sha, config: parseFactoryConfig(text) };
+    return { sha, config: parseFactoryConfig((await committedOverlay(trees, sha)).config) };
   }
 
   /** Removes the worktree of a finished (done or rejected) job; the branch stays. */
@@ -134,6 +138,7 @@ export class Orchestrator {
         await this.cleanUp(job);
         return job;
       }
+      await refuseAfterTrial(this.#deps.trees, this.#deps.watch ?? new Map<string, string>());
       await checkCutOffSteps(this.#deps);
       await refuseHeld(folder, id, await spine.list());
       await snapshotBase(folder, this.#deps.trees, id, baseSha);
@@ -372,7 +377,10 @@ export class Orchestrator {
   ): Promise<StageOutput> {
     const { job, tree, signal } = at;
     const stage = await this.#stageRun(at, name);
-    await prepareExchange(tree.path, inputs);
+    const { trees } = this.#deps;
+    const { sha } = at.base;
+    const docs = docsList(await trees.pathsAtBase(sha), await trees.changedPaths(tree, sha));
+    await prepareExchange(tree.path, { ...inputs, [PROJECT_DOCS]: docs });
     this.#deps.report(
       `${job.id} ${job.stage}: ${name} (${stage.model}, at most ${String(stage.maxTurns)} turns, $${stage.maxBudgetUsd.toFixed(2)})`,
     );

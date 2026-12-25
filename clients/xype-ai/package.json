@@ -77,12 +77,12 @@
       },
       {
         "view": "xype.factory.board",
-        "contents": "This project has no factory settings yet.\n[Set Up Factory](command:xype.factory.init)",
+        "contents": "This project has no factory settings yet.\n[Set Up Factory](command:xype.factory.setup)",
         "when": "workspaceFolderCount > 0 && xype.factory.state == 'new'"
       },
       {
         "view": "xype.factory.board",
-        "contents": "No jobs yet. Start one from a GitHub issue with the label factory.\n[New Job from Issue](command:xype.factory.create)\n[Watch for Issues](command:xype.factory.watch)",
+        "contents": "No jobs yet. Start one from a GitHub issue with the label factory.\n[New Job from Issue](command:xype.factory.create)\n[Watch for Issues](command:xype.factory.watch)\n[Check the Setup](command:xype.factory.setup)",
         "when": "workspaceFolderCount > 0 && xype.factory.state == 'empty'"
       }
     ],
@@ -129,7 +129,7 @@
         "enablement": "workspaceFolderCount > 0"
       },
       {
-        "command": "xype.factory.init",
+        "command": "xype.factory.setup",
         "title": "Set Up Factory",
         "category": "XYPE Factory",
         "enablement": "workspaceFolderCount > 0"

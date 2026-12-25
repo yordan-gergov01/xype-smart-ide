@@ -31,6 +31,7 @@ The spine of the XYPE software factory (ADR-0042): each job's state machine, its
 ## CLI
 
 ```bash
+node packages/factory-spine/src/cli.ts setup --root <project>
 node packages/factory-spine/src/cli.ts init --root <project>
 node packages/factory-spine/src/cli.ts create 42 --root <project>
 node packages/factory-spine/src/cli.ts list --root <project>
@@ -44,6 +45,8 @@ node packages/factory-spine/src/cli.ts hub --root <project>
 `create <n>` reads GitHub issue `<n>` through `gh` (found by absolute path; the repository comes from the project's `origin` on github.com) and starts a job only if the issue is open, labelled `factory`, and opened by someone with write access. It writes the title and body once into `issue.md`, between two marker lines with a random nonce; later edits on GitHub never reach the job. `watch` asks once, then polls every 60 s for new `factory` issues and runs each new job up to spec approval, one at a time, at most five per session; a refused issue is reported and skipped, and any run error ends the watch ([runbook](../../docs/runbooks/watch.md)).
 
 `run` checks the integrity of the shared git folder, other refs and the job folder around every step, and runs git without hooks. It needs an interactive terminal, `claude` signed in with a Claude subscription (`claude.ai`), and a committed `.factory/` overlay; it shows the models and caps and asks before anything runs. Ctrl+C stops the running stage; `run` again continues. Worktrees go to `XYPE_HOME` (default `~/.xype`); `claude` is found without configuration (`XYPE_CLAUDE_PATH` overrides). The base commit must be on GitHub's default branch, which `run` checks before anything is paid for. After risk it pushes the reviewed files as one commit to `factory/<id>`, sets the status `factory/evidence` on it and opens a pull request with the evidence; if GitHub cannot be reached, the job stays at `pr` and `run` continues. `merge` merges that pull request after a yes, only at the commit the evidence covers; `mark-merged` records a merge made on GitHub, only once GitHub says so.
+
+`setup` gets any project on github.com ready for its first job and says what is missing ([runbook](../../docs/runbooks/new-project.md)): it proposes `checks.sh` from the project's manifests or takes the commands a person types, and tries them on a clean checkout. `run` and `watch` refuse a project whose `checks.sh` is still the template.
 
 `init` writes the project's `.factory/` overlay from the pack (`config.json`, `checks.sh`, `deep-checks.sh`, `risk.json`, `README.md`) and adds `.factory/jobs/` to `.gitignore`; it refuses, writing nothing, when an overlay file exists or a path is a link. `parseFactoryConfig` validates `config.json`.
 

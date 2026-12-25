@@ -30,6 +30,12 @@ const push = (host: CodeHost, at: number, ...known: number[]): Promise<void> =>
   host.push({ repository, branch: BRANCH, sha: commit(at), known: known.map(commit) }, live());
 
 function branchBehaviour(ready: (broken?: boolean) => Promise<HostUnderTest>): void {
+  it('says what the repository allows', async () => {
+    const { host } = await ready();
+    const allowed = { canWrite: true, issues: true, squash: true };
+    await expect(host.facts(live())).resolves.toEqual(allowed);
+  });
+
   it('knows which commits the default branch holds', async () => {
     const { host } = await ready();
     const branch = await host.defaultBranch(live());

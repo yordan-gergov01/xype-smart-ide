@@ -55,6 +55,8 @@ _Avoid_: orchestrator agent
 
 **Base**: the project commit a job started from; the job's copy of the committed overlay of that commit lives in `.factory/jobs/<id>/base/`.
 
+**Project docs**: `project-docs.md`, the list of a project's own documentation that the spine makes from the base commit; every agent reads it before anything else.
+
 **Exchange folders**: `.xype-in/` (inputs the spine writes for a stage) and `.xype-out/` (the one file an agent writes) in a worktree; rewritten every run and never committed.
 
 **Integrity check**: the snapshot the spine takes around every agent run and gate (shared git hooks and config, refs other than the job's branch, the job folder); a change the spine did not make fails the stage.
@@ -136,6 +138,10 @@ _Avoid_: rules pack
 
 **Overlay**: a project's `.factory/` folder: its `checks.sh`, risk rules, standards additions and `config.json`; it overrides the pack. `xype-factory init` creates it from the pack's templates and never overwrites it.
 
+**Setup**: `xype-factory setup`; gets a project ready for its first job: proposes its checks, reports what is missing and tries the checks. It may be run again.
+
+**Trial** (of the checks): one run of `checks.sh` on a clean checkout of the current commit, before any job, to see that the project passes its own checks.
+
 **Factory config**: `.factory/config.json`: parallel jobs, review rounds, and model, turn and budget caps per agent stage; validated strictly when read.
 
 **Hub**: the metadata-only service that collects job events across projects, receives webhooks, keeps the inbox and serves the dashboard.
@@ -189,7 +195,7 @@ _Avoid_: package (means a Python distribution here)
 
 **SecretBytes**: a buffer holding a credential or key that never prints its content and is wiped right after use.
 
-**Edge proxy**: the only container with a published API port; it forwards to the backend, which has no route outside the stack.
+**Edge proxy**: the only container with a published API port; it serves the dashboard and forwards the API to the backend, which has no route outside the stack.
 
 **Principal**: who is calling, as the hub authorizes it: user, team and role.
 

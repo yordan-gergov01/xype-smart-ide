@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 import { resolve } from 'node:path';
 
-import { overlayFiles } from 'factory-pack';
-
+import { refuseAfterTrial } from '#spine/checks-trial.ts';
 import { decideWithText } from '#spine/cli-decide.ts';
 import { hubReporting, hubStatus } from '#spine/cli-hub.ts';
 import { createFromIssue, watchIssues } from '#spine/cli-intake.ts';
@@ -13,6 +12,7 @@ import {
   type FactoryCommand,
   type FactoryWiring,
 } from '#spine/cli-run.ts';
+import { describeChecks, overlayFor, overlayWith, setUpProject } from '#spine/cli-setup.ts';
 import { realWiring } from '#spine/cli-wiring.ts';
 import { systemClock, type Clock } from '#spine/clock.ts';
 import { checkCutOffSteps, refuseHeld } from '#spine/cut-off-steps.ts';
@@ -43,6 +43,7 @@ export interface CliIo {
 
 export const USAGE = `Usage: xype-factory <command> [--root <dir>]
 
+  setup                        get the project ready for its first job (human)
   init                         give the project its .factory/ overlay from the pack
   auth                         show whether claude is found and how it is signed in
   login                        sign in to Claude in this terminal (Anthropic's own flow)
@@ -67,7 +68,7 @@ const HUMAN_COMMANDS: Readonly<Record<string, FactoryEvent>> = {
   cancel: { type: 'cancel' },
 };
 
-const NO_ARGUMENT = new Set(['list', 'init', 'auth', 'login', 'watch', 'hub']);
+const NO_ARGUMENT = new Set(['list', 'init', 'setup', 'auth', 'login', 'watch', 'hub']);
 
 class UsageError extends Error {}
 
@@ -112,8 +113,10 @@ function issueNumber(arg: string | undefined): number {
 async function run(spine: Spine, parsed: Parsed, io: CliIo, root: string): Promise<number> {
   const { command, arg } = parsed;
   if (command === 'init') {
-    (await initProject(root, overlayFiles())).forEach((path) => {
-      io.out(path);
+    const detected = await overlayFor(root);
+    const written = await initProject(root, overlayWith(detected.script));
+    [...written, ...describeChecks(detected)].forEach((line) => {
+      io.out(line);
     });
     return 0;
   }
@@ -146,29 +149,32 @@ const NEEDS_CLEAN_RECORD = new Set([
   'mark-merged',
 ]);
 
-const CHANGES_JOBS = new Set([...NEEDS_CLEAN_RECORD, 'cancel', 'create', 'run', 'watch']);
+const CHANGES_JOBS = new Set([...NEEDS_CLEAN_RECORD, 'cancel', 'create', 'run', 'watch', 'setup']);
+
+/** Before a command that changes jobs: nothing else runs and no step or trial left a doubt. */
+async function refuseUnsafeStart({ command, arg }: Parsed, wiring: FactoryCommand): Promise<void> {
+  const folder = new JobFolder(wiring.root);
+  await assertNothingRuns(wiring.spine, folder);
+  const { watch, xypeHome } = wiring.wiring;
+  const trees = await Worktrees.open(wiring.root, xypeHome);
+  if (command !== 'cancel') await refuseAfterTrial(trees, watch);
+  await checkCutOffSteps({ folder, trees, watch, report: wiring.out });
+  if (arg !== undefined && NEEDS_CLEAN_RECORD.has(command)) {
+    await refuseHeld(folder, arg, await wiring.spine.list());
+  }
+}
 
 /** The commands that need the real adapters; undefined for the others. */
-async function wired(
-  { command, arg }: Parsed,
-  wiring: FactoryCommand,
-): Promise<number | undefined> {
-  if (CHANGES_JOBS.has(command)) {
-    const folder = new JobFolder(wiring.root);
-    await assertNothingRuns(wiring.spine, folder);
-    const { watch, xypeHome } = wiring.wiring;
-    const trees = await Worktrees.open(wiring.root, xypeHome);
-    await checkCutOffSteps({ folder, trees, watch, report: wiring.out });
-    if (arg !== undefined && NEEDS_CLEAN_RECORD.has(command)) {
-      await refuseHeld(folder, arg, await wiring.spine.list());
-    }
-  }
+async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | undefined> {
+  const { command, arg } = parsed;
+  if (CHANGES_JOBS.has(command)) await refuseUnsafeStart(parsed, wiring);
   if (command === 'create') {
     wiring.out(jobLine(await createFromIssue(issueNumber(arg), wiring)));
     return 0;
   }
   if (command === 'watch') return watchIssues(wiring);
   if (command === 'hub') return hubStatus(wiring);
+  if (command === 'setup') return setUpProject(wiring);
   return (await decideWithText(command, arg ?? '', wiring)) ?? factoryCommand(command, arg, wiring);
 }
 

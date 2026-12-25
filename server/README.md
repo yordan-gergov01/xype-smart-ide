@@ -10,7 +10,7 @@ names, specs, reviews or transcripts.
 | `backend/` | The API: `main.py` (composition root), `api/` (routes, middleware), `services/`, `dal/`, `core/` (settings, clients); `Dockerfile` |
 | `common_lib/` | Code every service imports: errors, settings, logging, tracing, correlation ids, clock, `SecretBytes`, auth values and the ORM models (`models/`, backend and migrations only) |
 | `tests/unit/<package>/` | Unit tests, no I/O |
-| `tests/integration/` | Real Postgres and Redis through testcontainers (Docker needed) |
+| `tests/integration/` | Real Postgres, Redis and edge proxy through testcontainers (Docker needed) |
 | `tests/support/` | Fakes and contract suites shared by unit and integration tests (importable as `support`) |
 | `tests/architecture/` | Runs the import-linter contracts from `pyproject.toml` |
 | `migrations/` | Alembic revisions generated from `common_lib.models` and reviewed by hand (ADR-0035) |
@@ -82,7 +82,8 @@ pytest --cov
 
 From the repository root without activating it: `python tools/server_tool.py <tool> [args]`.
 Unit tests run by default; `pytest -m integration` runs the testcontainers tests (they pull
-the images pinned in `deploy/docker-compose.yml`). A network guard refuses every
+the images pinned in `deploy/docker-compose.yml` and build the edge image, whose first build
+downloads its base images and npm packages). A network guard refuses every
 connection from the test process to another machine (`tests/support/network_guard.py`, ADR-0012).
 Coverage must stay at 85% or more.
 
