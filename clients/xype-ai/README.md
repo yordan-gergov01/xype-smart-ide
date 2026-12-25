@@ -4,6 +4,8 @@ The XYPE AI extension, built into the XYPE IDE: the Factory panel over the user'
 
 `XYPE: Open Dashboard` opens the team's dashboard (`clients/webview-ui`) in a tab ([ADR-0054](../../docs/adr/0054-dashboard-in-the-ide.md)). It asks the hub in the setting `xype.hub.url`; how to set it up is in [local-dev](../../docs/runbooks/local-dev.md).
 
+`xype.factory.unfinished` answers the home page of [xype-home](../xype-home/README.md) with the unfinished jobs of one project's folder. It only reads, and only a project this extension ran in before, which means that the person trusted it.
+
 | Folder | What |
 |---|---|
 | `src/extension/` | The extension host entry, the only code that imports `vscode` |

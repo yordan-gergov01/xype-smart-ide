@@ -10,7 +10,7 @@ The installer comes from the GitHub workflow `ide-installer`; nobody builds it b
    gh workflow run ide-installer.yml --ref master
    ```
 
-2. It takes about 20 minutes. `build` makes the installer; `smoke` installs it on a second, fresh machine, starts it and checks that both XYPE extensions are active.
+2. It takes about 20 minutes. `build` makes the installer; `smoke` installs it on a second, fresh machine, starts it and checks that both XYPE extensions are active and that the Factory is first in the activity bar.
 3. Artifacts, kept 14 days: `xype-ide-installer` (the installer and `SHA256SUMS`) and `xype-ide-smoke` (install log, IDE logs, `home.png`).
 
 If `smoke` fails, open `home.png` and `logs/**/exthost.log` before you change anything.
@@ -36,8 +36,9 @@ Check by hand what the runner cannot:
 | First start | The home page in XYPE Dark; no sign-in, no Copilot |
 | Command palette → "Preferences: Color Theme" → XYPE Light | Readable; home follows |
 | Extensions view: search for and install one | It comes from open-vsx.org; it updates only when you ask |
+| Activity bar of a new profile | Factory first, then Explorer, Search, Source Control, Extensions; Ctrl+Shift+D opens Run and Debug and shows its icon |
 | Extensions view: `@builtin xype` | XYPE AI and XYPE Home |
-| Open a folder, close, start again | The project is listed on the home page |
+| Open a folder, close, start again | The project is listed on the home page, its unfinished jobs above it; a click on a job opens the project |
 | VS Code on the same PC, if any | Its settings and extensions are untouched |
 | The factory on a project ([factory-panel](factory-panel.md)) | A job runs with your own Claude Code, without Node.js installed on the machine |
 | Uninstall from Windows settings | The program is gone; `%APPDATA%\XYPE IDE` and `%USERPROFILE%\.xype-ide` stay |

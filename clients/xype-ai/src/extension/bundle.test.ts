@@ -164,7 +164,7 @@ interface Stub {
     views: [string, Tree][];
     contexts: unknown[];
     panels: Panel[];
-    run: Record<string, () => Promise<void>>;
+    run: Record<string, (of?: unknown) => Promise<unknown>>;
     settings: Record<string, string>;
     changed: ((change: unknown) => void)[];
   };
@@ -189,11 +189,16 @@ describe('the extension', () => {
     extension = require('./extension.cjs') as typeof extension;
   });
 
+  const remembered = new Map<string, unknown>();
   const activate = (folder: string | undefined): Tree => {
     vscode.workspace.workspaceFolders =
       folder === undefined ? undefined : [{ uri: { scheme: 'file', fsPath: folder } }];
     const secrets = { get: () => Promise.resolve(undefined) };
-    extension.activate({ subscriptions: [], extensionPath: place, secrets });
+    const globalState = {
+      get: (name: string) => remembered.get(name),
+      update: (name: string, value: unknown) => Promise.resolve(void remembered.set(name, value)),
+    };
+    extension.activate({ subscriptions: [], extensionPath: place, secrets, globalState });
     const tree = vscode.made.views.at(-1)?.[1];
     if (tree === undefined) throw new Error('no view');
     return tree;
@@ -201,7 +206,7 @@ describe('the extension', () => {
 
   it('starts without a project and in one the factory does not know', async () => {
     expect(await activate(undefined).getChildren()).toEqual([]);
-    expect(vscode.made.commands).toEqual(['xype.dashboard.open']);
+    expect(vscode.made.commands).toEqual(['xype.dashboard.open', 'xype.factory.unfinished']);
     const root = join(place, 'plain');
     await mkdir(root);
     expect(await activate(root).getChildren()).toEqual([]);
@@ -226,6 +231,9 @@ describe('the extension', () => {
     const [group] = await tree.getChildren();
     expect(tree.getTreeItem(group)).toMatchObject({ label: 'Ready to run', description: '1' });
     const [job] = await tree.getChildren(group);
+    const unfinished = vscode.made.run['xype.factory.unfinished'];
+    expect(await unfinished?.(root)).toMatchObject({ jobs: [{ id: 'issue-5' }] });
+    expect(await unfinished?.(place)).toMatchObject({ jobs: [] });
     expect(tree.getTreeItem(job)).toMatchObject({ label: 'issue-5', description: 'intake' });
     await writeFile(join(root, '.factory', 'jobs', 'issue-5', 'job.json'), '{}');
     const [broken] = await tree.getChildren();
@@ -234,7 +242,7 @@ describe('the extension', () => {
   });
 
   describe("the dashboard's tab", () => {
-    const open = (): Promise<void> =>
+    const open = (): Promise<unknown> =>
       vscode.made.run['xype.dashboard.open']?.() ?? Promise.reject(new Error('no command'));
     beforeEach(() => {
       activate(undefined);
