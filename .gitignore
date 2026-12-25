@@ -26,6 +26,7 @@ __pycache__/
 .coverage
 coverage.xml
 htmlcov/
+server/mutants/
 *.egg-info/
 dist/
 build/
@@ -33,6 +34,8 @@ build/
 # Node
 node_modules/
 coverage/
+.stryker-tmp/
+reports/mutation/
 *.tsbuildinfo
 out/
 .vite/

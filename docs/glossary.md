@@ -57,6 +57,8 @@ _Avoid_: orchestrator agent
 
 **Project docs**: `project-docs.md`, the list of a project's own documentation that the spine makes from the base commit; every agent reads it before anything else.
 
+**Mutant**: a copy of the code with one deliberate mistake; a test must fail on it. The **mutation score** is the share of mutants the tests noticed.
+
 **Scores**: what `xype-factory scores` counts from the jobs on this machine (first-time shares, stops, cost, reviewers' findings); counts only, never one total.
 _Avoid_: rating, grade
 

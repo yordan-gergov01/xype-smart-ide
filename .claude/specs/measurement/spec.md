@@ -7,7 +7,7 @@ How well the factory works, in numbers a person can trace back to jobs, and what
 | Slice | What                                                                                                               | State                                     |
 | ----- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
 | 9.1   | `xype-factory scores`: counts from the jobs on this machine                                                        | this spec, below                          |
-| 9.2   | Stronger checks for this repository: static analysis, mutation testing, counterexample search, TypeScript coverage | open                                      |
+| 9.2 | Stronger checks for this repository: mutation testing, counterexample search, static analysis, TypeScript coverage | done, ADR-0055 |
 | 9.3   | Retro: proposals from the scores, as GitHub issues without the `factory` label, each confirmed by a person         | open; uses the proposal code of slice 7.2 |
 | 9.4   | Comparison with plain prompting on the same issues                                                                 | open; real runs are the owner's           |
 
