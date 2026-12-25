@@ -9,7 +9,7 @@ How well the factory works, in numbers a person can trace back to jobs, and what
 | 9.1   | `xype-factory scores`: counts from the jobs on this machine                                                        | this spec, below                          |
 | 9.2 | Stronger checks for this repository: mutation testing, counterexample search, static analysis, TypeScript coverage | done, ADR-0055 |
 | 9.3   | Retro: proposals from the scores, as GitHub issues without the `factory` label, each confirmed by a person         | open; uses the proposal code of slice 7.2 |
-| 9.4   | Comparison with plain prompting on the same issues                                                                 | open; real runs are the owner's           |
+| 9.4 | Comparison with plain prompting on the same issues | procedure and record done, below; the runs are the owner's |
 
 The Dafny pilot (`docs/plan.md`, follow-ups) needs its own ADR and the owner's decision.
 
@@ -43,3 +43,18 @@ The Dafny pilot (`docs/plan.md`, follow-ups) needs its own ADR and the owner's d
 - A run that broke off without a result (a crash, Ctrl+C) leaves no line in `runs.jsonl`, so it is in neither the runs nor the costs; the output says so. A run whose document the spine refused is not a failed run.
 - When the host refuses a pull request for good, the job waits without the status `needs-human`; that is not counted as a stop.
 - The scores say how the factory's own steps went, not whether merged code was right. Defects found after the merge count once `verify` (7.1) records them.
+
+## Comparison with plain prompting (9.4)
+
+The procedure and the record are [docs/runbooks/comparison.md](../../../docs/runbooks/comparison.md). No code: the costs are already in the job folder and in `/usage`, the owner notes the rest, and a table of some twenty issues is counted by hand.
+
+- **Paired.** Each issue is done both ways from the same commit, with the same text and the same model for building; a coin decides which side goes first.
+- **Hidden tests decide.** They are written from the issue before any run, tried on the start commit, and kept where neither side can read them. Right the first time means that all of them and the project's checks pass.
+- **First result counts** on both sides: no spec is sent back and plain gets no second prompt. A side that does not finish is not right. Questions get the same answers on both sides, only from the issue.
+- **Read as counts** of issues only one side got right, with cost and the owner's minutes next to them. Five issues cannot show which side is better.
+
+### Limits
+
+- The person who runs it knows which side wrote what; only the tests and the checks are blind to it.
+- One run per issue and side; the same prompt can end differently.
+- Plain means one prompt without corrections, which is less than a patient person would get out of it.

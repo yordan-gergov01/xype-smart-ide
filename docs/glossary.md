@@ -62,6 +62,8 @@ _Avoid_: orchestrator agent
 **Scores**: what `xype-factory scores` counts from the jobs on this machine (first-time shares, stops, cost, reviewers' findings); counts only, never one total.
 _Avoid_: rating, grade
 
+**Hidden tests**: tests written from an issue before anyone works on it and shown to neither side of a comparison. **Right the first time**: the first result passes all of them and the project's checks.
+
 **Exchange folders**: `.xype-in/` (inputs the spine writes for a stage) and `.xype-out/` (the one file an agent writes) in a worktree; rewritten every run and never committed.
 
 **Integrity check**: the snapshot the spine takes around every agent run and gate (shared git hooks and config, refs other than the job's branch, the job folder); a change the spine did not make fails the stage.
