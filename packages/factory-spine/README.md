@@ -11,12 +11,13 @@ The spine of the XYPE software factory (ADR-0042): each job's state machine, its
 | `FactoryEvent`, `actorOf` | Every event and who may send it (`spine` or `human`) |
 | `Job`, `Stage`, `Status`, `RiskBand` | The job's shape; `job.json` is validated on every read |
 | `ClaudeRunner`, `StageRun`, `StageResult` | The runner seam (ADR-0041); `ClaudeProcessRunner` is the adapter, `FakeRunner` and `fake-claude.mjs` (in `src/testing/`) the fakes; both runners pass `src/testing/runner-contract.ts` |
-| `Orchestrator` | `run(id, signal)`: runs a job's stages until it waits for a person, needs one, ends, or its pull request waits for the merge; spec: [orchestrator](../../.claude/specs/orchestrator/spec.md) |
+| `Orchestrator` | `run(id, signal)`: runs a job's stages until it waits for a person, needs one, ends, or its pull request waits for the merge; after the merge, the verify stage; spec: [orchestrator](../../.claude/specs/orchestrator/spec.md) |
 | `Worktrees` | The job worktrees on `factory/<id>` and the base commit's overlay files; tested against real git in temporary repositories |
 | `JobFolder` | The job's files next to `job.json` (outputs, base copy, prompts, `runs.jsonl`); no links |
 | `IssueSource`, `admitIssue`, `issueFile` | Reading issues (ADR-0042, slice 4.1): `GhIssueSource` is the GitHub adapter over `gh`, `MemoryIssueSource` and `fake-gh.mjs` (in `src/testing/`) the fakes; both adapters pass `src/testing/issue-source-contract.ts`. `admitIssue` lets in only an open issue labelled `factory` and opened by someone who can write to the repository |
 | `specToApprove`, `approveSpec`, `requestSpecChanges`, `answerIntake`, `needsAnswers` | The person's decisions that carry text (slice 4.2); the CLI uses them, and the Factory panel through it. An approval holds only for the text that was shown |
 | `CodeHost`, `EVIDENCE_CHECK` | Publishing the work (slice 4.5): `GhCodeHost` is the GitHub adapter over `gh` and git, `MemoryCodeHost` and `fake-gh.mjs` the fakes; both pass `src/testing/code-host-contract.ts` |
+| `BrowserChecker`, `recordMerge`, `finishUnverified` | Checking merged work in a browser (ADR-0052): `PlaywrightChecker` is the adapter, `FakeBrowserChecker` the fake; both pass `src/testing/browser-checker-contract.ts`. Record a merge with `recordMerge`, which also ends the job of a project without an address |
 | `ClaudeAuth`, `findClaude`, `assertSubscription` | Finding the user's `claude` and its sign-in method; `ClaudeCliAuth` is the adapter, `FakeClaudeAuth` the fake; both pass `src/testing/auth-contract.ts` |
 | `runCli`, `realWiring`, `FactoryWiring` | The command line as a function: the Factory panel gives it the IDE's dialogs as `confirm` and `ask` (ADR-0050) |
 | `jobSummary`, `jobDetails`, `jobChanges`, `fileAt` | A job as a person sees it, from its files and git; they change nothing |
@@ -45,6 +46,8 @@ node packages/factory-spine/src/cli.ts watch --root <project>
 
 `run` checks the integrity of the shared git folder, other refs and the job folder around every step, and runs git without hooks. It needs an interactive terminal, `claude` signed in with a Claude subscription (`claude.ai`), and a committed `.factory/` overlay; it shows the models and caps and asks before anything runs. Ctrl+C stops the running stage; `run` again continues. Worktrees go to `XYPE_HOME` (default `~/.xype`); `claude` is found without configuration (`XYPE_CLAUDE_PATH` overrides). The base commit must be on GitHub's default branch, which `run` checks before anything is paid for. After risk it pushes the reviewed files as one commit to `factory/<id>`, sets the status `factory/evidence` on it and opens a pull request with the evidence; if GitHub cannot be reached, the job stays at `pr` and `run` continues. `merge` merges that pull request after a yes, only at the commit the evidence covers; `mark-merged` records a merge made on GitHub, only once GitHub says so.
 
+After the merge `run` checks the spec's acceptance criteria in an installed browser at the address of the config's `verify` block; without one `mark-merged` ends the job as skipped. `finish-unverified` closes merged work whose criteria are not all proven ([runbook](../../docs/runbooks/verify.md), [spec](../../.claude/specs/verifier/spec.md)).
+
 `setup` gets any project on github.com ready for its first job and says what is missing ([runbook](../../docs/runbooks/new-project.md)): it proposes `checks.sh` from the project's manifests or takes the commands a person types, and tries them on a clean checkout. `run` and `watch` refuse a project whose `checks.sh` is still the template.
 
 `scores` prints how well the factory works on the project, counted from its jobs' records; it reads only ([spec](../../.claude/specs/measurement/spec.md)).
@@ -53,7 +56,7 @@ node packages/factory-spine/src/cli.ts watch --root <project>
 
 `approve-spec` shows the spec (invisible characters as codes) and asks; `request-spec-changes` asks what should change; `resume` after intake's questions asks for the answers. The words, finished with a line that holds only a dot, go to `owner-notes.md` in the job folder.
 
-`approve-spec`, `request-spec-changes`, `merge`, `mark-merged`, `resume` and `cancel` are human decisions and run only at an interactive terminal. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Every stage run carries the pack's stage guard, which refuses these commands and writes to `.factory/`; its shell matching is best effort (see the pack's spec).
+`approve-spec`, `request-spec-changes`, `merge`, `mark-merged`, `finish-unverified`, `resume` and `cancel` are human decisions and run only at an interactive terminal. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Every stage run carries the pack's stage guard, which refuses these commands and writes to `.factory/`; its shell matching is best effort (see the pack's spec).
 
 Exit codes: 0 ok, 1 refused or invalid, 2 usage. An unexpected system error (disk full, no access) prints its stack and also exits 1.
 

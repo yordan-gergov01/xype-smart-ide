@@ -17,11 +17,12 @@ from sqlalchemy import (
     select,
     tuple_,
 )
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
-from common_lib.factory import HUMAN_STATUSES, Stage, Status
-from common_lib.models import AgentRun, Job, JobEvent, Project, StageTransition
+from common_lib.factory import HUMAN_STATUSES, Stage, TransitionName
+from common_lib.models import AgentRun, Job, JobEvent, StageTransition
 from common_lib.runs import TOP_MODELS, CycleTime, Spend, Spending, Spread, StageTime, Window
 
 _ZERO: ColumnElement[int] = literal_column("0", Integer)
@@ -88,8 +89,25 @@ def _spread(seconds: ColumnElement[Any]) -> tuple[ColumnElement[Any], ColumnElem
     )
 
 
-def _stage_times(team_id: uuid.UUID, window: Window) -> Subquery:
-    """Seconds worked and waited per finished job and stage."""
+def _merges(team_id: uuid.UUID, window: Window) -> Subquery:
+    """The merge of every job merged in the window, wherever the job is now: its cycle ends
+    here, not when `verify` does. A spine reports one merge a job; the hub cannot check it."""
+    return (
+        select(JobEvent.job_id, JobEvent.seq, JobEvent.at)
+        .ext(distinct_on(JobEvent.job_id))
+        .join(StageTransition, StageTransition.position == JobEvent.position)
+        .where(
+            JobEvent.team_id == team_id,
+            _within(JobEvent.at, window),
+            StageTransition.name == TransitionName.MERGE_DONE,
+        )
+        .order_by(JobEvent.job_id, JobEvent.seq)
+        .subquery()
+    )
+
+
+def _stage_times(merges: Subquery) -> Subquery:
+    """Seconds worked and waited per merged job and stage, up to the merge."""
     seconds = StageTransition.duration_ms / literal_column("1000.0")
     waits = StageTransition.from_status.in_(HUMAN_STATUSES)
     return (
@@ -100,38 +118,29 @@ def _stage_times(team_id: uuid.UUID, window: Window) -> Subquery:
             func.coalesce(func.sum(seconds).filter(waits), _ZERO).label("waiting"),
         )
         .join(StageTransition, StageTransition.position == JobEvent.position)
-        .join(Job, Job.id == JobEvent.job_id)
-        .where(
-            JobEvent.team_id == team_id,
-            Job.status == Status.DONE,
-            _within(Job.finished_at, window),
-        )
+        .join(merges, (merges.c.job_id == JobEvent.job_id) & (JobEvent.seq <= merges.c.seq))
         .group_by(JobEvent.job_id, StageTransition.from_stage)
         .subquery()
     )
 
 
 async def cycle_time(session: AsyncSession, team_id: uuid.UUID, window: Window) -> CycleTime:
-    times = _stage_times(team_id, window)
+    merges = _merges(team_id, window)
+    times = _stage_times(merges)
     waited = select(times.c.job_id, func.sum(times.c.waiting).label("waiting")).group_by(
         times.c.job_id
     )
     waits = waited.subquery()
-    total = func.extract("epoch", Job.finished_at - Job.created_at)
+    total = func.extract("epoch", merges.c.at - Job.created_at)
     overall = (
         select(
             func.count(),
             *_spread(total),
             *_spread(func.coalesce(waits.c.waiting, _ZERO)),
         )
-        .select_from(Job)
-        .join(Project, Project.id == Job.project_id)
+        .select_from(merges)
+        .join(Job, Job.id == merges.c.job_id)
         .outerjoin(waits, waits.c.job_id == Job.id)
-        .where(
-            Project.team_id == team_id,
-            Job.status == Status.DONE,
-            _within(Job.finished_at, window),
-        )
     )
     jobs, *spreads = (await session.execute(overall)).one()
     if jobs == 0:

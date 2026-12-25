@@ -1,6 +1,7 @@
 // The spine's public interface (rule 03); other packages import only from here.
 export { systemClock, type Clock } from '#spine/clock.ts';
 export {
+  BrowserCheckError,
   ClaudeAuthError,
   CodeHostError,
   ConfigInvalidError,
@@ -27,6 +28,8 @@ export {
   TransitionRefusedError,
   UnsafePathError,
 } from '#spine/errors.ts';
+export type { BrowserChecker, BrowserResult, BrowserRun, Problem } from '#spine/browser-checker.ts';
+export type { BrowserCheck, BrowserStep, CheckPlan, Target } from '#spine/browser-checks.ts';
 export {
   ClaudeCliAuth,
   SUBSCRIPTION,
@@ -48,6 +51,7 @@ export {
   type AgentStage,
   type FactoryConfig,
   type StageLimits,
+  type VerifyConfig,
 } from '#spine/factory-config.ts';
 export {
   EVIDENCE_CHECK,
@@ -91,7 +95,9 @@ export { Orchestrator, type OrchestratorDeps } from '#spine/orchestrator.ts';
 export {
   answerIntake,
   approveSpec,
+  finishUnverified,
   needsAnswers,
+  recordMerge,
   requestSpecChanges,
   specToApprove,
 } from '#spine/owner-decisions.ts';
@@ -119,5 +125,6 @@ export {
   type StageRun,
 } from '#spine/runner.ts';
 export { printable } from '#spine/printable.ts';
+export { proofText } from '#spine/verify-report.ts';
 export { Spine } from '#spine/spine.ts';
 export { actorOf, type EventType, type FactoryEvent } from '#spine/transitions.ts';

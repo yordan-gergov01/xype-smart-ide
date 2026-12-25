@@ -12,8 +12,10 @@ from backend.services.auth import UserStore
 from backend.services.runs import RunQueries, RunStore
 from common_lib.auth import Principal
 from common_lib.factory import (
+    Actor,
     AgentName,
     EventType,
+    FactoryEvent,
     JobRef,
     RiskBand,
     Stage,
@@ -54,11 +56,11 @@ async def assert_a_whole_job_is_stored(world: World) -> None:
     card = await world.only_job(who)
     assert (card.repository, card.issue, card.created_at) == ("acme/shop", 7, START)
     state = card.state
-    assert (state.stage, state.status, state.seq) == (Stage.MERGE, Status.DONE, 9)
+    assert (state.stage, state.status, state.seq) == (Stage.VERIFY, Status.DONE, 10)
     assert (state.rule_band, state.risk_band) == (RiskBand.MEDIUM, RiskBand.HIGH)
     assert (state.pr, state.review_round) == (52, 1)
     assert state.estimated_cost_usd == Decimal("3.75")
-    assert state.finished_at == state.updated_at == START + timedelta(minutes=100)
+    assert state.finished_at == state.updated_at == START + timedelta(minutes=160)
     assert await world.queries.job(who.team_id, card.id) == card
     history = await world.queries.history(who.team_id, card.id, after=None, limit=100)
     assert [entry.event for entry in history] == events
@@ -236,6 +238,25 @@ async def assert_spending_adds_up_three_ways(world: World) -> None:
     }
 
 
+async def assert_the_verify_stage_is_stored(world: World) -> None:
+    """Merged work goes on to `verify`; the database CHECKs know its words (migration 0003)."""
+    who, job, name = await world.member(), JobScript(START), TransitionName
+    events: list[FactoryEvent] = [
+        job.move(name.MERGE_DONE, Stage.VERIFY, actor=Actor.HUMAN),
+        job.ran(AgentName.VERIFIER, SONNET, "0.50"),
+        job.move(name.VERIFY_FAILED, Stage.VERIFY, Status.NEEDS_HUMAN),
+        job.move(name.RESUME, Stage.VERIFY, actor=Actor.HUMAN),
+        job.move(name.VERIFY_WAIVED, Stage.VERIFY, Status.DONE, actor=Actor.HUMAN),
+    ]
+    assert list((await world.store.append(who, events)).accepted) == events
+    state = (await world.only_job(who)).state
+    assert (state.stage, state.status) == (Stage.VERIFY, Status.DONE)
+    for issue, ending in ((8, name.VERIFY_PASSED), (9, name.VERIFY_SKIPPED)):
+        other = JobScript(START, issue=issue)
+        last = other.move(ending, Stage.VERIFY, Status.DONE)
+        assert (await world.store.append(who, [last])).accepted == [last]
+
+
 async def assert_spending_names_a_bounded_number_of_models(world: World) -> None:
     who, script = await world.member(), JobScript(START)
     runs = [
@@ -254,23 +275,41 @@ async def assert_cycle_time_separates_work_from_waiting(world: World) -> None:
     await world.store.append(who, whole_job(START))
     slow = JobScript(START, issue=8)
     slow.wait(180)
-    done = slow.move(TransitionName.MERGE_DONE, Stage.MERGE, Status.DONE)
+    merged = slow.move(TransitionName.MERGE_DONE, Stage.VERIFY)
     unfinished = JobScript(START, issue=9)
     unfinished.wait(600)
     open_step = unfinished.move(TransitionName.INTAKE_ACCEPTED, Stage.SPEC)
-    await world.store.append(who, [done, open_step])
+    await world.store.append(who, [merged, open_step])
     cycle = await world.queries.cycle_time(who.team_id, DAY)
     assert cycle.jobs == 2
     # 100 and 180 minutes; 60 and 0 of them waiting for a person.
     assert cycle.total == Spread(140 * 60, 172 * 60)
     assert cycle.waiting == Spread(30 * 60, 54 * 60)
     stages = {entry.stage: entry for entry in cycle.stages}
-    assert list(stages) == [stage for stage in Stage if stage not in (Stage.VERIFY,)]
+    assert list(stages) == [stage for stage in Stage if stage is not Stage.VERIFY]
     assert (stages[Stage.INTAKE].jobs, stages[Stage.INTAKE].working.median) == (2, 91 * 60)
     approval = stages[Stage.SPEC_APPROVAL]
     assert (approval.working.median, approval.waiting.median) == (0, 20 * 60)
     empty = Window(date(2026, 12, 2), date(2026, 12, 3))
     assert await world.queries.cycle_time(who.team_id, empty) == CycleTime(0, None, None, ())
+
+
+async def assert_a_cycle_ends_with_the_merge(world: World) -> None:
+    """What follows the merge, such as days of waiting for a deployment, changes nothing."""
+    who, job, name = await world.member(), JobScript(START), TransitionName
+    job.wait(30)
+    merged = job.move(name.MERGE_DONE, Stage.VERIFY, actor=Actor.HUMAN)
+    await world.store.append(who, [merged])
+    read, team = world.queries.cycle_time, who.team_id
+    before = await read(team, DAY)
+    assert (before.jobs, before.total) == (1, Spread(30 * 60, 30 * 60))
+    job.wait(3 * 24 * 60)
+    stuck = job.move(name.VERIFY_FAILED, Stage.VERIFY, Status.NEEDS_HUMAN)
+    job.wait(24 * 60)
+    closed = job.move(name.VERIFY_WAIVED, Stage.VERIFY, Status.DONE, actor=Actor.HUMAN)
+    await world.store.append(who, [stuck, closed])
+    assert await read(team, DAY) == before
+    assert (await read(team, Window(date(2026, 12, 2), date(2026, 12, 9)))).jobs == 0
 
 
 async def assert_recreated_jobs_stay_apart(world: World) -> None:
@@ -285,6 +324,7 @@ async def assert_recreated_jobs_stay_apart(world: World) -> None:
 
 CONTRACT: tuple[Callable[[World], Awaitable[None]], ...] = (
     assert_a_whole_job_is_stored,
+    assert_the_verify_stage_is_stored,
     assert_order_and_repeats_do_not_matter,
     assert_the_first_event_in_a_place_wins,
     assert_teams_never_meet,
@@ -296,5 +336,6 @@ CONTRACT: tuple[Callable[[World], Awaitable[None]], ...] = (
     assert_spending_adds_up_three_ways,
     assert_spending_names_a_bounded_number_of_models,
     assert_cycle_time_separates_work_from_waiting,
+    assert_a_cycle_ends_with_the_merge,
     assert_recreated_jobs_stay_apart,
 )

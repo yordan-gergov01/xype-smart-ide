@@ -1,0 +1,158 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  MAX_CHECK_TIMEOUT_MS,
+  MIN_CHECK_TIMEOUT_MS,
+  PROBLEMS,
+  type BrowserChecker,
+  type BrowserResult,
+  type BrowserRun,
+  type Problem,
+} from '#spine/browser-checker.ts';
+import { BrowserCheckError, RunnerAbortedError } from '#spine/errors.ts';
+import { checkedOrigin } from '#spine/factory-config.ts';
+import { isRecord } from '#spine/fields.ts';
+import { envValue, findProgram, pathDirs, type Env } from '#spine/find-program.ts';
+import { allowedEnv, runToEnd, type Ending } from '#spine/shell-gate.ts';
+
+/** The folder of the program that drives the browser; the integrity check watches it. */
+export const BROWSER_PROGRAM = fileURLToPath(new URL('./browser/', import.meta.url));
+const CHECK = join(BROWSER_PROGRAM, 'check.ts');
+
+const STEP_MS = 10_000;
+const GRACE_MS = 3000;
+
+const LINUX = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
+const MAC = [
+  '/Applications/Google Chrome.app/Contents/MacOS',
+  '/Applications/Microsoft Edge.app/Contents/MacOS',
+];
+
+/**
+ * An installed Chromium browser: Edge comes with Windows, elsewhere Chrome or Chromium. So
+ * nothing is downloaded, and the browser gets its updates from its own maker.
+ */
+export function findBrowser(env: Env, platform: NodeJS.Platform): string | undefined {
+  if (platform === 'win32') {
+    const roots = ['PROGRAMFILES(X86)', 'PROGRAMFILES'].flatMap(
+      (name) => envValue(env, name) ?? [],
+    );
+    const dirs = (path: string): string[] => roots.map((root) => join(root, path, 'Application'));
+    return (
+      findProgram('msedge.exe', dirs('Microsoft/Edge')) ??
+      findProgram('chrome.exe', dirs('Google/Chrome'))
+    );
+  }
+  if (platform === 'darwin') {
+    return findProgram('Google Chrome', MAC) ?? findProgram('Microsoft Edge', MAC);
+  }
+  const found = LINUX.map((name) => findProgram(name, pathDirs(env)));
+  return found.find((file) => file !== undefined);
+}
+
+export interface PlaywrightCheckerOptions {
+  /** The browser, by absolute path. */
+  readonly browser: string;
+  /** The environment to pick allowed variables from. */
+  readonly env: Env;
+  /** How long one step may wait for the page. */
+  readonly stepMs?: number;
+}
+
+/** The browser's profile goes into the check's own folder, which is removed in every case. */
+function checkEnv(env: Env, folder: string): Record<string, string> {
+  const kept = Object.entries(allowedEnv(env)).filter(
+    ([name]) => !/^(TEMP|TMP|TMPDIR)$/i.test(name),
+  );
+  return { ...Object.fromEntries(kept), TEMP: folder, TMP: folder, TMPDIR: folder };
+}
+
+function checkRun({ timeoutMs, origin }: BrowserRun): void {
+  checkedOrigin(origin);
+  const whole = Number.isInteger(timeoutMs);
+  if (!whole || timeoutMs < MIN_CHECK_TIMEOUT_MS || timeoutMs > MAX_CHECK_TIMEOUT_MS) {
+    throw new BrowserCheckError('the timeout of a browser check must be from 1 s to 5 minutes');
+  }
+}
+
+interface Said {
+  readonly step: number | null;
+  readonly problem: Problem | null;
+  readonly blocked: number;
+}
+
+const NOTHING: Said = { step: null, problem: 'browser', blocked: 0 };
+
+/** The program's one line, field by field; anything else says nothing. */
+function said(log: string): Said {
+  let value: unknown;
+  try {
+    value = JSON.parse(log.trim().split('\n').at(-1) ?? '');
+  } catch {
+    return NOTHING;
+  }
+  if (!isRecord(value)) return NOTHING;
+  const { step, blocked } = value;
+  const count = (number: unknown): number | null =>
+    Number.isSafeInteger(number) && (number as number) >= 0 ? (number as number) : null;
+  const problem = PROBLEMS.find((known) => known === value.problem) ?? null;
+  return { step: count(step), problem, blocked: count(blocked) ?? 0 };
+}
+
+/** The exit code decides; the program's line only says where and why it did not pass. */
+function resultOf({
+  exitCode,
+  timedOut,
+  log,
+  durationMs,
+}: Ending & { durationMs: number }): BrowserResult {
+  if (timedOut)
+    return { outcome: 'failed', step: null, problem: 'timeout', blocked: 0, durationMs };
+  const { step, problem, blocked } = said(log);
+  if (exitCode === 0) return { outcome: 'passed', step: null, problem: null, blocked, durationMs };
+  if (exitCode === 1 && problem !== null && problem !== 'browser') {
+    return { outcome: 'failed', step, problem, blocked, durationMs };
+  }
+  const why = problem === 'unreachable' ? problem : 'browser';
+  return { outcome: 'not-checked', step, problem: why, blocked, durationMs };
+}
+
+/**
+ * The real adapter: one Node process per check that drives an installed browser with
+ * Playwright, with an allowlisted environment, a timeout, and the end of all it started.
+ */
+export class PlaywrightChecker implements BrowserChecker {
+  readonly #options: PlaywrightCheckerOptions;
+
+  constructor(options: PlaywrightCheckerOptions) {
+    if (!isAbsolute(options.browser)) {
+      throw new BrowserCheckError('the browser must be given as an absolute path');
+    }
+    this.#options = options;
+  }
+
+  async run(check: BrowserRun, signal: AbortSignal): Promise<BrowserResult> {
+    checkRun(check);
+    const { browser, env, stepMs = STEP_MS } = this.#options;
+    const folder = await mkdtemp(join(tmpdir(), 'xype-check-'));
+    try {
+      const input = join(folder, 'input.json');
+      const { origin, steps, timeoutMs } = check;
+      await writeFile(input, JSON.stringify({ browser, origin, steps, stepMs }));
+      const program = {
+        file: process.execPath,
+        args: [CHECK, input],
+        cwd: folder,
+        env: checkEnv(env, folder),
+      };
+      const ending = await runToEnd(program, { timeoutMs, graceMs: GRACE_MS }, signal);
+      if (ending.aborted) throw new RunnerAbortedError('the browser check was stopped');
+      return resultOf(ending);
+    } finally {
+      await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    }
+  }
+}

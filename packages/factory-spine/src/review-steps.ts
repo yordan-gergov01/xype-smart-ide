@@ -75,7 +75,7 @@ async function takePrevious(ctx: StageContext): Promise<Record<string, string>> 
 const oneLine = (path: string): string => printable(path).replace(/[\n\t]/g, '?');
 
 /** What every judge of the change gets: the approved spec and the change itself. */
-async function changeInputs(ctx: StageContext): Promise<Record<string, string>> {
+export async function changeInputs(ctx: StageContext): Promise<Record<string, string>> {
   return {
     'spec.md': await approvedSpec((name) => ctx.read(name)),
     'changes.diff': await ctx.diff(),

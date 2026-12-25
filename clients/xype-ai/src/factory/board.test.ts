@@ -62,6 +62,12 @@ describe('actionsOf', () => {
   it('offers nothing while a job runs or once it ended, and no way on for a held one', () => {
     for (const job of [running, done, stopped]) expect(actionsOf(job)).toEqual([]);
     expect(actionsOf(held)).toEqual(['cancel']);
+    // Merged work cannot be cancelled any more.
+    const verify = sampleJob({ stage: 'verify' });
+    expect(actionsOf(verify)).toEqual(['run', 'finish']);
+    const unproven = sampleJob({ stage: 'verify', status: 'needs-human' });
+    expect(actionsOf(unproven)).toEqual(['resume', 'finish']);
+    expect(actionsOf(sampleJob({ stage: 'verify' }, { held: 'git/hooks' }))).toEqual(['finish']);
   });
 });
 

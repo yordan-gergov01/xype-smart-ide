@@ -28,7 +28,7 @@ const forward: Readonly<Record<Job['stage'], readonly FactoryEvent['type'][]>> =
   risk: ['risk.assessed'],
   pr: ['pr.opened'],
   merge: ['merge.done', 'spec.changes-requested'],
-  verify: ['cancel'],
+  verify: ['verify.passed', 'verify.failed', 'verify.skipped', 'verify.waived'],
 };
 
 const move = fc.oneof(
@@ -114,10 +114,10 @@ describe('any sequence of events', { timeout: 120_000 }, () => {
     });
   });
 
-  it('does get to a merge', async () => {
+  it('does get to a merge and past it', async () => {
     // Without this the properties above could hold because nothing ever happens.
-    const reached = (await fc.sample(walks, { numRuns: 500 })).filter(
-      (s) => s.at(-1)?.stage === 'merge',
+    const reached = (await fc.sample(walks, { numRuns: 500 })).filter((s) =>
+      s.some(({ stage }) => stage === 'verify'),
     );
     expect(reached.length).toBeGreaterThan(10);
   });

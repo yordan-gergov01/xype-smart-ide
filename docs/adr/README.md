@@ -45,9 +45,15 @@ The standalone IDE (Phase 8):
 | [0048](0048-code-oss-fork.md) | Code-OSS fork: a pinned release, small patches, Open VSX, no Copilot | Accepted | §2.7, §8.1–§8.3 |
 | [0049](0049-design-tokens.md) | Design tokens: one JSON from xype.io, themes generated over upstream's | Accepted | §8.1, §8.2 |
 
+Verification (Phase 7):
+
+| # | Title | Status | Brief |
+|---|---|---|---|
+| [0052](0052-browser-verifier.md) | Browser verifier: checks as data, run by the spine's own program | Accepted | §3.10, §5.3, §5.5 |
+
 Planned (written in the phase that makes the decision):
 
 | Topic | Phase |
 |---|---|
 | Webhook intake and inbox proposals (Jira, Slack, Sentry) | 6 |
-| Browser verifier and explorer | 7 |
+| Nightly explorer (an amendment to 0052) | 7 |

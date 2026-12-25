@@ -2,15 +2,18 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { defaultConfig } from 'factory-pack';
 import { afterEach, beforeEach, expect } from 'vitest';
 
 import { FsJobStore } from '#spine/fs-job-store.ts';
+import type { BrowserChecker } from '#spine/browser-checker.ts';
 import type { GateRunner } from '#spine/gate.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { Orchestrator } from '#spine/orchestrator.ts';
-import { approveSpec, specToApprove } from '#spine/owner-decisions.ts';
+import { approveSpec, recordMerge, specToApprove } from '#spine/owner-decisions.ts';
 import { Spine } from '#spine/spine.ts';
 import { fakeAgents, type Answers, type FakeAgentsOptions } from '#spine/testing/fake-agents.ts';
+import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate, type GateScript } from '#spine/testing/fake-gate.ts';
 import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
@@ -27,10 +30,13 @@ export let lines: string[];
 
 export const live = (): AbortSignal => new AbortController().signal;
 
-/** A fresh sample project, spine and job folder for each test of the file. */
-export function useSampleFactory(): void {
+/** A fresh sample project (with `more` files), spine and job folder for each test of the file. */
+export function useSampleFactory(more: () => Readonly<Record<string, string>> = () => ({})): void {
   beforeEach(async () => {
-    repo = await sampleFactoryRepo({ '.factory/agents/intake.md': 'Sample project note.\n' });
+    repo = await sampleFactoryRepo({
+      '.factory/agents/intake.md': 'Sample project note.\n',
+      ...more(),
+    });
     home = await mkdtemp(join(tmpdir(), 'xype-home-'));
     spine = new Spine(new FsJobStore(repo), new FakeClock());
     folder = new JobFolder(repo);
@@ -49,6 +55,7 @@ export interface Setup {
   readonly gate?: readonly GateScript[];
   readonly recording?: Recording;
   readonly host?: MemoryCodeHost;
+  readonly browser?: BrowserChecker;
 }
 
 export async function factory(setup: Setup = {}) {
@@ -66,6 +73,7 @@ export async function factory(setup: Setup = {}) {
       trees,
       runner,
       gate: used,
+      browser: setup.browser ?? new FakeBrowserChecker(),
       host,
       clock: new FakeClock(),
       report: (line) => lines.push(line),
@@ -87,6 +95,20 @@ export async function throughApproval(setup: Setup = {}) {
   await approve();
   const job = await parts.orchestrator.run('issue-5', live());
   return { ...parts, job };
+}
+
+/** The overlay's config with an address to verify deployed work at. */
+export const verifyConfig = (address: string): Readonly<Record<string, string>> => ({
+  '.factory/config.json': JSON.stringify({
+    ...defaultConfig(),
+    verify: { address, model: 'claude-sonnet-5-5', max_turns: 30, max_budget_usd: 1.5 },
+  }),
+});
+
+/** Issue 5 merged by the person, after everything before it. */
+export async function throughMerge(setup: Setup = {}) {
+  const parts = await throughApproval(setup);
+  return { ...parts, job: await recordMerge(spine, folder, 'issue-5') };
 }
 
 export const agentsRun = (runner: FakeRunner): string[] =>

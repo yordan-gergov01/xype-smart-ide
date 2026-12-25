@@ -11,6 +11,7 @@ import { CONTESTED, REFUTE } from '#spine/review-steps.ts';
 import { jsonLines } from '#spine/run-lines.ts';
 import { LAST_PROBLEM } from '#spine/step-context.ts';
 import { canSendSpecBack } from '#spine/transitions.ts';
+import { REPORT_FILE } from '#spine/verify-report.ts';
 
 /** A job as a person sees it in a list, from its own files only; nothing is changed. */
 export interface JobSummary {
@@ -70,6 +71,7 @@ function documentNames(): readonly (readonly [string, string])[] {
   return [
     [LAST_PROBLEM, 'Last problem'],
     ['spec.md', 'Spec'],
+    [REPORT_FILE, 'Browser checks'],
     ['evidence.md', 'Evidence'],
     ['risk.md', 'Risk'],
     ['rule-band.md', 'Risk rules'],

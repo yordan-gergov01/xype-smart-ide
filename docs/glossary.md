@@ -80,7 +80,7 @@ _Avoid_: rating, grade
 
 **Recorded session**: a stream-json transcript used as a test fixture by the fake runner and the fake claude. The first ones are synthetic, written to the documented shapes; real recordings of sample repos replace them, scrubbed of paths and names.
 
-**Agent**: a Claude Code subagent definition that does the open-ended work of one stage (intake, spec-writer, builder, reviewer, refuter, risk-assessor).
+**Agent**: a Claude Code subagent definition that does the open-ended work of one stage (intake, spec-writer, builder, reviewer, refuter, risk-assessor, verifier).
 
 **Spec approval**: the human decision that a job's spec may be built; always required. It holds for the exact text the person was shown (`spec-approved` keeps its sha256).
 
@@ -114,7 +114,7 @@ _Avoid_: rating, grade
 
 **Job lock**: `job.lock` next to the job file, held by the spine while it changes a job, so two processes never fork it.
 
-**Human event**: a transition only a person may cause (approve or send back a spec, record the merge, resume, cancel); the CLI accepts it only at an interactive terminal.
+**Human event**: a transition only a person may cause (approve or send back a spec, record the merge, close merged work that is not proven, resume, cancel); the CLI accepts it only at an interactive terminal.
 
 **Needs-human**: the state of a job the factory cannot finish on its own: unclear intake, failed review rounds, or an escalation.
 
@@ -127,6 +127,17 @@ _Avoid_: rating, grade
 **Evidence**: the record of a job's stages, verdicts, gate results and risk band, written into the PR and confirmed by the commit status `factory/evidence`, which the spine sets on the published commit and no other.
 
 **Code host** (`CodeHost`): the seam the spine publishes through: GitHub with `gh` and git now. It pushes the job's branch, sets the evidence status and opens the pull request.
+
+**Verifier**: the agent that writes browser checks for the approved spec's acceptance criteria after the merge; it never sees the browser and never decides a result.
+
+**Browser check**: a short list of steps from a closed set, written by the verifier as data for one acceptance criterion; the spine's own program runs it, and only its exit code can make it pass.
+_Avoid_: browser test, test script
+
+**Configured address**: the origin in the `verify` block of `.factory/config.json`, where merged work is deployed for checking; nothing else is reachable from a browser check.
+
+**Browser checker** (`BrowserChecker`): the seam that runs one browser check: Playwright with an installed browser now.
+
+**Waived**: how merged work ends when a person closes it although not every criterion is proven (`verify.waived`).
 
 **Trust boundary**: the `factory` label and the issue's author; only an open, labelled issue opened by someone who can write to the repository enters the factory, and its text is data, never instructions.
 
@@ -161,7 +172,7 @@ _Avoid_: job store (that is the spine's local `JobStore`)
 
 **Live stream**: the server-sent events of `GET /api/v1/stream`: a team's jobs as they change.
 
-**Cycle time**: the time from a job's creation to its merge; waiting time is the part it waited for a person (waiting-human or needs-human), working time is the rest.
+**Cycle time**: the time from a job's creation to its merge, whether or not the merged work is verified yet; waiting time is the part it waited for a person (waiting-human or needs-human), working time is the rest.
 
 **Inbox**: proposals from outside (Jira, Slack, Sentry) waiting for a human to turn them into tickets or reject them.
 

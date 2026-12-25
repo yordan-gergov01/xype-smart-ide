@@ -11,7 +11,7 @@ Code does leave the developer's machine: the user's own Claude Code sends what i
 | Place | Holds | Never holds |
 |---|---|---|
 | The project's working tree and worktrees | Code, the overlay `.factory/` | — |
-| `.factory/jobs/<id>/` (git-ignored) | `job.json`, intake, spec, build notes, reviews, evidence drafts, stage logs | Claude credentials |
+| `.factory/jobs/<id>/` (git-ignored) | `job.json`, intake, spec, build notes, reviews, evidence drafts, stage logs, browser checks and their results | Claude credentials; text, pictures or addresses of the pages a browser check saw |
 | The pull request | The code change as one commit; the evidence record: the approved spec, stages, verdicts, coverage, findings, risk reasons | Transcripts, the gate's log, earlier builds; the user's own folder names are replaced in the evidence (best effort), not in the code |
 | Claude Code (the user's) | Its own session transcripts and credentials, in its own config folder | — (XYPE never reads its credentials; a sign-in token in the environment is passed to `claude` unread) |
 | Anthropic | What the user's Claude Code sends, under the user's terms | — |
@@ -32,6 +32,7 @@ Code does leave the developer's machine: the user's own Claude Code sends what i
 - **Settings in the worktree.** Stage runs are set to load only the user's settings and the pack's, so a worktree's `.claude/settings.json` should not be able to pick a provider or endpoint, and the pack blanks those variables over the user's own. This rests on undocumented behaviour until the owner's check with the real `claude` (ADR-0041).
 - **Stage guard limits.** The guard keeps agents' file tools inside their worktree and away from job files, git internals, Claude Code settings, `.env` files and the Claude Code config folder. Shell commands are not confined: they run with the user's rights, and the guard's pattern matching is best effort, so an agent can still write outside its worktree (for example the shared git folder's hooks, or shell profiles) and print the user's sign-in token from its environment. The spine's integrity check after each stage and a sandbox are follow-ups before and after the first real job.
 - **The gate runs agent-written code.** `checks.sh` runs the builder's tests and install scripts with the user's rights, outside the stage guard; only allowlisted environment variables reach it, so no sign-in, GitHub or provider token in the environment does. Files the user can read (credential files, keyrings) stay reachable until a sandbox exists, and on Windows a background process it starts can outlive the gate. Its log stays in the job folder.
+- **Browser checks act on a deployment.** After a merge the verifier's checks open the configured address in a browser on this machine, without a sign-in, and click and type there (ADR-0052). The browser reaches no other address. Results hold a step number and a fixed word, never what the page shows. The steps themselves are the agent's: values shaped like a known sign-in are refused, others are not recognised.
 - **Agents and untrusted text.** An issue body can try to steer an agent. The label boundary, quoting, least-privilege tools and human approval limit the damage; they do not make injection impossible (plan R4).
 
 ## How it is checked

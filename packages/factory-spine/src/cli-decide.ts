@@ -1,17 +1,21 @@
 import { parsePull, PULL_FILE, type OpenedPull, type PullRequest } from '#spine/code-host.ts';
-import { jobLine, removeFinishedWorktree, type FactoryCommand } from '#spine/cli-run.ts';
+import { jobLine, reportMerged, type FactoryCommand } from '#spine/cli-run.ts';
 import { FactoryError } from '#spine/errors.ts';
+import { proofText, REPORT_FILE } from '#spine/verify-report.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import {
   answerIntake,
   approveSpec,
+  finishUnverified,
   needsAnswers,
+  recordMerge,
+  recordMergeLocked,
   requestSpecChanges,
   specToApprove,
   whileNothingRuns,
 } from '#spine/owner-decisions.ts';
 import { printable } from '#spine/printable.ts';
-import { canSendSpecBack } from '#spine/transitions.ts';
+import { canSendSpecBack, canWaive } from '#spine/transitions.ts';
 
 /** Undefined when the plain transition is still to be made. */
 type Decide = (
@@ -72,7 +76,7 @@ async function mergeable(id: string, folder: JobFolder, command: FactoryCommand)
  * that is already merged only has to be recorded.
  */
 const merge: Decide = async (id, folder, command) => {
-  const { spine, root, out, wiring } = command;
+  const { spine, out, wiring } = command;
   const { opened, now } = await mergeable(id, folder, command);
   if (now.state === 'open') {
     out(mergeTarget(opened));
@@ -88,14 +92,12 @@ const merge: Decide = async (id, folder, command) => {
       throw new FactoryError(`${id}: the pull request changed while you decided; look again`);
     }
     if (again.now.state === 'open') {
-      await (await wiring.host(root)).merge(opened.number, opened.head, wiring.signal);
+      await (await wiring.host(command.root)).merge(opened.number, opened.head, wiring.signal);
     }
     await checkMerged(id, folder, command);
-    return spine.decide(id, { type: 'merge.done' });
+    return recordMergeLocked(spine, folder, id);
   });
-  await removeFinishedWorktree(job, root, wiring);
-  out(jobLine(job));
-  return 0;
+  return reportMerged(job, command);
 };
 
 /** Refuses to send back work that is merged, or that the next push could not replace. */
@@ -118,6 +120,18 @@ async function checkReplaceable(
     );
   }
 }
+
+/** Shows what the checks found, and closes the merged work once the person agrees. */
+const closeUnverified: Decide = async (id, folder, command) => {
+  const { spine, out, wiring } = command;
+  if (!canWaive(await spine.get(id))) throw new FactoryError(`${id} has no merged work to close`);
+  out(proofText(id, (await folder.read(id, REPORT_FILE)) ?? ''));
+  if (!(await wiring.confirm(`Close ${id} although not every criterion is proven? [y/N] `))) {
+    out('Not closed; the job stays where it was.');
+    return 0;
+  }
+  return reportMerged(await finishUnverified(spine, folder, id), command);
+};
 
 const approve: Decide = async (id, folder, { spine, out, wiring }) => {
   const spec = await specToApprove(spine, folder, id);
@@ -156,18 +170,20 @@ const DECISIONS: ReadonlyMap<string, Decide> = new Map<string, Decide>([
   ['request-spec-changes', sendBack],
   ['resume', resume],
   ['merge', merge],
+  ['finish-unverified', closeUnverified],
   [
     'mark-merged',
-    async (...job) => {
-      await checkMerged(...job);
-      return undefined;
+    async (id, folder, command) => {
+      await checkMerged(id, folder, command);
+      return reportMerged(await recordMerge(command.spine, folder, id), command);
     },
   ],
 ]);
 
 /**
  * The decisions that carry text between the person and the agents: approving a spec,
- * sending it back, answering intake; and the merge, or the check before one is recorded.
+ * sending it back, answering intake; merging or recording a merge, and closing merged work
+ * that is not proven.
  * Undefined when the plain transition is enough.
  */
 export async function decideWithText(

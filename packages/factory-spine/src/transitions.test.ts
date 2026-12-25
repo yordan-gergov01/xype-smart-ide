@@ -18,15 +18,16 @@ const TO_REVIEW: readonly FactoryEvent[] = [
 ];
 
 describe('the happy path', () => {
-  it('walks a job from intake to a merge', () => {
+  it('walks a job from intake to a verified merge', () => {
     const job = walk([
       ...TO_REVIEW,
       { type: 'review.passed' },
       { type: 'risk.assessed', band: 'low' },
       { type: 'pr.opened' },
       { type: 'merge.done' },
+      { type: 'verify.passed' },
     ]);
-    expect(job).toMatchObject({ stage: 'merge', status: 'done', reviewRound: 1, riskBand: 'low' });
+    expect(job).toMatchObject({ stage: 'verify', status: 'done', reviewRound: 1, riskBand: 'low' });
     expect(job.history.map((h) => h.event)).toEqual([
       'intake.accepted',
       'spec.written',
@@ -37,6 +38,7 @@ describe('the happy path', () => {
       'risk.assessed',
       'pr.opened',
       'merge.done',
+      'verify.passed',
     ]);
   });
 
@@ -144,6 +146,39 @@ describe('a job sent back from its pull request', () => {
     expect(walk([{ type: 'spec.changes-requested' }], atPr).stage).toBe('spec');
     const merged = walk([{ type: 'merge.done' }], opened);
     expect(() => apply(merged, { type: 'spec.changes-requested' })).toThrow(TransitionRefusedError);
+  });
+});
+
+describe('merged work', () => {
+  const merged = walk([
+    ...TO_REVIEW,
+    { type: 'review.passed' },
+    { type: 'risk.assessed', band: 'low' },
+    { type: 'pr.opened' },
+    { type: 'merge.done' },
+  ]);
+
+  it('is done only once it is verified, skipped or closed by a person', () => {
+    expect(merged).toMatchObject({ stage: 'verify', status: 'active' });
+    expect(walk([{ type: 'verify.skipped' }], merged).status).toBe('done');
+    expect(walk([{ type: 'verify.waived' }], merged).status).toBe('done');
+    const failed = walk([{ type: 'verify.failed' }], merged);
+    expect(failed).toMatchObject({ stage: 'verify', status: 'needs-human' });
+    expect(walk([{ type: 'verify.waived' }], failed).status).toBe('done');
+    expect(walk([{ type: 'resume' }, { type: 'verify.passed' }], failed).status).toBe('done');
+  });
+
+  it('is closed without proof only by a person, and never before the merge', () => {
+    expect(() => applyEvent(merged, { type: 'verify.waived' }, 'spine', T0)).toThrow(
+      /only a person/,
+    );
+    expect(() => apply(walk(TO_REVIEW), { type: 'verify.waived' })).toThrow(TransitionRefusedError);
+    const done = walk([{ type: 'verify.passed' }], merged);
+    expect(() => apply(done, { type: 'verify.waived' })).toThrow(TransitionRefusedError);
+  });
+
+  it('cannot be rejected any more', () => {
+    expect(() => apply(merged, { type: 'cancel' })).toThrow(/finish-unverified/);
   });
 });
 

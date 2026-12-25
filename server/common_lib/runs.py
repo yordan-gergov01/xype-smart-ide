@@ -145,8 +145,9 @@ class StageTime:
 
 @dataclass(frozen=True, slots=True)
 class CycleTime:
-    """How long finished jobs took, from their creation to the merge. `waiting` is the time
-    a job spent waiting for a person; `working` is the rest. None without jobs."""
+    """How long merged jobs took, from their creation to the merge; `verify` comes after it
+    and is not counted. `waiting` is the time a job spent waiting for a person; `working` is
+    the rest. None without jobs."""
 
     jobs: int
     total: Spread | None

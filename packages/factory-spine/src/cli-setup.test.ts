@@ -13,6 +13,7 @@ import type { GateRunner } from '#spine/gate.ts';
 import { git } from '#spine/git.ts';
 import { ShellGate } from '#spine/shell-gate.ts';
 import { fakeAgents } from '#spine/testing/fake-agents.ts';
+import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
@@ -60,6 +61,7 @@ function wiring(world: World): FactoryWiring {
   return {
     claude: { auth, runner: new FakeRunner(recordingPath('success'), fakeAgents({}).act) },
     gate: world.gate ?? new FakeGate('pass'),
+    browser: new FakeBrowserChecker(() => 'pass'),
     xypeHome: home,
     login: () => Promise.resolve(0),
     confirm: (question) => {
