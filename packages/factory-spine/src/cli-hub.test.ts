@@ -11,6 +11,7 @@ import { FsJobStore } from '#spine/fs-job-store.ts';
 import { gitValue } from '#spine/git.ts';
 import type { HubEvent } from '#spine/hub-events.ts';
 import { fakeAgents, SAMPLE_SPEC } from '#spine/testing/fake-agents.ts';
+import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
@@ -19,6 +20,7 @@ import { removeTestDir, sampleFactoryRepo } from '#spine/testing/git-repo.ts';
 import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
 import { MemoryEventSink } from '#spine/testing/memory-event-sink.ts';
 import { MemoryIssueSource, sampleIssue } from '#spine/testing/memory-issue-source.ts';
+import { verifyConfig } from '#spine/testing/orchestrator-harness.ts';
 import { recordingPath } from '#spine/testing/runner-contract.ts';
 
 let repo: string;
@@ -29,7 +31,7 @@ let hub: HubAccess | undefined;
 let wiring: FactoryWiring;
 
 async function setUp(): Promise<void> {
-  repo = await sampleFactoryRepo();
+  repo = await sampleFactoryRepo(verifyConfig('https://test.example.com'));
   await gitValue(repo, ['remote', 'add', 'origin', 'https://github.com/Acme/Shop.git']);
   home = await mkdtemp(join(tmpdir(), 'xype-home-'));
   out = [];
@@ -43,6 +45,7 @@ async function setUp(): Promise<void> {
       runner: new FakeRunner(recordingPath('success'), fakeAgents({}).act),
     },
     gate: new FakeGate('pass'),
+    browser: new FakeBrowserChecker(),
     xypeHome: home,
     login: () => Promise.resolve(0),
     confirm: () => Promise.resolve(true),
@@ -73,7 +76,7 @@ const cli = (...args: string[]): Promise<number> =>
     wiring: { ...wiring, hub },
   });
 
-/** One job from its issue to the merge, every command a process of its own. */
+/** One job from its issue to the checked merge, every command a process of its own. */
 async function wholeJob(): Promise<void> {
   for (const words of [
     ['create', '5'],
@@ -81,6 +84,7 @@ async function wholeJob(): Promise<void> {
     ['approve-spec', 'issue-5'],
     ['run', 'issue-5'],
     ['merge', 'issue-5'],
+    ['run', 'issue-5'],
   ]) {
     expect(await cli(...words), out.join('\n')).toBe(0);
   }
@@ -109,6 +113,21 @@ describe('jobs reported to the hub', { timeout: 120_000 }, () => {
     for (const text of [session ?? '', repo, home, ...lines.filter((line) => line.length > 8)]) {
       expect(sent).not.toContain(text);
     }
+  });
+
+  it('reports merged work that failed its checks and was closed by the person', async () => {
+    // The address answers, but no check passes.
+    const browser = new FakeBrowserChecker(({ steps }) =>
+      steps.length === 1 ? 'pass' : 'mismatch',
+    );
+    wiring = { ...wiring, browser };
+    await wholeJob();
+    expect(await cli('finish-unverified', 'issue-5')).toBe(0);
+    expect(sink.stored.at(-3)).toMatchObject({ type: 'agent.finished', agent: 'verifier' });
+    expect(sink.stored.slice(-2)).toMatchObject([
+      { name: 'verify.failed', actor: 'spine', entered: { status: 'needs-human' } },
+      { name: 'verify.waived', actor: 'human', entered: { stage: 'verify', status: 'done' } },
+    ]);
   });
 
   it('ends with the same job when the hub is down, and says nothing about it', async () => {

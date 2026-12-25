@@ -144,11 +144,11 @@ async def test_one_job_is_visible_live(settings: BackendSettings) -> None:
 
     assert [message["id"] for message in again] == [message["id"] for message in seen[4:]]
     assert seen[-1]["job"] == job
-    assert (job["stage"], job["status"], job["risk_band"]) == ("merge", "done", "high")
+    assert (job["stage"], job["status"], job["risk_band"]) == ("verify", "done", "high")
     assert job["pr_url"] == "https://github.com/acme/shop/pull/52"
     assert [entry["type"] for entry in history] == [event_type(event) for event in events]
     assert spending["total"] == {"runs": 4, "estimated_cost_usd": 3.75}
     assert (cycle["jobs"], cycle["total"]["median_seconds"]) == (1, 6000)
     assert (board["position"], sum(c["total"] for c in board["columns"])) == (seen[-1]["id"], 0)
-    assert 'xype_factory_events_total{outcome="accepted"} 15.0' in metrics
+    assert 'xype_factory_events_total{outcome="accepted"} 16.0' in metrics
     assert "xype_factory_open_streams 0.0" in metrics

@@ -21,7 +21,8 @@ async def test_a_recorded_job_is_accepted_and_shown(healthy: Harness) -> None:
             assert (sent.status_code, sent.json()) == (200, {"accepted": 1, "ignored": 0}), event
         (job,) = (await http.get("/api/v1/jobs", headers=headers)).json()["jobs"]
         history = (await http.get(f"/api/v1/jobs/{job['id']}/history", headers=headers)).json()
-    assert (job["repository"], job["issue"], job["status"]) == ("acme/shop", 5, "done")
+    assert (job["repository"], job["issue"]) == ("acme/shop", 5)
+    assert (job["stage"], job["status"]) == ("verify", "done")
     assert job["pr"] is not None
     assert job["risk_band"] is not None
     kinds = {entry["type"] for entry in history["entries"]}

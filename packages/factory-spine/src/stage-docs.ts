@@ -26,6 +26,7 @@ export const MAX_DOC_CHARS = 32_768;
 
 /** A list marker or emphasis agents put before a number; `.`, `)` or `:` may follow it. */
 const NUMBERED = /^[ \t]{0,3}(?:[-*+][ \t]+)?(?:\*\*|__)?\d{1,4}[.):]/m;
+const INDENTED = /^\s{2,}(?:[-*+]\s+)?(?:\*\*|__)?\d{1,4}[.):]/;
 const PROPERTY = /^[ \t]{0,3}(?:[-*+][ \t]+)?(?:\*\*|__)?P\d{1,4}[.):]/m;
 const NO_PROPERTIES = /^[^\p{L}]{0,5}none[^\p{L}]{1,5}\p{L}/iu;
 const RISK = /^[^\p{L}]{0,5}(low|medium|high)\b/iu;
@@ -189,8 +190,16 @@ export function specTests(spec: string): readonly PropertyTest[] {
  */
 export function checkSpec(text: string, guess: RiskBand): void {
   const section = required('spec.md', text, SPEC_SECTIONS);
-  if (!NUMBERED.test(section('Acceptance criteria'))) {
+  const criteria = section('Acceptance criteria');
+  if (!NUMBERED.test(criteria)) {
     fail('spec.md', 'has no numbered acceptance criterion');
+  }
+  // `specItems` takes an indented number for a part of the criterion above it.
+  if (criteria.split('\n').some((line) => INDENTED.test(line))) {
+    fail(
+      'spec.md',
+      'has an indented numbered line under "## Acceptance criteria"; start each at the margin',
+    );
   }
   specItems(text);
   propertyTests(section('Property tests'));

@@ -348,7 +348,48 @@
       "since": "2026-12-16T10:00:00.000Z"
     },
     "entered": {
-      "stage": "merge",
+      "stage": "verify",
+      "status": "active"
+    },
+    "review_round": 1
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000019",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "agent.finished",
+    "stage": "verify",
+    "agent": "verifier",
+    "model": "claude-sonnet-5-5",
+    "outcome": "success",
+    "is_error": false,
+    "turns": 3,
+    "duration_ms": 1234,
+    "estimated_cost_usd": 0.0123
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000020",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "job.transition",
+    "seq": 10,
+    "name": "verify.passed",
+    "actor": "spine",
+    "left": {
+      "stage": "verify",
+      "status": "active",
+      "since": "2026-12-16T10:00:00.000Z"
+    },
+    "entered": {
+      "stage": "verify",
       "status": "done"
     },
     "review_round": 1

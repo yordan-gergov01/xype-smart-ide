@@ -20,6 +20,7 @@ import {
   type Step,
   type StepStage,
 } from '#spine/step-context.ts';
+import { verify } from '#spine/verify-step.ts';
 import type { ProjectFile } from '#spine/work-commit.ts';
 
 /** Failed gates in a row before the job needs a person. */
@@ -187,6 +188,7 @@ export const STEPS: Readonly<Record<StepStage, Step>> = {
   review,
   risk,
   pr,
+  verify,
 };
 
 export function isStepStage(stage: Stage): stage is StepStage {

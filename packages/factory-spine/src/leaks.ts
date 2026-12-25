@@ -21,6 +21,13 @@ export function leaksIn(text: string): readonly string[] {
   return SHAPES.filter(([, shape]) => shape.test(text)).map(([kind]) => kind);
 }
 
+/** The text with its JSON escapes (`\\u005f`) read, which would hide a value from `leaksIn`. */
+export function unescaped(text: string): string {
+  return text.replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) =>
+    String.fromCharCode(Number.parseInt(hex, 16)),
+  );
+}
+
 /**
  * What a change would publish that it must not: the pull request can be public the moment it
  * is pushed, before a person has read it. `existing` are the project's own files, which may

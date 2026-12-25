@@ -14,9 +14,9 @@ A job run on a developer's machine appears in the hub, and runs the same without
 4. One event the hub refuses does not hold back the others; it is kept, counted by `hub` and tried again there.
 5. No issue text, spec, review, error message, path, file name or session id is sent or saved.
 6. Without configuration nothing is written or sent; bad settings are named by `hub`, never by value.
-7. The secret and the token reach no file, output, stage, check, git or `gh`.
+7. The secret and the token reach no file, output, stage, check, browser, git or `gh`.
 8. The hub accepts the events the spine records for a whole job.
 
 ## Out of scope
 
-The verifier's events (PR 58), per-project opt-out, sending without a command running, webhooks.
+Per-project opt-out, sending without a command running, webhooks.

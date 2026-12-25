@@ -13,6 +13,7 @@ export const ACTIONS = {
   pull: 'Open pull request',
   changes: 'Show code changes',
   'record-merge': 'Record a merge made on GitHub',
+  finish: 'Finish without proof',
   cancel: 'Cancel job',
 } as const;
 
@@ -36,26 +37,27 @@ function nextSteps({ job, needsAnswers }: JobSummary): readonly ActionId[] {
   return [needsAnswers ? 'answer' : 'resume'];
 }
 
+/** Merged work can no longer be cancelled, only closed without a full check. */
+const endOf = ({ job }: JobSummary): ActionId => (job.stage === 'verify' ? 'finish' : 'cancel');
+
 /** The next step comes first; a running or finished job has none. */
 export function actionsOf(summary: JobSummary): readonly ActionId[] {
   const { status } = summary.job;
   if (summary.running || status === 'done' || status === 'rejected') return [];
   // Nothing goes on until a person has looked at what changed.
-  if (summary.held !== undefined) return ['cancel'];
-  return [
-    ...nextSteps(summary),
-    ...(summary.canSendSpecBack ? (['send-back'] as const) : []),
-    'cancel',
-  ];
+  const end = endOf(summary);
+  if (summary.held !== undefined) return [end];
+  return [...nextSteps(summary), ...(summary.canSendSpecBack ? (['send-back'] as const) : []), end];
 }
 
-/** Every button of the job's page, with the ones that only show something before Cancel. */
+/** Every button of the job's page, with the ones that only show something before the last. */
 export function offeredActions(details: JobDetails, hasChanges: boolean): readonly ActionId[] {
   const actions = actionsOf(details);
+  const end = endOf(details);
   return [
-    ...actions.filter((action) => action !== 'cancel'),
+    ...actions.filter((action) => action !== end),
     ...(details.pull === undefined ? [] : (['pull'] as const)),
     ...(hasChanges ? (['changes'] as const) : []),
-    ...actions.filter((action) => action === 'cancel'),
+    ...actions.filter((action) => action === end),
   ];
 }

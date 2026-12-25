@@ -59,7 +59,9 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   approve-spec <id>            read and approve the spec (human, interactive terminal only)
   request-spec-changes <id>    send the spec, or a pull request that waits, back (human)
   merge <id>                   merge the job's pull request and record it (human)
-  mark-merged <id>             record the merge once GitHub has it (human)
+  mark-merged <id>             record the merge once GitHub has it (human); then run <id>
+                               checks the deployed change in a browser
+  finish-unverified <id>       close merged work whose criteria are not all proven (human)
   resume <id>                  resume a job that needs a human, or answer intake (human)
   cancel <id>                  stop a job (human)
 `;
@@ -152,7 +154,17 @@ const NEEDS_CLEAN_RECORD = new Set([
   'mark-merged',
 ]);
 
-const CHANGES_JOBS = new Set([...NEEDS_CLEAN_RECORD, 'cancel', 'create', 'run', 'watch', 'setup']);
+/** What ends a job; possible whatever stands in the way of going on with it. */
+const ENDS_JOB = new Set(['cancel', 'finish-unverified']);
+
+const CHANGES_JOBS = new Set([
+  ...NEEDS_CLEAN_RECORD,
+  ...ENDS_JOB,
+  'create',
+  'run',
+  'watch',
+  'setup',
+]);
 
 /** Before a command that changes jobs: nothing else runs and no step or trial left a doubt. */
 async function refuseUnsafeStart({ command, arg }: Parsed, wiring: FactoryCommand): Promise<void> {
@@ -160,7 +172,7 @@ async function refuseUnsafeStart({ command, arg }: Parsed, wiring: FactoryComman
   await assertNothingRuns(wiring.spine, folder);
   const { watch, xypeHome } = wiring.wiring;
   const trees = await Worktrees.open(wiring.root, xypeHome);
-  if (command !== 'cancel') await refuseAfterTrial(trees, watch);
+  if (!ENDS_JOB.has(command)) await refuseAfterTrial(trees, watch);
   await checkCutOffSteps({ folder, trees, watch, report: wiring.out });
   if (arg !== undefined && NEEDS_CLEAN_RECORD.has(command)) {
     await refuseHeld(folder, arg, await wiring.spine.list());

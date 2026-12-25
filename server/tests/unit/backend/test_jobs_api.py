@@ -75,7 +75,7 @@ async def test_the_board_shows_open_jobs_by_stage(hub: Harness) -> None:
         "updated_at": "2026-12-01T09:13:00Z",
         "finished_at": None,
     }
-    assert board["position"] == "25"
+    assert board["position"] == "26"
     assert sum(column["total"] for column in board["columns"]) == 2
 
 
@@ -86,7 +86,7 @@ async def test_jobs_are_paged_and_filtered(hub: Harness) -> None:
         first = await _get(http, headers, "jobs", limit=2)
         second = await _get(http, headers, "jobs", limit=2, after=first["next"])
         active = await _get(http, headers, "jobs", status="active")
-        done = await _get(http, headers, "jobs", stage="merge", status="done")
+        done = await _get(http, headers, "jobs", stage="verify", status="done")
     assert [job["issue"] for job in first["jobs"]] == [3, 2]
     assert ([job["issue"] for job in second["jobs"]], second["next"]) == ([1], None)
     assert (len(active["jobs"]), len(done["jobs"])) == (0, 3)
@@ -103,7 +103,7 @@ async def test_a_jobs_history_is_paged(hub: Harness) -> None:
         first = await _get(http, headers, path, limit=11)
         rest = await _get(http, headers, path, limit=11, after=first["next"])
     entries = [*first["entries"], *rest["entries"]]
-    assert (len(entries), rest["next"]) == (15, None)
+    assert (len(entries), rest["next"]) == (16, None)
     assert [e["type"] for e in entries[:3]] == ["job.created", "agent.finished", "job.transition"]
     assert entries[1]["estimated_cost_usd"] == 0.25
     gate = next(e for e in entries if e.get("name") == "gate.passed")

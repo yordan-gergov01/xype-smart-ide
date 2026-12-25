@@ -35,7 +35,7 @@ const SHELL_RULES = [
   [/xype-factory|factory-spine|factory-pack/i, 'the factory CLI and pack are for people'],
   [/xype-ai[\\/]+dist/i, 'the factory CLI and pack are for people'],
   [
-    /\b(approve-spec|request-spec-changes|mark-merged)\b|\b(merge|resume|cancel)\s+issue-\d/i,
+    /\b(approve-spec|request-spec-changes|mark-merged|finish-unverified)\b|\b(merge|resume|cancel)\s+issue-\d/i,
     'human decisions are for people',
   ],
   [/(^|[^\w.-])\.factory([^\w.-]|$)/i, '.factory/ belongs to the spine'],

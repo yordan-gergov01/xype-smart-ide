@@ -231,3 +231,8 @@ export class IssueSourceError extends FactoryError {
 export class CodeHostError extends FactoryError {
   override name = 'CodeHostError';
 }
+
+/** The configured address or the browser did not work, so nothing was checked. */
+export class BrowserCheckError extends FactoryError {
+  override name = 'BrowserCheckError';
+}

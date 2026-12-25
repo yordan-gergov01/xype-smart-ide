@@ -22,6 +22,7 @@ Conventions:
 | risk | `RiskRules` | `packages/factory-spine` (ADR-0044) | planned (3.6) |
 | issues | `IssueSource`; `admitIssue`, `issueFile` | `packages/factory-spine/src/issues.ts` (ADR-0042); `GhIssueSource` adapter, `MemoryIssueSource`, `fake-gh.mjs` and the contract suite in `src/testing/` | implemented (GitHub; Jira in Phase 6) |
 | code host | `CodeHost` | `packages/factory-spine/src/code-host.ts` (ADR-0042); `GhCodeHost` adapter, `MemoryCodeHost`, `fake-gh.mjs` and the contract suite in `src/testing/` | implemented (GitHub) |
+| browser checks | `BrowserChecker` | `packages/factory-spine/src/browser-checker.ts` (ADR-0052); `PlaywrightChecker` adapter, `FakeBrowserChecker` and the contract suite in `src/testing/` | implemented |
 | events | `EventSink` (the hub), `JobObserver` | `packages/factory-spine/src/` (ADR-0053); `HubEventSink` adapter, `MemoryEventSink`, `FakeHub` and the contract suite in `src/testing/` | implemented |
 
 Planned interfaces are sketches; each is fixed in the slice that gives it a real adapter, with its fake and contract suite.
@@ -107,6 +108,7 @@ type FactoryEventBody = Common & (
   | { type: 'job.transition';
       seq: number;                       // 1 for the first history entry, 2 for the second, ...
       name: EventType;                   // the spine's: 'intake.accepted', 'spec.written', ...
+                                         // 'merge.done' enters verify; a job ends there (ADR-0052)
       actor: Actor;
       left: { stage: Stage; status: Status; since: string };  // the job before: since = its updatedAt
       entered: { stage: Stage; status: Status };              // the job after
@@ -145,7 +147,7 @@ How the spine sends them: "events" below. A new word in the spine (an event, sta
 | `GET /api/v1/jobs/{id}` | One job |
 | `GET /api/v1/jobs/{id}/history?after=&limit=` | Its events by their own time, oldest first, whatever order they arrived in; paged the same way |
 | `GET /api/v1/spending?from=&to=` | Estimated cost and runs: `total`, `by_model` (the 20 costliest, the rest as `other`), `by_stage`, `by_day` |
-| `GET /api/v1/cycle-time?from=&to=` | Median and 90th percentile of the jobs merged in the window: `total`, `waiting` (for a person), and working and waiting time per stage |
+| `GET /api/v1/cycle-time?from=&to=` | Median and 90th percentile of the jobs merged in the window, up to the merge (`verify` is not counted): `total`, `waiting` (for a person), and working and waiting time per stage |
 
 Page sizes go up to 100. Windows are whole UTC days, both included, at most 366; the last 30 days by default. A missing job and another team's job both answer 404 `not_found`.
 

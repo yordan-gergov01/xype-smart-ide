@@ -6,10 +6,12 @@ import { createInterface } from 'node:readline';
 
 import { ClaudeCliAuth, findClaude, startLogin } from '#spine/claude-auth.ts';
 import { ClaudeProcessRunner } from '#spine/claude-process-runner.ts';
+import type { BrowserChecker } from '#spine/browser-checker.ts';
 import type { CodeHost } from '#spine/code-host.ts';
 import { hubAccess } from '#spine/cli-hub.ts';
 import type { FactoryWiring } from '#spine/cli-run.ts';
 import {
+  BrowserCheckError,
   CodeHostError,
   GateRefusedError,
   GitError,
@@ -24,6 +26,7 @@ import { GhIssueSource } from '#spine/gh-issue-source.ts';
 import { gitValue } from '#spine/git.ts';
 import { githubRepo, type IssueSource } from '#spine/issues.ts';
 import { withoutHub } from '#spine/hub-settings.ts';
+import { BROWSER_PROGRAM, findBrowser, PlaywrightChecker } from '#spine/playwright-checker.ts';
 import { STEP_FILES } from '#spine/process-group.ts';
 import { ShellGate } from '#spine/shell-gate.ts';
 
@@ -45,6 +48,14 @@ function shellGate(env: Env): GateRunner {
   };
 }
 
+/** A checker that refuses to start when no browser was found, so only `verify` needs one. */
+function browserChecker(env: Env): BrowserChecker {
+  const browser = findBrowser(env, process.platform);
+  if (browser !== undefined) return new PlaywrightChecker({ browser, env });
+  const missing = 'no browser was found for the checks (install Microsoft Edge or Google Chrome)';
+  return { run: () => Promise.reject(new BrowserCheckError(missing)) };
+}
+
 /**
  * Files a stage's shell could change to reach later stages or the person's own sessions:
  * the pack with its stage guard and, as the IDE ships it (ADR-0050), the command line, the
@@ -57,6 +68,7 @@ function watchedFiles(env: Env, home: string): ReadonlyMap<string, string> {
   const pack = dirname(dirname(STAGE_GUARD_HOOK));
   return new Map([
     ['pack', pack],
+    ['spine/browser', BROWSER_PROGRAM],
     ['panel/extension', join(pack, '..', 'extension.cjs')],
     ['panel/node', join(pack, '..', 'node')],
     ...STEP_FILES.map((file): [string, string] => [`spine/${basename(file)}`, file]),
@@ -172,6 +184,7 @@ export function realWiring(all: Env, signal: AbortSignal): FactoryWiring {
             runner: new ClaudeProcessRunner({ executable, env }),
           },
     gate: shellGate(env),
+    browser: browserChecker(env),
     xypeHome: named !== undefined && isAbsolute(named) ? named : join(home, '.xype'),
     login: () => (executable === undefined ? Promise.resolve(1) : startLogin(executable, env)),
     confirm: (question) => askYesNo(terminal, question),

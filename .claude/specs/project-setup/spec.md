@@ -14,7 +14,7 @@ ADR-0043 (amendment), ADR-0044 (gate). The owner's requirement (2026-12-24): the
 4. **Label.** Created on GitHub only after a yes to a question that names the repository, and offered only to someone with write access.
 5. **Trial.** After a yes, the checks run once on a clean checkout of the current commit, as the gate runs them, and the checkout is deleted. A failure shows the last 40 lines: a project whose checks fail before any change would pay for builds that can never pass.
 
-   The trial runs the project's code, so it has the integrity check of a job's step around it: a change to git's config or hooks, another job, a branch, the pack, user settings or the project's own `.factory/` and `.gitignore` is written to `trial.hold.txt` beside the worktrees, and every command but `cancel` refuses until a person has looked and deleted it. A trial that was cut off is compared by the next command. While it runs, or while it is held, no job starts, not even one of a `watch` that was already open.
+   The trial runs the project's code, so it has the integrity check of a job's step around it: a change to git's config or hooks, another job, a branch, the pack, user settings or the project's own `.factory/` and `.gitignore` is written to `trial.hold.txt` beside the worktrees, and every command but `cancel` and `finish-unverified`, which end a job, refuses until a person has looked and deleted it. A trial that was cut off is compared by the next command. While it runs, or while it is held, no job starts, not even one of a `watch` that was already open.
 
 Ctrl+C at a question stops the command. Exit code 0 only when nothing is left to do and the trial passed or was declined.
 

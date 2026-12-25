@@ -177,6 +177,38 @@ describe('config', () => {
     expect(() => parseFactoryConfig(JSON.stringify(config))).toThrow(ConfigInvalidError);
   });
 
+  const verify = { address: 'https://a.example/', model: 'x', max_turns: 5, max_budget_usd: 1 };
+
+  it('reads the address to verify at, and is valid without one', () => {
+    expect(parseFactoryConfig(JSON.stringify(valid())).verify).toBeUndefined();
+    const read = (address: string) =>
+      parseFactoryConfig(JSON.stringify({ ...valid(), verify: { ...verify, address } })).verify;
+    expect(read('https://a.example/')).toMatchObject({ address: 'https://a.example', maxTurns: 5 });
+    expect(read('http://localhost:3000')?.address).toBe('http://localhost:3000');
+  });
+
+  it.each([
+    'http://a.example',
+    'https://me:pw@a.example',
+    'https://a.example/app',
+    'https://a.example?x=1',
+    'file:///c:/x',
+    'a.example',
+    '',
+    7,
+  ])('refuses the address %s without repeating it', (address) => {
+    const config = JSON.stringify({ ...valid(), verify: { ...verify, address } });
+    expect(() => parseFactoryConfig(config)).toThrow(/verify\.address must/);
+    expect(() => parseFactoryConfig(config)).not.toThrow(/pw@/);
+  });
+
+  it('refuses a verify block with unknown or missing fields', () => {
+    for (const block of [{ ...verify, token: 'x' }, { address: verify.address }, 'x']) {
+      const config = JSON.stringify({ ...valid(), verify: block });
+      expect(() => parseFactoryConfig(config)).toThrow(ConfigInvalidError);
+    }
+  });
+
   it('refuses non-JSON and oversized files without quoting them', () => {
     expect(() => parseFactoryConfig('secret-ish {')).toThrow(/not JSON/);
     expect(() => parseFactoryConfig('secret-ish {')).not.toThrow(/secret-ish/);

@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 
+import { refuseHeld } from '#spine/cut-off-steps.ts';
 import { FactoryError, StageOutputError } from '#spine/errors.ts';
+import { loadBase } from '#spine/job-base.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
 import type { Job } from '#spine/job.ts';
 import { printable } from '#spine/printable.ts';
@@ -159,6 +161,49 @@ export async function answerIntake(
   });
 }
 
+/**
+ * Ends merged work of a project that names no address to check it at; undefined when the
+ * job is not there or has an address.
+ */
+export async function skipVerify(
+  spine: Spine,
+  folder: JobFolder,
+  id: string,
+): Promise<Job | undefined> {
+  if (!waitsForVerify(await spine.get(id))) return undefined;
+  return folder.locked(id, LOCK, async () => {
+    await assertNothingRuns(spine, folder, id);
+    await refuseHeld(folder, id, await spine.list());
+    return waitsForVerify(await spine.get(id)) ? skip(spine, folder, id) : undefined;
+  });
+}
+
+const waitsForVerify = ({ stage, status }: Job): boolean =>
+  stage === 'verify' && status === 'active';
+
+async function skip(spine: Spine, folder: JobFolder, id: string): Promise<Job | undefined> {
+  if ((await loadBase(folder, id)).config.verify !== undefined) return undefined;
+  return spine.send(id, { type: 'verify.skipped' });
+}
+
+/** `recordMerge` for a caller that holds the job's lock. */
+export async function recordMergeLocked(spine: Spine, folder: JobFolder, id: string): Promise<Job> {
+  const merged = await spine.decide(id, { type: 'merge.done' });
+  // The merge stays recorded; what a hold may have changed must not end the job.
+  await refuseHeld(folder, id, await spine.list());
+  return (await skip(spine, folder, id)) ?? merged;
+}
+
+/** Records the merge a person made; the job then waits to be verified, or is done. */
+export function recordMerge(spine: Spine, folder: JobFolder, id: string): Promise<Job> {
+  return whileNothingRuns({ spine, folder }, id, () => recordMergeLocked(spine, folder, id));
+}
+
+/** Closes merged work whose criteria were not all proven, as the person decided. */
+export function finishUnverified(spine: Spine, folder: JobFolder, id: string): Promise<Job> {
+  return whileNothingRuns({ spine, folder }, id, () => spine.decide(id, { type: 'verify.waived' }));
+}
+
 /** The approved spec, for every stage after approval; any other text fails the stage. */
 export async function approvedSpec(
   read: (name: string) => Promise<string | undefined>,
@@ -166,7 +211,7 @@ export async function approvedSpec(
   const [text, digest] = [await read(SPEC), await read(APPROVED_SPEC)];
   if (text === undefined || digest === undefined || digest.trim() !== digestOf(text)) {
     throw new StageOutputError(
-      `${SPEC} is not the text a person approved; restore that text, or cancel the job`,
+      `${SPEC} is not the text a person approved; restore that text, or end the job`,
     );
   }
   return text;

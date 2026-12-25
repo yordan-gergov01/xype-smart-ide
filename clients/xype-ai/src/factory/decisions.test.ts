@@ -25,6 +25,22 @@ let questions: string[];
 /** Runs while the person reads the question. */
 let meanwhile: () => Promise<void>;
 
+const LIMITS = { model: 'claude-sonnet-5-5', max_turns: 5, max_budget_usd: 1 };
+/** The job's copy of a project's config, with or without an address to verify at. */
+async function writeBase(verify?: string): Promise<void> {
+  const names = ['intake', 'spec', 'build', 'review', 'refute', 'risk'];
+  const config = {
+    pack: '0.1.0',
+    parallel_jobs: 1,
+    review_rounds: 2,
+    stages: Object.fromEntries(names.map((name) => [name, LIMITS])),
+    ...(verify !== undefined && { verify: { address: verify, ...LIMITS } }),
+  };
+  await folder.write(id, 'base/config.json', JSON.stringify(config));
+  await folder.write(id, 'base/checks.sh', 'exit 0\n');
+  await folder.write(id, 'base/sha', `${'c'.repeat(40)}\n`);
+}
+
 const no = (): Promise<never> => Promise.reject(new Error('not used'));
 
 let host: Pick<CodeHost, 'name' | 'pull' | 'merge'> | undefined;
@@ -33,6 +49,7 @@ function take(decision: Decision, agrees = true): Promise<Outcome> {
   const wiring: FactoryWiring = {
     claude: undefined,
     gate: { run: no },
+    browser: { run: no },
     xypeHome: join(root, 'home'),
     login: no,
     confirm: no,
@@ -173,6 +190,7 @@ describe('merging', () => {
     await spine.send(id, { type: 'risk.assessed', band: 'low' });
     await spine.send(id, { type: 'pr.opened' });
     await folder.write(id, 'pull.json', JSON.stringify(pull));
+    await writeBase();
     state = 'open';
     head = pull.head;
     host = {
@@ -186,11 +204,14 @@ describe('merging', () => {
   });
 
   const merge = (seen = mergeTarget(pull)): Decision => ({ kind: 'merge', id, seen });
+  const finish = (seen = ''): Decision => ({ kind: 'finish', id, seen });
 
   it('asks with the pull request the page showed, then merges and records it', async () => {
     expect(await take(merge(), false)).toEqual({ done: false, message: '' });
     expect(state).toBe('open');
-    expect(await take(merge())).toEqual({ done: true, message: 'issue-5\tmerge\tdone' });
+    const merged = await take(merge());
+    expect(merged.done).toBe(true);
+    expect(merged.message).toMatch(/verify skipped: .*\nissue-5\tverify\tdone$/);
     expect(questions.at(-1)).toContain(`${pull.url} at commit ${pull.head} into master`);
     expect(state).toBe('merged');
   });
@@ -208,6 +229,30 @@ describe('merging', () => {
     expect(outcome.message).toContain('an earlier step changed jobs/issue-5/pull.json');
     expect(questions).toHaveLength(0);
     expect(state).toBe('open');
+  });
+
+  it('finishes merged work without proof only after a yes, and shows no Merge button for it', async () => {
+    await writeBase('https://test.example.com');
+    expect((await take(merge())).message).toContain('once the change is deployed');
+    expect(await stage()).toBe('verify');
+    expect(await take({ kind: 'cancel', id })).toMatchObject({ done: false });
+    expect(await take(finish(), false)).toEqual({ done: false, message: '' });
+    expect(questions.at(-1)).toBe('Close issue-5 although not every criterion is proven?');
+    expect(await take(finish())).toEqual({ done: true, message: `${id}\tverify\tdone` });
+    expect((await spine.get(id)).status).toBe('done');
+  });
+
+  it('finishes only on the report the page showed, and does not repeat it, on a held job too', async () => {
+    await writeBase('https://test.example.com');
+    await take(merge());
+    const report = '# Browser checks\n\n1. failed\n2. failed\n';
+    await folder.write(id, 'verify.md', report);
+    expect((await take(finish())).message).toContain('changed while you read it');
+    expect(await stage()).toBe('verify');
+    await folder.write(id, 'integrity-hold.txt', 'jobs/issue-5/pull.json\n');
+    expect((await take({ kind: 'resume', id })).message).toContain('an earlier step changed');
+    expect(await take(finish(report))).toEqual({ done: true, message: `${id}\tverify\tdone` });
+    expect((await spine.get(id)).status).toBe('done');
   });
 
   it('passes on everything the command says about a merge made elsewhere', async () => {
