@@ -51,7 +51,7 @@ The first time the factory runs your own `claude`: one small job up to spec appr
 A stage changed something outside its worktree (git hooks or config, a branch, a job file, the stage guard, your Claude Code or git settings). The job needs a person and `run` refuses until you clear it. For anything but a job file, `run` refuses every job, also after you cancel this one.
 
 1. Do not resume yet, and do not commit in this repository.
-2. Look at each name the line lists (also in `.factory/jobs/<id>/integrity-hold.txt`): `git/hooks/...`, `git/config`, `ref/refs/heads/...`, `jobs/<id>/...`, `pack/...` and `panel/...` (the factory's own files; expected if you updated the IDE after a run was cut off), `user/...`. Until then you can only cancel the job. Undo what the stage changed.
+2. Look at each name the line lists (also in `.factory/jobs/<id>/integrity-hold.txt`): `git/hooks/...`, `git/config`, `ref/refs/heads/...`, `jobs/<id>/...`, `pack/...` and `panel/...` (the factory's own files; expected if you updated the IDE after a run was cut off), `user/...`, `xype/explore-unattended` ([what to delete](explore.md)). Until then you can only cancel the job. Undo what the stage changed.
 3. Then delete `integrity-hold.txt` and either `resume` the job or cancel it. Report what you found to the session.
 
 ## If the terminal was closed or the spine was killed

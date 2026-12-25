@@ -34,6 +34,12 @@ function find(page: Page, target: Target): Locator {
   return page.getByTestId(target.testId);
 }
 
+function wordFor(error: unknown): Problem {
+  if (!(error instanceof Error)) return 'browser';
+  if (/strict mode violation/.test(error.message)) return 'many';
+  return error.name === 'TimeoutError' ? 'not-found' : 'wrong-kind';
+}
+
 /** Drives one page through the steps of a check. */
 export class StepDriver {
   readonly #page: Page;
@@ -63,8 +69,7 @@ export class StepDriver {
       if (this.#crashed || this.#page.isClosed()) throw new StepProblem('browser');
       if (this.#away) throw new StepProblem('away');
       if (error instanceof StepProblem) throw error;
-      const message = error instanceof Error ? error.message : '';
-      throw new StepProblem(/strict mode violation/.test(message) ? 'many' : 'not-found');
+      throw new StepProblem(wordFor(error));
     }
     // What stands on another address, or on the browser's own error page, proves nothing.
     if (this.#away || new URL(this.#page.url()).origin !== this.#origin) {

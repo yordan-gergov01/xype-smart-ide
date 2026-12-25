@@ -53,6 +53,7 @@ async function merged(script: CheckScript = 'pass') {
     watch: new Map(),
     issues: unused,
     host: () => Promise.resolve(host),
+    proposals: unused,
     watchEvery: 0,
   });
   const cli = (args: string[], { yes = true, signedIn = true } = {}): Promise<number> =>

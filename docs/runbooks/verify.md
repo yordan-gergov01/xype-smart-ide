@@ -52,6 +52,7 @@ Pages behind a sign-in cannot be checked. For what the verifier should know abou
 | `not-found` | The element was not there, or could not be used, within 10 seconds |
 | `many` | More than one element fits |
 | `mismatch` | The element or path is there, but not as expected |
+| `wrong-kind` | The element cannot do that, such as the value of a heading |
 | `away` | The page went to another address, such as a sign-in service |
 | `password` | The step would type into a password field |
 | `timeout` | The check took over 60 seconds |

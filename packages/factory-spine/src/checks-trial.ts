@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import type { FactoryCommand } from '#spine/cli-run.ts';
 import { FactoryError, IntegrityHoldError } from '#spine/errors.ts';
+import { watchedBy } from '#spine/explore-state.ts';
 import { codeOf, lstatIfAny, readIfAny, renameOver, writeNew } from '#spine/fs-paths.ts';
 import type { GateResult } from '#spine/gate.ts';
 import { changedNames, takeSnapshot, type IntegritySnapshot } from '#spine/integrity.ts';
@@ -109,7 +110,8 @@ async function watched(
   run: { readonly cwd: string; readonly baseSha: string },
 ): Promise<GateResult> {
   const record = new StepRecord(trees.trial.record);
-  const before = await snapshot(trees, wiring.watch);
+  const watch = watchedBy(wiring, trees);
+  const before = await snapshot(trees, watch);
   await record.save(before, new Map());
   try {
     const checksFile = join(root, '.factory', 'checks.sh');
@@ -117,7 +119,7 @@ async function watched(
     return await wiring.gate.run(gate, wiring.signal);
   } finally {
     // Checks that leave nothing to compare with are held too.
-    const after = await snapshot(trees, wiring.watch).catch(() => undefined);
+    const after = await snapshot(trees, watch).catch(() => undefined);
     const lost = ['something that can no longer be compared'];
     await hold(trees, after === undefined ? lost : changedNames(before, after, TRIAL, new Map()));
     await record.clear();
@@ -143,6 +145,6 @@ export async function tryChecks(command: FactoryCommand): Promise<GateResult> {
       });
     }
   });
-  await refuseAfterTrial(trees, wiring.watch);
+  await refuseAfterTrial(trees, watchedBy(wiring, trees));
   return result;
 }

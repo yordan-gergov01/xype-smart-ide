@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 
 import { refuseAfterTrial } from '#spine/checks-trial.ts';
 import { decideWithText } from '#spine/cli-decide.ts';
+import { EXPLORE_COMMANDS, exploreCommand } from '#spine/cli-explore.ts';
 import { createFromIssue, watchIssues } from '#spine/cli-intake.ts';
 import {
   factoryCommand,
@@ -17,6 +18,7 @@ import { realWiring } from '#spine/cli-wiring.ts';
 import { systemClock, type Clock } from '#spine/clock.ts';
 import { checkCutOffSteps, refuseHeld } from '#spine/cut-off-steps.ts';
 import { FactoryError } from '#spine/errors.ts';
+import { watchedBy } from '#spine/explore-state.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
 import { initProject } from '#spine/init.ts';
 import { serializeJob } from '#spine/job-file.ts';
@@ -51,6 +53,10 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   create <issue>               start a job for GitHub issue <issue> (open, labelled factory,
                                opened by someone who can write to the repository)
   watch                        run new factory issues up to spec approval, at most 5 (asks first)
+  explore                      look for problems at the test deployment and propose issues
+                               (asks before it starts and before it creates any)
+  allow-unattended-explore     let explore-unattended create issues without asking (human)
+  explore-unattended           explore without questions, for a schedule you make by hand
   show <id>                    print a job
   list                         list jobs
   scores                       how well the factory works here, from its own jobs
@@ -70,7 +76,16 @@ const HUMAN_COMMANDS: Readonly<Record<string, FactoryEvent>> = {
   cancel: { type: 'cancel' },
 };
 
-const NO_ARGUMENT = new Set(['list', 'scores', 'init', 'setup', 'auth', 'login', 'watch']);
+const NO_ARGUMENT = new Set([
+  'list',
+  'scores',
+  'init',
+  'setup',
+  'auth',
+  'login',
+  'watch',
+  ...EXPLORE_COMMANDS,
+]);
 
 class UsageError extends Error {}
 
@@ -162,30 +177,35 @@ const CHANGES_JOBS = new Set([
   'run',
   'watch',
   'setup',
+  // They change none, but use the same guard and plan as a job.
+  ...EXPLORE_COMMANDS,
 ]);
 
-/** The commands that need the real adapters; undefined for the others. */
-async function wired(
-  { command, arg }: Parsed,
-  wiring: FactoryCommand,
-): Promise<number | undefined> {
-  if (CHANGES_JOBS.has(command)) {
-    const folder = new JobFolder(wiring.root);
-    await assertNothingRuns(wiring.spine, folder);
-    const { watch, xypeHome } = wiring.wiring;
-    const trees = await Worktrees.open(wiring.root, xypeHome);
-    if (!ENDS_JOB.has(command)) await refuseAfterTrial(trees, watch);
-    await checkCutOffSteps({ folder, trees, watch, report: wiring.out });
-    if (arg !== undefined && NEEDS_CLEAN_RECORD.has(command)) {
-      await refuseHeld(folder, arg, await wiring.spine.list());
-    }
+/** Refuses while something runs, or after something changed what it must not. */
+async function checkGround({ command, arg }: Parsed, wiring: FactoryCommand): Promise<void> {
+  const folder = new JobFolder(wiring.root);
+  await assertNothingRuns(wiring.spine, folder);
+  const trees = await Worktrees.open(wiring.root, wiring.wiring.xypeHome);
+  const watch = watchedBy(wiring.wiring, trees);
+  if (!ENDS_JOB.has(command)) await refuseAfterTrial(trees, watch);
+  await checkCutOffSteps({ folder, trees, watch, report: wiring.out });
+  if (arg !== undefined && NEEDS_CLEAN_RECORD.has(command)) {
+    await refuseHeld(folder, arg, await wiring.spine.list());
   }
+}
+
+/** The commands that need the real adapters; undefined for the others. */
+async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | undefined> {
+  const { command, arg } = parsed;
+  if (CHANGES_JOBS.has(command)) await checkGround(parsed, wiring);
   if (command === 'create') {
     wiring.out(jobLine(await createFromIssue(issueNumber(arg), wiring)));
     return 0;
   }
   if (command === 'watch') return watchIssues(wiring);
   if (command === 'setup') return setUpProject(wiring);
+  const explored = await exploreCommand(command, wiring);
+  if (explored !== undefined) return explored;
   return (await decideWithText(command, arg ?? '', wiring)) ?? factoryCommand(command, arg, wiring);
 }
 

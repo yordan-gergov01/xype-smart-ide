@@ -45,7 +45,11 @@ def _words(file: str, constant: str) -> list[str]:
 def test_vocabularies_match_the_typescript_ones(
     file: str, constant: str, words: type[Stage]
 ) -> None:
-    assert _words(file, constant) == [str(word) for word in words]
+    found = _words(file, constant)
+    if constant == "AGENT_NAMES":
+        # It works outside every job, so no spine reports its runs.
+        found.remove("explorer")
+    assert found == [str(word) for word in words]
 
 
 def test_transitions_match_the_spines_events() -> None:

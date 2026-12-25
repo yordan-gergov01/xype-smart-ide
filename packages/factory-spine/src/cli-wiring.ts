@@ -6,7 +6,7 @@ import { createInterface } from 'node:readline';
 
 import { ClaudeCliAuth, findClaude, startLogin } from '#spine/claude-auth.ts';
 import { ClaudeProcessRunner } from '#spine/claude-process-runner.ts';
-import type { BrowserChecker } from '#spine/browser-checker.ts';
+import type { BrowserChecker, BrowserExplorer } from '#spine/browser-checker.ts';
 import type { CodeHost } from '#spine/code-host.ts';
 import type { FactoryWiring } from '#spine/cli-run.ts';
 import {
@@ -22,6 +22,8 @@ import type { GateRunner } from '#spine/gate.ts';
 import type { GhOptions } from '#spine/gh-cli.ts';
 import { GhCodeHost } from '#spine/gh-code-host.ts';
 import { GhIssueSource } from '#spine/gh-issue-source.ts';
+import { GhProposalHost } from '#spine/gh-proposal-host.ts';
+import type { ProposalHost } from '#spine/proposal-host.ts';
 import { gitValue } from '#spine/git.ts';
 import { githubRepo, type IssueSource } from '#spine/issues.ts';
 import { BROWSER_PROGRAM, findBrowser, PlaywrightChecker } from '#spine/playwright-checker.ts';
@@ -47,11 +49,12 @@ function shellGate(env: Env): GateRunner {
 }
 
 /** A checker that refuses to start when no browser was found, so only `verify` needs one. */
-function browserChecker(env: Env): BrowserChecker {
+function browserChecker(env: Env): BrowserChecker & BrowserExplorer {
   const browser = findBrowser(env, process.platform);
   if (browser !== undefined) return new PlaywrightChecker({ browser, env });
   const missing = 'no browser was found for the checks (install Microsoft Edge or Google Chrome)';
-  return { run: () => Promise.reject(new BrowserCheckError(missing)) };
+  const refuse = (): Promise<never> => Promise.reject(new BrowserCheckError(missing));
+  return { run: refuse, visit: refuse };
 }
 
 /**
@@ -107,6 +110,10 @@ async function github(
 
 async function githubIssues(env: Env, root: string): Promise<IssueSource> {
   return new GhIssueSource(await github(env, root, (message) => new IssueSourceError(message)));
+}
+
+async function githubProposals(env: Env, root: string): Promise<ProposalHost> {
+  return new GhProposalHost(await github(env, root, (message) => new CodeHostError(message)));
 }
 
 async function githubHost(env: Env, root: string): Promise<CodeHost> {
@@ -189,6 +196,7 @@ export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
     watch: watchedFiles(env, home),
     issues: (root) => githubIssues(env, root),
     host: (root) => githubHost(env, root),
+    proposals: (root) => githubProposals(env, root),
     watchEvery: WATCH_EVERY_MS,
   };
 }

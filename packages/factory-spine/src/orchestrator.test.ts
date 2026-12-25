@@ -75,7 +75,7 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
         },
       },
     });
-    const notInLowRisk = ['refuter', 'reviewer-security', 'reviewer-ux', 'verifier'];
+    const notInLowRisk = ['refuter', 'reviewer-security', 'reviewer-ux', 'verifier', 'explorer'];
     expect([...seen.keys()].sort()).toEqual(
       AGENT_NAMES.filter((name) => !notInLowRisk.includes(name)).sort(),
     );

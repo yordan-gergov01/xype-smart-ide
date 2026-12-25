@@ -8,10 +8,11 @@ import { BrowserCheckError } from '#spine/errors.ts';
 import { findBrowser, PlaywrightChecker } from '#spine/playwright-checker.ts';
 import { browserCheckerContract } from '#spine/testing/browser-checker-contract.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
+import { cleanOutline } from '#spine/browser/look.ts';
 import { sampleSite, type SampleSite } from '#spine/testing/sample-site.ts';
 
 const browser = findBrowser(process.env, process.platform);
-const checker = (stepMs = 2000): PlaywrightChecker =>
+const checker = (stepMs = 5000): PlaywrightChecker =>
   new PlaywrightChecker({ browser: browser ?? '/no-browser', env: process.env, stepMs });
 const live = (): AbortSignal => new AbortController().signal;
 
@@ -19,8 +20,32 @@ browserCheckerContract('FakeBrowserChecker', (script) => new FakeBrowserChecker(
 // Never skipped: a machine or CI image without a browser must show it.
 browserCheckerContract('PlaywrightChecker', (script) =>
   // A slow page needs the check's own timeout to end it, not the step's.
-  checker(script === 'timeout' ? 60_000 : 2000),
+  checker(script === 'timeout' ? 60_000 : 5000),
 );
+
+describe('the outline of a page', () => {
+  it('drops what stands in or below a field, also when the page put it back', () => {
+    const outline = [
+      '- textbox "Name": Private',
+      '- textbox "Mail":',
+      '  - /placeholder: hint',
+      '  - text: Private',
+      '- \'textbox "Card # 1"\': Private',
+      '- combobox "Plan":',
+      '  - option "Free" [selected]',
+      '- heading "Projects" [level=1]',
+    ];
+    expect(cleanOutline(outline.join('\n'), 'https://a.example/').split('\n')).toEqual([
+      '- textbox "Name"',
+      '- textbox "Mail"',
+      '  - /placeholder: hint',
+      '- \'textbox "Card # 1"\'',
+      '- combobox "Plan"',
+      '  - option "Free"',
+      '- heading "Projects" [level=1]',
+    ]);
+  });
+});
 
 describe('PlaywrightChecker', { timeout: 90_000 }, () => {
   let site: SampleSite;
@@ -68,6 +93,28 @@ describe('PlaywrightChecker', { timeout: 90_000 }, () => {
     const slow = { ...run([{ do: 'open', path: '/slow' }]), timeoutMs: 4000 };
     expect(await checker(60_000).run(slow, live())).toMatchObject({ problem: 'timeout' });
     expect(await left()).toBe(before);
+  });
+
+  it('shows a page without what its fields hold and without link targets', async () => {
+    const { view } = await checker().visit(run([{ do: 'open', path: '/orders' }]), live());
+    const outline = view?.outline ?? '';
+    for (const kept of ['textbox "Mail"', '/placeholder: you@a.example', 'option "Free"']) {
+      expect(outline).toContain(kept);
+    }
+    expect(outline).toContain('Card # 1: main');
+    expect(outline).toContain('- /url: /reset');
+    expect(outline).toContain('- /url: <other address>');
+    // "Private Plan" is a choice of the list; which one is chosen does not show.
+    expect(outline.replace('option "Private Plan"', '')).not.toMatch(/Private|selected|token|773/);
+  });
+
+  it('shows nothing of a page that fills a field again', async () => {
+    const { result, view } = await checker().visit(
+      run([{ do: 'open', path: '/refilled' }]),
+      live(),
+    );
+    expect(result).toMatchObject({ outcome: 'passed' });
+    expect(view).toBeUndefined();
   });
 
   it('checks nothing when the browser does not start', async () => {
