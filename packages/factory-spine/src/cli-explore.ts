@@ -33,11 +33,12 @@ async function planOf({ root, wiring }: FactoryCommand): Promise<NightPlan> {
   const folder = exploreFolder(wiring.xypeHome, trees.key);
   const sha = await trees.projectHead();
   const text = await trees.readAtBase(sha, '.factory/config.json');
-  if (text === undefined) throw new ConfigInvalidError('the project has none committed');
-  const { verify, explore: limits } = parseFactoryConfig(text);
+  const config = text === undefined ? undefined : parseFactoryConfig(text);
+  const { verify, explore: limits } = config ?? {};
   if (verify === undefined || limits === undefined) {
-    // Whoever takes a block out ends the nights, also when it comes back.
+    // Whoever takes a block or the file out ends the nights, also when it comes back.
     await new ExploreState(folder, '').take('unattended');
+    if (config === undefined) throw new ConfigInvalidError('the project has none committed');
     throw new ConfigInvalidError('explore needs the blocks "verify" and "explore"');
   }
   const notes = (await trees.readAtBase(sha, '.factory/agents/explorer.md')) ?? '';

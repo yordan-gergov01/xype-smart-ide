@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { JobFileInvalidError, JobLockedError, UnsafePathError } from '#spine/errors.ts';
-import { FsJobStore, type Rename } from '#spine/fs-job-store.ts';
+import { FsJobStore } from '#spine/fs-job-store.ts';
+import type { Rename } from '#spine/fs-paths.ts';
 import { MAX_JOB_FILE_BYTES } from '#spine/job-file.ts';
 import { newJob } from '#spine/job.ts';
 import { jobStoreContract } from '#spine/testing/job-store-contract.ts';

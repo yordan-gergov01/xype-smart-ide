@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 
+import { renameOver } from '#spine/fs-paths.ts';
 import { changedNames, type IntegritySnapshot } from '#spine/integrity.ts';
 
 /** Moved by a person's ordinary work between two runs, so not compared after a crash. */
@@ -25,7 +26,7 @@ export class StepRecord {
   async save(before: IntegritySnapshot, written: ReadonlyMap<string, string>): Promise<void> {
     const temp = `${this.#file}.${randomUUID()}.tmp`;
     await writeFile(temp, JSON.stringify({ before: [...before], written: [...written] }));
-    await rename(temp, this.#file);
+    await renameOver(temp, this.#file);
   }
 
   async clear(): Promise<void> {

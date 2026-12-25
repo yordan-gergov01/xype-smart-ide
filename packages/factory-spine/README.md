@@ -15,11 +15,13 @@ The spine of the XYPE software factory (ADR-0042): each job's state machine, its
 | `Worktrees` | The job worktrees on `factory/<id>` and the base commit's overlay files; tested against real git in temporary repositories |
 | `JobFolder` | The job's files next to `job.json` (outputs, base copy, prompts, `runs.jsonl`); no links |
 | `IssueSource`, `admitIssue`, `issueFile` | Reading issues (ADR-0042, slice 4.1): `GhIssueSource` is the GitHub adapter over `gh`, `MemoryIssueSource` and `fake-gh.mjs` (in `src/testing/`) the fakes; both adapters pass `src/testing/issue-source-contract.ts`. `admitIssue` lets in only an open issue labelled `factory` and opened by someone who can write to the repository |
-| `specToApprove`, `approveSpec`, `requestSpecChanges`, `answerIntake`, `needsAnswers` | The person's decisions that carry text (slice 4.2); the CLI uses them now, the Factory panel later. An approval holds only for the text that was shown |
+| `specToApprove`, `approveSpec`, `requestSpecChanges`, `answerIntake`, `needsAnswers` | The person's decisions that carry text (slice 4.2); the CLI uses them, and the Factory panel through it. An approval holds only for the text that was shown |
 | `CodeHost`, `EVIDENCE_CHECK` | Publishing the work (slice 4.5): `GhCodeHost` is the GitHub adapter over `gh` and git, `MemoryCodeHost` and `fake-gh.mjs` the fakes; both pass `src/testing/code-host-contract.ts` |
 | `BrowserChecker`, `recordMerge`, `finishUnverified` | Checking merged work in a browser (ADR-0052): `PlaywrightChecker` is the adapter, `FakeBrowserChecker` the fake; both pass `src/testing/browser-checker-contract.ts`. Record a merge with `recordMerge`, which also ends the job of a project without an address |
 | `ProposalHost` | Where the explorer's proposals go (ADR-0052): `GhProposalHost` is the GitHub adapter, `MemoryProposalHost` and `fake-gh.mjs` the fakes; both pass `src/testing/proposal-host-contract.ts` |
 | `ClaudeAuth`, `findClaude`, `assertSubscription` | Finding the user's `claude` and its sign-in method; `ClaudeCliAuth` is the adapter, `FakeClaudeAuth` the fake; both pass `src/testing/auth-contract.ts` |
+| `runCli`, `realWiring`, `FactoryWiring` | The command line as a function: the Factory panel gives it the IDE's dialogs as `confirm` and `ask` (ADR-0050) |
+| `jobSummary`, `jobDetails`, `jobChanges`, `fileAt` | A job as a person sees it, from its files and git; they change nothing |
 | `Clock`, `systemClock` | The time seam |
 | `FactoryError` and subclasses | Every refusal is typed |
 
@@ -30,9 +32,11 @@ The spine of the XYPE software factory (ADR-0042): each job's state machine, its
 ## CLI
 
 ```bash
+node packages/factory-spine/src/cli.ts setup --root <project>
 node packages/factory-spine/src/cli.ts init --root <project>
 node packages/factory-spine/src/cli.ts create 42 --root <project>
 node packages/factory-spine/src/cli.ts list --root <project>
+node packages/factory-spine/src/cli.ts scores --root <project>
 node packages/factory-spine/src/cli.ts auth
 node packages/factory-spine/src/cli.ts login
 node packages/factory-spine/src/cli.ts run issue-42 --root <project>
@@ -41,21 +45,25 @@ node packages/factory-spine/src/cli.ts watch --root <project>
 
 `create <n>` reads GitHub issue `<n>` through `gh` (found by absolute path; the repository comes from the project's `origin` on github.com) and starts a job only if the issue is open, labelled `factory`, and opened by someone with write access. It writes the title and body once into `issue.md`, between two marker lines with a random nonce; later edits on GitHub never reach the job. `watch` asks once, then polls every 60 s for new `factory` issues and runs each new job up to spec approval, one at a time, at most five per session; a refused issue is reported and skipped, and any run error ends the watch ([runbook](../../docs/runbooks/watch.md)).
 
-`run` checks the integrity of the shared git folder, other refs and the job folder around every step, and runs git without hooks. It needs an interactive terminal, `claude` signed in with a Claude subscription (`claude.ai`), and a committed `.factory/` overlay; it shows the models and caps and asks before anything runs. Ctrl+C stops the running stage; `run` again continues. Worktrees go to `XYPE_HOME` (default `~/.xype`); `claude` is found without configuration (`XYPE_CLAUDE_PATH` overrides). The base commit must be on GitHub's default branch, which `run` checks before anything is paid for. After risk it pushes the reviewed files as one commit to `factory/<id>`, sets the status `factory/evidence` on it and opens a pull request with the evidence; if GitHub cannot be reached, the job stays at `pr` and `run` continues. `mark-merged` works only once GitHub says the pull request is merged.
+`run` checks the integrity of the shared git folder, other refs and the job folder around every step, and runs git without hooks. It needs an interactive terminal, `claude` signed in with a Claude subscription (`claude.ai`), and a committed `.factory/` overlay; it shows the models and caps and asks before anything runs. Ctrl+C stops the running stage; `run` again continues. Worktrees go to `XYPE_HOME` (default `~/.xype`); `claude` is found without configuration (`XYPE_CLAUDE_PATH` overrides). The base commit must be on GitHub's default branch, which `run` checks before anything is paid for. After risk it pushes the reviewed files as one commit to `factory/<id>`, sets the status `factory/evidence` on it and opens a pull request with the evidence; if GitHub cannot be reached, the job stays at `pr` and `run` continues. `merge` merges that pull request after a yes, only at the commit the evidence covers; `mark-merged` records a merge made on GitHub, only once GitHub says so.
 
 After the merge `run` checks the spec's acceptance criteria in an installed browser at the address of the config's `verify` block; without one `mark-merged` ends the job as skipped. `finish-unverified` closes merged work whose criteria are not all proven ([runbook](../../docs/runbooks/verify.md), [spec](../../.claude/specs/verifier/spec.md)).
 
 `explore` looks for problems at the same address and proposes the reproduced ones as issues without the label `factory`; it asks before it spends and before it creates any. `explore-unattended` does it without questions once a person allowed it with `allow-unattended-explore` ([runbook](../../docs/runbooks/explore.md), [spec](../../.claude/specs/explorer/spec.md)).
 
+`setup` gets any project on github.com ready for its first job and says what is missing ([runbook](../../docs/runbooks/new-project.md)): it proposes `checks.sh` from the project's manifests or takes the commands a person types, and tries them on a clean checkout. `run` and `watch` refuse a project whose `checks.sh` is still the template.
+
+`scores` prints how well the factory works on the project, counted from its jobs' records; it reads only ([spec](../../.claude/specs/measurement/spec.md)).
+
 `init` writes the project's `.factory/` overlay from the pack (`config.json`, `checks.sh`, `deep-checks.sh`, `risk.json`, `README.md`) and adds `.factory/jobs/` to `.gitignore`; it refuses, writing nothing, when an overlay file exists or a path is a link. `parseFactoryConfig` validates `config.json`.
 
 `approve-spec` shows the spec (invisible characters as codes) and asks; `request-spec-changes` asks what should change; `resume` after intake's questions asks for the answers. The words, finished with a line that holds only a dot, go to `owner-notes.md` in the job folder.
 
-`approve-spec`, `request-spec-changes`, `mark-merged`, `finish-unverified`, `resume` and `cancel` are human decisions and run only at an interactive terminal. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Every stage run carries the pack's stage guard, which refuses the factory CLI and writes to `.factory/`; its shell matching is best effort (see the pack's spec).
+`approve-spec`, `request-spec-changes`, `merge`, `mark-merged`, `finish-unverified`, `resume` and `cancel` are human decisions and run only at an interactive terminal. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Every stage run carries the pack's stage guard, which refuses these commands and writes to `.factory/`; its shell matching is best effort (see the pack's spec).
 
 Exit codes: 0 ok, 1 refused or invalid, 2 usage. An unexpected system error (disk full, no access) prints its stack and also exits 1.
 
-The `bin` entry points at TypeScript, which Node runs only outside `node_modules`; it works as a workspace link. Packaging for installs comes with the IDE (Phase 8).
+The `bin` entry points at TypeScript, which Node runs only outside `node_modules`; it works as a workspace link. The IDE ships it bundled inside `xype-ai` (ADR-0050).
 
 ## Runner
 

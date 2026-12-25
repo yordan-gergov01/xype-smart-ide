@@ -10,7 +10,7 @@ Implements brief §2.9, §3.1–§3.7, §4.5 and ADR-0041/0042. Builds on the st
 | `xype-factory login` | person | Starts `claude auth login` in this terminal; the sign-in happens in Anthropic's own flow |
 | `xype-factory auth` | anyone | Prints whether `claude` is found and the sign-in method (`claude.ai`, `none`, …); nothing else |
 
-`run` refuses without an interactive terminal, without `claude`, or with any sign-in method but `claude.ai` (API-key mode stays off, ADR-0041). Ctrl+C stops the running stage; even when `claude` or the checks end normally after it, no event is sent, the job stays where it was and `run` continues it. The plan shown before the question comes from the committed config and writes nothing; the job starts from the base commit shown there. SIGTERM stops like Ctrl+C. `cancel` and `mark-merged` remove the job's worktree.
+`run` refuses without an interactive terminal, without `claude`, or with any sign-in method but `claude.ai` (API-key mode stays off, ADR-0041). Ctrl+C stops the running stage; even when `claude` or the checks end normally after it, no event is sent, the job stays where it was and `run` continues it. The plan shown before the question comes from the committed config and writes nothing; the job starts from the base commit shown there. SIGTERM stops like Ctrl+C. `cancel`, `merge` and `mark-merged` remove the job's worktree.
 
 ## Finding `claude`
 
@@ -28,6 +28,8 @@ In order: `XYPE_CLAUDE_PATH` (must be absolute), the native installer's place (`
 
 Agents cannot read `.factory/` (stage guard), so before every agent run the spine empties and rewrites `<worktree>/.xype-in/` and empties `.xype-out/`. After the run it reads only the expected file from `.xype-out/`, refuses links, non-files, empty or oversized files (256 KiB) and a wrong first line, and copies it into the job folder. A missing or invalid file is a failed stage (`stage.failed`, needs-human).
 
+Every agent of a job also gets `project-docs.md`: the documentation files of the base commit (README, `CLAUDE.md`, `AGENTS.md`, contributing and editor rules first, at most 15 of them, then more rules, the rules of one part of the project, the project's own AI agents and skills, `docs/`, and files next to the code), found by the spine on every run. The pack adds the instruction to read it first to each of their prompts. `intake.md` must name at least one listed file under "Project docs", or intake is asked once more and then fails.
+
 | Stage | Agent(s) | Inputs in `.xype-in/` | Output → job folder | First line |
 |---|---|---|---|---|
 | intake | intake | `issue.md`, `owner-notes.md` once the person wrote any | `intake.md` | `DECISION: accept\|needs-info\|reject` |
@@ -44,7 +46,7 @@ Agents cannot read `.factory/` (stage guard), so before every agent run the spin
 - A build that changes nothing, or whose branch no longer contains the base, fails the stage.
 - After every agent the worktree must be on `factory/<id>` at the same commit, and unchanged unless the agent is the builder. The gate's commit is recorded as `gate-head`; review and risk fail on any other HEAD.
 - `changes.diff` is `git diff <base> HEAD`, cut at 200 KiB.
-- Around every step and between steps the integrity check compares the shared git folder's hooks, config, HEAD and `info/` files, the worktree's git link, every ref but `factory/<id>` and those others move (remote-tracking, prefetch, stash), every job folder file the spine did not write, and the watched user-level files; a change fails the stage and leaves `integrity-hold.txt`, which makes `run` refuse until a person deletes it (slice 4.0b). A job whose folder was touched is held too, and `runs.jsonl` must hold exactly the lines the spine wrote.
+- Around every step and between steps the integrity check compares the shared git folder's hooks, config, HEAD and `info/` files, the worktree's git link, every ref but `factory/<id>` and those others move (remote-tracking, prefetch, stash), every job folder file the spine did not write, and the watched user-level files; a change fails the stage and leaves `integrity-hold.txt`, which makes `run` refuse until a person deletes it (slice 4.0b). A job whose folder was touched is held too; every decision on a held job but `cancel` is refused (slice 4.6), and `runs.jsonl` must hold exactly the lines the spine wrote.
 - Each agent run appends one metadata line to `runs.jsonl` (stage, agent, session id, turns, cost, duration, outcome); never text.
 
 ## Intake from GitHub (slice 4.1)
@@ -57,7 +59,7 @@ Agents cannot read `.factory/` (stage guard), so before every agent run the spin
 
 ## Intake, spec and the person's decisions (slice 4.2)
 
-- **Checked documents.** After the first line the spine checks the sections (`stage-docs.ts`); a missing or empty one fails the stage. `intake.md`: `accept` needs Summary, Affected areas and a Risk guess that starts with a band; `needs-info` needs numbered Questions; `reject` needs a Reason. `spec.md`: Problem, Scope, Out of scope, Acceptance criteria (numbered, no number twice), Properties, Property tests, Open questions. Headings inside code fences do not count, a section may not appear twice, and ordinary Markdown variants (letter case, bold numbers, `1)`) pass. A refused document is asked for once more with the reason (slice 4.4).
+- **Checked documents.** After the first line the spine checks the sections (`stage-docs.ts`); a missing or empty one fails the stage. `intake.md`: `accept` needs Summary, Project docs, Affected areas and a Risk guess that starts with a band; `needs-info` needs Project docs and numbered Questions; `reject` needs a Reason. `spec.md`: Problem, Scope, Out of scope, Acceptance criteria (numbered, no number twice), Properties, Property tests, Open questions. Headings inside code fences do not count, a section may not appear twice, and ordinary Markdown variants (letter case, bold numbers, `1)`) pass. A refused document is asked for once more with the reason (slice 4.4).
 - **Properties.** Numbered (`P1. ...`) and required when intake guessed medium or high; at low risk `None: <reason>` is enough. Of two bands in the guess the higher counts. The guess decides only this; the band comes from the rules on the real diff.
 - **Approval is of a text.** `approve-spec` shows the spec with control, invisible and unusual space characters as visible codes, and asks y/N with the number of lines shown. A document over 400 lines or 32,768 characters is refused before anyone reads it. The approval is refused if the file changed meanwhile. The text's sha256 is kept in `spec-approved`; build, review and risk fail on any other text.
 - **Sending back.** `request-spec-changes` asks what should change; an empty answer changes nothing. The words go to `owner-notes.md` and the sent-back text to `previous-spec.md`, which a later refused spec cannot replace; the spec writer gets both.
@@ -100,6 +102,7 @@ Agents cannot read `.factory/` (stage guard), so before every agent run the spin
 - **The push.** From an empty temporary repository with the project's objects, to `https://github.com/<owner>/<name>.git`, with `gh` as git's only credential helper. The commits the spine pushes are kept in `pushed`, written before the push; a branch that holds any other commit is left alone.
 - **Sign-in values.** A spec that holds a value shaped like a known token or private key is asked for once more. A build that adds one, or a new environment file, fails with the reason for the next builder. The pull request stage checks the change and its own text again.
 - **When the host does not answer or refuses the push** the job stays at `pr / active`: `run` tries again, `request-spec-changes` sends the work back. `run` and `watch` ask the host before the first paid stage whether it has the base commit.
+- **Merging.** `merge <id>` (slice 4.6) asks with the link, the commit and the target branch, then merges as one commit through the host's API, only while the branch still ends in the commit the evidence covers. After the answer the job is locked and everything is looked at again. The host's rules (required checks, reviews) decide; a refusal leaves the job waiting. A merge that happened while its answer was lost is recorded by the next `merge` or `mark-merged`.
 - **After it.** The verify stage (spec `verifier`). `mark-merged` is refused until the host says that pull request is merged into the same branch. `request-spec-changes` sends the work back, unless it is merged or the branch has commits the factory did not push; the next pull request stage replaces the branch and updates the same pull request. After `cancel` the pull request stays open for the person to close.
 
 ## Agents (pack)

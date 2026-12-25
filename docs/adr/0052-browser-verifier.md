@@ -1,6 +1,6 @@
 # 0052 — Browser verifier: checks as data, run by the spine's own program
 
-- Status: Proposed
+- Status: Accepted (the owner, 2026-12-24)
 - Date: 2026-12-23
 - Deciders: project owner
 - Brief reference: §3.10, §5.2, §5.3, §5.5
@@ -36,6 +36,8 @@ Chosen option: **1**. A test file is ordinary Node code: it can open any connect
 - **No rewriting until it passes.** After a person resumes the job its checks are run again. Only when they still do not prove every criterion does the agent get them back to correct.
 - **When it is deployed** only the person knows. `run` names the address and asks. An address that does not answer costs nothing and leaves the job where it is.
 - **`playwright-core`** is a new runtime dependency of the spine, loaded only by the check's program. It drives the installed Edge, Chrome or Chromium, so nothing is downloaded and the browser is updated by its maker. Its test runner is not needed.
+
+- **In the installed IDE** the build bundles the check's program and copies `playwright-core` unchanged, with its licence, next to the command line (ADR-0050): it is too large and too dynamic to bundle. The panel offers *Finish without proof* where *Cancel* would be refused.
 
 ### Consequences
 

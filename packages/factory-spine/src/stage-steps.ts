@@ -8,6 +8,7 @@ import { clashes } from '#spine/property-tests.ts';
 import { leaksIn, leaksOf } from '#spine/leaks.ts';
 import { clearReviews, review, reviewInputs, risk } from '#spine/review-steps.ts';
 import { higherBand, ruleBand } from '#spine/risk.ts';
+import { projectDocs } from '#spine/project-docs.ts';
 import { checkIntake, checkSpec, riskGuess, specTests } from '#spine/stage-docs.ts';
 import {
   checked,
@@ -62,8 +63,9 @@ const BUILD_PROBLEM = 'build-problem.md';
 const intake: Step = async (ctx) => {
   const inputs = await issueInputs(ctx);
   const run = { agent: 'intake', inputs, expect: 'decision', saveAs: 'intake.md' } as const;
+  const docs = projectDocs(await ctx.basePaths());
   const decision = await document(ctx, run, ({ text, word }) => {
-    checkIntake(text, word);
+    checkIntake(text, word, docs);
     return word;
   });
   if (decision === 'accept') return { type: 'intake.accepted' };

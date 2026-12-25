@@ -2,7 +2,7 @@
 // `issue view` and `api repos/<repo>/collaborators/<login>/permission` from the JSON file
 // named by FAKE_GH_DATA ({ repo, issues: [gh issue objects], writers: [logins], broken }).
 // For the code host it also answers, on that repository, `repos/<repo>`, `compare`,
-// `statuses` and `pulls` (list, create, change, read), and keeps `pulls` and `statuses` in
+// `statuses`, `labels` and `pulls` (list, create, change, read, merge), and keeps `pulls` and `statuses` in
 // the same file; a pull request's head is read from the bare repository `remote`. A commit
 // outside `published` answers 404 as `gh` does: JSON on stdout, exit code 1.
 // Every call must name the host github.com. It refuses GH_HOST and GH_REPO (the adapter strips them) and a missing
@@ -15,7 +15,7 @@ import { join } from 'node:path';
  * @typedef {{ number: number, state: string, labels: { name: string }[] }} GhIssue
  * @typedef {{ number: number, title: string, body: string, head: string, base: string, state: string, merged_at: string | null }} GhPull
  * @typedef {{ title: string, body: string, author: string, labels?: string[], state?: string }} GhProposal
- * @typedef {{ repo: string, proposals?: GhProposal[], autoLabels?: string[], issues: GhIssue[], writers: string[], broken: boolean, published?: string[], remote?: string, pulls?: GhPull[], statuses?: Record<string, unknown>[] }} Data
+ * @typedef {{ repo: string, proposals?: GhProposal[], autoLabels?: string[], issues: GhIssue[], writers: string[], broken: boolean, published?: string[], remote?: string, pulls?: GhPull[], statuses?: Record<string, unknown>[], labels?: string[], settings?: Record<string, unknown> }} Data
  */
 
 const args = process.argv.slice(2);
@@ -75,6 +75,24 @@ function listPulls(data, url) {
   return print(open.map((p) => pullShape(data, p)));
 }
 
+/** @param {Data} data @param {number} number */
+function mergePull(data, number) {
+  const pull = data.pulls?.find((p) => p.number === number);
+  if (pull === undefined) return notFound();
+  const { sha, merge_method } = input();
+  if (
+    pull.state !== 'open' ||
+    merge_method !== 'squash' ||
+    pullShape(data, pull).head.sha !== sha
+  ) {
+    print({ message: 'Head branch was modified', status: '409' });
+    return 1;
+  }
+  Object.assign(pull, { state: 'closed', merged_at: '2026-12-23T00:00:00Z' });
+  save(data);
+  return print({ merged: true });
+}
+
 /** @param {Data} data @param {URL} url @param {string} method */
 function pullsCommand(data, url, method) {
   const pulls = (data.pulls ??= []);
@@ -88,6 +106,14 @@ function pullsCommand(data, url, method) {
   if (method === 'PATCH') Object.assign(pull, input());
   save(data);
   return print(pullShape(data, pull));
+}
+
+/** @param {Data} data @param {URL} url */
+function pullRoutes(data, url) {
+  const method = option('--method') ?? '';
+  const merged = /^\/pulls\/(\d+)\/merge$/.exec(url.pathname)?.[1];
+  if (merged !== undefined && method === 'PUT') return mergePull(data, Number(merged));
+  return pullsCommand(data, url, method);
 }
 
 /** @param {Data} data @param {string} sha */
@@ -140,13 +166,30 @@ function itemsCommand(data, url, method) {
   if (url.pathname === '/issues') return issuesCommand(data, url, method);
   const number = Number(/^\/issues\/(\d+)$/.exec(url.pathname)?.[1] ?? 0);
   if (number > 0) return issueByNumber(data, number, method);
-  return url.pathname.startsWith('/pulls') ? pullsCommand(data, url, method) : 2;
+  return url.pathname.startsWith('/pulls') ? pullRoutes(data, url) : 2;
+}
+
+/** @param {Data} data @param {string} path */
+function labelCommand(data, path) {
+  const known = (data.labels ??= data.issues.flatMap((i) => i.labels.map((l) => l.name)));
+  if (option('--method') === 'GET') {
+    const name = path.slice('/labels/'.length);
+    return known.includes(name) ? print({ name }) : notFound();
+  }
+  const { name } = input();
+  known.push(name);
+  save(data);
+  return print({ name });
 }
 
 /** @param {Data} data @param {string} path */
 function hostCommand(data, path) {
   const url = new URL(`https://api.invalid${path}`);
-  if (path === '') return print({ default_branch: 'master' });
+  if (path === '') {
+    const settings = { has_issues: true, allow_squash_merge: true, permissions: { push: true } };
+    return print({ default_branch: 'master', ...settings, ...data.settings });
+  }
+  if (path.startsWith('/labels')) return labelCommand(data, path);
   const compared = /^\/compare\/master\.\.\.([0-9a-f]{40})$/.exec(url.pathname)?.[1];
   if (compared !== undefined) {
     return data.published?.includes(compared) ? print({ status: 'behind' }) : notFound();

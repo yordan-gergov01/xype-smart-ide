@@ -258,6 +258,28 @@ export class Worktrees {
     return path;
   }
 
+  /** A clean checkout of `sha` for a trial of the checks, outside any job. */
+  async trialCheckout(sha: string): Promise<string> {
+    await this.dropTrial();
+    const { path } = this.trial;
+    await git(this.#root, ['worktree', 'add', '-q', '--detach', path, checkedSha(sha)]);
+    return path;
+  }
+
+  dropTrial(): Promise<void> {
+    return this.#delete(this.trial.path);
+  }
+
+  /** Where a trial of the checks works and what it leaves, next to the jobs' worktrees. */
+  get trial(): Readonly<Record<'path' | 'lock' | 'record' | 'hold', string>> {
+    const at = (name: string): string => join(this.#base, `trial.${name}`);
+    return { path: at('gate'), lock: at('lock'), record: at('step.json'), hold: at('hold.txt') };
+  }
+
+  async prepareTrial(): Promise<void> {
+    await mkdir(this.#base, { recursive: true });
+  }
+
   async dropCheckout(jobId: string): Promise<void> {
     await this.#delete(this.#gatePath(jobId));
   }

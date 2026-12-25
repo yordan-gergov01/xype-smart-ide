@@ -6,7 +6,8 @@ import {
   type RiskRule,
 } from 'factory-pack';
 
-import { ConfigInvalidError, GateRefusedError } from '#spine/errors.ts';
+import { isUnfilled } from '#spine/checks-script.ts';
+import { ConfigInvalidError, FactoryError, GateRefusedError } from '#spine/errors.ts';
 import { parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
 import { parseRiskRules } from '#spine/risk.ts';
@@ -28,6 +29,29 @@ const SHA_FILE = 'base/sha';
 const MAX_AGENT_TEXT = 64 * 1024;
 
 /**
+ * The committed settings a job needs. Refused while nobody has said how the project is
+ * checked: every build would be paid for and then fail the gate.
+ */
+export async function committedOverlay(
+  trees: Worktrees,
+  sha: string,
+): Promise<{ readonly config: string; readonly checks: string }> {
+  const config = await trees.readAtBase(sha, '.factory/config.json');
+  const checks = await trees.readAtBase(sha, '.factory/checks.sh');
+  if (config === undefined || checks === undefined) {
+    throw new FactoryError(
+      'the project has no committed .factory/config.json and checks.sh; run setup',
+    );
+  }
+  if (isUnfilled(checks)) {
+    throw new FactoryError(
+      '.factory/checks.sh does not say yet how this project is checked; run setup',
+    );
+  }
+  return { config, checks };
+}
+
+/**
  * On a job's first run: records the project's current commit as the base and copies the
  * committed overlay (`config.json`, `risk.json`, `checks.sh`, `deep-checks.sh`, `agents/*.md`) of that commit
  * into `base/` (`chosen` instead of the current commit when given). Later runs keep the
@@ -46,13 +70,7 @@ export async function snapshotBase(
   const sha = chosen ?? (await trees.projectHead());
   const at = (file: string): Promise<string | undefined> =>
     trees.readAtBase(sha, `.factory/${file}`);
-  const config = await at('config.json');
-  const checks = await at('checks.sh');
-  if (config === undefined || checks === undefined) {
-    throw new ConfigInvalidError(
-      'the base commit has no committed .factory/config.json and checks.sh',
-    );
-  }
+  const { config, checks } = await committedOverlay(trees, sha);
   parseFactoryConfig(config);
   await folder.write(id, 'base/config.json', config);
   await folder.write(id, 'base/checks.sh', checks);

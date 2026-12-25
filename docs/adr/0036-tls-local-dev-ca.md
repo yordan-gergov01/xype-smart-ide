@@ -2,7 +2,7 @@
 
 - Status: Accepted (approved by the project owner on 2026-11-29)
 - Date: 2026-11-11
-- Revised: 2026-12-16 for the factory pivot (ADR-0040)
+- Revised: 2026-12-16 for the factory pivot (ADR-0040); 2026-12-24, opening the dashboard in a browser
 - Deciders: project owner
 - Brief reference: §5.6
 
@@ -93,5 +93,9 @@ Chosen option: **1**.
   entrypoints and servers stop on missing files.
 - Bad: every TLS hop costs a handshake. The pools keep connections open, so the cost is
   one handshake per connection.
+- Bad: a browser knows only the OS or its own trust store, so it warns about the
+  dashboard's certificate. The person compares the certificate's fingerprint with
+  `deploy/certs/edge/tls.crt` once per certificate and continues, or uses the dashboard's
+  development server, which verifies the dev CA (`docs/runbooks/local-dev.md`).
 - Neutral: clients outside the stack (curl, the IDE) must trust `deploy/certs/ca.crt`.
   curl on Windows also needs `--ssl-no-revoke`, because a dev CA has no revocation list.

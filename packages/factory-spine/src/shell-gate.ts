@@ -1,5 +1,5 @@
 import type { ChildProcess } from 'node:child_process';
-import { isAbsolute } from 'node:path';
+import { delimiter, isAbsolute } from 'node:path';
 
 import type { Executable } from '#spine/claude-process-runner.ts';
 import { GateAbortedError, GateRefusedError } from '#spine/errors.ts';
@@ -55,11 +55,40 @@ export const GATE_VARIABLES: readonly string[] = [
   'REQUESTS_CA_BUNDLE',
 ];
 
+/**
+ * Where a language's own tools are installed or keep their caches. `CARGO_HOME` can also
+ * hold a registry sign-in, like the default folders under `HOME`, which stay reachable.
+ */
+const TOOL_FOLDERS: readonly string[] = [
+  'JAVA_HOME',
+  'GOPATH',
+  'GOROOT',
+  'CARGO_HOME',
+  'RUSTUP_HOME',
+  'DOTNET_ROOT',
+  'ANDROID_HOME',
+  'GEM_HOME',
+];
+
+const areFolders = (value: string): boolean =>
+  value.split(delimiter).every((part) => isAbsolute(part));
+
 /** The allowed variables of `env`; everything else stays behind. */
 export function allowedEnv(env: ShellGateOptions['env']): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(env)) {
     if (value !== undefined && GATE_VARIABLES.includes(name.toUpperCase())) out[name] = value;
+  }
+  return out;
+}
+
+/** The same with the folders of the project's tools, which only the checks need. */
+function gateEnv(env: ShellGateOptions['env']): Record<string, string> {
+  const out: Record<string, string> = { CI: 'true', ...allowedEnv(env) };
+  for (const [name, value] of Object.entries(env)) {
+    if (value !== undefined && TOOL_FOLDERS.includes(name.toUpperCase()) && areFolders(value)) {
+      out[name] = value;
+    }
   }
   return out;
 }
@@ -75,7 +104,7 @@ export class ShellGate implements GateRunner {
       throw new GateRefusedError('the shell must be given as an absolute path');
     }
     this.#shell = options.shell;
-    this.#env = { CI: 'true', ...allowedEnv(options.env) };
+    this.#env = gateEnv(options.env);
     this.#graceMs = options.graceMs ?? 3000;
   }
 

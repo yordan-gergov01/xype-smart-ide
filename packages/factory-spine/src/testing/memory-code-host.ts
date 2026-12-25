@@ -1,10 +1,11 @@
-import type { CodeHost, PullDraft, PullRequest, PushRequest } from '#spine/code-host.ts';
+import type { CodeHost, HostFacts, PullDraft, PullRequest, PushRequest } from '#spine/code-host.ts';
 import { CodeHostError } from '#spine/errors.ts';
 
 export interface MemoryHostOptions {
   /** Commits on the default branch; undefined holds every commit. */
   readonly published?: readonly string[];
   readonly broken?: boolean;
+  readonly facts?: Partial<HostFacts>;
 }
 
 /** The in-memory `CodeHost`: branches, evidence and pull requests in maps. */
@@ -28,6 +29,11 @@ export class MemoryCodeHost implements CodeHost {
 
   defaultBranch(): Promise<string> {
     return this.#answer('defaultBranch', () => 'master');
+  }
+
+  facts(): Promise<HostFacts> {
+    const usual = { canWrite: true, issues: true, squash: true };
+    return this.#answer('facts', () => ({ ...usual, ...this.#options.facts }));
   }
 
   contains(_branch: string, sha: string): Promise<boolean> {
@@ -60,6 +66,14 @@ export class MemoryCodeHost implements CodeHost {
 
   pull(number: number): Promise<PullRequest> {
     return this.#answer('pull', () => this.#pull(number));
+  }
+
+  merge(number: number, head: string): Promise<void> {
+    return this.#answer('merge', () => {
+      const { state, head: top } = this.#pull(number);
+      if (state !== 'open' || top !== head) throw new CodeHostError('the host refused the merge');
+      this.settle(number, 'merged');
+    });
   }
 
   /** A person merges or closes the pull request on the host. */

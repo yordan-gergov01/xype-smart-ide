@@ -11,7 +11,7 @@ ADR-0043 (pack and overlay), brief §2.4, §3.14. The stage guard is in [spec.md
 | File | From | Content |
 |---|---|---|
 | `.factory/config.json` | `defaultConfig()` in the pack | pack version, `parallel_jobs` 3, `review_rounds` 2, per agent stage: `model`, `max_turns`, `max_budget_usd` (review also `model_high_risk`) |
-| `.factory/checks.sh` | pack template | fails until the project fills in its checks, so a gate never passes by default |
+| `.factory/checks.sh` | the project's manifests, or the pack template | the checks found ([project setup](../project-setup/spec.md)); without any, the template, which fails until filled in, so a gate never passes by default |
 | `.factory/README.md` | pack template | what each file is, that `jobs/` is git-ignored, and that agents cannot change the overlay |
 | `.gitignore` | — | appends `.factory/jobs/` when no line already ignores it |
 

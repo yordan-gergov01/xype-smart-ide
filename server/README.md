@@ -1,19 +1,38 @@
 # XYPE hub
 
 The hub's backend and its shared library, in the layout of the template_core template
-(ADR-0006). The hub stores metadata only: accounts, tokens and, in later phases, job
-states (`docs/plan.md`). It never stores code, file names, specs, reviews or transcripts.
+(ADR-0006). The hub stores metadata only: accounts, token hashes and the run store (jobs,
+transitions, agent runs, verdicts, bands, times, estimated cost). It never stores code, file
+names, specs, reviews or transcripts.
 
 | Path | Responsibility |
 |---|---|
 | `backend/` | The API: `main.py` (composition root), `api/` (routes, middleware), `services/`, `dal/`, `core/` (settings, clients); `Dockerfile` |
 | `common_lib/` | Code every service imports: errors, settings, logging, tracing, correlation ids, clock, `SecretBytes`, auth values and the ORM models (`models/`, backend and migrations only) |
 | `tests/unit/<package>/` | Unit tests, no I/O |
-| `tests/integration/` | Real Postgres and Redis through testcontainers (Docker needed) |
+| `tests/integration/` | Real Postgres, Redis and edge proxy through testcontainers (Docker needed) |
 | `tests/support/` | Fakes and contract suites shared by unit and integration tests (importable as `support`) |
 | `tests/architecture/` | Runs the import-linter contracts from `pyproject.toml` |
 | `migrations/` | Alembic revisions generated from `common_lib.models` and reviewed by hand (ADR-0035) |
 | `requirements/` | `.in` files with direct dependencies, compiled `.txt` files with hashes (ADR-0007) |
+
+## The run store (ADR-0047)
+
+Spines post factory events to `POST /api/v1/events`; the dashboard reads `/board`, `/jobs`,
+`/spending` and `/cycle-time` and follows `/stream`. The contract is in `docs/interfaces.md`.
+
+| Path | Responsibility |
+|---|---|
+| `common_lib/factory.py` | The vocabulary, the events, and how a job's state folds from them |
+| `common_lib/runs.py` | What the reads return, and the feature's errors |
+| `backend/api/events.py`, `jobs.py`, `job_models.py` | The strict event bodies; the reads and the stream; their answers |
+| `backend/services/runs/` | Seams, `RunService` (limits, windows, metrics) and `JobFeed` (the live feed) |
+| `backend/dal/runs/` | The ledger's writer and the queries |
+| `backend/core/metrics.py` | The factory metrics |
+
+A new word in the spine's stages, statuses, events, agents or lenses needs the same word in
+`common_lib/factory.py` and a migration of the CHECKs; `tests/unit/common_lib/test_factory.py`
+fails until they match.
 
 ## Local development setup
 
@@ -63,7 +82,8 @@ pytest --cov
 
 From the repository root without activating it: `python tools/server_tool.py <tool> [args]`.
 Unit tests run by default; `pytest -m integration` runs the testcontainers tests (they pull
-the images pinned in `deploy/docker-compose.yml`). A network guard refuses every
+the images pinned in `deploy/docker-compose.yml` and build the edge image, whose first build
+downloads its base images and npm packages). A network guard refuses every
 connection from the test process to another machine (`tests/support/network_guard.py`, ADR-0012).
 Coverage must stay at 85% or more.
 

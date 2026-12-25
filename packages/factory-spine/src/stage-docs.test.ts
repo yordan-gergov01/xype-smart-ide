@@ -16,15 +16,17 @@ import {
   SAMPLE_SPEC,
 } from '#spine/testing/fake-agents.ts';
 
+/** The sample project's documentation. */
+const DOCS = ['README.md', 'docs/a.md'];
 const PROPERTY = 'P1. For every x, f(f(x)) = f(x).';
 
 describe('checkIntake', () => {
   it('accepts a complete document for each decision', () => {
     expect(() => {
-      checkIntake(SAMPLE_INTAKE, 'accept');
-      checkIntake(SAMPLE_QUESTIONS, 'needs-info');
-      checkIntake(SAMPLE_REJECT, 'reject');
-      checkIntake(SAMPLE_INTAKE.replaceAll('\n', '\r\n'), 'accept');
+      checkIntake(SAMPLE_INTAKE, 'accept', DOCS);
+      checkIntake(SAMPLE_QUESTIONS, 'needs-info', DOCS);
+      checkIntake(SAMPLE_REJECT, 'reject', DOCS);
+      checkIntake(SAMPLE_INTAKE.replaceAll('\n', '\r\n'), 'accept', DOCS);
     }).not.toThrow();
   });
 
@@ -35,8 +37,19 @@ describe('checkIntake', () => {
     ['reject', 'DECISION: reject\n', 'Reason'],
   ])('refuses an incomplete %s', (decision, text, why) => {
     expect(() => {
-      checkIntake(text, decision);
+      checkIntake(text, decision, DOCS);
     }).toThrow(why);
+  });
+
+  it('refuses an answer that names none of the project’s documentation', () => {
+    const check =
+      (text: string, decision: string, docs = DOCS) =>
+      () => {
+        checkIntake(text.replace('`README.md`', 'I know it.'), decision, docs);
+      };
+    expect(check(SAMPLE_INTAKE, 'accept')).toThrow('read them first');
+    expect(check(SAMPLE_QUESTIONS, 'needs-info')).toThrow('read them first');
+    expect(check(SAMPLE_INTAKE, 'accept', [])).not.toThrow();
   });
 
   it('reads the ordinary ways agents write a band, and takes the higher of two', () => {

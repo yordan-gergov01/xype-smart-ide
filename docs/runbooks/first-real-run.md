@@ -51,7 +51,7 @@ The first time the factory runs your own `claude`: one small job up to spec appr
 A stage changed something outside its worktree (git hooks or config, a branch, a job file, the stage guard, your Claude Code or git settings). The job needs a person and `run` refuses until you clear it. For anything but a job file, `run` refuses every job, also after you cancel this one.
 
 1. Do not resume yet, and do not commit in this repository.
-2. Look at each name the line lists (also in `.factory/jobs/<id>/integrity-hold.txt`): `git/hooks/...`, `git/config`, `ref/refs/heads/...`, `jobs/<id>/...`, `pack/hooks/...`, `user/...`. Undo what the stage changed.
+2. Look at each name the line lists (also in `.factory/jobs/<id>/integrity-hold.txt`): `git/hooks/...`, `git/config`, `ref/refs/heads/...`, `jobs/<id>/...`, `pack/...` and `panel/...` (the factory's own files; expected if you updated the IDE after a run was cut off), `user/...`, `xype/explore-unattended` ([what to delete](explore.md)). Until then you can only cancel the job. Undo what the stage changed.
 3. Then delete `integrity-hold.txt` and either `resume` the job or cancel it. Report what you found to the session.
 
 ## If the terminal was closed or the spine was killed
@@ -62,7 +62,7 @@ A stage changed something outside its worktree (git hooks or config, a branch, a
 
 Read the spec as you would before approving a real one: are the criteria checkable, are the named files real? You can try `request-spec-changes issue-<n>` and `run issue-<n>` once; it costs one more spec run. You can also approve it and `run` on: the builder and the gate then run for real (up to $10 per build by default) with your own rights on this machine (ADR-0041), then the reviewers, the refuter and the risk assessor (up to $2 per lens, $1.50 and $1). An agent whose document has the wrong form is asked once more, at the same cap; the terminal says so and why. Before that second run starts, `run` names the repository it will publish to: at the end the spine pushes `factory/issue-<n>` there and opens a pull request, which is public when the repository is. Your base commit must already be on GitHub's default branch. A change under `.github/workflows` also needs `gh auth refresh -s workflow` once.
 
-In the pull request, check that the evidence matches `.factory/jobs/issue-<n>/`, that the status `factory/evidence` is green, and that `ci-ok` passes. If the run was cut off after the push, the check `factory-evidence` may have failed before the status came: `run` again, then re-run the failed check on GitHub. Merge the pull request there, then `mark-merged issue-<n>` ([checking it once deployed](verify.md) is a step of its own); or send it back with `request-spec-changes issue-<n>`.
+In the pull request, check that the evidence matches `.factory/jobs/issue-<n>/`, that the status `factory/evidence` is green, and that `ci-ok` passes. If the run was cut off after the push, the check `factory-evidence` may have failed before the status came: `run` again, then re-run the failed check on GitHub. Then `merge issue-<n>`, or merge it on GitHub and `mark-merged issue-<n>` ([checking it once deployed](verify.md) is a step of its own); or send it back with `request-spec-changes issue-<n>`.
 
 To stop instead, cancel the job, which also removes its worktree, and close the issue and any pull request on GitHub:
 

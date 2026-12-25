@@ -17,6 +17,8 @@ _Avoid_: repo (when the factory's view of it is meant)
 
 **Dashboard**: the React app that shows the board, inbox, productivity, cycle time and spending, in the IDE and in the browser.
 
+**Dashboard host** (`Host`): where the dashboard runs, a browser tab or an IDE webview; it decides how the hub is reached and who picks the theme (ADR-0051).
+
 **Factory panel**: the view in the IDE where a developer sees jobs, reads specs and evidence, and approves.
 
 **Home**: the page XYPE IDE shows in an empty window: start actions and recent projects.
@@ -28,6 +30,8 @@ _Avoid_: VS Code (Microsoft's product, built from the same source)
 **Upstream pin**: the one Code-OSS release, by tag and commit, that XYPE IDE is built from.
 
 **Product overlay**: `fork/product.json`, the values that replace Code-OSS's own names, ids and gallery.
+
+**Factory panel**: the `xype-ai` view in the IDE: the board of a project's jobs and a page per job, read from `.factory/jobs/`.
 
 **Built-in extension**: an extension shipped inside the IDE, which a user cannot uninstall: `xype-ai` and `xype-home`.
 
@@ -50,6 +54,11 @@ _Avoid_: orchestrator agent
 **Worktree**: the job's own git worktree on `factory/<id>`, under `~/.xype/worktrees/`, where its agents and gate run.
 
 **Base**: the project commit a job started from; the job's copy of the committed overlay of that commit lives in `.factory/jobs/<id>/base/`.
+
+**Project docs**: `project-docs.md`, the list of a project's own documentation that the spine makes from the base commit; every agent of a job reads it before anything else.
+
+**Scores**: what `xype-factory scores` counts from the jobs on this machine (first-time shares, stops, cost, reviewers' findings); counts only, never one total.
+_Avoid_: rating, grade
 
 **Exchange folders**: `.xype-in/` (inputs the spine writes for a stage) and `.xype-out/` (the one file an agent writes) in a worktree; rewritten every run and never committed.
 
@@ -154,6 +163,10 @@ _Avoid_: rules pack
 
 **Overlay**: a project's `.factory/` folder: its `checks.sh`, risk rules, standards additions and `config.json`; it overrides the pack. `xype-factory init` creates it from the pack's templates and never overwrites it.
 
+**Setup**: `xype-factory setup`; gets a project ready for its first job: proposes its checks, reports what is missing and tries the checks. It may be run again.
+
+**Trial** (of the checks): one run of `checks.sh` on a clean checkout of the current commit, before any job, to see that the project passes its own checks.
+
 **Factory config**: `.factory/config.json`: parallel jobs, review rounds, and model, turn and budget caps per agent stage; validated strictly when read.
 
 **Hub**: the metadata-only service that collects job events across projects, receives webhooks, keeps the inbox and serves the dashboard.
@@ -161,6 +174,16 @@ _Avoid_: server (when the hub is meant), backend (that is the hub's API process)
 
 **Run store**: the hub's tables of job metadata across projects: jobs, stage transitions, verdicts, risk bands, times and estimated cost.
 _Avoid_: job store (that is the spine's local `JobStore`)
+
+**Factory event**: one message a spine sends the hub about a job: created, a transition, a finished agent run or a review verdict; metadata only (ADR-0047).
+
+**Ledger**: the hub's `job_events` table, one row per accepted factory event; it makes repeats harmless and orders the live stream.
+
+**Position**: an event's place in the ledger; a client resumes the live stream from the last one it saw.
+
+**Live stream**: the server-sent events of `GET /api/v1/stream`: a team's jobs as they change.
+
+**Cycle time**: the time from a job's creation to its merge, whether or not the merged work is verified yet; waiting time is the part it waited for a person (waiting-human or needs-human), working time is the rest.
 
 **Inbox**: proposals from outside (Jira, Slack, Sentry) waiting for a human to turn them into tickets or reject them.
 
@@ -170,7 +193,7 @@ _Avoid_: job store (that is the spine's local `JobStore`)
 
 ## Code structure
 
-**Feature**: one hub module (auth, health, and later the run store, inbox, webhooks) as it appears in the server: a package per layer under `backend/api`, `backend/services` and `backend/dal` (ADR-0006).
+**Feature**: one hub module (auth, health, the run store, and later the inbox and webhooks) as it appears in the server: a package per layer under `backend/api`, `backend/services` and `backend/dal` (ADR-0006).
 _Avoid_: package (means a Python distribution here)
 
 **Layer**: one of `api` (transport), `services` (business rules) and `dal` (data access); imports point only downwards.
@@ -193,7 +216,7 @@ _Avoid_: package (means a Python distribution here)
 
 **SecretBytes**: a buffer holding a credential or key that never prints its content and is wiped right after use.
 
-**Edge proxy**: the only container with a published API port; it forwards to the backend, which has no route outside the stack.
+**Edge proxy**: the only container with a published API port; it serves the dashboard and forwards the API to the backend, which has no route outside the stack.
 
 **Principal**: who is calling, as the hub authorizes it: user, team and role.
 

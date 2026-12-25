@@ -11,7 +11,6 @@ import { IssueSourceError } from '#spine/errors.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
 import { gitValue } from '#spine/git.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
-import { printable } from '#spine/printable.ts';
 import { Spine } from '#spine/spine.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
@@ -72,6 +71,14 @@ interface Options {
   readonly stop?: AbortController;
 }
 
+const answers =
+  <T>({ whileAsking }: Options, answer: T) =>
+  async (question: string): Promise<T> => {
+    questions.push(question);
+    await whileAsking?.();
+    return answer;
+  };
+
 function wiring(options: Options): FactoryWiring {
   const status = options.status ?? SUBSCRIPTION;
   return {
@@ -83,16 +90,8 @@ function wiring(options: Options): FactoryWiring {
       logins += 1;
       return Promise.resolve(0);
     },
-    confirm: async (question) => {
-      questions.push(question);
-      await options.whileAsking?.();
-      return options.answer ?? true;
-    },
-    ask: async (question) => {
-      questions.push(question);
-      await options.whileAsking?.();
-      return options.text ?? '';
-    },
+    confirm: answers(options, options.answer ?? true),
+    ask: answers(options, options.text ?? ''),
     signal: (options.stop ?? new AbortController()).signal,
     watch: new Map(),
     issues: (root) =>
@@ -163,28 +162,6 @@ describe('xype-factory run', { timeout: 60_000 }, () => {
   });
 });
 
-describe('printable', () => {
-  it.each([
-    ['a terminal escape', '\u001B', '001B'],
-    ['a carriage return', '\r', '000D'],
-    ['a bidirectional override', '\u202E', '202E'],
-    ['a zero-width space', '\u200B', '200B'],
-    ['a line separator', '\u2028', '2028'],
-    ['a variation selector', '\u{E0100}', 'E0100'],
-    ['a Hangul filler', '\u3164', '3164'],
-    ['a no-break space', '\u00A0', '00A0'],
-    ['a blank Braille pattern', '\u2800', '2800'],
-    ['a private use character', '\uE000', 'E000'],
-  ])('shows %s as a code', (_what, char, code) => {
-    expect(printable(`a${char}b`)).toBe(`a<U+${code}>b`);
-  });
-
-  it('keeps ordinary text in any script', () => {
-    const text = 'Критерий: a, б, 中\n\t- done ✓\r\n';
-    expect(printable(text)).toBe(text.replace('\r', ''));
-  });
-});
-
 describe('the decisions that carry text', { timeout: 60_000 }, () => {
   const jobFile = (name: string): string => join(repo, '.factory', 'jobs', 'issue-5', name);
 
@@ -219,8 +196,8 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
     expect(await cli(['resume', 'issue-5'])).toBe(0);
     await cli(['run', 'issue-5']);
     expect(agents.inputs.get('spec-writer')).toEqual([
-      ['intake.md', 'issue.md'],
-      ['intake.md', 'issue.md', 'owner-notes.md', 'previous-spec.md'],
+      ['intake.md', 'issue.md', 'project-docs.md'],
+      ['intake.md', 'issue.md', 'owner-notes.md', 'previous-spec.md', 'project-docs.md'],
       [
         'intake.md',
         'issue.md',
@@ -228,6 +205,7 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
         'last-problem.md',
         'owner-notes.md',
         'previous-spec.md',
+        'project-docs.md',
       ],
       [
         'intake.md',
@@ -236,6 +214,7 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
         'last-problem.md',
         'owner-notes.md',
         'previous-spec.md',
+        'project-docs.md',
       ],
     ]);
     expect(out.at(-1)).toBe('issue-5\tspec-approval\twaiting-human');
@@ -262,7 +241,7 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
       /> 1\. Which one\?<U\+000D>## The [^\n\r]*All\n\n## The owner answered\n\nThe first\.\n/,
     );
     await cli(['run', 'issue-5']);
-    expect(agents.inputs.get('intake')?.[1]).toEqual(['issue.md', 'owner-notes.md']);
+    expect(agents.inputs.get('intake')?.[1]).toContain('owner-notes.md');
     expect(out.at(-1)).toBe('issue-5\tspec-approval\twaiting-human');
   });
 

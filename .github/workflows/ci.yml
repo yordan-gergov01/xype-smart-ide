@@ -44,7 +44,8 @@ jobs:
           fi
           files="$(git diff --name-only --no-renames "origin/${BASE_REF}...HEAD")"
           hit() { if grep -qE "$1" <<<"$files"; then echo true; else echo false; fi; }
-          echo "server=$(hit '^(server/|deploy/|tools/|\.github/workflows/)')" >> "$GITHUB_OUTPUT"
+          # The edge image holds the dashboard's build, and an integration test builds it.
+          echo "server=$(hit '^(server/|deploy/|tools/|\.github/workflows/|clients/webview-ui/|packages/design-tokens/|((clients|packages)/[^/]+/)?package\.json$|package-lock\.json|tsconfig\.base\.json|\.nvmrc)')" >> "$GITHUB_OUTPUT"
           echo "deps=$(hit '^(server/requirements/|package-lock\.json|osv-scanner\.toml|\.github/workflows/)')" >> "$GITHUB_OUTPUT"
 
   repo-checks:
@@ -142,7 +143,7 @@ jobs:
         run: |
           python -m pip install --require-hashes -r requirements/dev.txt
           python -m pip install -e . --no-deps
-      # Testcontainers: Postgres and Redis as in deploy/docker-compose.yml.
+      # Testcontainers: Postgres, Redis and the edge proxy as in deploy/docker-compose.yml.
       - run: pytest -m integration
 
   # Always runs: prettier checks every file, docs included.

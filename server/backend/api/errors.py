@@ -7,14 +7,23 @@ be the client secret; it is replaced here for every route.
 
 import math
 
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from common_lib.auth import InvalidCredentialsError, InvalidTokenError, RateLimitedError
-from common_lib.errors import DependencyUnavailableError
+from common_lib.errors import DependencyUnavailableError, InvalidValueError
+from common_lib.runs import InvalidRunRequestError, JobNotFoundError
 
 NO_STORE = {"Cache-Control": "no-store"}
+
+
+class BodyTooLargeError(HTTPException):
+    """Raised while a body is read. An `HTTPException`, because FastAPI turns any other
+    exception at that point into its own 400."""
+
+    def __init__(self) -> None:
+        super().__init__(status.HTTP_413_CONTENT_TOO_LARGE)
 
 
 def error(code: str, status_code: int, headers: dict[str, str] | None = None) -> JSONResponse:
@@ -46,7 +55,20 @@ async def _unavailable(_: Request, __: Exception) -> JSONResponse:
     return error("unavailable", status.HTTP_503_SERVICE_UNAVAILABLE)
 
 
+async def _not_found(_: Request, __: Exception) -> JSONResponse:
+    return error("not_found", status.HTTP_404_NOT_FOUND)
+
+
+async def _body_too_large(_: Request, __: Exception) -> JSONResponse:
+    return error("body_too_large", status.HTTP_413_CONTENT_TOO_LARGE)
+
+
 def register_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(BodyTooLargeError, _body_too_large)
+    app.add_exception_handler(JobNotFoundError, _not_found)
+    app.add_exception_handler(InvalidRunRequestError, _invalid_request)
+    # A store refused a value the API let through: the caller's data, not our failure.
+    app.add_exception_handler(InvalidValueError, _invalid_request)
     app.add_exception_handler(RequestValidationError, _invalid_request)
     app.add_exception_handler(InvalidCredentialsError, _invalid_credentials)
     app.add_exception_handler(InvalidTokenError, _invalid_token)

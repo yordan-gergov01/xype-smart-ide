@@ -3,8 +3,10 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { uptime } from 'node:os';
 import { join } from 'node:path';
 
+import type { FactoryWiring } from '#spine/cli-run.ts';
 import { FactoryError } from '#spine/errors.ts';
 import { codeOf, lstatIfAny, writeNew } from '#spine/fs-paths.ts';
+import type { Worktrees } from '#spine/worktrees.ts';
 
 /** A night a person watched to its end; and nights they let run without a question. */
 export type Consent = 'watched' | 'unattended';
@@ -12,7 +14,16 @@ export type Consent = 'watched' | 'unattended';
 /** The explorer's folder of a project; the integrity check of a job watches the consent. */
 export const exploreFolder = (xypeHome: string, project: string): string =>
   join(xypeHome, 'explore', project);
-export const consentFile = (folder: string): string => join(folder, 'unattended');
+const consentFile = (folder: string): string => join(folder, 'unattended');
+
+/** What the integrity check watches: also the consent that code it runs could forge. */
+export function watchedBy(
+  wiring: Pick<FactoryWiring, 'watch' | 'xypeHome'>,
+  trees: Worktrees,
+): ReadonlyMap<string, string> {
+  const consent = consentFile(exploreFolder(wiring.xypeHome, trees.key));
+  return new Map([...wiring.watch, ['xype/explore-unattended', consent]]);
+}
 
 /** A night may take four hours, and then creates its issues. */
 const MAX_LOCK_MS = 5 * 60 * 60 * 1000;

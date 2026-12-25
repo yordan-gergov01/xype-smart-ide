@@ -64,6 +64,7 @@ The label hands the text to the factory's agents, and it was written by an agent
 | You see | Do |
 |---|---|
 | `not allowed with these settings` | Watch a night, then `allow-unattended-explore` |
+| `changed xype/explore-unattended` | A stage or a trial of the checks touched the permission. Delete `~/.xype/explore/<project>/unattended` (in `XYPE_HOME` if you set it) first, and only then the file that holds the job or the trial |
 | `the address did not show its start page` | Check the deployment; nothing was paid for unless rounds are listed above |
 | `the explorer runs already` | Another night still runs |
 | `got the label factory by itself and was closed` | Find the workflow or bot that adds it. The permission for nights without questions is gone; give it again after that |

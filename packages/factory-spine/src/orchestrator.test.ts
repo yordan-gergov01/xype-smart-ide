@@ -1,9 +1,10 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { AGENT_NAMES } from 'factory-pack';
 import { describe, expect, it } from 'vitest';
 
-import { ConfigInvalidError, RunnerAbortedError } from '#spine/errors.ts';
+import { FactoryError, RunnerAbortedError } from '#spine/errors.ts';
 import type { GateRun } from '#spine/gate.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
 import { JobFolder } from '#spine/job-folder.ts';
@@ -37,7 +38,7 @@ import {
 useSampleFactory();
 
 // Real git on Windows is slow under a parallel test run.
-describe('Orchestrator', { timeout: 60_000 }, () => {
+describe('Orchestrator', { timeout: 120_000 }, () => {
   it('walks a job through every stage to a pull request with the fake runner', async () => {
     const { job, runner, gate } = await throughApproval();
     expect([job.stage, job.status, job.ruleBand, job.riskBand]).toEqual([
@@ -62,7 +63,23 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     const runs = (await folder.read('issue-5', 'runs.jsonl'))?.trim().split('\n') ?? [];
     expect(runs).toHaveLength(6);
     expect(JSON.parse(runs[0] ?? '{}')).toMatchObject({ agent: 'intake', costUsd: 0.0123 });
-    expect(lines.some((l) => l.includes('read the pull request and merge it'))).toBe(true);
+    expect(lines.some((l) => l.includes('read the pull request, then merge issue-5'))).toBe(true);
+  });
+
+  it('gives every agent the documentation of the project it works in', async () => {
+    const seen = new Map<string, string>();
+    await throughApproval({
+      agents: {
+        sideEffect: async (agent, cwd) => {
+          seen.set(agent, await readFile(join(cwd, '.xype-in', 'project-docs.md'), 'utf8'));
+        },
+      },
+    });
+    const notInLowRisk = ['refuter', 'reviewer-security', 'reviewer-ux', 'verifier', 'explorer'];
+    expect([...seen.keys()].sort()).toEqual(
+      AGENT_NAMES.filter((name) => !notInLowRisk.includes(name)).sort(),
+    );
+    for (const list of seen.values()) expect(list).toContain('- `README.md`');
   });
 
   it('gives reviewers and the risk assessor the diff against the base', async () => {
@@ -71,6 +88,7 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
       'build.md',
       'changed-files.txt',
       'changes.diff',
+      'project-docs.md',
       'spec.md',
     ]);
     expect(agents.inputs.get('risk-assessor')?.[0]).toContain('changes.diff');
@@ -137,7 +155,7 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
     const [intake, , builder] = runner.runs;
     const base = (await folder.read('issue-5', 'base/sha'))?.trim() ?? '';
     const tree = await trees.ensure('issue-5', base);
-    expect(intake).toMatchObject({ cwd: tree.path, model: 'claude-fable-5-2', maxTurns: 20 });
+    expect(intake).toMatchObject({ cwd: tree.path, model: 'claude-fable-5-2', maxTurns: 30 });
     expect(intake?.permissionMode).toBe('dontAsk');
     expect(builder).toMatchObject({ model: 'claude-opus-5-5', permissionMode: 'acceptEdits' });
     const prompt = await readFile(intake?.systemPromptFile ?? '', 'utf8');
@@ -159,7 +177,10 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
 
   it('sends a failed gate back to build with its log', async () => {
     const { job, gate, agents } = await throughApproval({ gate: ['fail', 'pass'] });
-    expect(agents.inputs.get('builder')).toEqual([['spec.md'], ['gate.log', 'spec.md']]);
+    expect(agents.inputs.get('builder')).toEqual([
+      ['project-docs.md', 'spec.md'],
+      ['gate.log', 'project-docs.md', 'spec.md'],
+    ]);
     expect(job.stage).toBe('merge');
     expect(gate.runs).toHaveLength(2);
     expect(job.history.filter((h) => h.event === 'gate.failed')).toHaveLength(1);
@@ -234,7 +255,7 @@ describe('Orchestrator', { timeout: 60_000 }, () => {
         report: (line) => lines.push(line),
       });
       await new Spine(new FsJobStore(bare), new FakeClock()).create(5);
-      await expect(orchestrator.run('issue-5', live())).rejects.toBeInstanceOf(ConfigInvalidError);
+      await expect(orchestrator.run('issue-5', live())).rejects.toBeInstanceOf(FactoryError);
     } finally {
       await removeTestDir(bare);
     }

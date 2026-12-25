@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 import { resolve } from 'node:path';
 
-import { overlayFiles } from 'factory-pack';
-
+import { refuseAfterTrial } from '#spine/checks-trial.ts';
 import { decideWithText } from '#spine/cli-decide.ts';
 import { EXPLORE_COMMANDS, exploreCommand } from '#spine/cli-explore.ts';
 import { createFromIssue, watchIssues } from '#spine/cli-intake.ts';
@@ -10,14 +9,16 @@ import {
   factoryCommand,
   jobLine,
   removeFinishedWorktree,
-  watchedBy,
   type FactoryCommand,
   type FactoryWiring,
 } from '#spine/cli-run.ts';
+import { showScores } from '#spine/cli-scores.ts';
+import { describeChecks, overlayFor, overlayWith, setUpProject } from '#spine/cli-setup.ts';
 import { realWiring } from '#spine/cli-wiring.ts';
 import { systemClock, type Clock } from '#spine/clock.ts';
-import { checkCutOffSteps } from '#spine/cut-off-steps.ts';
+import { checkCutOffSteps, refuseHeld } from '#spine/cut-off-steps.ts';
 import { FactoryError } from '#spine/errors.ts';
+import { watchedBy } from '#spine/explore-state.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
 import { initProject } from '#spine/init.ts';
 import { serializeJob } from '#spine/job-file.ts';
@@ -44,6 +45,7 @@ export interface CliIo {
 
 export const USAGE = `Usage: xype-factory <command> [--root <dir>]
 
+  setup                        get the project ready for its first job (human)
   init                         give the project its .factory/ overlay from the pack
   auth                         show whether claude is found and how it is signed in
   login                        sign in to Claude in this terminal (Anthropic's own flow)
@@ -57,8 +59,10 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   explore-unattended           explore without questions, for a schedule you make by hand
   show <id>                    print a job
   list                         list jobs
+  scores                       how well the factory works here, from its own jobs
   approve-spec <id>            read and approve the spec (human, interactive terminal only)
   request-spec-changes <id>    send the spec, or a pull request that waits, back (human)
+  merge <id>                   merge the job's pull request and record it (human)
   mark-merged <id>             record the merge once GitHub has it (human); then run <id>
                                checks the deployed change in a browser
   finish-unverified <id>       close merged work whose criteria are not all proven (human)
@@ -72,7 +76,16 @@ const HUMAN_COMMANDS: Readonly<Record<string, FactoryEvent>> = {
   cancel: { type: 'cancel' },
 };
 
-const NO_ARGUMENT = new Set(['list', 'init', 'auth', 'login', 'watch', ...EXPLORE_COMMANDS]);
+const NO_ARGUMENT = new Set([
+  'list',
+  'scores',
+  'init',
+  'setup',
+  'auth',
+  'login',
+  'watch',
+  ...EXPLORE_COMMANDS,
+]);
 
 class UsageError extends Error {}
 
@@ -117,8 +130,10 @@ function issueNumber(arg: string | undefined): number {
 async function run(spine: Spine, parsed: Parsed, io: CliIo, root: string): Promise<number> {
   const { command, arg } = parsed;
   if (command === 'init') {
-    (await initProject(root, overlayFiles())).forEach((path) => {
-      io.out(path);
+    const detected = await overlayFor(root);
+    const written = await initProject(root, overlayWith(detected.script));
+    [...written, ...describeChecks(detected)].forEach((line) => {
+      io.out(line);
     });
     return 0;
   }
@@ -138,39 +153,57 @@ async function run(spine: Spine, parsed: Parsed, io: CliIo, root: string): Promi
     io.out(jobLine(job));
     return 0;
   }
-  await jobCommand(spine, parsed, io);
+  if (command === 'scores') await showScores(new JobFolder(root), await spine.list(), io.out);
+  else await jobCommand(spine, parsed, io);
   return 0;
 }
 
-const CHANGES_JOBS = new Set([
-  ...Object.keys(HUMAN_COMMANDS),
+/** A person decides nothing on a record that may be forged, but may always cancel. */
+const NEEDS_CLEAN_RECORD = new Set([
   'approve-spec',
   'request-spec-changes',
-  'finish-unverified',
+  'resume',
+  'merge',
+  'mark-merged',
+]);
+
+/** What ends a job; possible whatever stands in the way of going on with it. */
+const ENDS_JOB = new Set(['cancel', 'finish-unverified']);
+
+const CHANGES_JOBS = new Set([
+  ...NEEDS_CLEAN_RECORD,
+  ...ENDS_JOB,
   'create',
   'run',
   'watch',
+  'setup',
   // They change none, but use the same guard and plan as a job.
   ...EXPLORE_COMMANDS,
 ]);
 
-/** The commands that need the real adapters; undefined for the others. */
-async function wired(
-  { command, arg }: Parsed,
-  wiring: FactoryCommand,
-): Promise<number | undefined> {
-  if (CHANGES_JOBS.has(command)) {
-    const folder = new JobFolder(wiring.root);
-    await assertNothingRuns(wiring.spine, folder);
-    const trees = await Worktrees.open(wiring.root, wiring.wiring.xypeHome);
-    const watch = watchedBy(wiring.wiring, trees);
-    await checkCutOffSteps({ folder, trees, watch, report: wiring.out });
+/** Refuses while something runs, or after something changed what it must not. */
+async function checkGround({ command, arg }: Parsed, wiring: FactoryCommand): Promise<void> {
+  const folder = new JobFolder(wiring.root);
+  await assertNothingRuns(wiring.spine, folder);
+  const trees = await Worktrees.open(wiring.root, wiring.wiring.xypeHome);
+  const watch = watchedBy(wiring.wiring, trees);
+  if (!ENDS_JOB.has(command)) await refuseAfterTrial(trees, watch);
+  await checkCutOffSteps({ folder, trees, watch, report: wiring.out });
+  if (arg !== undefined && NEEDS_CLEAN_RECORD.has(command)) {
+    await refuseHeld(folder, arg, await wiring.spine.list());
   }
+}
+
+/** The commands that need the real adapters; undefined for the others. */
+async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | undefined> {
+  const { command, arg } = parsed;
+  if (CHANGES_JOBS.has(command)) await checkGround(parsed, wiring);
   if (command === 'create') {
     wiring.out(jobLine(await createFromIssue(issueNumber(arg), wiring)));
     return 0;
   }
   if (command === 'watch') return watchIssues(wiring);
+  if (command === 'setup') return setUpProject(wiring);
   const explored = await exploreCommand(command, wiring);
   if (explored !== undefined) return explored;
   return (await decideWithText(command, arg ?? '', wiring)) ?? factoryCommand(command, arg, wiring);

@@ -1,3 +1,5 @@
+import { rm, writeFile } from 'node:fs/promises';
+
 import { describe, expect, it } from 'vitest';
 
 import { main } from '#spine/cli.ts';
@@ -8,6 +10,7 @@ import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
+import { JobFolder } from '#spine/job-folder.ts';
 import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
 import { commitFiles } from '#spine/testing/git-repo.ts';
 import {
@@ -62,7 +65,7 @@ async function merged(script: CheckScript = 'pass') {
       wiring: wiring(yes, signedIn),
     });
   const tree = () => lstatIfAny(trees.place(ID).path);
-  return { ...said, cli, runner, tree };
+  return { ...said, cli, runner, tree, trees };
 }
 
 describe('a project without an address', { timeout: 120_000 }, () => {
@@ -103,5 +106,22 @@ describe('a project with an address', { timeout: 120_000 }, () => {
     expect(asked.at(-1)).toContain('although not every criterion is proven');
     expect(out.at(-1)).toBe('issue-5\tverify\tdone');
     expect(await tree()).toBeUndefined();
+  });
+
+  it('goes no further on a held job, but lets a person close it', async () => {
+    await commitFiles(repo, verifyConfig(ADDRESS));
+    const { cli, out, err, trees } = await merged();
+    expect(await cli(['mark-merged', ID])).toBe(0);
+    await writeFile(trees.trial.hold, 'git/config\n');
+    expect(await cli(['run', ID])).toBe(1);
+    expect(err.at(-1)).toContain('the trial of the checks changed git/config');
+    await new JobFolder(repo).write(ID, 'integrity-hold.txt', 'jobs/issue-5/pull.json\n');
+    expect(await cli(['finish-unverified', ID], { yes: false })).toBe(0);
+    await rm(trees.trial.hold);
+    expect(await cli(['resume', ID])).toBe(1);
+    expect(err.at(-1)).toContain('an earlier step changed jobs/issue-5/pull.json');
+    expect(await cli(['finish-unverified', ID])).toBe(0);
+    expect(out).toContain('issue-5: nothing was checked in a browser');
+    expect((await spine.get(ID)).status).toBe('done');
   });
 });

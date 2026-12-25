@@ -30,6 +30,12 @@ const push = (host: CodeHost, at: number, ...known: number[]): Promise<void> =>
   host.push({ repository, branch: BRANCH, sha: commit(at), known: known.map(commit) }, live());
 
 function branchBehaviour(ready: (broken?: boolean) => Promise<HostUnderTest>): void {
+  it('says what the repository allows', async () => {
+    const { host } = await ready();
+    const allowed = { canWrite: true, issues: true, squash: true };
+    await expect(host.facts(live())).resolves.toEqual(allowed);
+  });
+
   it('knows which commits the default branch holds', async () => {
     const { host } = await ready();
     const branch = await host.defaultBranch(live());
@@ -64,6 +70,17 @@ function pullBehaviour(ready: (broken?: boolean) => Promise<HostUnderTest>): voi
     expect((await host.pull(2, live())).state).toBe('merged');
   });
 
+  it('merges only the commit it is told, and only once', async () => {
+    const { host } = await ready();
+    await push(host, 1);
+    await host.openPull(draft('one'), live());
+    await expect(host.merge(1, commit(2), live())).rejects.toBeInstanceOf(CodeHostError);
+    expect((await host.pull(1, live())).state).toBe('open');
+    await host.merge(1, commit(1), live());
+    expect((await host.pull(1, live())).state).toBe('merged');
+    await expect(host.merge(1, commit(1), live())).rejects.toBeInstanceOf(CodeHostError);
+  });
+
   it('fails with CodeHostError when the host cannot answer', async () => {
     const { host } = await ready(true);
     const calls = [
@@ -72,6 +89,7 @@ function pullBehaviour(ready: (broken?: boolean) => Promise<HostUnderTest>): voi
       () => host.confirmEvidence(commit(0), 'x', live()),
       () => host.openPull(draft('one'), live()),
       () => host.pull(1, live()),
+      () => host.merge(1, commit(0), live()),
     ];
     for (const call of calls) await expect(call()).rejects.toBeInstanceOf(CodeHostError);
   });

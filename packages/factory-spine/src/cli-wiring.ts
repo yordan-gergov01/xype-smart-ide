@@ -15,7 +15,7 @@ import {
   GateRefusedError,
   GitError,
   IssueSourceError,
-  type FactoryError,
+  FactoryError,
 } from '#spine/errors.ts';
 import { envValue, findProgram, pathDirs, type Env } from '#spine/find-program.ts';
 import type { GateRunner } from '#spine/gate.ts';
@@ -58,16 +58,20 @@ function browserChecker(env: Env): BrowserChecker & BrowserExplorer {
 }
 
 /**
- * User-level files a stage's shell could change to reach later stages or the person's own
- * sessions: the stage guard itself, Claude Code's user settings (never credentials), and
- * the user's git config. Hashed only.
+ * Files a stage's shell could change to reach later stages or the person's own sessions:
+ * the pack with its stage guard and, as the IDE ships it (ADR-0050), the command line, the
+ * extension and its Node.js around it; Claude Code's user settings (never credentials); and
+ * the user's git config. Hashed only; what does not exist is left out.
  */
 function watchedFiles(env: Env, home: string): ReadonlyMap<string, string> {
   const claude = envValue(env, 'CLAUDE_CONFIG_DIR') ?? join(home, '.claude');
   const xdg = envValue(env, 'XDG_CONFIG_HOME') ?? join(home, '.config');
+  const pack = dirname(dirname(STAGE_GUARD_HOOK));
   return new Map([
-    ['pack/hooks', dirname(STAGE_GUARD_HOOK)],
+    ['pack', pack],
     ['spine/browser', BROWSER_PROGRAM],
+    ['panel/extension', join(pack, '..', 'extension.cjs')],
+    ['panel/node', join(pack, '..', 'node')],
     ...STEP_FILES.map((file): [string, string] => [`spine/${basename(file)}`, file]),
     ['user/claude-settings', join(claude, 'settings.json')],
     ['user/gitconfig', join(home, '.gitconfig')],
@@ -122,8 +126,8 @@ export interface Terminal {
 }
 
 /**
- * Asks in the terminal and reads lines until `last` says so or the input ends; Ctrl+C
- * answers nothing.
+ * Asks in the terminal and reads lines until `last` says so or the input ends. Ctrl+C is
+ * not an answer: the command stops there.
  */
 function askLines(
   { input, output }: Terminal,
@@ -132,9 +136,9 @@ function askLines(
 ): Promise<string> {
   const rl = createInterface({ input, output });
   const lines: string[] = [];
-  return new Promise((done) => {
+  return new Promise((done, stop) => {
     rl.on('SIGINT', () => {
-      lines.length = 0;
+      stop(new FactoryError('Stopped.'));
       rl.close();
     });
     rl.on('line', (line) => {
@@ -161,7 +165,7 @@ export async function askText(terminal: Terminal, question: string): Promise<str
   return text.replace(/(^|\n)[ \t]*\.$/, '').trim();
 }
 
-/** The real adapters, built only by the CLI's entry (the composition root). */
+/** The real adapters, built only by a composition root: the CLI's entry or the Factory panel. */
 export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
   const home = homedir();
   const terminal = { input: process.stdin, output: process.stdout };

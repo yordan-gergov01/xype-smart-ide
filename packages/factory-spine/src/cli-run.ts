@@ -4,7 +4,7 @@ import type { BrowserChecker, BrowserExplorer } from '#spine/browser-checker.ts'
 import type { Clock } from '#spine/clock.ts';
 import { ClaudeAuthError, FactoryError } from '#spine/errors.ts';
 import { AGENT_STAGES, type FactoryConfig, type StageLimits } from '#spine/factory-config.ts';
-import { consentFile, exploreFolder } from '#spine/explore-state.ts';
+import { watchedBy } from '#spine/explore-state.ts';
 import type { GateRunner } from '#spine/gate.ts';
 import type { IssueSource } from '#spine/issues.ts';
 import { JobFolder } from '#spine/job-folder.ts';
@@ -76,12 +76,6 @@ export function planLine(stage: string, limits: StageLimits, per = 'run'): strin
 /** One job line for the terminal: id, stage and status only. */
 export function jobLine(job: Job): string {
   return `${job.id}\t${job.stage}\t${job.status}`;
-}
-
-/** What the integrity check watches: also the consent a stage could forge for the explorer. */
-export function watchedBy(wiring: FactoryWiring, trees: Worktrees): ReadonlyMap<string, string> {
-  const consent = consentFile(exploreFolder(wiring.xypeHome, trees.key));
-  return new Map([...wiring.watch, ['xype/explore-unattended', consent]]);
 }
 
 /** The orchestrator for this project with the given runner and the wiring's adapters. */

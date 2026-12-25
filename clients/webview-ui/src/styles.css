@@ -1,0 +1,400 @@
+/* Colours and fonts are design tokens only (packages/design-tokens). `--xype-warning` is too
+   pale for text on white, so it only marks; text always wears foreground or muted. */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--xype-background);
+  color: var(--xype-foreground);
+  font: 14px/1.5 var(--xype-font-sans, sans-serif);
+}
+
+body {
+  margin: 0;
+}
+
+h1 {
+  font-size: 22px;
+  font-weight: 600;
+  margin: 0 0 16px;
+}
+
+h2,
+caption {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 8px;
+  text-align: left;
+}
+
+h3,
+p {
+  margin: 0;
+}
+
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+a {
+  color: var(--xype-link);
+}
+
+:focus-visible {
+  outline: 2px solid var(--xype-primary);
+  outline-offset: 2px;
+}
+
+/* Focused by the script only, so that Tab goes on from the content. */
+main:focus-visible {
+  outline: none;
+}
+
+main {
+  padding: 24px;
+}
+
+button,
+select,
+input {
+  background: var(--xype-background);
+  border: 1px solid var(--xype-faint);
+  border-radius: 0;
+  color: inherit;
+  font: inherit;
+  padding: 6px 12px;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--xype-raised);
+}
+
+button.primary {
+  background: var(--xype-primary);
+  border-color: var(--xype-primary);
+  color: var(--xype-on-primary);
+}
+
+.quiet {
+  color: var(--xype-muted);
+}
+
+.shell {
+  align-items: center;
+  border-bottom: 1px solid var(--xype-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 10px 24px;
+}
+
+.shell nav {
+  display: flex;
+  flex: 1 0 auto;
+  gap: 4px;
+}
+
+.shell nav a {
+  border-bottom: 2px solid transparent;
+  color: var(--xype-muted);
+  padding: 6px 10px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.shell nav a:hover,
+.shell nav a[aria-current] {
+  color: var(--xype-foreground);
+}
+
+.shell nav a[aria-current] {
+  border-color: var(--xype-primary);
+}
+
+/* A coloured mark next to the words that say the same. */
+.live::before,
+.status::before,
+.band::before {
+  background: var(--mark, var(--xype-primary));
+  border-radius: 50%;
+  content: '';
+  display: inline-block;
+  height: 8px;
+  margin-right: 7px;
+  width: 8px;
+}
+
+.live.off,
+.status.waiting-human,
+.band.medium {
+  --mark: var(--xype-warning);
+}
+
+.status.needs-human,
+.band.high {
+  --mark: var(--xype-danger);
+}
+
+.band::before {
+  border-radius: 0;
+}
+
+.notice {
+  align-items: center;
+  border-left: 3px solid var(--xype-danger);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+}
+
+.board {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 4px 4px 16px;
+}
+
+.column {
+  background: var(--xype-surface);
+  border: 1px solid var(--xype-border);
+  flex: 0 0 232px;
+  padding: 12px;
+}
+
+.column.empty {
+  flex-basis: 124px;
+}
+
+.column h2 {
+  display: flex;
+  justify-content: space-between;
+}
+
+.count {
+  color: var(--xype-muted);
+  font-weight: 400;
+}
+
+.job {
+  border-top: 1px solid var(--xype-border);
+  padding: 10px 0;
+}
+
+.job h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  margin-top: 6px;
+}
+
+.report {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  justify-content: space-between;
+}
+
+.period {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 48px;
+  margin: 24px 0 32px;
+}
+
+.stat dt {
+  color: var(--xype-muted);
+}
+
+.stat dd {
+  margin: 0;
+}
+
+.stat strong {
+  display: block;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.stat span {
+  color: var(--xype-muted);
+}
+
+.fill {
+  fill: var(--xype-primary);
+}
+
+.track {
+  fill: var(--xype-raised);
+}
+
+.mark {
+  stroke: var(--xype-foreground);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.grid {
+  stroke: var(--xype-border);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.hit {
+  fill: transparent;
+}
+
+.day-chart {
+  margin-bottom: 16px;
+  max-width: 960px;
+}
+
+.readout {
+  margin-bottom: 8px;
+}
+
+.plot {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: max-content 1fr;
+}
+
+.scale {
+  color: var(--xype-muted);
+  display: flex;
+  flex-direction: column;
+  font-variant-numeric: tabular-nums;
+  height: 180px;
+  justify-content: space-between;
+  line-height: 1;
+  text-align: right;
+}
+
+.columns {
+  height: 180px;
+}
+
+.columns svg {
+  display: block;
+  height: 100%;
+  overflow: visible;
+  width: 100%;
+}
+
+.columns .picked .fill {
+  fill: var(--xype-foreground);
+}
+
+.dates {
+  color: var(--xype-muted);
+  display: flex;
+  grid-column: 2;
+  justify-content: space-between;
+}
+
+.table {
+  margin: 24px 0 16px;
+  max-width: 960px;
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--xype-border);
+  font-weight: 400;
+  padding: 8px 16px 8px 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  color: var(--xype-muted);
+}
+
+th.wide {
+  min-width: 180px;
+  width: 40%;
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.bar {
+  display: block;
+  height: 10px;
+  margin: 5px 0 3px;
+  width: 100%;
+}
+
+summary {
+  cursor: pointer;
+}
+
+.sign-in {
+  display: grid;
+  gap: 16px;
+  margin: 12vh auto 0;
+  max-width: 360px;
+}
+
+.sign-in h1 {
+  margin: 0;
+}
+
+.sign-in label {
+  display: grid;
+  gap: 4px;
+}
+
+.problem {
+  border-left: 3px solid var(--xype-danger);
+  padding-left: 10px;
+}
+
+/* The person's own colours replace the tokens; the marks must not vanish with them. */
+@media (forced-colors: active) {
+  .fill {
+    fill: CanvasText;
+  }
+
+  .columns .picked .fill,
+  .mark {
+    fill: Highlight;
+    stroke: Highlight;
+  }
+
+  .live::before,
+  .status::before,
+  .band::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}

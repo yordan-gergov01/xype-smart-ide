@@ -33,6 +33,10 @@
         "packages/factory-spine/src/stream-json.ts",
         "packages/factory-spine/src/shell-gate.ts",
         "packages/factory-spine/src/gate.ts",
+        "packages/factory-spine/src/checks-script.ts",
+        "packages/factory-spine/src/checks-trial.ts",
+        "packages/factory-spine/src/detect-checks.ts",
+        "packages/factory-spine/src/toolchains.ts",
         "packages/factory-spine/src/process-tree.ts",
         "packages/factory-spine/src/process-group.ts",
         "packages/factory-spine/src/job-object.ps1",
@@ -68,7 +72,15 @@
         "packages/factory-spine/src/public-text.ts",
         "packages/factory-spine/src/push.ts",
         "packages/factory-spine/src/code-host.ts",
-        "packages/factory-spine/src/gh-*.ts"
+        "packages/factory-spine/src/gh-*.ts",
+        "packages/factory-spine/src/cli-decide.ts",
+        "packages/factory-spine/src/owner-decisions.ts",
+        "packages/factory-spine/src/cli-wiring.ts",
+        "packages/factory-spine/src/job-changes.ts",
+        "packages/factory-spine/src/job-view.ts",
+        "clients/xype-ai/src/**",
+        "fork/scripts/**",
+        "clients/xype-ai/scripts/**"
       ]
     },
     {

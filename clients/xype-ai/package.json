@@ -8,7 +8,8 @@
   "type": "module",
   "main": "./dist/extension.cjs",
   "files": [
-    "dist"
+    "dist",
+    "media"
   ],
   "engines": {
     "node": ">=24",
@@ -16,12 +17,14 @@
   },
   "scripts": {
     "build": "node scripts/build-extension.mjs",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
     "@types/vscode": "1.110.0",
     "esbuild": "0.28.2",
+    "factory-pack": "0.1.0",
+    "factory-spine": "0.0.0",
     "vitest": "5.1.0"
   },
   "activationEvents": [
@@ -33,5 +36,145 @@
       "description": "XYPE runs agents that edit code; it runs only in trusted workspaces."
     },
     "virtualWorkspaces": false
+  },
+  "contributes": {
+    "taskDefinitions": [
+      {
+        "type": "xype-factory",
+        "required": [
+          "words"
+        ],
+        "properties": {
+          "words": {
+            "type": "string",
+            "description": "The command and the job. The Factory panel starts it."
+          }
+        }
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "xype-factory",
+          "title": "Factory",
+          "icon": "media/factory.svg"
+        }
+      ]
+    },
+    "views": {
+      "xype-factory": [
+        {
+          "id": "xype.factory.board",
+          "name": "Jobs"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "xype.factory.board",
+        "contents": "Open a project to use the factory.\n[Open Folder](command:vscode.openFolder)",
+        "when": "workspaceFolderCount == 0"
+      },
+      {
+        "view": "xype.factory.board",
+        "contents": "This project has no factory settings yet.\n[Set Up Factory](command:xype.factory.setup)",
+        "when": "workspaceFolderCount > 0 && xype.factory.state == 'new'"
+      },
+      {
+        "view": "xype.factory.board",
+        "contents": "No jobs yet. Start one from a GitHub issue with the label factory.\n[New Job from Issue](command:xype.factory.create)\n[Watch for Issues](command:xype.factory.watch)\n[Check the Setup](command:xype.factory.setup)",
+        "when": "workspaceFolderCount > 0 && xype.factory.state == 'empty'"
+      }
+    ],
+    "commands": [
+      {
+        "command": "xype.factory.create",
+        "title": "New Job from Issue",
+        "category": "XYPE Factory",
+        "icon": "$(add)",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.watch",
+        "title": "Watch for Issues",
+        "category": "XYPE Factory",
+        "icon": "$(eye)",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.refresh",
+        "title": "Refresh",
+        "category": "XYPE Factory",
+        "icon": "$(refresh)",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.run",
+        "title": "Run Job",
+        "category": "XYPE Factory",
+        "icon": "$(play)",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.open",
+        "title": "Open Job",
+        "category": "XYPE Factory",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.changes",
+        "title": "Show Code Changes",
+        "category": "XYPE Factory",
+        "icon": "$(diff-multiple)",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.setup",
+        "title": "Set Up Factory",
+        "category": "XYPE Factory",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.login",
+        "title": "Sign In to Claude",
+        "category": "XYPE Factory",
+        "enablement": "workspaceFolderCount > 0"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "xype.factory.create",
+          "when": "view == xype.factory.board",
+          "group": "navigation@1"
+        },
+        {
+          "command": "xype.factory.watch",
+          "when": "view == xype.factory.board",
+          "group": "navigation@2"
+        },
+        {
+          "command": "xype.factory.refresh",
+          "when": "view == xype.factory.board",
+          "group": "navigation@3"
+        },
+        {
+          "command": "xype.factory.login",
+          "when": "view == xype.factory.board"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "xype.factory.run",
+          "when": "view == xype.factory.board && viewItem == job.ready",
+          "group": "inline@1"
+        },
+        {
+          "command": "xype.factory.changes",
+          "when": "view == xype.factory.board && viewItem =~ /^job\\./",
+          "group": "1_job"
+        }
+      ]
+    }
   }
 }

@@ -1,6 +1,9 @@
 import {
+  BRANCH,
   EVIDENCE_CHECK,
+  SHA,
   type CodeHost,
+  type HostFacts,
   type PullDraft,
   type PullRequest,
   type PushRequest,
@@ -11,8 +14,8 @@ import { envValue } from '#spine/find-program.ts';
 import { GhCli, GITHUB, type GhOptions } from '#spine/gh-cli.ts';
 import { ghCredentials, pushCommit, type PushTarget } from '#spine/push.ts';
 
-const SHA = /^[0-9a-f]{40}$/;
-const BRANCH = /^[A-Za-z0-9_][A-Za-z0-9._/-]{0,199}$/;
+/** How GitHub answers a merge its rules, or the state of the branch, do not allow. */
+const REFUSED = new Set(['403', '405', '409', '422']);
 /** What `gh` may need to find its own sign-in when git asks it. */
 const SIGN_IN = ['GH_CONFIG_DIR', 'GH_TOKEN', 'GITHUB_TOKEN'];
 
@@ -60,6 +63,17 @@ export class GhCodeHost implements CodeHost {
     return found;
   }
 
+  async facts(signal: AbortSignal): Promise<HostFacts> {
+    const found = fields(await this.#api('GET', '', signal), 'api');
+    const mine = isRecord(found.permissions) ? found.permissions : {};
+    return {
+      canWrite: mine.push === true,
+      issues: found.has_issues === true,
+      // Left out for people who cannot see the setting: then only a refused merge tells.
+      squash: found.allow_squash_merge !== false,
+    };
+  }
+
   async contains(branch: string, sha: string, signal: AbortSignal): Promise<boolean> {
     // The second page leaves out the changed files, which can be large.
     const path = `/compare/${encodeURIComponent(branch)}...${sha}?per_page=1&page=2`;
@@ -101,6 +115,22 @@ export class GhCodeHost implements CodeHost {
     return this.#pull(await this.#api('GET', `/pulls/${String(number)}`, signal));
   }
 
+  async merge(number: number, head: string, signal: AbortSignal): Promise<void> {
+    const input = { merge_method: 'squash', sha: head };
+    const path = `/pulls/${String(number)}/merge`;
+    // A refusal is an answer: JSON with a message and the status, and exit code 1.
+    const call = { input, okCodes: [1] };
+    const answer = fields(await this.#api('PUT', path, signal, call), 'api');
+    if (answer.merged === true) return;
+    const status = String(answer.status);
+    if (!REFUSED.has(status))
+      fail(`gh api (merging) failed (${/^\d{3}$/.exec(status)?.[0] ?? '?'})`);
+    fail(
+      `${this.name} refused the merge: its required checks have not passed, the branch moved ` +
+        'or conflicts, or a rule forbids it; the pull request says which',
+    );
+  }
+
   #pull(value: unknown): PullRequest {
     const { number, html_url: url, state, merged_at: merged, head, base } = fields(value, 'api');
     if (typeof number !== 'number' || !Number.isSafeInteger(number)) fail('gh named no number');
@@ -116,7 +146,7 @@ export class GhCodeHost implements CodeHost {
   }
 
   #api(
-    method: 'GET' | 'POST' | 'PATCH',
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT',
     path: string,
     signal: AbortSignal,
     call: { readonly input?: unknown; readonly okCodes?: readonly number[] } = {},
