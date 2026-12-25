@@ -57,6 +57,9 @@ _Avoid_: orchestrator agent
 
 **Project docs**: `project-docs.md`, the list of a project's own documentation that the spine makes from the base commit; every agent reads it before anything else.
 
+**Scores**: what `xype-factory scores` counts from the jobs on this machine (first-time shares, stops, cost, reviewers' findings); counts only, never one total.
+_Avoid_: rating, grade
+
 **Exchange folders**: `.xype-in/` (inputs the spine writes for a stage) and `.xype-out/` (the one file an agent writes) in a worktree; rewritten every run and never committed.
 
 **Integrity check**: the snapshot the spine takes around every agent run and gate (shared git hooks and config, refs other than the job's branch, the job folder); a change the spine did not make fails the stage.

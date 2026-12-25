@@ -11,6 +11,7 @@ import {
   type FactoryCommand,
   type FactoryWiring,
 } from '#spine/cli-run.ts';
+import { showScores } from '#spine/cli-scores.ts';
 import { describeChecks, overlayFor, overlayWith, setUpProject } from '#spine/cli-setup.ts';
 import { realWiring } from '#spine/cli-wiring.ts';
 import { systemClock, type Clock } from '#spine/clock.ts';
@@ -52,6 +53,7 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   watch                        run new factory issues up to spec approval, at most 5 (asks first)
   show <id>                    print a job
   list                         list jobs
+  scores                       how well the factory works here, from its own jobs
   approve-spec <id>            read and approve the spec (human, interactive terminal only)
   request-spec-changes <id>    send the spec, or a pull request that waits, back (human)
   merge <id>                   merge the job's pull request and record it (human)
@@ -66,7 +68,7 @@ const HUMAN_COMMANDS: Readonly<Record<string, FactoryEvent>> = {
   cancel: { type: 'cancel' },
 };
 
-const NO_ARGUMENT = new Set(['list', 'init', 'setup', 'auth', 'login', 'watch']);
+const NO_ARGUMENT = new Set(['list', 'scores', 'init', 'setup', 'auth', 'login', 'watch']);
 
 class UsageError extends Error {}
 
@@ -134,7 +136,8 @@ async function run(spine: Spine, parsed: Parsed, io: CliIo, root: string): Promi
     io.out(jobLine(job));
     return 0;
   }
-  await jobCommand(spine, parsed, io);
+  if (command === 'scores') await showScores(new JobFolder(root), await spine.list(), io.out);
+  else await jobCommand(spine, parsed, io);
   return 0;
 }
 
