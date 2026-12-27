@@ -14,6 +14,7 @@ import {
   specToApprove,
   whileNothingRuns,
 } from '#spine/owner-decisions.ts';
+import { previewNote } from '#spine/preview-check.ts';
 import { printable } from '#spine/printable.ts';
 import { canSendSpecBack, canWaive } from '#spine/transitions.ts';
 
@@ -79,6 +80,9 @@ const merge: Decide = async (id, folder, command) => {
   const { spine, out, wiring } = command;
   const { opened, now } = await mergeable(id, folder, command);
   if (now.state === 'open') {
+    const checks = await previewNote((name) => folder.read(id, name), opened.head);
+    if (checks !== undefined) out(checks);
+    // Last: the panel compares it with what its page showed.
     out(mergeTarget(opened));
     if (!(await wiring.confirm(`Merge this pull request of ${id}? [y/N] `))) {
       out('Not merged; the job still waits.');

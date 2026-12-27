@@ -23,6 +23,7 @@ Conventions:
 | issues | `IssueSource`; `admitIssue`, `issueFile` | `packages/factory-spine/src/issues.ts` (ADR-0042); `GhIssueSource` adapter, `MemoryIssueSource`, `fake-gh.mjs` and the contract suite in `src/testing/` | implemented (GitHub; Jira in Phase 6) |
 | code host | `CodeHost` | `packages/factory-spine/src/code-host.ts` (ADR-0042); `GhCodeHost` adapter, `MemoryCodeHost`, `fake-gh.mjs` and the contract suite in `src/testing/` | implemented (GitHub) |
 | browser checks | `BrowserChecker`, `BrowserExplorer` | `packages/factory-spine/src/browser-checker.ts` (ADR-0052); `PlaywrightChecker` adapter, `FakeBrowserChecker` and the contract suite in `src/testing/` | implemented |
+| test account | `TestAccountStore` | `packages/factory-spine/src/test-account.ts` (ADR-0056); `WindowsAccountStore` adapter, `MemoryAccountStore` and the contract suite in `src/testing/` | implemented (Windows) |
 | proposals | `ProposalHost` | `packages/factory-spine/src/proposal-host.ts` (ADR-0052, ADR-0057); `GhProposalHost` adapter, `MemoryProposalHost`, `fake-gh.mjs` and the contract suite in `src/testing/` | implemented (GitHub) |
 | events | `EventSink` (the hub), `JobObserver` | `packages/factory-spine/src/` (ADR-0053); `HubEventSink` adapter, `MemoryEventSink`, `FakeHub` and the contract suite in `src/testing/` | implemented |
 

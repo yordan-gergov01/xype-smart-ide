@@ -4,7 +4,7 @@ import { DocumentRefusedError, StageOutputError } from '#spine/errors.ts';
 import type { CodeHost } from '#spine/code-host.ts';
 import type { AddedLines } from '#spine/escape-hatches.ts';
 import type { BrowserResult } from '#spine/browser-checker.ts';
-import type { BrowserStep } from '#spine/browser-checks.ts';
+import type { ProgramStep } from '#spine/browser-checks.ts';
 import type { GateResult } from '#spine/gate.ts';
 import type { JobBase } from '#spine/job-base.ts';
 import type { ReviewWord } from '#spine/job-observer.ts';
@@ -14,6 +14,11 @@ import type { FirstLine, StageOutput } from '#spine/stage-io.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
 import type { ProjectFile } from '#spine/work-commit.ts';
 import type { TreeState } from '#spine/worktrees.ts';
+
+export interface BrowseAt {
+  readonly address: string;
+  readonly signedIn: boolean;
+}
 
 /** What a stage step may do; the orchestrator implements it for one job and one run. */
 export interface StageContext {
@@ -34,8 +39,11 @@ export interface StageContext {
   reviewed(lens: ReviewLens, verdict: ReviewWord): Promise<void>;
   /** The project's checks, and its deep checks from the medium band on. */
   runGate(band: RiskBand): Promise<GateResult>;
-  /** Takes the steps in a new browser that reaches only the project's configured address. */
-  browse(steps: readonly BrowserStep[]): Promise<BrowserResult>;
+  /**
+   * Takes the steps in a new browser that reaches only `address`, one the job's base commit
+   * names. `signedIn` signs the test account in first; no step ever sees it.
+   */
+  browse(steps: readonly ProgramStep[], at: BrowseAt): Promise<BrowserResult>;
   /** Paths the job's branch changed since the base. */
   changedPaths(): Promise<string[]>;
   head(): Promise<string>;

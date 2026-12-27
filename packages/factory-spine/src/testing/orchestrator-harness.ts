@@ -16,6 +16,8 @@ import { fakeAgents, type Answers, type FakeAgentsOptions } from '#spine/testing
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate, type GateScript } from '#spine/testing/fake-gate.ts';
+import type { TestAccountStore } from '#spine/test-account.ts';
+import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { removeTestDir, sampleFactoryRepo } from '#spine/testing/git-repo.ts';
@@ -56,6 +58,7 @@ export interface Setup {
   readonly recording?: Recording;
   readonly host?: MemoryCodeHost;
   readonly browser?: BrowserChecker;
+  readonly accounts?: TestAccountStore;
 }
 
 export async function factory(setup: Setup = {}) {
@@ -74,6 +77,7 @@ export async function factory(setup: Setup = {}) {
       runner,
       gate: used,
       browser: setup.browser ?? new FakeBrowserChecker(),
+      accounts: setup.accounts ?? new MemoryAccountStore(),
       host,
       clock: new FakeClock(),
       report: (line) => lines.push(line),
@@ -101,10 +105,17 @@ export async function throughApproval(setup: Setup = {}) {
 export const verifyConfig = (
   address: string,
   more: object = {},
+  verify: object = {},
 ): Readonly<Record<string, string>> => ({
   '.factory/config.json': JSON.stringify({
     ...defaultConfig(),
-    verify: { address, model: 'claude-sonnet-5-5', max_turns: 30, max_budget_usd: 1.5 },
+    verify: {
+      address,
+      model: 'claude-sonnet-5-5',
+      max_turns: 30,
+      max_budget_usd: 1.5,
+      ...verify,
+    },
     ...more,
   }),
 });

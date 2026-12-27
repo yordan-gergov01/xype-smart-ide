@@ -1,10 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { BrowserChecker, BrowserExplorer, BrowserRun } from '#spine/browser-checker.ts';
+import type { BrowserChecker, BrowserExplorer, CheckRun } from '#spine/browser-checker.ts';
 import type { BrowserStep } from '#spine/browser-checks.ts';
 import { ConfigInvalidError, RunnerAbortedError } from '#spine/errors.ts';
 import type { CheckScript } from '#spine/testing/fake-browser-checker.ts';
-import { sampleSite, type SampleSite } from '#spine/testing/sample-site.ts';
+import {
+  SAMPLE_ACCOUNT,
+  SAMPLE_SIGN_IN,
+  sampleSite,
+  type SampleSite,
+} from '#spine/testing/sample-site.ts';
 
 const open = (path = '/'): BrowserStep => ({ do: 'open', path });
 const heading: BrowserStep = { do: 'see', target: { role: 'heading', name: 'Projects' } };
@@ -37,6 +42,7 @@ const STEPS: Readonly<Record<Exclude<CheckScript, 'browser'>, readonly BrowserSt
   away: [open('/away')],
   unreachable: [open()],
   timeout: [open('/slow')],
+  'sign-in': [open()],
 };
 
 const FAILING = ['wrong-kind', 'mismatch', 'not-found', 'many', 'password', 'away'] as const;
@@ -97,7 +103,7 @@ export function browserCheckerContract(
   });
 }
 
-type Run = (script: keyof typeof STEPS, patch?: Partial<BrowserRun>) => BrowserRun;
+type Run = (script: keyof typeof STEPS, patch?: Partial<CheckRun>) => CheckRun;
 
 function stops(make: (script: CheckScript) => BrowserChecker & BrowserExplorer, run: Run): void {
   describe('visits', () => {
@@ -118,6 +124,16 @@ function stops(make: (script: CheckScript) => BrowserChecker & BrowserExplorer, 
   });
 
   describe('stops and refusals', () => {
+    it('names a sign-in that did not work, and no step', async () => {
+      const wrong = { ...SAMPLE_ACCOUNT, password: 'wrong' };
+      const result = await make('sign-in').run(
+        run('sign-in', { signIn: { ...SAMPLE_SIGN_IN, account: wrong } }),
+        live(),
+      );
+      expect(result).toMatchObject({ outcome: 'failed', step: null, problem: 'sign-in' });
+      expect(JSON.stringify(result)).not.toContain('wrong');
+    });
+
     it('stops when aborted', async () => {
       const stop = new AbortController();
       setTimeout(() => {

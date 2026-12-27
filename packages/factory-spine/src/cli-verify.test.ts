@@ -6,6 +6,7 @@ import { main } from '#spine/cli.ts';
 import type { FactoryWiring } from '#spine/cli-run.ts';
 import { fakeAgents } from '#spine/testing/fake-agents.ts';
 import { FakeBrowserChecker, type CheckScript } from '#spine/testing/fake-browser-checker.ts';
+import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
@@ -54,6 +55,8 @@ async function merged(script: CheckScript = 'pass') {
     issues: unused,
     host: () => Promise.resolve(host),
     proposals: unused,
+    line: () => Promise.reject(new Error('unused')),
+    accounts: new MemoryAccountStore(),
     watchEvery: 0,
   });
   const cli = (args: string[], { yes = true, signedIn = true } = {}): Promise<number> =>

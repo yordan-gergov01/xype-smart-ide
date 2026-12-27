@@ -4,11 +4,12 @@
 // line on stdout names the step and the problem in fixed words, never what the page holds. Only
 // a visit of the explorer also gets a file with what the page showed.
 import { readFile, writeFile } from 'node:fs/promises';
+import { text } from 'node:stream/consumers';
 
 import { chromium, type Browser } from 'playwright-core';
 
-import type { Problem } from '#spine/browser-checker.ts';
-import type { BrowserStep } from '#spine/browser-checks.ts';
+import type { Problem, SignIn } from '#spine/browser-checker.ts';
+import type { ProgramStep } from '#spine/browser-checks.ts';
 import { openOnlyOriginProxy } from '#spine/browser/only-origin-proxy.ts';
 import { PageWatch } from '#spine/browser/look.ts';
 import { StepDriver, StepProblem } from '#spine/browser/steps.ts';
@@ -17,8 +18,12 @@ export interface CheckInput {
   /** The browser's absolute path. */
   readonly browser: string;
   readonly origin: string;
-  readonly steps: readonly BrowserStep[];
+  readonly steps: readonly ProgramStep[];
   readonly stepMs: number;
+  /** The account to sign in with first stands on standard input: never in this file. */
+  readonly signedIn?: boolean;
+  /** The label of the configured password field, when there is one. */
+  readonly passwordLabel?: string;
   /** Where to write what the page showed; without it the program tells nothing of the page. */
   readonly look?: string;
 }
@@ -41,11 +46,11 @@ function launch(browser: string, server: string): Promise<Browser> {
   });
 }
 
-async function check(input: CheckInput): Promise<number> {
-  const { browser: path, origin, steps, stepMs, look } = input;
+async function check(input: CheckInput, signIn?: SignIn): Promise<number> {
+  const { browser: path, origin, steps, stepMs, look, passwordLabel } = input;
   let [blocked, at] = [0, 0];
   const end = (problem: Problem | null): number => {
-    const step = problem === null || problem === 'browser' ? null : at;
+    const step = problem === null || problem === 'browser' || at === 0 ? null : at;
     process.stdout.write(`${JSON.stringify({ step, problem, blocked })}\n`);
     if (problem === null) return 0;
     return problem === 'browser' || problem === 'unreachable' ? 2 : 1;
@@ -62,9 +67,10 @@ async function check(input: CheckInput): Promise<number> {
     });
     const page = await context.newPage();
     const watch = new PageWatch(page, origin);
-    const driver = new StepDriver(page, origin, stepMs);
+    const driver = new StepDriver(page, origin, stepMs, passwordLabel);
     let problem: Problem | null = null;
     try {
+      if (signIn !== undefined) await driver.signIn(signIn);
       for (const step of steps) {
         at += 1;
         await driver.take(step);
@@ -85,6 +91,8 @@ async function check(input: CheckInput): Promise<number> {
   }
 }
 
+const input = JSON.parse(await readFile(process.argv[2] ?? '', 'utf8')) as CheckInput;
 process.exitCode = await check(
-  JSON.parse(await readFile(process.argv[2] ?? '', 'utf8')) as CheckInput,
+  input,
+  input.signedIn === true ? (JSON.parse(await text(process.stdin)) as SignIn) : undefined,
 );

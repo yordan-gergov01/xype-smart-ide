@@ -51,6 +51,8 @@ function take(decision: Decision, agrees = true): Promise<Outcome> {
     gate: { run: no },
     browser: { run: no, visit: no },
     proposals: no,
+    line: no,
+    accounts: { read: no, write: no, remove: no },
     xypeHome: join(root, 'home'),
     login: no,
     confirm: no,

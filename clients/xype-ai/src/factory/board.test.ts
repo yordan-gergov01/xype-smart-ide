@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { actionsOf } from './actions.ts';
+import { actionsOf, offeredActions } from './actions.ts';
 import { board, stateOf } from './board.ts';
 import { parseRequest } from './request.ts';
-import { sampleJob } from './testing/sample.ts';
+import { sampleDetails, sampleJob } from './testing/sample.ts';
 
 const ready = sampleJob({ id: 'issue-1' });
 const running = sampleJob({ id: 'issue-2', stage: 'build' }, { running: true });
@@ -68,6 +68,17 @@ describe('actionsOf', () => {
     const unproven = sampleJob({ stage: 'verify', status: 'needs-human' });
     expect(actionsOf(unproven)).toEqual(['resume', 'finish']);
     expect(actionsOf(sampleJob({ stage: 'verify' }, { held: 'git/hooks' }))).toEqual(['finish']);
+  });
+});
+
+describe('offeredActions', () => {
+  it('offers the checks before the merge only where there is an address for them', () => {
+    const preview = 'Browser checks before the merge: not run.';
+    expect(offeredActions(sampleDetails(merge, { preview }), false)).toContain('check');
+    expect(offeredActions(sampleDetails(merge), false)).not.toContain('check');
+    for (const other of [held, running, done, spec]) {
+      expect(offeredActions(sampleDetails(other, { preview }), false)).not.toContain('check');
+    }
   });
 });
 

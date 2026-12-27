@@ -22,10 +22,31 @@ export interface StageLimits {
   readonly maxBudgetUsd: number;
 }
 
+/** Where a pull request is deployed before its merge. */
+export interface PreviewConfig {
+  /** An origin; `{number}` in its host stands for the pull request's number. */
+  readonly address: string;
+  /** The path of a page that shows the full id of the deployed commit and nothing else. */
+  readonly version: string;
+}
+
+/** How the test account signs in: the page, and what a person reads there. */
+export interface SignInConfig {
+  readonly path: string;
+  /** The labels of the two fields and the name of the button. */
+  readonly user: string;
+  readonly password: string;
+  readonly button: string;
+  /** A text that stands on the page only after the sign-in. */
+  readonly done: string;
+}
+
 /** Where the verifier checks deployed work, and the limits of its agent. */
 export interface VerifyConfig extends StageLimits {
-  /** An origin like `https://test.example.com`; nothing else is reachable from the checks. */
+  /** An origin like `https://test.example.com`: where merged work is deployed. */
   readonly address: string;
+  readonly preview?: PreviewConfig;
+  readonly signIn?: SignInConfig;
 }
 
 /** The limits of one night of the explorer, all its rounds together. */
@@ -128,23 +149,85 @@ const LOCAL = /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])$/;
  * An address the browser checks may reach: an https origin, or http on this machine. No path,
  * and no sign-in in it, since the file is committed.
  */
-export function checkedOrigin(value: unknown): string {
+export function checkedOrigin(value: unknown, what = 'verify.address'): string {
   const url = typeof value === 'string' ? URL.parse(value) : null;
   if (url === null || (value !== url.origin && value !== `${url.origin}/`)) {
-    fail('verify.address must be an address like https://test.example.com, without a path');
+    fail(`${what} must be an address like https://test.example.com, without a path`);
   }
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOCAL.test(url.hostname))) {
-    fail('verify.address must begin with https:// (http:// only on this machine)');
+    fail(`${what} must begin with https:// (http:// only on this machine)`);
   }
   return url.origin;
 }
 
+/** A path of the configured address, without a query: it can never name another address. */
+function pathOf(value: unknown, what: string): string {
+  const fits = typeof value === 'string' && /^\/(?![\\/])[\x21-\x7e]{0,299}$/.test(value);
+  if (!fits || URL.parse(value, 'https://xype.invalid')?.href !== `https://xype.invalid${value}`) {
+    fail(`${what} must be a path like /login`);
+  }
+  if (/[?#]/.test(value)) fail(`${what} must be a path without a query`);
+  return value;
+}
+
+function lineOf(value: unknown, what: string): string {
+  if (typeof value !== 'string' || value.trim() !== value || !/^[^\p{C}]{1,100}$/u.test(value)) {
+    fail(`${what} must be a text of 1 to 100 characters on one line`);
+  }
+  return value;
+}
+
+const NUMBER = '{number}';
+
+/** The address of one pull request, held to the rules of every other address. */
+export function previewAddress({ address }: PreviewConfig, number: number): string {
+  return checkedOrigin(address.replace(NUMBER, String(number)), 'verify.preview.address');
+}
+
+function previewOf(value: unknown): PreviewConfig {
+  const what = 'verify.preview';
+  if (!isRecord(value) || !onlyKeys(value, ['address', 'version'])) {
+    fail(`${what} must have the fields address and version`);
+  }
+  const { address, version } = value;
+  if (typeof address !== 'string') fail(`${what}.address must be a text`);
+  const host = /^https:\/\/([^/:]*)/.exec(address)?.[1] ?? '';
+  const own = host.split('.').slice(0, -2).join('.');
+  const rest = address.replace(NUMBER, '');
+  if (/[{}]/.test(rest) || (rest !== address && !own.includes(NUMBER))) {
+    fail(`${what}.address may hold ${NUMBER} once, before the last two parts of its host`);
+  }
+  const preview = { address, version: pathOf(version, `${what}.version`) };
+  previewAddress(preview, 1);
+  return preview;
+}
+
+function signInOf(value: unknown): SignInConfig {
+  const what = 'verify.sign_in';
+  if (!isRecord(value) || !onlyKeys(value, ['path', 'user', 'password', 'button', 'done'])) {
+    fail(`${what} must have the fields path, user, password, button and done`);
+  }
+  const line = (name: string): string => lineOf(value[name], `${what}.${name}`);
+  return {
+    path: pathOf(value.path, `${what}.path`),
+    user: line('user'),
+    password: line('password'),
+    button: line('button'),
+    done: line('done'),
+  };
+}
+
 function verifyOf(value: unknown): VerifyConfig | undefined {
   if (value === undefined) return undefined;
-  if (!isRecord(value) || !onlyKeys(value, ['address', ...LIMIT_KEYS])) {
+  if (!isRecord(value) || !onlyKeys(value, ['address', ...LIMIT_KEYS, 'preview', 'sign_in'])) {
     fail('verify has unknown fields');
   }
-  return { address: checkedOrigin(value.address), ...limitsOf(value, 'verify') };
+  return {
+    address: checkedOrigin(value.address),
+    ...limitsOf(value, 'verify'),
+    ...(value.preview !== undefined && { preview: previewOf(value.preview) }),
+    ...(value.sign_in !== undefined && { signIn: signInOf(value.sign_in) }),
+  };
 }
 
 function exploreOf(value: unknown, verify: VerifyConfig | undefined): ExploreConfig | undefined {

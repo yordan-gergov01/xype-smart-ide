@@ -35,7 +35,8 @@ function checkText({ check, result }: CheckedStep): string {
     result.blocked === 0
       ? ''
       : `\nRequests to other addresses, all refused: ${String(result.blocked)}\n`;
-  return `### ${check.title}\n\nResult: ${endingOf(result)}\n${blocked}\n${steps.join('\n')}\n`;
+  const signedIn = check.signedIn === true ? '\nSigned in as the test account.\n' : '';
+  return `### ${check.title}\n\nResult: ${endingOf(result)}\n${signedIn}${blocked}\n${steps.join('\n')}\n`;
 }
 
 /**

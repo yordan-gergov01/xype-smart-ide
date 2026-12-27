@@ -67,6 +67,24 @@ describe('a process group', { timeout: 60_000 }, () => {
     expect(() => process.kill(Number(String(pid)), 0)).toThrow('ESRCH');
   });
 
+  it('gives the program its input, and an empty one when there is none', async () => {
+    const echo =
+      "process.stdin.on('data', (d) => process.stdout.write('<' + d + '>')).on('end', () => process.stdout.write('end'))";
+    for (const [input, answer] of [
+      ['пароль \n x', '<пароль \n x>end'],
+      [undefined, 'end'],
+    ] as const) {
+      const group = await openProcessGroup();
+      const program = { file: process.execPath, args: ['-e', echo], cwd: tmpdir(), env };
+      const child = await group.start({ ...program, ...(input !== undefined && { input }) });
+      let out = '';
+      child.stdout?.setEncoding('utf8').on('data', (chunk: string) => (out += chunk));
+      await once(child, 'close');
+      await group.end();
+      expect(out).toBe(answer);
+    }
+  });
+
   it('passes on the output and the exit code, and says when a program cannot start', async () => {
     const group = await openProcessGroup();
     const child = await node(group, "process.stdout.write('hello'); process.exitCode = 7");

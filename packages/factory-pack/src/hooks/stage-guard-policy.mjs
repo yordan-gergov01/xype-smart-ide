@@ -35,7 +35,7 @@ const SHELL_RULES = [
   [/xype-factory|factory-spine|factory-pack/i, 'the factory CLI and pack are for people'],
   [/xype-ai[\\/]+dist/i, 'the factory CLI and pack are for people'],
   [
-    /\b(approve-spec|request-spec-changes|mark-merged|finish-unverified|explore-unattended|allow-unattended-explore)\b|\b(merge|resume|cancel)\s+issue-\d/i,
+    /\b(approve-spec|request-spec-changes|mark-merged|finish-unverified|explore-unattended|allow-unattended-explore|check-preview|save-test-account|forget-test-account)\b|\b(merge|resume|cancel)\s+issue-\d/i,
     'human decisions are for people',
   ],
   [/(^|[^\w.-])\.factory([^\w.-]|$)/i, '.factory/ belongs to the spine'],
@@ -55,6 +55,10 @@ const SHELL_RULES = [
   [/\.credentials|CLAUDE_CODE_OAUTH_TOKEN|CLAUDE_CONFIG_DIR|ANTHROPIC_\w*(KEY|TOKEN)/i, 'tokens'],
   [
     /\.git-credentials|git-credential|[._]netrc|\.config[\\/]+gh\b|GitHub CLI|(^|[\s'"=\\/])\.ssh\b/i,
+    'saved sign-ins are not for agents',
+  ],
+  [
+    /\b(cmdkey|vaultcmd)\b|\bCred(Read|Enumerate)|PasswordVault|credential\.ps1|Get-StoredCredential/i,
     'saved sign-ins are not for agents',
   ],
   [ENV_FILE, '.env files are not for agents'],

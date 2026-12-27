@@ -16,6 +16,7 @@ import { fakeAgents, SAMPLE_REJECT } from '#spine/testing/fake-agents.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
+import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { removeTestDir, sampleRepo } from '#spine/testing/git-repo.ts';
@@ -131,6 +132,7 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
       runner,
       gate: new FakeGate('pass'),
       browser: new FakeBrowserChecker(),
+      accounts: new MemoryAccountStore(),
       clock: new FakeClock(),
       report: (line) => lines.push(line),
     });
@@ -254,6 +256,7 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
         runner: new FakeRunner(recordingPath('success')),
         gate: new FakeGate('pass'),
         browser: new FakeBrowserChecker(),
+        accounts: new MemoryAccountStore(),
         clock: new FakeClock(),
         report: (line) => lines.push(line),
       });

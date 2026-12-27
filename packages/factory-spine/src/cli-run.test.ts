@@ -13,6 +13,7 @@ import { gitValue } from '#spine/git.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
 import { Spine } from '#spine/spine.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
+import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
 import {
   fakeAgents,
@@ -100,6 +101,8 @@ function wiring(options: Options): FactoryWiring {
         : Promise.resolve(options.issues),
     host: () => Promise.resolve(host),
     proposals: () => Promise.reject(new Error('unused')),
+    line: () => Promise.reject(new Error('unused')),
+    accounts: new MemoryAccountStore(),
     watchEvery: 0,
   };
 }
