@@ -17,6 +17,7 @@ import type { Factory } from './factory.ts';
 
 export interface JobCommands {
   readonly run: (id: string) => Promise<void>;
+  readonly check: (id: string) => Promise<void>;
   readonly changes: (id: string) => Promise<void>;
 }
 
@@ -133,6 +134,7 @@ class JobPanel {
 
   async #act(request: PageRequest, shown: JobDetails): Promise<void> {
     if (request.action === 'run') return this.#commands.run(this.#id);
+    if (request.action === 'check') return this.#commands.check(this.#id);
     if (request.action === 'changes') return this.#commands.changes(this.#id);
     if (request.action === 'pull') return openPull(shown);
     const decision = decisionOf(request, shown);

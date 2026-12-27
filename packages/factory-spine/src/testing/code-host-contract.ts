@@ -59,6 +59,7 @@ function pullBehaviour(ready: (broken?: boolean) => Promise<HostUnderTest>): voi
     const { host, settle } = await ready();
     await push(host, 1);
     await host.confirmEvidence(commit(1), 'risk low', live());
+    await host.reportPreview(commit(1), false, '1 of 2 criteria passed', live());
     const first = await host.openPull(draft('one'), live());
     const url = 'https://github.com/sample/repo/pull/1';
     expect(first).toEqual({ number: 1, url, head: commit(1), into: 'master', state: 'open' });
@@ -87,6 +88,7 @@ function pullBehaviour(ready: (broken?: boolean) => Promise<HostUnderTest>): voi
       () => host.defaultBranch(live()),
       () => host.contains('master', commit(0), live()),
       () => host.confirmEvidence(commit(0), 'x', live()),
+      () => host.reportPreview(commit(0), true, 'x', live()),
       () => host.openPull(draft('one'), live()),
       () => host.pull(1, live()),
       () => host.merge(1, commit(0), live()),

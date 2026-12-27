@@ -17,6 +17,7 @@ import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { removeTestDir, sampleFactoryRepo } from '#spine/testing/git-repo.ts';
+import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
 import { MemoryEventSink } from '#spine/testing/memory-event-sink.ts';
 import { MemoryIssueSource, sampleIssue } from '#spine/testing/memory-issue-source.ts';
@@ -50,6 +51,8 @@ async function setUp(): Promise<void> {
     login: () => Promise.resolve(0),
     confirm: () => Promise.resolve(true),
     ask: () => Promise.resolve(''),
+    line: () => Promise.reject(new Error('unused')),
+    accounts: new MemoryAccountStore(),
     signal: new AbortController().signal,
     watch: new Map(),
     issues: () => Promise.resolve(source),

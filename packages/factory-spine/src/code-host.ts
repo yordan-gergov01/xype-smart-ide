@@ -4,6 +4,9 @@ import { isRecord, onlyKeys } from '#spine/fields.ts';
 /** The status the required check asks for on a factory pull request (ADR-0044). */
 export const EVIDENCE_CHECK = 'factory/evidence';
 
+/** The status of the checks before the merge; information, never a required check (ADR-0056). */
+export const PREVIEW_CHECK = 'factory/preview';
+
 export const SHA = /^[0-9a-f]{40}$/;
 export const BRANCH = /^[A-Za-z0-9_][A-Za-z0-9._/-]{0,199}$/;
 
@@ -57,6 +60,13 @@ export interface CodeHost {
   push(request: PushRequest, signal: AbortSignal): Promise<void>;
   /** Marks the commit's evidence as complete (EVIDENCE_CHECK). */
   confirmEvidence(sha: string, description: string, signal: AbortSignal): Promise<void>;
+  /** Shows on the commit how the checks before the merge ended (PREVIEW_CHECK). */
+  reportPreview(
+    sha: string,
+    passed: boolean,
+    description: string,
+    signal: AbortSignal,
+  ): Promise<void>;
   /** Opens the pull request, or gives the open one of that branch this title and body. */
   openPull(draft: PullDraft, signal: AbortSignal): Promise<PullRequest>;
   pull(number: number, signal: AbortSignal): Promise<PullRequest>;

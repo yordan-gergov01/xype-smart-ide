@@ -24,6 +24,7 @@ import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { apply } from '#spine/testing/apply.ts';
 import { commitFiles } from '#spine/testing/git-repo.ts';
+import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { MemoryProposalHost, type ProposalSetup } from '#spine/testing/memory-proposal-host.ts';
 import {
   folder,
@@ -298,6 +299,8 @@ describe('xype-factory retro', { timeout: 60_000 }, () => {
         return Promise.resolve(yes.shift() ?? false);
       },
       ask: unused,
+      line: () => Promise.reject(new Error('unused')),
+      accounts: new MemoryAccountStore(),
       signal: new AbortController().signal,
       watch: new Map(),
       issues: unused,

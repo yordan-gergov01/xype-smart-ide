@@ -52,6 +52,7 @@ function commandsOf(factory: Factory, dist: string): Readonly<Record<string, Com
     runInTerminal(dist, factory.root, words);
   const jobs: JobCommands = {
     run: (id) => inTerminal('run', id),
+    check: (id) => inTerminal('check-preview', id),
     changes: (id) => showChanges(factory, id),
   };
   const open = jobPanels(factory, jobs);

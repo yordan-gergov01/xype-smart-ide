@@ -72,7 +72,7 @@ await cp(path.dirname(driver), path.join(factory, 'node_modules', 'playwright-co
 for (const folder of ['agents', 'hooks', 'templates']) {
   await cp(path.join(pack, folder), path.join(factory, folder), { recursive: true });
 }
-for (const file of ['job-object.ps1', 'launch.ts']) {
+for (const file of ['job-object.ps1', 'launch.ts', 'credential.ps1']) {
   await cp(path.join(spine, file), path.join(factory, file));
 }
 await buildDashboard(path.join(dist, 'dashboard'));

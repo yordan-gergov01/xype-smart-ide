@@ -1,6 +1,7 @@
 import {
   BRANCH,
   EVIDENCE_CHECK,
+  PREVIEW_CHECK,
   SHA,
   type CodeHost,
   type HostFacts,
@@ -93,6 +94,17 @@ export class GhCodeHost implements CodeHost {
 
   async confirmEvidence(sha: string, description: string, signal: AbortSignal): Promise<void> {
     const input = { state: 'success', context: EVIDENCE_CHECK, description };
+    await this.#api('POST', `/statuses/${sha}`, signal, { input });
+  }
+
+  async reportPreview(
+    sha: string,
+    passed: boolean,
+    description: string,
+    signal: AbortSignal,
+  ): Promise<void> {
+    if (!SHA.test(sha)) fail('not a commit');
+    const input = { state: passed ? 'success' : 'failure', context: PREVIEW_CHECK, description };
     await this.#api('POST', `/statuses/${sha}`, signal, { input });
   }
 

@@ -56,8 +56,8 @@ def test_vocabularies_match_the_typescript_ones(
 ) -> None:
     found = _words(file, constant)
     if constant == "AGENT_NAMES":
-        # It works outside every job, so no spine reports its runs.
-        found.remove("explorer")
+        # They work outside every job, so no spine reports their runs.
+        found = [name for name in found if name not in ("explorer", "retro")]
     assert found == [str(word) for word in words]
 
 

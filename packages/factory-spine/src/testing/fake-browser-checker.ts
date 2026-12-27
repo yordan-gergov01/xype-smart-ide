@@ -6,6 +6,7 @@ import type {
   BrowserResult,
   BrowserRun,
   BrowserVisit,
+  CheckRun,
   PageView,
   Problem,
 } from '#spine/browser-checker.ts';
@@ -28,12 +29,12 @@ export const SAMPLE_VIEW: PageView = {
  * same contract as the Playwright adapter. `runs` keeps every check it was asked to run.
  */
 export class FakeBrowserChecker implements BrowserChecker, BrowserExplorer {
-  readonly runs: BrowserRun[] = [];
+  readonly runs: CheckRun[] = [];
   /** What every visited page shows. */
   view: PageView = SAMPLE_VIEW;
-  readonly #scriptFor: (check: BrowserRun) => CheckScript;
+  readonly #scriptFor: (check: CheckRun) => CheckScript;
 
-  constructor(script: CheckScript | ((check: BrowserRun) => CheckScript) = 'pass') {
+  constructor(script: CheckScript | ((check: CheckRun) => CheckScript) = 'pass') {
     this.#scriptFor = typeof script === 'string' ? () => script : script;
   }
 
@@ -43,7 +44,7 @@ export class FakeBrowserChecker implements BrowserChecker, BrowserExplorer {
     return { result, view: shown && result.problem !== 'timeout' ? this.view : undefined };
   }
 
-  async run(check: BrowserRun, signal: AbortSignal): Promise<BrowserResult> {
+  async run(check: CheckRun, signal: AbortSignal): Promise<BrowserResult> {
     checkedOrigin(check.origin);
     if (signal.aborted) throw new RunnerAbortedError('the browser check was stopped');
     this.runs.push(check);
@@ -59,7 +60,7 @@ export class FakeBrowserChecker implements BrowserChecker, BrowserExplorer {
       return { outcome: 'failed', step: null, problem: 'timeout', ...base };
     }
     const outcome = script === 'unreachable' || script === 'browser' ? 'not-checked' : 'failed';
-    const step = script === 'browser' ? null : check.steps.length;
+    const step = script === 'browser' || script === 'sign-in' ? null : check.steps.length;
     return { outcome, step, problem: script, ...base };
   }
 }

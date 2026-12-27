@@ -2,6 +2,8 @@ import { createSocket } from 'node:dgram';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
 import { networkInterfaces } from 'node:os';
+import { text } from 'node:stream/consumers';
+import { isDeepStrictEqual } from 'node:util';
 
 const page = (body: string): string =>
   `<!doctype html><html lang="en"><title>Sample</title><body>${body}</body></html>`;
@@ -58,6 +60,87 @@ const REFILLED = page(`<h1>Level</h1>
     new MutationObserver(() => {
       if (!slider.hasAttribute('aria-valuenow')) slider.setAttribute('aria-valuenow', '7734');
     }).observe(slider, { attributes: true });
+  </script>`);
+
+/** A page that shows its heading and then answers nothing for a while. */
+const BUSY = page(`<h1>Projects</h1>
+  <script>
+    setTimeout(() => {
+      const end = Date.now() + 10_000;
+      while (Date.now() < end);
+    }, 1500);
+  </script>`);
+
+/** Password fields that hold something, where the names of other elements are made from them. */
+const SECRETS = page(`<h1>Account</h1>
+  <table><tr><td>Secret</td><td><input type="password" value="guess-me"></td></tr></table>
+  <label><input type="checkbox"> Keep <input type="password" value="guess-me"></label>
+  <span id="about">Named <input type="password" value="guess-me"></span>
+  <button aria-labelledby="about">Go</button>
+  <label>Password <input id="pin" type="password" value="guess-me"></label>
+  <button id="toggle">Show</button>
+  <label>Code <input id="code" type="password" value="guess-me"></label><p id="swap">Swap</p>
+  <div role="tab" id="tab"></div>
+  <script>
+    document.getElementById('tab').ariaLabelledByElements = [document.getElementById('about')];
+    document.getElementById('swap').onclick = () => {
+      const shown = Object.assign(document.createElement('input'), { id: 'code', value: 'guess-me' });
+      document.getElementById('code').replaceWith(shown);
+    };
+    document.getElementById('toggle').onclick = () => {
+      document.getElementById('pin').type = 'text';
+    };
+  </script>`);
+
+/** The only account the sample site knows. */
+export const SAMPLE_ACCOUNT = { name: 'tester@a.example', password: 'Tr0ub4dor "&" three' };
+
+/** Its sign-in page, as a project's config describes one. */
+export const SAMPLE_SIGN_IN = {
+  path: '/login',
+  user: 'Email',
+  password: 'Password',
+  button: 'Sign in',
+  done: 'Log out',
+};
+
+/** A sign-in page; `typed` hears of every key, and `kind` is the type of the second field. */
+const login = (kind: 'password' | 'text'): string =>
+  page(`<h1>Welcome</h1><form>
+    <label>Email <input name="user" oninput="fetch('/typed')"></label>
+    <label>Password <input name="pass" type="${kind}" oninput="fetch('/typed')"></label>
+    <button>Sign in</button></form><p role="alert"></p>
+  <script>
+    document.forms[0].onsubmit = async (event) => {
+      event.preventDefault();
+      const [name, password] = [event.target.user.value, event.target.pass.value];
+      const answer = await fetch('/session', { method: 'POST', body: JSON.stringify({ name, password }) });
+      if (answer.ok) location.href = '/private';
+      else document.querySelector('[role=alert]').textContent = 'Wrong password';
+    };
+  </script>`);
+
+/** A page that goes on to another one while a step may still wait. */
+const SAVING = page(`<h1>Account</h1>
+  <table><tr><td>Secret</td><td><input type="password" value="guess-me"></td></tr></table>
+  <p id="save">Save</p>
+  <script>
+    document.getElementById('save').onclick = () => setTimeout(() => { location.href = '/'; }, 3000);
+  </script>`);
+
+/** A password field with its own button to show it, as many sign-in pages have one. */
+const WITH_EYE = page(`<form><label>Password <input type="password" value="guess-me">
+  <button type="button" aria-label="Show"><svg></svg></button></label>
+  <button>Sign in</button></form>`);
+
+/** A sign-in page that keeps its form, filled in, below what shows the sign-in worked. */
+const STAY = page(`<form><label>Email <input></label>
+    <label>Password <input type="password"></label><button>Sign in</button></form><p></p>
+  <script>
+    document.forms[0].onsubmit = (event) => {
+      event.preventDefault();
+      document.querySelector('p').textContent = 'Log out';
+    };
   </script>`);
 
 /** A page that tries every way out it can think of; `to` and `udp` must never hear of it. */
@@ -133,37 +216,101 @@ async function listenUdp() {
 
 export interface SampleSite {
   readonly origin: string;
+  /** The commit `/version.txt` shows. */
+  version: string;
+  /** How often something was typed on a sign-in page. */
+  readonly typed: () => number;
   /** Connections and datagrams the other addresses got; a check must never cause one. */
   readonly strays: () => number;
   readonly close: () => void;
 }
+
+type Answer = (to: ServerResponse, from: IncomingMessage) => void;
+
+const html =
+  (body: string, status = 200): Answer =>
+  (to) => {
+    to.writeHead(status, { 'content-type': 'text/html' }).end(body);
+  };
+const redirect =
+  (location: string): Answer =>
+  (to) => {
+    to.writeHead(302, { location }).end();
+  };
+
+const SESSION = 'session=ok';
+
+/** The pages around the sign-in; `typed` is called for every key. */
+const signInPages = (typed: () => void): readonly (readonly [string, Answer])[] => [
+  ['/login', html(login('password'))],
+  ['/shown', html(login('text'))],
+  ['/stay', html(STAY)],
+  ['/secrets', html(SECRETS)],
+  ['/saving', html(SAVING)],
+  ['/eye', html(WITH_EYE)],
+  ['/moved', redirect('/login')],
+  [
+    '/typed',
+    (to) => {
+      typed();
+      to.end();
+    },
+  ],
+  [
+    '/session',
+    (to, from) => {
+      void text(from).then((body) => {
+        const right = isDeepStrictEqual(JSON.parse(body), SAMPLE_ACCOUNT);
+        to.writeHead(right ? 200 : 403, right ? { 'set-cookie': SESSION } : {}).end();
+      });
+    },
+  ],
+  [
+    '/private',
+    (to, from) => {
+      const known = from.headers.cookie === SESSION;
+      html(page(known ? '<h1>Private</h1><button>Log out</button>' : HOME))(to, from);
+    },
+  ],
+];
+
+const plain = (type: string, body: () => string): Answer => {
+  return (to) => {
+    to.writeHead(200, { 'content-type': type }).end(body());
+  };
+};
 
 /** A small deployed project on this machine, and another address its pages try to reach. */
 export async function sampleSite(): Promise<SampleSite> {
   const udp = await listenUdp();
   const other = await listen((_from, to) => to.end(page('<h1>Projects</h1>')));
   const worker = `fetch('${other.origin}/worker', { mode: 'no-cors' }).catch(() => {});`;
-  const html = { 'content-type': 'text/html' };
-  const pages = new Map([
-    ['/orders', ORDERS],
-    ['/refilled', REFILLED],
-    ['/token', page(`<h1>Keys</h1><p>ghp_${'a'.repeat(36)}</p>`)],
-    ['/leaks', leaks(other.origin, udp.address)],
+  let typed = 0;
+  const answers = new Map<string, Answer>([
+    ['/orders', html(ORDERS)],
+    ['/refilled', html(REFILLED)],
+    ['/busy', html(BUSY)],
+    ['/token', html(page(`<h1>Keys</h1><p>ghp_${'a'.repeat(36)}</p>`))],
+    ['/leaks', html(leaks(other.origin, udp.address))],
+    ['/away', redirect(`${other.origin}/away`)],
+    ['/redirect', redirect(`${other.origin}/redirect`)],
+    ['/down', html(page('<h1>Projects</h1>'), 503)],
+    ['/worker.js', plain('text/javascript', () => worker)],
+    ['/version.txt', plain('text/plain', () => `${sample.version}\n`)],
+    // Never answers.
+    ['/slow', () => undefined],
+    ...signInPages(() => {
+      typed += 1;
+    }),
   ]);
   const site = await listen((from, to) => {
     const { pathname } = new URL(from.url ?? '/', 'http://site');
-    if (pathname === '/away' || pathname === '/redirect') {
-      to.writeHead(302, { location: `${other.origin}/${pathname}` }).end();
-    } else if (pathname === '/down') {
-      to.writeHead(503, html).end(page('<h1>Projects</h1>'));
-    } else if (pathname === '/worker.js') {
-      to.writeHead(200, { 'content-type': 'text/javascript' }).end(worker);
-    } else if (pathname !== '/slow') {
-      to.writeHead(200, html).end(pages.get(pathname) ?? HOME);
-    }
+    (answers.get(pathname) ?? html(HOME))(to, from);
   });
-  return {
+  const sample: SampleSite = {
     origin: site.origin,
+    version: '',
+    typed: () => typed,
     strays: () => other.sockets.size + udp.packets(),
     close: () => {
       site.close();
@@ -171,4 +318,5 @@ export async function sampleSite(): Promise<SampleSite> {
       udp.close();
     },
   };
+  return sample;
 }

@@ -7,6 +7,7 @@ import type { JobFolder } from '#spine/job-folder.ts';
 import { MAX_REVIEW_ROUNDS, type Job } from '#spine/job.ts';
 import { RUNS_FILE } from '#spine/orchestrator.ts';
 import { needsAnswers, OWNER_NOTES } from '#spine/owner-decisions.ts';
+import { PREVIEW_REPORT, previewNote } from '#spine/preview-check.ts';
 import { CONTESTED, REFUTE } from '#spine/review-steps.ts';
 import { jsonLines } from '#spine/run-lines.ts';
 import { LAST_PROBLEM, READ_FIRST } from '#spine/step-context.ts';
@@ -42,6 +43,8 @@ export interface JobCost {
 
 export interface JobDetails extends JobSummary {
   readonly pull: OpenedPull | undefined;
+  /** What came of the checks before the merge; undefined when the project has none. */
+  readonly preview: string | undefined;
   readonly cost: JobCost;
   readonly documents: readonly JobDocument[];
 }
@@ -72,6 +75,7 @@ function documentNames(): readonly (readonly [string, string])[] {
     [LAST_PROBLEM, 'Last problem'],
     ['spec.md', 'Spec'],
     [REPORT_FILE, 'Browser checks'],
+    [PREVIEW_REPORT, 'Browser checks before the merge'],
     ['evidence.md', 'Evidence'],
     [READ_FIRST, 'Read first'],
     ['risk.md', 'Risk'],
@@ -115,9 +119,11 @@ export async function jobDetails(folder: JobFolder, job: Job): Promise<JobDetail
   const documents = await Promise.all(
     documentNames().map(async ([name, title]) => ({ name, title, text: (await read(name)) ?? '' })),
   );
+  const pull = openedPull(await read(PULL_FILE));
   return {
     ...(await jobSummary(folder, job)),
-    pull: openedPull(await read(PULL_FILE)),
+    pull,
+    preview: pull === undefined ? undefined : await previewNote(read, pull.head),
     cost: costOf((await read(RUNS_FILE)) ?? ''),
     documents: documents.filter(({ text }) => text.trim() !== ''),
   };

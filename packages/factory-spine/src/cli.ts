@@ -6,6 +6,7 @@ import { decideWithText } from '#spine/cli-decide.ts';
 import { EXPLORE_COMMANDS, exploreCommand } from '#spine/cli-explore.ts';
 import { hubReporting, hubStatus } from '#spine/cli-hub.ts';
 import { createFromIssue, watchIssues } from '#spine/cli-intake.ts';
+import { ACCOUNT_COMMANDS, previewCommand } from '#spine/cli-preview.ts';
 import {
   factoryCommand,
   jobLine,
@@ -67,10 +68,14 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
                                (asks before it starts and before each issue)
   approve-spec <id>            read and approve the spec (human, interactive terminal only)
   request-spec-changes <id>    send the spec, or a pull request that waits, back (human)
+  check-preview <id>           check the pull request in a browser where it is deployed, before
+                               you merge it (human; needs verify.preview in the config)
   merge <id>                   merge the job's pull request and record it (human)
   mark-merged <id>             record the merge once GitHub has it (human); then run <id>
                                checks the deployed change in a browser
   finish-unverified <id>       close merged work whose criteria are not all proven (human)
+  save-test-account            keep a test account for the browser checks (human)
+  forget-test-account          delete it from this machine (human)
   resume <id>                  resume a job that needs a human, or answer intake (human)
   cancel <id>                  stop a job (human)
 `;
@@ -92,6 +97,7 @@ const NO_ARGUMENT = new Set([
   'hub',
   'retro',
   ...EXPLORE_COMMANDS,
+  ...ACCOUNT_COMMANDS,
 ]);
 
 class UsageError extends Error {}
@@ -170,6 +176,7 @@ const NEEDS_CLEAN_RECORD = new Set([
   'approve-spec',
   'request-spec-changes',
   'resume',
+  'check-preview',
   'merge',
   'mark-merged',
 ]);
@@ -187,6 +194,7 @@ const CHANGES_JOBS = new Set([
   'retro',
   // They change none, but use the same guard and plan as a job.
   ...EXPLORE_COMMANDS,
+  'save-test-account',
 ]);
 
 /** Before a command that changes jobs: nothing else runs and no step or trial left a doubt. */
@@ -202,6 +210,16 @@ async function refuseUnsafeStart({ command, arg }: Parsed, wiring: FactoryComman
   }
 }
 
+/** Commands about the whole project, without an argument. */
+const PROJECT_COMMANDS: ReadonlyMap<string, (command: FactoryCommand) => Promise<number>> = new Map(
+  [
+    ['watch', watchIssues],
+    ['hub', hubStatus],
+    ['setup', setUpProject],
+    ['retro', retroCommand],
+  ],
+);
+
 /** The commands that need the real adapters; undefined for the others. */
 async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | undefined> {
   const { command, arg } = parsed;
@@ -210,12 +228,11 @@ async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | u
     wiring.out(jobLine(await createFromIssue(issueNumber(arg), wiring)));
     return 0;
   }
-  if (command === 'watch') return watchIssues(wiring);
-  if (command === 'hub') return hubStatus(wiring);
-  if (command === 'setup') return setUpProject(wiring);
-  if (command === 'retro') return retroCommand(wiring);
-  const explored = await exploreCommand(command, wiring);
-  if (explored !== undefined) return explored;
+  const other =
+    (await PROJECT_COMMANDS.get(command)?.(wiring)) ??
+    (await exploreCommand(command, wiring)) ??
+    (await previewCommand(command, arg, wiring));
+  if (other !== undefined) return other;
   return (await decideWithText(command, arg ?? '', wiring)) ?? factoryCommand(command, arg, wiring);
 }
 

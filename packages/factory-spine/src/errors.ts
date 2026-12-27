@@ -236,3 +236,8 @@ export class CodeHostError extends FactoryError {
 export class BrowserCheckError extends FactoryError {
   override name = 'BrowserCheckError';
 }
+
+/** The store of the test account could not be used, or has none that fits; never says more. */
+export class AccountStoreError extends FactoryError {
+  override name = 'AccountStoreError';
+}
