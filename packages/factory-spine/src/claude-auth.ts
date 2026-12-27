@@ -11,11 +11,16 @@ import { isRegularFile } from '#spine/fs-paths.ts';
 /** The only sign-in method stage runs accept: the user's own Claude subscription (ADR-0041). */
 export const SUBSCRIPTION = 'claude.ai';
 
-/** What `claude auth status` says, reduced to the two facts the spine uses. */
+/** What `claude auth status` says, reduced to what the factory uses. */
 export interface AuthStatus {
   readonly loggedIn: boolean;
   /** `claude.ai`, `none`, `api_key`, …; `unknown` when the output had no usable value. */
   readonly method: string;
+  /**
+   * The address of the signed-in account, only for the person's own screen: never logged,
+   * stored, printed by the command line or sent to the hub.
+   */
+  readonly account?: string;
 }
 
 /** Reports the sign-in of the user's `claude`; never reads or stores credentials. */
@@ -54,18 +59,24 @@ const STATUS_TIMEOUT_MS = 20_000;
 const MAX_STATUS_BYTES = 64 * 1024;
 const METHOD = /^[a-z0-9._-]{1,40}$/;
 
-/** Only `authMethod` is read; email, organisation and the rest are never kept. */
-function methodOf(stdout: string, loggedIn: boolean): string {
+/** An address with nothing in it that could hide or pass for other words. */
+const ACCOUNT =
+  /^(?!.*\p{Default_Ignorable_Code_Point})[\p{L}\p{N}._%+'-]{1,64}@[\p{L}\p{N}.-]{1,190}$/u;
+
+/** Only the method and the account's address are read; organisation and the rest are not. */
+function statusOf(stdout: string, loggedIn: boolean): AuthStatus {
+  const unknown = { loggedIn, method: loggedIn ? 'unknown' : 'none' };
+  let value: unknown;
   try {
-    const value: unknown = JSON.parse(stdout);
-    if (typeof value === 'object' && value !== null && 'authMethod' in value) {
-      const method = value.authMethod;
-      if (typeof method === 'string' && METHOD.test(method)) return method;
-    }
+    value = JSON.parse(stdout);
   } catch {
-    // Not JSON: fall through.
+    return unknown;
   }
-  return loggedIn ? 'unknown' : 'none';
+  if (typeof value !== 'object' || value === null) return unknown;
+  const { authMethod: method, email } = value as Readonly<Record<string, unknown>>;
+  if (typeof method !== 'string' || !METHOD.test(method)) return unknown;
+  const known = loggedIn && typeof email === 'string' && ACCOUNT.test(email);
+  return { loggedIn, method, ...(known && { account: email }) };
 }
 
 /** The real adapter: `<claude> auth status` with the runner's environment. */
@@ -112,7 +123,7 @@ export class ClaudeCliAuth implements ClaudeAuth {
       });
       child.once('close', (code) => {
         if (code === 0 || code === 1) {
-          done({ loggedIn: code === 0, method: methodOf(stdout, code === 0) });
+          done(statusOf(stdout, code === 0));
         } else fail(new ClaudeAuthError('claude could not report its sign-in'));
       });
     });

@@ -87,6 +87,7 @@ export { mergeTarget } from '#spine/cli-decide.ts';
 export type { FactoryWiring } from '#spine/cli-run.ts';
 export type { EventSink, SinkResult, SinkTrouble } from '#spine/event-sink.ts';
 export type { HubEvent } from '#spine/hub-events.ts';
+export { FENCE_CLOSE, FENCE_OPEN } from '#spine/stage-docs.ts';
 export { withoutHub } from '#spine/hub-settings.ts';
 export { NO_OBSERVER, type JobObserver } from '#spine/job-observer.ts';
 export { realWiring } from '#spine/cli-wiring.ts';

@@ -47,7 +47,7 @@ vi.mock('vscode', () => {
 const { ClaudeAccount } = await import('./claude-account.ts');
 
 const OUT: AuthStatus = { loggedIn: false, method: 'none' };
-const IN: AuthStatus = { loggedIn: true, method: 'claude.ai' };
+const IN: AuthStatus = { loggedIn: true, method: 'claude.ai', account: 'me@example.invalid' };
 
 /** What claude answers now; a test may hold an answer back. */
 let status: () => Promise<AuthStatus>;
@@ -99,9 +99,9 @@ it('says signed in after the terminal, though a check from before is still on it
   ide.closed[0]?.(terminals[0]);
   late(OUT);
   await vi.waitFor(() => {
-    expect(ide.said).toEqual(['You are signed in to Claude.']);
+    expect(ide.said).toEqual(['Signed in as me@example.invalid.']);
   });
-  expect(mine.state).toBe('signed-in');
+  expect(mine.now.state).toBe('signed-in');
 });
 
 it('opens one terminal for two clicks, and shows it again after', async () => {
@@ -138,7 +138,7 @@ it('checks when the window gets the focus, only until the person is signed in', 
   status = () => Promise.resolve(IN);
   ide.focused[0]?.({ focused: true });
   await vi.waitFor(() => {
-    expect(mine.state).toBe('signed-in');
+    expect(mine.now.state).toBe('signed-in');
   });
   ide.focused[0]?.({ focused: true });
   expect(checks).toBe(2);

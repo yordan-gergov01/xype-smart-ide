@@ -11,8 +11,9 @@ type Entries = readonly (readonly [string, string])[];
 
 /**
  * The integrity check of a running step, kept outside the project. When the spine is ended
- * in the middle of a step (a second Ctrl+C, a closed terminal, a stage that ends its parent)
- * the next command that uses the jobs compares with it (cut-off-steps.ts), so a change made in that step is held and not adopted.
+ * in the middle of a step (a Ctrl+C during a long clean-up, a closed terminal, a stage that
+ * ends its parent), the next command that uses the jobs compares with it (cut-off-steps.ts),
+ * so a change made in that step is held and not adopted.
  * Digests and names only.
  */
 export class StepRecord {

@@ -10,14 +10,15 @@ const live = (): AbortSignal => new AbortController().signal;
 /** The behaviour every `ClaudeAuth` must have; `make` returns one in `scenario`. */
 export function authContract(name: string, make: (scenario: AuthScenario) => ClaudeAuth): void {
   describe(`ClaudeAuth contract: ${name}`, () => {
-    it('reports a subscription sign-in', async () => {
+    it('reports a subscription sign-in and whose it is', async () => {
       await expect(make('subscription').status(live())).resolves.toEqual({
         loggedIn: true,
         method: 'claude.ai',
+        account: 'sample@example.invalid',
       });
     });
 
-    it('reports an API-key sign-in by its method only', async () => {
+    it('reports an API-key sign-in by its method', async () => {
       await expect(make('api-key').status(live())).resolves.toEqual({
         loggedIn: true,
         method: 'api_key',

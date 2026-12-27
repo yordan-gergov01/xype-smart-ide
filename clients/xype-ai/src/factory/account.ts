@@ -52,19 +52,30 @@ const TEXTS: Readonly<Record<ClaudeState, AccountText>> = {
   },
 };
 
-export const accountText = (state: ClaudeState): AccountText => TEXTS[state];
+/** What Claude Code says, with the account's address when it names one. */
+export interface SignIn {
+  readonly state: ClaudeState;
+  readonly account?: string | undefined;
+}
+
+export function accountText({ state, account }: SignIn): AccountText {
+  const text = TEXTS[state];
+  // A person with several accounts has to see which one the factory uses.
+  if (state !== 'signed-in' || account === undefined) return text;
+  return { ...text, short: `Signed in as ${account}` };
+}
 
 /** What Claude Code says now; `auth` is undefined when it was not found. */
-export async function claudeState(
+export async function claudeSignIn(
   auth: ClaudeAuth | undefined,
   signal: AbortSignal,
-): Promise<ClaudeState> {
-  if (auth === undefined) return 'missing';
+): Promise<SignIn> {
+  if (auth === undefined) return { state: 'missing' };
   try {
-    const { loggedIn, method } = await auth.status(signal);
-    if (!loggedIn) return 'signed-out';
-    return method === SUBSCRIPTION ? 'signed-in' : 'other-sign-in';
+    const { loggedIn, method, account } = await auth.status(signal);
+    if (!loggedIn) return { state: 'signed-out' };
+    return { state: method === SUBSCRIPTION ? 'signed-in' : 'other-sign-in', account };
   } catch {
-    return 'unknown';
+    return { state: 'unknown' };
   }
 }

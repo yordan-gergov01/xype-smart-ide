@@ -31,7 +31,7 @@ Chosen option: **1**.
 - **What was read is what is approved.** The extension keeps the text the page showed. The command prints the text it is about to act on; if they differ, nothing is asked. The spine compares once more and binds the approval to the text's digest.
 - **A touched record decides nothing.** After a cut-off step the first command compares what was there before. From this slice on every decision but `cancel`, and `finish-unverified` for merged work, is refused while the job, or something all jobs share, is held.
 - **Runs.** `run`, `watch` and `login` start in a terminal the person sees, without a shell. They show models, caps and the place of publication and ask there.
-- **The page is not trusted.** It loads nothing, runs only its own script, and can name one action from a fixed list plus the person's words. Agents' and issues' text is shown line by line as text with hidden characters as codes; Markdown is not rendered. Only links to github.com are opened.
+- **The page is not trusted.** It loads nothing, runs only its own script, and can name one action from a fixed list plus the person's words. Agents' and issues' text was shown line by line, without rendering Markdown, until the amendment of 2026-12-27 below. Only links to github.com are opened.
 - **Merge.** The code host seam has `merge(number, head)`: one commit, refused by the host if the branch no longer ends in that commit. GitHub's own rules still decide whether the checks have passed: a project without required checks lets a red pull request in, so `ci-ok` or its equivalent must be required there. The job is locked and looked at again after the question.
 - **Code changes** open in the IDE's diff editor from git objects, not from the worktree.
 - **Shipping.** The build bundles the command line and the files it names by path into `dist/xype-factory/`; the installer adds a `node.exe` with its licence. Without it (development) the extension takes Node.js 24.2 or newer from `PATH`. The integrity check watches the shipped command line, pack, extension and Node.js, since the install folder belongs to the user. The IDE's own executable is never used: the stage guard and the step's process group start it again.
@@ -54,9 +54,20 @@ Chosen option: **1**.
 The panel used the sign-in of the `claude` on the computer without saying so, and its sign-in command needed an open project. The owner, already signed in through Claude Code, could not tell why nothing asked them to.
 
 - A second view, **Setup**, always shows the Claude sign-in, the project's settings and the model of each step. A click on a row does the next useful thing. The home page shows the sign-in too, and the empty Jobs view offers it as a button.
-- The sign-in is asked from `claude auth status`, only whether there is one and of which kind, and kept in memory. The panel never shows or keeps an email address, and never reads a credential (ADR-0041).
+- The sign-in is asked from `claude auth status`, only whether there is one and of which kind, and kept in memory. It never reads a credential (ADR-0041). The account's address is shown since the next amendment.
 - Signing in needs no project, so it runs in a terminal of its own instead of a task.
 - It says that another account changes Claude Code on the whole computer before it starts.
+
+## Amendment: readable documents and the account's name (2026-12-27)
+
+In the first real run the owner could not read the job's page: every document stood there as raw Markdown, one under the other. With several Claude accounts they also could not tell which one was signed in. Decided by the owner on 2026-12-27.
+
+- **Documents.** The page has a list of the job's documents in the order of the work, each with a word on where it stands, and shows one at a time, made readable. A sentence above the buttons says what the person does now.
+- **Our own small renderer, not a Markdown library.** It makes headings, lists, tables, quotes, code and bold, and finds code blocks with the spine's own patterns, so both see the same headings. A single `*` always stays, since a path may hold it. Everything else (HTML, comments, links, pictures) stays in sight as written, hidden characters stay codes, and nothing is loaded. A test compares the words of the text with the words on the page.
+- **What is left out is said.** The lines the spine writes around an issue for the agents and the colour codes of a log are not shown. The first line of an intake, a review or the risk rules (`DECISION`, `VERDICT`, `BAND`) is said in words; no other document can give itself such a word. "Show original" shows every document line by line as it is.
+- **The approval still holds for the original text**, compared and hashed as before.
+- **The account's address** comes from `claude auth status` and is shown in *Setup*, on the home page and in the messages around a sign-in. It is kept in memory only: not written to a file, printed by the command line, logged or sent to the hub.
+- Considered: a Markdown library with a sanitizer (a new dependency that hides comments and follows its own idea of what is harmless).
 
 ## Pros and cons of the options
 

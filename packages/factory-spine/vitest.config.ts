@@ -1,9 +1,17 @@
+import { availableParallelism, totalmem } from 'node:os';
+
 import { defineConfig } from 'vitest/config';
+
+// Many tests start a browser, git or several processes. With a worker per core they ran out
+// of memory on a computer with 8 GB, and then out of time (issue 74's first checks).
+const GIB_PER_WORKER = 3;
+const byMemory = Math.floor(totalmem() / 1024 ** 3 / GIB_PER_WORKER);
 
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     environment: 'node',
+    maxWorkers: Math.max(1, Math.min(availableParallelism() - 1, byMemory)),
     // Many tests start real processes or git, which is slow on a busy Windows machine.
     testTimeout: 30_000,
     hookTimeout: 30_000,

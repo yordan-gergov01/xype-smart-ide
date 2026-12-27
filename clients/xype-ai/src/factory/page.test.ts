@@ -33,30 +33,34 @@ describe('jobPage', () => {
     expect(page()).not.toMatch(/ on\w+=|style=|https?:/);
   });
 
-  it('keeps every line of a document, whatever its Markdown', () => {
-    const text = ['# feat: greet', '', '```ts', '# not a heading', '```', '<!-- hidden -->', 'end'];
-    const html = page(
-      sampleDetails(spec, {
-        documents: [{ name: 'spec.md', title: 'Spec', text: `${text.join('\n')}\n` }],
-      }),
+  it('keeps the original of a document line by line, one click away', () => {
+    const text = '# feat: greet\n\n```ts\n# not a heading\n```\n<!-- hidden -->\nend\n';
+    const documents = [{ name: 'spec.md', title: 'Spec', text }];
+    const html = page(sampleDetails(spec, { documents }));
+    const original = /<pre class="original" hidden>\n([\s\S]*?)<\/pre>/.exec(html)?.[1] ?? '';
+    const back = original.replace(/&#(\d+);/g, (_, code: string) =>
+      String.fromCharCode(Number(code)),
     );
-    const pre = /<pre>([\s\S]*)<\/pre>/.exec(html)?.[1] ?? '';
-    const back = pre
-      .replace(/<\/?span[^>]*>/g, '')
-      .replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)));
-    expect(back).toBe(`${text.join('\n')}\n`);
-    expect(pre).toContain('<span class="code"># not a heading');
-    expect(pre).toContain('<span class="heading"># feat: greet');
+    expect(`${back}\n`).toBe(text);
+    expect(html).toContain('data-original aria-pressed="false">Show original</button>');
   });
 
-  it('opens the document the next step is about', () => {
+  it('opens the document the next step is about, and lists the others', () => {
     const documents = [
       { name: 'last-problem.md', title: 'Last problem', text: 'x' },
       { name: 'spec.md', title: 'Spec', text: 'y' },
     ];
-    expect(page(sampleDetails(spec, { documents }))).toContain('data-name="spec.md" open');
+    const open = (html: string): string[] =>
+      [...html.matchAll(/<section data-name="([^"]*)"[^>]*"(?: hidden)?>/g)]
+        .filter(([tag]) => !tag.endsWith(' hidden>'))
+        .map(([, name = '']) => name);
+    const waiting = page(sampleDetails(spec, { documents }));
+    expect(open(waiting)).toEqual(['spec.md']);
+    expect(waiting).toContain('data-show="spec.md" aria-current="true"');
+    expect(waiting).toContain('<small class="wait">Waits for you</small>');
+    expect(waiting).toContain('data-show="last-problem.md"><span>');
     const stuck = sampleJob({ stage: 'build', status: 'needs-human' });
-    expect(page(sampleDetails(stuck, { documents }))).toContain('data-name="last-problem.md" open');
+    expect(open(page(sampleDetails(stuck, { documents })))).toEqual(['last-problem.md']);
   });
 
   it('has a button per action, the next step marked, and a field when words are sent', () => {
@@ -67,7 +71,7 @@ describe('jobPage', () => {
     const asked = sampleJob({ status: 'needs-human' }, { needsAnswers: true });
     expect(page(sampleDetails(asked))).toContain('data-action="answer" class="main"');
     const running = page(sampleDetails({ ...spec, running: true }));
-    expect(running).not.toContain('<button');
+    expect(running).not.toContain('data-action');
     expect(running).toContain('runs in the terminal');
   });
 
