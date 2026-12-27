@@ -41,7 +41,7 @@ The job's state never changes. `merge` prints the result above its question; the
 - The program types nothing unless the main page has the configured origin and path, and the password field is one of type `password`. Anything else ends as the problem `sign-in`.
 - The account goes from the store to the program's standard input. It is in no argument, variable, file, log or report.
 - An entry saved for other addresses or another sign-in page counts as missing.
-- An agent's step can neither fill nor compare a password field.
+- An agent's step can neither fill nor compare a password field, also after the page shows what it holds: a field that was one stays one as long as the element, or its id, name or label, is the same, and so does the one with the configured label. A target with a role and a name is refused with `password` when the name of any element of that role could be made from such a field, whether the name fits or not. After the sign-in the first step starts from an empty page.
 - A sign-in that fails in the middle of the checks is tried once more; when the account cannot sign in at all, the run ends without a result.
 
 ## Seams
@@ -61,5 +61,6 @@ See ADR-0056. Also: checks at a fixed staging address see whatever else is deplo
 3. A spec that was sent back and approved anew gets new checks.
 4. A result is shown as being about an earlier commit once the pull request has a new one.
 5. The password is in no file, line, argument or status after a check with a sign-in.
-6. A page at another path, or a field that is not a password field, gets nothing typed.
-7. A config that names another address or sign-in page does not get the saved account.
+6. A right and a wrong guess of what a password field holds end in the same way, through every kind of target.
+7. A page at another path, or a field that is not a password field, gets nothing typed.
+8. A config that names another address or sign-in page does not get the saved account.

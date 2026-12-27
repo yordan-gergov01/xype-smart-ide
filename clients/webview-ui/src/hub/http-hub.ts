@@ -23,7 +23,11 @@ const ANSWER_WITHIN_MS = 15_000;
 const SILENCE_MS = 45_000;
 const LONGEST_RETRY_AFTER_S = 300;
 
+/** What `HttpHub` needs of `fetch`; the extension brings one that trusts a local hub's CA. */
+export type HubFetch = (url: string, init: RequestInit) => Promise<Response>;
+
 export interface HttpHubOptions {
+  readonly fetch?: HubFetch;
   readonly silenceMs?: number;
   readonly answerWithinMs?: number;
 }
@@ -31,6 +35,7 @@ export interface HttpHubOptions {
 /** The hub over HTTPS (docs/interfaces.md). Tokens never leave this object. */
 export class HttpHub implements Hub {
   readonly #baseUrl: string;
+  readonly #fetch: HubFetch;
   readonly #silenceMs: number;
   readonly #answerWithinMs: number;
   readonly #session = new TokenSession((refreshToken) =>
@@ -40,6 +45,7 @@ export class HttpHub implements Hub {
   /** `baseUrl` ends with a slash: `https://host/api/v1/`. */
   constructor(baseUrl: string, options: HttpHubOptions = {}) {
     this.#baseUrl = baseUrl;
+    this.#fetch = options.fetch ?? ((url, init) => fetch(url, init));
     this.#silenceMs = options.silenceMs ?? SILENCE_MS;
     this.#answerWithinMs = options.answerWithinMs ?? ANSWER_WITHIN_MS;
   }
@@ -151,7 +157,7 @@ export class HttpHub implements Hub {
     const caller = init.signal ?? undefined;
     const signal = caller === undefined ? slow.signal : AbortSignal.any([caller, slow.signal]);
     try {
-      const response = await fetch(`${this.#baseUrl}${path}`, {
+      const response = await this.#fetch(`${this.#baseUrl}${path}`, {
         ...init,
         signal,
         cache: 'no-store',
@@ -176,6 +182,8 @@ class RefusedInputError extends HubUnavailableError {
 
 function refuseErrors(response: Response): void {
   if (response.ok) return;
+  // Nobody reads it, and an unread body keeps its connection.
+  response.body?.cancel().catch(() => undefined);
   if (response.status === 401) throw new SignedOutError('the hub refused the token');
   if (response.status === 422) throw new RefusedInputError('the hub refused the request');
   if (response.status === 429) {

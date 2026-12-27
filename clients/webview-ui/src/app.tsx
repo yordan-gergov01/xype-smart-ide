@@ -24,13 +24,14 @@ export function App({ host }: { readonly host: Host }) {
   const subscribe = useCallback((changed: () => void) => hub.onSession(changed), [hub]);
   const signedIn = useSyncExternalStore(subscribe, () => hub.signedIn());
   // Stays true when the hub ends the session, and only then.
-  const [expected, setExpected] = useState(false);
+  const [expected, setExpected] = useState(() => hub.signedIn());
   if (!signedIn) {
     return (
       <main>
         <SignIn
           hub={hub}
           ended={expected}
+          note={host.sessionNote}
           onSignedIn={() => {
             setExpected(true);
           }}
@@ -89,7 +90,15 @@ function Navigation({ current }: { readonly current: Route }) {
   return (
     <nav aria-label="Views">
       {ROUTES.map(({ hash, name }) => (
-        <a key={hash} href={hash} aria-current={hash === current.hash ? 'page' : undefined}>
+        <a
+          key={hash}
+          href={hash}
+          aria-current={hash === current.hash ? 'page' : undefined}
+          onClick={({ altKey, ctrlKey, metaKey, shiftKey }) => {
+            // In the IDE the link alone does nothing: it only scrolls to such an element.
+            if (!(altKey || ctrlKey || metaKey || shiftKey)) window.location.hash = hash;
+          }}
+        >
           {name}
         </a>
       ))}

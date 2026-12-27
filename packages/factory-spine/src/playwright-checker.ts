@@ -176,11 +176,14 @@ export class PlaywrightChecker implements BrowserChecker, BrowserExplorer {
     try {
       const input = join(folder, 'input.json');
       const page = join(folder, 'page.json');
-      const { origin, steps, timeoutMs, signIn } = check;
+      const { origin, steps, timeoutMs, signIn, passwordLabel } = check;
       const signedIn = signIn !== undefined;
       await writeFile(
         input,
-        JSON.stringify({ browser, origin, steps, stepMs, signedIn, ...(look && { look: page }) }),
+        JSON.stringify({
+          ...{ browser, origin, steps, stepMs, signedIn, passwordLabel },
+          ...(look && { look: page }),
+        }),
       );
       const program = {
         file: process.execPath,

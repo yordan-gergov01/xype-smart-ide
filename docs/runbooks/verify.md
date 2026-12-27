@@ -96,7 +96,7 @@ In the IDE: *Check before merge* on the job's page. It asks first, since the ver
 | `mismatch` | The element or path is there, but not as expected |
 | `wrong-kind` | The element cannot do that, such as the value of a heading |
 | `away` | The page went to another address, such as a sign-in service |
-| `password` | The step would type into a password field |
+| `password` | The step would type into a password field, or could learn what one holds (such as a row named by its content, on a page with a password field in a table) |
 | `sign-in` | The test account could not sign in for this check |
 | `timeout` | The check took over 60 seconds |
 | `unreachable` | That page did not load, or a gateway answered for it, though the address answers |

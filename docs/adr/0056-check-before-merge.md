@@ -32,7 +32,7 @@ Chosen: **1** and, by the owner on 2026-12-25, **a**.
 - **The result** is a report in the job folder, a record bound to that commit, and the commit status `factory/preview` with two numbers. The merge question and the panel say: passed, not proven, not run, or about an earlier commit. A new push has no status, so nothing has to be taken back. `factory/preview` must not be a required check.
 - **The same checks.** The plan the verifier wrote is kept with the digest of the approved spec and used again after the merge, without paying again. Another spec makes it void.
 - **The account.** `save-test-account` asks for the name and the password in the terminal, without showing the password, and puts both in the Windows Credential Manager, one entry for each set of addresses and sign-in page the committed config and the open jobs name, after showing them. When a job's config names others, there is no entry for it. Nothing is asked for while a job is held, since what was changed could be the program that takes the password.
-- **Signing in** is not a step an agent can write. An agent only marks a check as `signedIn`. The check's program gets the account through its standard input, opens the configured page, and types only when the page has the configured address and path and the field is a password field. The explorer never signs in, since an agent reads what its pages show.
+- **Signing in** is not a step an agent can write. An agent only marks a check as `signedIn`. The check's program gets the account through its standard input, opens the configured page, and types only when the page has the configured address and path and the field is a password field. The explorer never signs in, since an agent reads what its pages show. A step that could tell an agent what a password field holds, by its value or by the name of an element around it, is refused whether the guess is right or wrong.
 - **No new dependency.** Windows PowerShell calls the system's own functions. On other systems the command says that it is not supported yet.
 
 ### Consequences
@@ -41,6 +41,7 @@ Chosen: **1** and, by the owner on 2026-12-25, **a**.
 - Good: criteria behind a sign-in can be proven.
 - Bad: **the credential store keeps the password from other people, not from programs of the same person.** The builder's commands and the project's own checks run as that person and could ask for it. The stage guard refuses the known ways, which is a net and no wall. The deployment under test gets the password as well. So the account must be a test account, with a password used nowhere else and no real data behind it. The command says so before it asks.
 - Bad: the project must publish its commit id on a page, and a build of a pull request has to show the pull request's head, not GitHub's merge commit.
+- Bad: on a page with a password field inside a table, rows and cells cannot be named as targets, since their names would hold the password.
 - Bad: a sign-in through another host, a second factor or a CAPTCHA does not work. The browser still reaches one address only.
 - Bad: a deployment that starts and ends between the two looks at the version would go unnoticed.
 

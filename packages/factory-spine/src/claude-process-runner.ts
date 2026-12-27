@@ -5,6 +5,7 @@ import { PackError, stageGuard } from 'factory-pack';
 
 import { RunnerAbortedError, RunnerError, RunnerRefusedError } from '#spine/errors.ts';
 import { codeOf } from '#spine/fs-paths.ts';
+import { HUB_VARIABLES } from '#spine/hub-settings.ts';
 import { openProcessGroup } from '#spine/process-group.ts';
 import { killTree } from '#spine/process-tree.ts';
 import { LineSplitter } from '#spine/line-splitter.ts';
@@ -56,11 +57,11 @@ export const CODE_HOST_VARIABLES: readonly RegExp[] = [
   /^GITHUB_ENTERPRISE_TOKEN$/,
 ];
 
-const WITHHELD = [...BILLING_VARIABLES, ...CODE_HOST_VARIABLES];
+const WITHHELD = [...BILLING_VARIABLES, ...CODE_HOST_VARIABLES, HUB_VARIABLES];
 
 const STDERR_TAIL = 4096;
 
-/** `env` without billing variables or code-host credentials: what every `claude` gets. */
+/** `env` without billing variables, code-host or hub credentials: what every `claude` gets. */
 export function childEnv(env: ClaudeProcessRunnerOptions['env']): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(env)) {

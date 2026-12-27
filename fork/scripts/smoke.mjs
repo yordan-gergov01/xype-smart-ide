@@ -1,15 +1,17 @@
 // Checks that the factory's command line works as installed, then starts the installed IDE
-// with an empty profile and checks that it is XYPE IDE with its extensions active:
+// with an empty profile and checks that it is XYPE IDE with its extensions active and the
+// Factory first in the activity bar:
 //   node fork/scripts/smoke.mjs --app <install folder> --out <folder for logs>
 
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 
 import { FORK, REPO, log, readJson } from './cli.mjs';
-import { activationProblems } from './smoke-log.mjs';
+import { activationProblems, activityBarProblems } from './smoke-log.mjs';
 
 const TIMEOUT_MS = 120_000;
 const POLL_MS = 2_000;
@@ -53,6 +55,24 @@ function checkFactory(app, project) {
     throw new Error(`xype-factory init: ${String(result.error ?? result.stderr)}`);
 }
 
+/**
+ * The activity bar as the IDE stored it in the profile.
+ *
+ * @param {string} profile
+ */
+function storedActivityBar(profile) {
+  const file = path.join(profile, 'User/globalStorage/state.vscdb');
+  const state = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+  try {
+    const row = state
+      .prepare('SELECT value FROM ItemTable WHERE key = ?')
+      .get('workbench.activity.pinnedViewlets2');
+    return row === undefined ? undefined : String(row['value']);
+  } finally {
+    state.close();
+  }
+}
+
 /** @param {string} file */
 function screenshot(file) {
   const script = path.join(FORK, 'scripts/screenshot.ps1');
@@ -89,7 +109,10 @@ try {
   await sleep(PAINT_MS);
   screenshot(path.join(out, 'home.png'));
   // Activation is logged before it runs, so a failure shows up only now.
-  const late = activationProblems(readHostLog(logs), expected);
+  const late = [
+    ...activationProblems(readHostLog(logs), expected),
+    ...activityBarProblems(storedActivityBar(path.join(out, 'profile'))),
+  ];
   if (late.length > 0) throw new Error(late.join(', '));
   if (ide.exitCode !== null) throw new Error(`The IDE ended with ${String(ide.exitCode)}`);
   log(`${nameLong} runs; active: ${expected.join(', ')}`);

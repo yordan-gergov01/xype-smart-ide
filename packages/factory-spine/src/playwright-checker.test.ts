@@ -90,6 +90,109 @@ describe('PlaywrightChecker', { timeout: 90_000 }, () => {
     expect(clear).toMatchObject({ outcome: 'failed', step: 2, problem: 'password' });
   });
 
+  it('tells nothing of a password through the names of elements around its field', async () => {
+    const around = [
+      ['row', 'Secret '],
+      ['cell', ''],
+      ['checkbox', 'Keep '],
+      ['button', 'Named '],
+      ['tab', 'Named '],
+    ] as const;
+    for (const [role, before] of around) {
+      const results = await Promise.all(
+        ['guess-me', 'wrong'].map((guess) => {
+          const target = { role, name: `${before}${guess}` };
+          const act = role === 'row' ? 'gone' : 'see';
+          return checker().run(
+            run([
+              { do: 'open', path: '/secrets' },
+              { do: act, target },
+            ]),
+            live(),
+          );
+        }),
+      );
+      const same = { outcome: 'failed', step: 2, problem: 'password' };
+      expect(results, role).toMatchObject([same, same]);
+    }
+  });
+
+  it('ends alike for every guess when the page goes on while a step waits', async () => {
+    const results = await Promise.all(
+      ['guess-me', 'wrong'].map((guess) => {
+        const steps: readonly BrowserStep[] = [
+          { do: 'open', path: '/saving' },
+          { do: 'click', target: { text: 'Save' } },
+          { do: 'see', target: { role: 'row', name: `Secret ${guess}` } },
+        ];
+        return checker().run(run(steps), live());
+      }),
+    );
+    const same = { outcome: 'failed', step: 3, problem: 'password' };
+    expect(results).toMatchObject([same, same]);
+  });
+
+  it('knows a password field again when the page puts another in its place', async () => {
+    const steps: readonly BrowserStep[] = [
+      { do: 'open', path: '/secrets' },
+      { do: 'click', target: { text: 'Swap' } },
+      { do: 'value', target: { label: 'Code' }, value: 'guess-me' },
+    ];
+    const result = await checker().run(run(steps), live());
+    expect(result).toMatchObject({ outcome: 'failed', step: 3, problem: 'password' });
+  });
+
+  it('names the buttons of a sign-in page, also next to one that shows the password', async () => {
+    const steps: readonly BrowserStep[] = [
+      { do: 'open', path: '/eye' },
+      { do: 'see', target: { role: 'button', name: 'Sign in' } },
+    ];
+    expect(await checker().run(run(steps), live())).toMatchObject({ outcome: 'passed' });
+  });
+
+  it('still finds a password field, and what stands apart from one, by name', async () => {
+    const steps: readonly BrowserStep[] = [
+      { do: 'open', path: '/secrets' },
+      { do: 'see', target: { role: 'textbox', name: 'Password' } },
+      { do: 'see', target: { role: 'heading', name: 'Account' } },
+    ];
+    expect(await checker().run(run(steps), live())).toMatchObject({ outcome: 'passed' });
+  });
+
+  it('takes a field for one of a password also after the page shows what it holds', async () => {
+    const pin = { label: 'Password' };
+    const uses: readonly BrowserStep[] = [
+      { do: 'value', target: pin, value: 'guess-me' },
+      { do: 'fill', target: pin, value: 'x' },
+    ];
+    for (const use of uses) {
+      const steps: readonly BrowserStep[] = [
+        { do: 'open', path: '/secrets' },
+        { do: 'click', target: { text: 'Show' } },
+        use,
+      ];
+      const result = await checker().run(run(steps), live());
+      expect(result).toMatchObject({ outcome: 'failed', step: 3, problem: 'password' });
+    }
+  });
+
+  it('knows the configured password field also when it never hides what is typed', async () => {
+    const fill: BrowserStep = { do: 'fill', target: { label: 'Password' }, value: 'x' };
+    const steps = run([{ do: 'open', path: '/shown' }, fill]);
+    const result = await checker().run({ ...steps, passwordLabel: 'Password' }, live());
+    expect(result).toMatchObject({ outcome: 'failed', step: 2, problem: 'password' });
+  });
+
+  it('leaves nothing of the filled-in sign-in page to the steps after it', async () => {
+    const steps: readonly BrowserStep[] = [
+      { do: 'open', path: '/stay#again' },
+      { do: 'value', target: { label: 'Email' }, value: '' },
+    ];
+    const signIn = { ...SAMPLE_SIGN_IN, path: '/stay', account: SAMPLE_ACCOUNT };
+    const result = await checker().run({ ...run(steps), signIn }, live());
+    expect(result).toMatchObject({ outcome: 'passed' });
+  });
+
   it('does not call an element missing that it found, when the page then stops answering', async () => {
     const read: BrowserStep = { do: 'read', target: { role: 'heading' }, text: 'Something else' };
     const result = await checker(4000).run(run([{ do: 'open', path: '/busy' }, read]), live());

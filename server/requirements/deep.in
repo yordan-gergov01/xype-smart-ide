@@ -1,0 +1,9 @@
+# The tools of the weekly deep checks (ADR-0055) on top of the test tooling; kept apart so
+# that nobody needs them for ordinary work.
+-r dev.in
+-c dev.txt
+
+# Looks for counterexamples to the contracts in tests/contracts/.
+crosshair-tool
+# Mutation testing: changes the code and expects a test to fail.
+mutmut

@@ -8,5 +8,5 @@
     "allowJs": true,
     "checkJs": true
   },
-  "include": ["src/**/*.ts", "src/**/*.mjs", "vitest.config.ts"]
+  "include": ["src/**/*.ts", "src/**/*.mjs", "vitest.config.ts", "vitest.pure.config.ts"]
 }

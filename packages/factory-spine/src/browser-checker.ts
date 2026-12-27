@@ -13,7 +13,7 @@ export const PROBLEMS = [
   'wrong-kind',
   /** The page went to another address, which is never reachable. */
   'away',
-  /** The step would type into a password field. */
+  /** The step would type into a password field, or could learn what one holds. */
   'password',
   /** The test account could not sign in, or the page was not the configured one. */
   'sign-in',
@@ -59,6 +59,8 @@ export interface SignIn extends SignInConfig {
 }
 
 export interface CheckRun extends BrowserRun {
+  /** The label of the configured password field, which no step may fill or compare. */
+  readonly passwordLabel?: string | undefined;
   /** Signs in before the first step; never named in a result. */
   readonly signIn?: SignIn;
 }

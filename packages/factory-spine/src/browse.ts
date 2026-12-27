@@ -23,11 +23,12 @@ export function browseWith(
   let account: Promise<SignIn> | undefined;
   const { key: project } = trees;
   return async (steps, { address: origin, signedIn }) => {
-    if (!signedIn) return browser.run({ origin, steps, timeoutMs: CHECK_MS }, signal);
     const { verify } = base.config;
+    const run = { origin, steps, passwordLabel: verify?.signIn?.password };
+    if (!signedIn) return browser.run({ ...run, timeoutMs: CHECK_MS }, signal);
     if (verify === undefined) throw new ConfigInvalidError('it has no block "verify"');
     account ??= signInFor(accounts, project, verify);
     const signIn = await account;
-    return browser.run({ origin, steps, timeoutMs: CHECK_MS + SIGN_IN_MS, signIn }, signal);
+    return browser.run({ ...run, timeoutMs: CHECK_MS + SIGN_IN_MS, signIn }, signal);
   };
 }

@@ -4,6 +4,7 @@ import type { Locator, Page, Response } from 'playwright-core';
 
 import type { Problem, SignIn } from '#spine/browser-checker.ts';
 import type { BrowserStep, ProgramStep, Target } from '#spine/browser-checks.ts';
+import { PasswordGuard } from '#spine/browser/password-guard.ts';
 
 /** A step that did not pass, with the fixed word the report shows. */
 export class StepProblem extends Error {
@@ -22,8 +23,6 @@ const HOLDS_VALUE = 'input, textarea, select';
 const FIELD = 'input, textarea, [contenteditable]';
 /** Where the test account's password may go: only what hides it. */
 const HIDDEN = 'input[type=password i]';
-/** Also one that a page shows in clear text. */
-const PASSWORD = 'input[type=password i], input[autocomplete*=password i]';
 /** Text as a person sees it: runs of white space count as one space. */
 const plain = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
@@ -50,13 +49,15 @@ export class StepDriver {
   readonly #page: Page;
   readonly #origin: string;
   readonly #stepMs: number;
+  readonly #passwords: PasswordGuard;
   #away = false;
   #crashed = false;
 
-  constructor(page: Page, origin: string, stepMs: number) {
+  constructor(page: Page, origin: string, stepMs: number, passwordLabel?: string) {
     this.#page = page;
     this.#origin = origin;
     this.#stepMs = stepMs;
+    this.#passwords = new PasswordGuard(page, passwordLabel);
     page.on('crash', () => {
       this.#crashed = true;
     });
@@ -103,6 +104,8 @@ export class StepDriver {
       await field.fill(at.account.password, { timeout: TYPE_MS });
       await page.getByRole('button', { name: at.button, ...exact }).click();
       await done.waitFor();
+      // A step that opens the same page at another `#` would otherwise find the form filled in.
+      await page.goto('about:blank');
     } catch (error) {
       if (this.#crashed || page.isClosed()) throw new StepProblem('browser');
       // A sign-in page that leads to another host is there, but not one the checks can use.
@@ -125,6 +128,7 @@ export class StepDriver {
       case 'reload':
         return this.#load(() => this.#page.reload());
       case 'press':
+        await this.#until(async () => (await this.#passwords.remember()) !== undefined);
         return this.#page.keyboard.press(step.key);
       case 'at':
         return this.#until(() => Promise.resolve(this.#path() === step.path));
@@ -137,7 +141,49 @@ export class StepDriver {
     }
   }
 
+  /**
+   * Notes the password fields, and refuses a target whose name could be made from one, whether
+   * it fits or not. Names the page's document, or is undefined when the page went on.
+   */
+  async #guard({ target }: { readonly target: Target }): Promise<string | undefined> {
+    const document = await this.#passwords.remember();
+    if (document === undefined || !('role' in target) || target.name === undefined) return document;
+    const held = await this.#passwords.namesHoldPassword(target.role);
+    if (held === true) throw new StepProblem('password');
+    return held === false ? document : undefined;
+  }
+
+  /**
+   * One guarded look at the page. What it says, an error too, counts only when the same
+   * document passed the guard before and after: a page that went on in between would
+   * otherwise tell a right guess from a wrong one.
+   */
+  async #looked(step: { readonly target: Target }, look: () => Promise<boolean>): Promise<boolean> {
+    const document = await this.#guard(step);
+    if (document === undefined) return false;
+    const seen = await look().then(
+      (holds) => () => holds,
+      (error: unknown) => () => {
+        throw error;
+      },
+    );
+    return (await this.#guard(step)) === document && seen();
+  }
+
   async #element(step: Extract<BrowserStep, { target: Target }>, at: Locator): Promise<void> {
+    if (step.do === 'gone') {
+      const gone = async () => (await at.filter({ visible: true }).count()) === 0;
+      return this.#until(() => this.#looked(step, gone));
+    }
+    await this.#until(() => this.#looked(step, () => at.isVisible()), 'not-found');
+    return this.#use(step, at);
+  }
+
+  /** The step on an element that is there. */
+  async #use(
+    step: Exclude<Extract<BrowserStep, { target: Target }>, { do: 'gone' }>,
+    at: Locator,
+  ): Promise<void> {
     switch (step.do) {
       case 'click':
         return at.click();
@@ -147,26 +193,29 @@ export class StepDriver {
       case 'select':
         await at.selectOption({ label: step.value });
         return;
-      case 'gone':
-        return this.#until(async () => (await at.filter({ visible: true }).count()) === 0);
       case 'see':
-        return at.waitFor();
+        return;
       case 'read':
-        await at.waitFor();
-        return this.#until(async () => plain(await at.innerText()).includes(plain(step.text)));
+        return this.#until(() =>
+          this.#looked(step, async () => plain(await at.innerText()).includes(plain(step.text))),
+        );
       case 'value':
-        await at.waitFor();
-        // A label would lead to its field, also to one for a password.
-        if ((await at.and(this.#page.locator(HOLDS_VALUE)).count()) === 0) {
-          throw new StepProblem('wrong-kind');
-        }
-        // Pass or fail would tell the agent about it, guess by guess.
-        await this.#refusePassword(at);
-        return this.#until(async () => (await at.inputValue()) === step.value);
+        return this.#until(() => this.#looked(step, () => this.#holds(at, step.value)));
       case 'state':
-        await at.waitFor();
-        return this.#until(() => this.#is(at, step.is));
+        return this.#until(() => this.#looked(step, () => this.#is(at, step.is)));
     }
+  }
+
+  /** Compares first and then refuses, so that nothing can change in between. */
+  async #holds(at: Locator, value: string): Promise<boolean> {
+    const same = (await at.inputValue()) === value;
+    // Pass or fail would tell the agent about a password, guess by guess.
+    await this.#refusePassword(at);
+    // A label would lead to its field, also to one for a password.
+    if ((await at.and(this.#page.locator(HOLDS_VALUE)).count()) === 0) {
+      throw new StepProblem('wrong-kind');
+    }
+    return same;
   }
 
   async #load(go: () => Promise<Response | null>): Promise<void> {
@@ -187,13 +236,12 @@ export class StepDriver {
    * to; and never one for a password: only the program itself signs in (ADR-0056).
    */
   async #expectField(at: Locator): Promise<void> {
-    await at.waitFor();
     await this.#refusePassword(at);
     if ((await at.and(this.#page.locator(FIELD)).count()) === 0) throw new StepProblem('mismatch');
   }
 
   async #refusePassword(at: Locator): Promise<void> {
-    if ((await at.and(this.#page.locator(PASSWORD)).count()) > 0) throw new StepProblem('password');
+    if (await this.#passwords.isPassword(at)) throw new StepProblem('password');
   }
 
   #path(): string {
@@ -209,7 +257,7 @@ export class StepDriver {
   }
 
   /** Waits until `holds` is true; the page may still be loading its data. */
-  async #until(holds: () => Promise<boolean>): Promise<void> {
+  async #until(holds: () => Promise<boolean>, otherwise: Problem = 'mismatch'): Promise<void> {
     const end = Date.now() + this.#stepMs;
     const held = (): Promise<boolean> =>
       holds().catch((error: unknown) => {
@@ -217,7 +265,7 @@ export class StepDriver {
         throw wordFor(error) === 'not-found' ? new StepProblem('mismatch') : error;
       });
     while (!(await held())) {
-      if (Date.now() >= end) throw new StepProblem('mismatch');
+      if (Date.now() >= end) throw new StepProblem(otherwise);
       await sleep(POLL_MS);
     }
   }

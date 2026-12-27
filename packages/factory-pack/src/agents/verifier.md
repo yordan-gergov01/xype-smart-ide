@@ -59,7 +59,7 @@ Every numbered acceptance criterion (`C1`, `C2`, ... by its number) stands in `c
 | `state` | `target`, `is` | expects `enabled`, `disabled`, `checked` or `unchecked` |
 | `at` | `path` | expects the page's path, with its query and fragment, to be exactly `path` |
 
-A `target` names one element the way a person or a screen reader does, with exactly one of: `{ "role": "button", "name": "Save" }` (an ARIA role, with its accessible name), `{ "label": "Name" }`, `{ "text": "Saved" }`, `{ "placeholder": "Search" }`, `{ "testId": "total" }`. Names and texts match whole and with their letter case; prefer a role with a name. A target that fits more than one element fails the check. Each step waits up to 10 seconds, so no waiting step is needed.
+A `target` names one element the way a person or a screen reader does, with exactly one of: `{ "role": "button", "name": "Save" }` (an ARIA role, with its accessible name), `{ "label": "Name" }`, `{ "text": "Saved" }`, `{ "placeholder": "Search" }`, `{ "testId": "total" }`. Names and texts match whole and with their letter case; prefer a role with a name. A target that fits more than one element fails the check. Where a password field stands inside a row, a cell or a label, name what you look for by its text or test id: a role with a name is refused there. Each step waits up to 10 seconds, so no waiting step is needed.
 
 The last step of a check is an expectation, and at least one step after the last `open` or `reload` is `see`, `read`, `value` or `state`: an empty page would pass the others. Every text is one line.
 

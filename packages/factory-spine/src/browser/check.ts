@@ -22,6 +22,8 @@ export interface CheckInput {
   readonly stepMs: number;
   /** The account to sign in with first stands on standard input: never in this file. */
   readonly signedIn?: boolean;
+  /** The label of the configured password field, when there is one. */
+  readonly passwordLabel?: string;
   /** Where to write what the page showed; without it the program tells nothing of the page. */
   readonly look?: string;
 }
@@ -45,7 +47,7 @@ function launch(browser: string, server: string): Promise<Browser> {
 }
 
 async function check(input: CheckInput, signIn?: SignIn): Promise<number> {
-  const { browser: path, origin, steps, stepMs, look } = input;
+  const { browser: path, origin, steps, stepMs, look, passwordLabel } = input;
   let [blocked, at] = [0, 0];
   const end = (problem: Problem | null): number => {
     const step = problem === null || problem === 'browser' || at === 0 ? null : at;
@@ -65,7 +67,7 @@ async function check(input: CheckInput, signIn?: SignIn): Promise<number> {
     });
     const page = await context.newPage();
     const watch = new PageWatch(page, origin);
-    const driver = new StepDriver(page, origin, stepMs);
+    const driver = new StepDriver(page, origin, stepMs, passwordLabel);
     let problem: Problem | null = null;
     try {
       if (signIn !== undefined) await driver.signIn(signIn);

@@ -1,5 +1,6 @@
 import { REVIEW_LENSES, type ReviewLens } from 'factory-pack';
 
+import type { ReviewWord } from '#spine/job-observer.ts';
 import { MAX_REVIEW_ROUNDS, type RiskBand } from '#spine/job.ts';
 import { approvedSpec } from '#spine/owner-decisions.ts';
 import { printable } from '#spine/printable.ts';
@@ -122,7 +123,12 @@ export const review: Step = async (ctx) => {
   for (const lens of lensesFor(ruleBand, await ctx.changedPaths())) {
     const saveAs = `${round}/review-${lens}.md`;
     const run = { agent: `reviewer-${lens}`, inputs, expect: 'verdict', saveAs } as const;
-    found.push(...(await document(ctx, run, (out) => checkReview(lens, out, items))));
+    const { findings, word } = await document(ctx, run, (out) => ({
+      findings: checkReview(lens, out, items),
+      word: out.word as ReviewWord,
+    }));
+    await ctx.reviewed(lens, word);
+    found.push(...findings);
   }
   const open = found.filter(blocks);
   if (open.length === 0) return { type: 'review.passed' };

@@ -18,10 +18,10 @@ function gitProgram(): string {
   return gitFile;
 }
 
-const WITHHELD = /^(?:GIT|GH|GITHUB|ANTHROPIC|CLAUDE)_/i;
+const WITHHELD = /^(?:GIT|GH|GITHUB|ANTHROPIC|CLAUDE|XYPE_HUB)_/i;
 
 /**
- * The caller's environment without code-host and Claude variables, which no local git call
+ * The caller's environment without code-host, hub and Claude variables, which no local git call
  * needs, and without `GIT_*` ones, so none of them (`GIT_DIR`,
  * `GIT_WORK_TREE`, `GIT_INDEX_FILE`, …) can point a spine command at another repository;
  * and without system and user-level git config, which a stage's shell could write

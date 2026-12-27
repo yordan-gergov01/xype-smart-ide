@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { refuseAfterTrial } from '#spine/checks-trial.ts';
 import { decideWithText } from '#spine/cli-decide.ts';
 import { EXPLORE_COMMANDS, exploreCommand } from '#spine/cli-explore.ts';
+import { hubReporting, hubStatus } from '#spine/cli-hub.ts';
 import { createFromIssue, watchIssues } from '#spine/cli-intake.ts';
 import { ACCOUNT_COMMANDS, previewCommand } from '#spine/cli-preview.ts';
 import {
@@ -60,6 +61,7 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   explore-unattended           explore without questions, for a schedule you make by hand
   show <id>                    print a job
   list                         list jobs
+  hub                          show whether jobs are reported to the hub, and send what waits
   scores                       how well the factory works here, from its own jobs
   approve-spec <id>            read and approve the spec (human, interactive terminal only)
   request-spec-changes <id>    send the spec, or a pull request that waits, back (human)
@@ -89,6 +91,7 @@ const NO_ARGUMENT = new Set([
   'auth',
   'login',
   'watch',
+  'hub',
   ...EXPLORE_COMMANDS,
   ...ACCOUNT_COMMANDS,
 ]);
@@ -189,8 +192,8 @@ const CHANGES_JOBS = new Set([
   'save-test-account',
 ]);
 
-/** Refuses while something runs, or after something changed what it must not. */
-async function checkGround({ command, arg }: Parsed, wiring: FactoryCommand): Promise<void> {
+/** Before a command that changes jobs: nothing else runs and no step or trial left a doubt. */
+async function refuseUnsafeStart({ command, arg }: Parsed, wiring: FactoryCommand): Promise<void> {
   const folder = new JobFolder(wiring.root);
   await assertNothingRuns(wiring.spine, folder);
   const trees = await Worktrees.open(wiring.root, wiring.wiring.xypeHome);
@@ -205,12 +208,13 @@ async function checkGround({ command, arg }: Parsed, wiring: FactoryCommand): Pr
 /** The commands that need the real adapters; undefined for the others. */
 async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | undefined> {
   const { command, arg } = parsed;
-  if (CHANGES_JOBS.has(command)) await checkGround(parsed, wiring);
+  if (CHANGES_JOBS.has(command)) await refuseUnsafeStart(parsed, wiring);
   if (command === 'create') {
     wiring.out(jobLine(await createFromIssue(issueNumber(arg), wiring)));
     return 0;
   }
   if (command === 'watch') return watchIssues(wiring);
+  if (command === 'hub') return hubStatus(wiring);
   if (command === 'setup') return setUpProject(wiring);
   const other =
     (await exploreCommand(command, wiring)) ?? (await previewCommand(command, arg, wiring));
@@ -233,7 +237,14 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
   try {
     const parsed = parse(argv);
     const root = resolve(io.cwd, parsed.root ?? '.');
-    return await run(new Spine(new FsJobStore(root), io.clock ?? systemClock), parsed, io, root);
+    const hub = await hubReporting(root, CHANGES_JOBS.has(parsed.command) ? io.wiring : undefined);
+    const spine = new Spine(new FsJobStore(root), io.clock ?? systemClock, hub.observer);
+    try {
+      return await run(spine, parsed, io, root);
+    } finally {
+      // The command is over; what the hub does not take now waits for the next one.
+      await hub.finish();
+    }
   } catch (error) {
     if (error instanceof UsageError) {
       io.err(`${error.message}\n\n${USAGE}`);

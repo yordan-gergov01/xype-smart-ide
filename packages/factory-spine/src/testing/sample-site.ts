@@ -71,6 +71,27 @@ const BUSY = page(`<h1>Projects</h1>
     }, 1500);
   </script>`);
 
+/** Password fields that hold something, where the names of other elements are made from them. */
+const SECRETS = page(`<h1>Account</h1>
+  <table><tr><td>Secret</td><td><input type="password" value="guess-me"></td></tr></table>
+  <label><input type="checkbox"> Keep <input type="password" value="guess-me"></label>
+  <span id="about">Named <input type="password" value="guess-me"></span>
+  <button aria-labelledby="about">Go</button>
+  <label>Password <input id="pin" type="password" value="guess-me"></label>
+  <button id="toggle">Show</button>
+  <label>Code <input id="code" type="password" value="guess-me"></label><p id="swap">Swap</p>
+  <div role="tab" id="tab"></div>
+  <script>
+    document.getElementById('tab').ariaLabelledByElements = [document.getElementById('about')];
+    document.getElementById('swap').onclick = () => {
+      const shown = Object.assign(document.createElement('input'), { id: 'code', value: 'guess-me' });
+      document.getElementById('code').replaceWith(shown);
+    };
+    document.getElementById('toggle').onclick = () => {
+      document.getElementById('pin').type = 'text';
+    };
+  </script>`);
+
 /** The only account the sample site knows. */
 export const SAMPLE_ACCOUNT = { name: 'tester@a.example', password: 'Tr0ub4dor "&" three' };
 
@@ -96,6 +117,29 @@ const login = (kind: 'password' | 'text'): string =>
       const answer = await fetch('/session', { method: 'POST', body: JSON.stringify({ name, password }) });
       if (answer.ok) location.href = '/private';
       else document.querySelector('[role=alert]').textContent = 'Wrong password';
+    };
+  </script>`);
+
+/** A page that goes on to another one while a step may still wait. */
+const SAVING = page(`<h1>Account</h1>
+  <table><tr><td>Secret</td><td><input type="password" value="guess-me"></td></tr></table>
+  <p id="save">Save</p>
+  <script>
+    document.getElementById('save').onclick = () => setTimeout(() => { location.href = '/'; }, 3000);
+  </script>`);
+
+/** A password field with its own button to show it, as many sign-in pages have one. */
+const WITH_EYE = page(`<form><label>Password <input type="password" value="guess-me">
+  <button type="button" aria-label="Show"><svg></svg></button></label>
+  <button>Sign in</button></form>`);
+
+/** A sign-in page that keeps its form, filled in, below what shows the sign-in worked. */
+const STAY = page(`<form><label>Email <input></label>
+    <label>Password <input type="password"></label><button>Sign in</button></form><p></p>
+  <script>
+    document.forms[0].onsubmit = (event) => {
+      event.preventDefault();
+      document.querySelector('p').textContent = 'Log out';
     };
   </script>`);
 
@@ -200,6 +244,10 @@ const SESSION = 'session=ok';
 const signInPages = (typed: () => void): readonly (readonly [string, Answer])[] => [
   ['/login', html(login('password'))],
   ['/shown', html(login('text'))],
+  ['/stay', html(STAY)],
+  ['/secrets', html(SECRETS)],
+  ['/saving', html(SAVING)],
+  ['/eye', html(WITH_EYE)],
   ['/moved', redirect('/login')],
   [
     '/typed',

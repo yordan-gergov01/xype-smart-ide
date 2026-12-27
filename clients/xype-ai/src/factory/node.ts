@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { findProgram, pathDirs, type Env } from 'factory-spine';
+import { findProgram, pathDirs, withoutHub, type Env } from 'factory-spine';
 
 const NEEDS = [24, 2] as const;
 
@@ -21,7 +21,9 @@ export function isNewEnough(version: string): boolean {
 
 function versionOf(file: string): Promise<string> {
   return new Promise((done) => {
-    execFile(file, ['--version'], { timeout: 10_000, windowsHide: true }, (error, stdout) => {
+    // The one on PATH may be a version manager's script, which needs the rest.
+    const env = { ...withoutHub(process.env) };
+    execFile(file, ['--version'], { timeout: 10_000, windowsHide: true, env }, (error, stdout) => {
       done(error === null ? stdout : '');
     });
   });

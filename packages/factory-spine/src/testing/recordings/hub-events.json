@@ -1,0 +1,397 @@
+[
+  {
+    "event_id": "00000000-0000-4000-8000-000000000001",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "job.created"
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000002",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "agent.finished",
+    "stage": "intake",
+    "agent": "intake",
+    "model": "claude-fable-5-2",
+    "outcome": "success",
+    "is_error": false,
+    "turns": 3,
+    "duration_ms": 1234,
+    "estimated_cost_usd": 0.0123
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000003",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "job.transition",
+    "seq": 1,
+    "name": "intake.accepted",
+    "actor": "spine",
+    "left": {
+      "stage": "intake",
+      "status": "active",
+      "since": "2026-12-16T10:00:00.000Z"
+    },
+    "entered": {
+      "stage": "spec",
+      "status": "active"
+    },
+    "review_round": 0
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000004",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "agent.finished",
+    "stage": "spec",
+    "agent": "spec-writer",
+    "model": "claude-opus-5-5",
+    "outcome": "success",
+    "is_error": false,
+    "turns": 3,
+    "duration_ms": 1234,
+    "estimated_cost_usd": 0.0123
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000005",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "job.transition",
+    "seq": 2,
+    "name": "spec.written",
+    "actor": "spine",
+    "left": {
+      "stage": "spec",
+      "status": "active",
+      "since": "2026-12-16T10:00:00.000Z"
+    },
+    "entered": {
+      "stage": "spec-approval",
+      "status": "waiting-human"
+    },
+    "review_round": 0
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000006",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "job.transition",
+    "seq": 3,
+    "name": "spec.approved",
+    "actor": "human",
+    "left": {
+      "stage": "spec-approval",
+      "status": "waiting-human",
+      "since": "2026-12-16T10:00:00.000Z"
+    },
+    "entered": {
+      "stage": "build",
+      "status": "active"
+    },
+    "review_round": 0
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000007",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "agent.finished",
+    "stage": "build",
+    "agent": "builder",
+    "model": "claude-opus-5-5",
+    "outcome": "success",
+    "is_error": false,
+    "turns": 3,
+    "duration_ms": 1234,
+    "estimated_cost_usd": 0.0123
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000008",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "job.transition",
+    "seq": 4,
+    "name": "build.done",
+    "actor": "spine",
+    "left": {
+      "stage": "build",
+      "status": "active",
+      "since": "2026-12-16T10:00:00.000Z"
+    },
+    "entered": {
+      "stage": "gate",
+      "status": "active"
+    },
+    "review_round": 0
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000009",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "job.transition",
+    "seq": 5,
+    "name": "gate.passed",
+    "actor": "spine",
+    "left": {
+      "stage": "gate",
+      "status": "active",
+      "since": "2026-12-16T10:00:00.000Z"
+    },
+    "entered": {
+      "stage": "review",
+      "status": "active"
+    },
+    "review_round": 1,
+    "band": "low"
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000010",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "agent.finished",
+    "stage": "review",
+    "agent": "reviewer-code",
+    "model": "claude-sonnet-5-5",
+    "outcome": "success",
+    "is_error": false,
+    "turns": 3,
+    "duration_ms": 1234,
+    "estimated_cost_usd": 0.0123
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000011",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "verdict.recorded",
+    "lens": "code",
+    "review_round": 1,
+    "verdict": "pass"
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000012",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "agent.finished",
+    "stage": "review",
+    "agent": "reviewer-tests",
+    "model": "claude-sonnet-5-5",
+    "outcome": "success",
+    "is_error": false,
+    "turns": 3,
+    "duration_ms": 1234,
+    "estimated_cost_usd": 0.0123
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000013",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "verdict.recorded",
+    "lens": "tests",
+    "review_round": 1,
+    "verdict": "pass"
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000014",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "job.transition",
+    "seq": 6,
+    "name": "review.passed",
+    "actor": "spine",
+    "left": {
+      "stage": "review",
+      "status": "active",
+      "since": "2026-12-16T10:00:00.000Z"
+    },
+    "entered": {
+      "stage": "risk",
+      "status": "active"
+    },
+    "review_round": 1
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000015",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "agent.finished",
+    "stage": "risk",
+    "agent": "risk-assessor",
+    "model": "claude-opus-5-5",
+    "outcome": "success",
+    "is_error": false,
+    "turns": 3,
+    "duration_ms": 1234,
+    "estimated_cost_usd": 0.0123
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000016",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "job.transition",
+    "seq": 7,
+    "name": "risk.assessed",
+    "actor": "spine",
+    "left": {
+      "stage": "risk",
+      "status": "active",
+      "since": "2026-12-16T10:00:00.000Z"
+    },
+    "entered": {
+      "stage": "pr",
+      "status": "active"
+    },
+    "review_round": 1,
+    "band": "low"
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000017",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "job.transition",
+    "seq": 8,
+    "name": "pr.opened",
+    "actor": "spine",
+    "left": {
+      "stage": "pr",
+      "status": "active",
+      "since": "2026-12-16T10:00:00.000Z"
+    },
+    "entered": {
+      "stage": "merge",
+      "status": "waiting-human"
+    },
+    "review_round": 1,
+    "pr": 1
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000018",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "job.transition",
+    "seq": 9,
+    "name": "merge.done",
+    "actor": "human",
+    "left": {
+      "stage": "merge",
+      "status": "waiting-human",
+      "since": "2026-12-16T10:00:00.000Z"
+    },
+    "entered": {
+      "stage": "verify",
+      "status": "active"
+    },
+    "review_round": 1
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000019",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "agent.finished",
+    "stage": "verify",
+    "agent": "verifier",
+    "model": "claude-sonnet-5-5",
+    "outcome": "success",
+    "is_error": false,
+    "turns": 3,
+    "duration_ms": 1234,
+    "estimated_cost_usd": 0.0123
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000020",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "job.transition",
+    "seq": 10,
+    "name": "verify.passed",
+    "actor": "spine",
+    "left": {
+      "stage": "verify",
+      "status": "active",
+      "since": "2026-12-16T10:00:00.000Z"
+    },
+    "entered": {
+      "stage": "verify",
+      "status": "done"
+    },
+    "review_round": 1
+  }
+]

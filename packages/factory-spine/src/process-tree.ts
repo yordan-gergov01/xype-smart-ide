@@ -12,10 +12,12 @@ export function killTree(child: ChildProcess, force: boolean): void {
     // Once the process has ended its id may already belong to another program, so a
     // dead id is never sent to taskkill. taskkill /F has no gentle first step.
     if (child.exitCode !== null || child.signalCode !== null) return;
-    const taskkill = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
+    const root = process.env.SystemRoot ?? 'C:\\Windows';
+    const taskkill = join(root, 'System32', 'taskkill.exe');
     spawn(taskkill, ['/T', '/F', '/PID', String(child.pid)], {
       stdio: 'ignore',
       windowsHide: true,
+      env: { SystemRoot: root },
     }).on('error', () => {
       child.kill();
     });

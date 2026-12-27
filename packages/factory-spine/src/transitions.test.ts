@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TransitionRefusedError } from '#spine/errors.ts';
 import { newJob, type Job } from '#spine/job.ts';
-import { applyEvent, type FactoryEvent } from '#spine/transitions.ts';
+import { applyEvent, canSendSpecBack, type FactoryEvent } from '#spine/transitions.ts';
 import { T0, apply } from '#spine/testing/apply.ts';
 
 function walk(events: readonly FactoryEvent[], start: Job = newJob(7, T0)): Job {
@@ -99,6 +99,25 @@ describe('loops back', () => {
     );
     const intake = walk([{ type: 'stage.failed' }]);
     expect(() => apply(intake, { type: 'spec.changes-requested' })).toThrow(TransitionRefusedError);
+  });
+
+  it.each([
+    ['build', TO_REVIEW.slice(0, 3)],
+    ['gate', TO_REVIEW.slice(0, 4)],
+    ['review', TO_REVIEW],
+    ['risk', [...TO_REVIEW, { type: 'review.passed' }]],
+    ['pr', [...TO_REVIEW, { type: 'review.passed' }, { type: 'risk.assessed', band: 'low' }]],
+  ] as const)('sends the spec back when %s is stuck', (stage, events) => {
+    const stuck = walk([...events, { type: 'stage.failed' }]);
+    expect(stuck).toMatchObject({ stage, status: 'needs-human' });
+    expect(canSendSpecBack(stuck)).toBe(true);
+    expect(apply(stuck, { type: 'spec.changes-requested' }).stage).toBe('spec');
+  });
+
+  it('never sends a spec back from a job that is finished', () => {
+    const waits = walk(TO_REVIEW.slice(0, 2));
+    expect(canSendSpecBack(waits)).toBe(true);
+    expect(canSendSpecBack(apply(waits, { type: 'cancel' }))).toBe(false);
   });
 
   it('allows a second review round, then needs a human', () => {

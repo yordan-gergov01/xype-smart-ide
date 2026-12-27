@@ -111,7 +111,7 @@ jobs:
           python -m pip install -e . --no-deps
       - name: Requirements are compiled from the .in files
         run: |
-          for name in backend dev; do
+          for name in backend dev deep; do
             uv pip compile --universal --generate-hashes --python-version 3.12 --quiet "requirements/${name}.in" -o "requirements/${name}.txt"
           done
           git diff --exit-code -- requirements/
@@ -161,6 +161,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+        env:
+          XYPE_COVERAGE: "1"
 
   # Known vulnerabilities in the locked dependencies; accepted ones live in osv-scanner.toml
   # with a reason and an expiry. The action is pinned by SHA, its image by tag.
@@ -181,6 +183,7 @@ jobs:
             --config=osv-scanner.toml
             --lockfile=requirements.txt:server/requirements/backend.txt
             --lockfile=requirements.txt:server/requirements/dev.txt
+            --lockfile=requirements.txt:server/requirements/deep.txt
             --lockfile=package-lock.json
 
   # CycloneDX of the locked dependencies, kept as a build artifact of master. No dependency

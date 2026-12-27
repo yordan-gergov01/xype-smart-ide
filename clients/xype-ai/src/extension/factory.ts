@@ -12,7 +12,6 @@ import {
   jobChanges,
   jobDetails,
   JobFolder,
-  jobSummary,
   realWiring,
   Spine,
   systemClock,
@@ -22,6 +21,7 @@ import {
 } from 'factory-spine';
 
 import { decide, type Decision, type Outcome } from '@/factory/decisions';
+import { projectJobs } from '@/factory/project-jobs';
 
 /** One stage writes several files; the views read them once. */
 const QUIET_MS = 300;
@@ -67,9 +67,8 @@ export class Factory implements vscode.Disposable {
     return existsSync(join(this.root, '.factory', 'config.json'));
   }
 
-  async jobs(): Promise<readonly JobSummary[]> {
-    const jobs = await this.#spine.list();
-    return Promise.all(jobs.map((job) => jobSummary(this.#folder, job)));
+  jobs(): Promise<readonly JobSummary[]> {
+    return projectJobs(this.root);
   }
 
   async details(id: string): Promise<JobDetails> {

@@ -4,7 +4,9 @@ import { randomBytes } from 'node:crypto';
 
 import * as vscode from 'vscode';
 
-import { parseRequest } from '@/home/actions';
+import { parseRequest, type HomeRequest } from '@/home/actions';
+import { JobReader } from '@/home/job-reader';
+import { jobsHtml, mayRead, NO_JOBS, type HomeJobs } from '@/home/jobs';
 import { homePage } from '@/home/page';
 import { recentProjects, type RecentProject } from '@/home/recent';
 
@@ -52,7 +54,7 @@ function createPanel(
   });
   const mark = vscode.Uri.joinPath(assets, 'mark.png');
   panel.iconPath = mark;
-  panel.webview.onDidReceiveMessage((message: unknown) => handle(message, projects));
+  answerPage(panel, projects);
   panel.webview.html = homePage({
     nonce: randomBytes(16).toString('hex'),
     cspSource: panel.webview.cspSource,
@@ -62,14 +64,48 @@ function createPanel(
   return panel;
 }
 
-async function handle(message: unknown, projects: readonly RecentProject[]): Promise<void> {
-  const request = parseRequest(message);
-  if (request?.kind === 'action') {
+/** Does what the page asks for. It can name only what this window has listed. */
+function answerPage(panel: vscode.WebviewPanel, projects: readonly RecentProject[]): void {
+  const reader = new JobReader(projects.filter(mayRead), readJobs);
+  let listed = NO_JOBS;
+  let closed = false;
+  panel.onDidDispose(() => (closed = true));
+  panel.webview.onDidReceiveMessage(async (message: unknown) => {
+    const request = parseRequest(message);
+    if (request === undefined) return;
+    if (request.kind !== 'jobs') {
+      await open(request, projects, listed);
+      return;
+    }
+    listed = await reader.refresh();
+    if (!closed) await panel.webview.postMessage({ jobs: jobsHtml(listed) });
+  });
+}
+
+async function readJobs({ uri }: RecentProject): Promise<unknown> {
+  const { fsPath } = vscode.Uri.from(uri);
+  return vscode.commands.executeCommand('xype.factory.unfinished', fsPath);
+}
+
+async function open(
+  request: Exclude<HomeRequest, { kind: 'jobs' }>,
+  projects: readonly RecentProject[],
+  { jobs }: HomeJobs,
+): Promise<void> {
+  if (request.kind === 'action') {
     await vscode.commands.executeCommand(request.action.command);
     return;
   }
-  const project = request ? projects[request.index] : undefined;
-  if (project) {
-    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.from(project.uri));
-  }
+  const job = request.kind === 'job' ? jobs.find(({ ref }) => ref === request.ref) : undefined;
+  const project = request.kind === 'project' ? projects[request.index] : job?.project;
+  if (!project) return;
+  const uri = vscode.Uri.from(project.uri);
+  if (job && isOpen(uri)) await vscode.commands.executeCommand('xype.factory.open', job.id);
+  else await vscode.commands.executeCommand('vscode.openFolder', uri);
+}
+
+/** Whether the Factory panel of this window shows this project: it takes the first local one. */
+function isOpen(uri: vscode.Uri): boolean {
+  const shown = vscode.workspace.workspaceFolders?.find(({ uri }) => uri.scheme === 'file');
+  return shown?.uri.toString() === uri.toString();
 }
