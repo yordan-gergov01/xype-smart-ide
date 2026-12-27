@@ -2,6 +2,7 @@ import { REVIEW_LENSES, type ReviewLens } from 'factory-pack';
 
 import type { Job, RiskBand } from '#spine/job.ts';
 import { quoted } from '#spine/public-text.ts';
+import { READ_FIRST } from '#spine/step-context.ts';
 import { blocks, type Finding } from '#spine/review-docs.ts';
 
 /** What the pull request says about how the change was made; every field comes from the job. */
@@ -26,6 +27,8 @@ export interface Evidence {
   readonly coverage: string;
   /** Security findings one agent raised and another rejected, for the person. */
   readonly contested: string;
+  /** The changed files to read first, by the spine's own count. */
+  readonly readFirst: string;
   readonly ruleReasons: string;
   /** The assessor's own band; the final one can only be higher. */
   readonly assessed: RiskBand;
@@ -149,6 +152,9 @@ export function evidenceBody(evidence: Evidence): string {
     `Closes #${String(job.issue)}`,
     `Made by the XYPE factory as job \`${job.id}\`. Text in code blocks was written by agents.`,
     `## Before you merge\n\n${WHO_DECIDES[job.riskBand]}\n\n${toDecide(evidence)}`,
+    `## Read first\n\nThe spine lists the changed files with a risk rule of their own and those ` +
+      'other files use most, from the imports before this change. A file that is not listed ' +
+      `is not safe for that reason.\n\n${quoted(evidence.readFirst, MAX_PART, READ_FIRST)}`,
     `This text is about commit \`${published}\` only: that build's files as one commit on ` +
       `\`${baseSha.slice(0, 12)}\`. Nothing was checked for any later commit on this branch.`,
     `## Stages\n\n${stageTable(evidence)}`,

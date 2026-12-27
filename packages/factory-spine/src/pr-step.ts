@@ -7,9 +7,16 @@ import { approvedSpec, digestOf } from '#spine/owner-decisions.ts';
 import { hideFolders, pullTitle } from '#spine/public-text.ts';
 import { blocks, checkAnswers, checkReview, type Finding } from '#spine/review-docs.ts';
 import { CONTESTED, contestedText, lensesFor, REFUTE } from '#spine/review-steps.ts';
+import { NO_READ_FIRST } from '#spine/reach.ts';
 import { required, specItems, specTests } from '#spine/stage-docs.ts';
 import { firstWord, type FirstLine, type StageOutput } from '#spine/stage-io.ts';
-import { expectGateHead, need, type StageContext, type Step } from '#spine/step-context.ts';
+import {
+  expectGateHead,
+  need,
+  READ_FIRST,
+  type StageContext,
+  type Step,
+} from '#spine/step-context.ts';
 import { DIFF_CUT } from '#spine/worktrees.ts';
 
 /** Every commit the spine pushed or was about to push for the job, one per line. */
@@ -95,6 +102,7 @@ async function collect(ctx: StageContext): Promise<Omit<Evidence, 'published'>> 
     findings: round.findings.map((finding) => ({ ...finding, title: hide(finding.title) })),
     coverage: hide(round.coverage),
     contested: hide(round.contested),
+    readFirst: hide((await ctx.read(READ_FIRST)) ?? NO_READ_FIRST),
     ruleReasons: hide(await need(ctx, 'rule-band.md')),
     assessed: risk.word as RiskBand,
     riskReasons: hide(required('risk.md', risk.text, ['Reasons'])('Reasons')),

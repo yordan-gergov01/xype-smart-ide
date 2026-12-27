@@ -9,7 +9,7 @@ import { RUNS_FILE } from '#spine/orchestrator.ts';
 import { needsAnswers, OWNER_NOTES } from '#spine/owner-decisions.ts';
 import { CONTESTED, REFUTE } from '#spine/review-steps.ts';
 import { jsonLines } from '#spine/run-lines.ts';
-import { LAST_PROBLEM } from '#spine/step-context.ts';
+import { LAST_PROBLEM, READ_FIRST } from '#spine/step-context.ts';
 import { canSendSpecBack } from '#spine/transitions.ts';
 import { REPORT_FILE } from '#spine/verify-report.ts';
 
@@ -73,6 +73,7 @@ function documentNames(): readonly (readonly [string, string])[] {
     ['spec.md', 'Spec'],
     [REPORT_FILE, 'Browser checks'],
     ['evidence.md', 'Evidence'],
+    [READ_FIRST, 'Read first'],
     ['risk.md', 'Risk'],
     ['rule-band.md', 'Risk rules'],
     [CONTESTED, 'Contested security findings'],

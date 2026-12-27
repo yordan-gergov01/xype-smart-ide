@@ -37,7 +37,7 @@ Every agent of a job also gets `project-docs.md`: the documentation files of the
 | build | builder | `spec.md`, `gate.log` after a failed gate, and `review/` while a review's changes are open | `build.md`, plus changed files, which the spine commits on `factory/<id>` | — |
 | review | reviewer-code, -tests, -security, -ux by band | `spec.md`, `build.md`, `changes.diff`, `changed-files.txt`, and `previous/` (the last round's reviews and answers) from round two | `round-N/review-<lens>.md` | `VERDICT: PASS\|CHANGES` |
 | review | refuter (only for a blocker or a major) | the round's lens reviews, `spec.md`, `changes.diff`, `changed-files.txt` | `round-N/refute.md` | `VERDICT: PASS\|CHANGES` |
-| risk | risk-assessor | `spec.md`, `build.md`, `rule-band.md`, `changes.diff`, `changed-files.txt`, and `contested.md` when there is one | `risk.md` | `BAND: low\|medium\|high` |
+| risk | risk-assessor | `spec.md`, `build.md`, `rule-band.md`, `read-first.md`, `changes.diff`, `changed-files.txt`, and `contested.md` when there is one | `risk.md` | `BAND: low\|medium\|high` |
 
 - Lenses: low → code, tests; medium → adds security, and ux when a screen changed (by file extension); high → all four on the review stage's high-risk model. The band is the job's rule band.
 - The spine counts the refuter's answers (section below). CHANGES sends the job back to build (at most 2 rounds, then needs-human, from the state machine).
@@ -74,6 +74,7 @@ Every agent of a job also gets `project-docs.md`: the documentation files of the
 - **Work that cannot be committed.** A nested repository, a link in the place of a folder or a file git cannot store fails the stage; the reason goes to the next builder as `last-problem.md`. On Windows a stray file named like a device (`nul`) is deleted first. Text is committed with LF.
 - **Nothing new.** A build fails when the branch holds nothing but the approved tests. A repeated build that changes nothing goes on to the gate, since the earlier work may already be right (a run stopped after its commit, checks that failed for an outside reason).
 - **Escape hatches.** Added lines in code files that skip a test, run a property test fewer than 100 times, silence a checker or leave a proof out, and deleted tests, put the change in the high band and are named in `rule-band.md`. Lines are counted by hunk size, so code cannot pose as a file header.
+- **Reach.** The gate also counts, from the imports of the base commit, how many files use each changed one; ten raise the band to medium, and `read-first.md` lists what a person reads first (ADR-0044, spec `measurement`).
 - **Sending back a stuck build.** `request-spec-changes` also works when build, gate, review or risk needs a person: the job returns to spec with the reviews starting over; the rule band stays.
 - **Everything a step starts ends with it.** Each `claude` run and gate has a process group: POSIX process groups, on Windows a job object held by a small PowerShell helper, which Windows also closes if the spine dies. The program starts only once it is in the group, and the spine goes on only once the group is gone. Without a group nothing runs, and a step whose group ended early fails.
 - **One job at a time.** `run`, `watch` and every decision refuse while another job runs, checked again once they hold their own job's lock.

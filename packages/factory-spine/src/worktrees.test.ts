@@ -180,8 +180,32 @@ describe('Worktrees', { timeout: 30_000 }, () => {
     const tree = await trees.ensure('issue-7', base);
     await commitFiles(tree.path, { '.gitattributes': '*.ts -diff\n', 'a.ts': 'x\n\0\n' });
     expect((await trees.additions(tree, base)).added.get('a.ts')).toEqual(['x', '\0']);
+    const next = await trees.head(tree);
     await commitFiles(tree.path, { 'a.ts': 'x\n' });
     expect(await trees.diff(tree, base, 1000)).toContain('+x');
+    expect((await trees.additions(tree, next)).removed.get('a.ts')).toEqual(['\0']);
+  });
+
+  it('reads the imports and settings of the base, whatever the worktree holds', async () => {
+    const base = await commitFiles(repo, {
+      'src/a b.ts': "import {\n  b,\n} from './b.ts';\nconst c = 1;\n",
+      'src/b.ts': `const long = "${'x'.repeat(3000)}"; import('./c.ts');\n`,
+      'web/package.json': '{\n  "name": "web"\n}\n',
+      'tool.py': 'from lib import x\r\n',
+    });
+    const tree = await trees.ensure('issue-7', base);
+    await commitFiles(tree.path, { 'src/a b.ts': '' });
+    // A person's own setting changes what `git grep` prints.
+    await git(repo, ['config', 'grep.lineNumber', 'true']);
+    const code = await trees.codeAtBase(base, new AbortController().signal);
+    expect(code?.imports).toEqual(
+      new Map([
+        ['src/a b.ts', ['import {', "} from './b.ts';"]],
+        ['tool.py', ['from lib import x']],
+      ]),
+    );
+    expect(code?.settings.get('web/package.json')).toBe('{\n  "name": "web"\n}');
+    expect(code?.paths).toContain('src/b.ts');
   });
 
   it('checks out a commit cleanly, and deletes a checkout without entering its links', async () => {

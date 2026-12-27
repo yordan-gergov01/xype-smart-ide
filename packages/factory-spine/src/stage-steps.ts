@@ -7,6 +7,7 @@ import { pullTitle } from '#spine/public-text.ts';
 import { clashes } from '#spine/property-tests.ts';
 import { leaksIn, leaksOf } from '#spine/leaks.ts';
 import { clearReviews, review, reviewInputs, risk } from '#spine/review-steps.ts';
+import { reachBand, reachLine, reachOf, readFirst } from '#spine/reach.ts';
 import { higherBand, ruleBand } from '#spine/risk.ts';
 import { projectDocs } from '#spine/project-docs.ts';
 import { checkIntake, checkSpec, riskGuess, specTests } from '#spine/stage-docs.ts';
@@ -16,6 +17,7 @@ import {
   LAST_PROBLEM,
   document,
   need,
+  READ_FIRST,
   type StageContext,
   type Step,
   type StepStage,
@@ -147,18 +149,24 @@ const build: Step = async (ctx) => {
   return { type: 'build.done' };
 };
 
-/** The band the rules and the escape hatches give the change, kept with its reasons. */
+/** The band the rules, the reach and the escape hatches give the change, with the reasons. */
 async function bandOfChange(ctx: StageContext): Promise<RiskBand> {
-  const ruled = ruleBand(await ctx.changedPaths(), ctx.base.rules);
-  const { added, deleted } = await ctx.additions();
+  const { rules } = ctx.base;
+  const paths = await ctx.changedPaths();
+  const ruled = ruleBand(paths, rules);
+  const { added, removed, deleted } = await ctx.additions();
+  const reach = reachOf({ paths, removed, rules }, await ctx.baseCode());
+  const wide = reachBand(reach);
   const hatches = escapeHatches(added, deleted).map((name) => `escape hatch ${name}`);
-  const now = hatches.length > 0 ? 'high' : ruled.band;
+  const now = hatches.length > 0 ? 'high' : higherBand(ruled.band, wide);
   // The band never drops, also when a later build takes the risky part out again.
   const band = higherBand(ctx.job.ruleBand, now);
   const kept = band === now ? [] : ['kept from an earlier build of this job'];
-  const reasons = [...ruled.reasons, ...hatches, ...kept];
+  const used = wide === 'low' ? [] : ['a changed file many others use'];
+  const reasons = [...ruled.reasons, ...used, ...hatches, ...kept];
   const why = reasons.length === 0 ? 'no rule matched' : reasons.join(', ');
-  await ctx.write('rule-band.md', `BAND: ${band}\n\nRules: ${why}\n`);
+  await ctx.write('rule-band.md', `BAND: ${band}\n\nRules: ${why}\n\nReach: ${reachLine(reach)}\n`);
+  await ctx.write(READ_FIRST, readFirst(reach));
   return band;
 }
 

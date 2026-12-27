@@ -18,7 +18,7 @@ import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
-import { removeTestDir, sampleRepo } from '#spine/testing/git-repo.ts';
+import { commitFiles, removeTestDir, sampleRepo } from '#spine/testing/git-repo.ts';
 import { recordingPath } from '#spine/testing/runner-contract.ts';
 import { Worktrees } from '#spine/worktrees.ts';
 import {
@@ -201,6 +201,39 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
       agents: { builderFiles: () => ({ 'package.json': '{}\n' }) },
     });
     expect([job.ruleBand, job.riskBand]).toEqual(['medium', 'medium']);
+  });
+
+  it('raises the band and names the file when many others use what changed', async () => {
+    const users = Array.from({ length: 10 }, (_, i) => [
+      `src/user-${String(i)}.ts`,
+      "import { shared } from './shared.ts';\n",
+    ]);
+    await commitFiles(repo, {
+      'src/shared.ts': 'export const shared = 1;\n',
+      ...(Object.fromEntries(users) as Record<string, string>),
+    });
+    const { job, agents, host } = await throughApproval({
+      agents: {
+        // The build cannot make its own reach look smaller.
+        builderFiles: () => ({
+          'src/shared.ts': 'export const shared = 2;\n',
+          'src/user-0.ts': 'export {};\n',
+        }),
+      },
+    });
+    expect([job.stage, job.ruleBand, job.riskBand]).toEqual(['merge', 'medium', 'medium']);
+    expect(agents.inputs.get('reviewer-security')).toHaveLength(1);
+    expect(agents.inputs.get('risk-assessor')?.[0]).toContain('read-first.md');
+    expect(await folder.read('issue-5', 'rule-band.md')).toBe(
+      'BAND: medium\n\nRules: a changed file many others use\n\n' +
+        'Reach: the most used changed file is used by 10 other files\n',
+    );
+    expect(host.pulls[0]?.body).toContain(
+      '## Read first\n\nThe spine lists the changed files with a risk rule of their own',
+    );
+    expect(host.pulls[0]?.body).toContain(
+      '- src/shared.ts: used by 10 files; what it offers them changed',
+    );
   });
 
   it.each([

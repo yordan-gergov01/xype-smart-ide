@@ -10,7 +10,7 @@ How well the factory works, in numbers a person can trace back to jobs, and what
 | 9.2 | Stronger checks for this repository: mutation testing, counterexample search, static analysis, TypeScript coverage | done, ADR-0055 |
 | 9.3   | Retro: proposals from the scores, as GitHub issues without the `factory` label, each confirmed by a person         | done, ADR-0057, below |
 | 9.4 | Comparison with plain prompting on the same issues | procedure and record done, below; the runs are the owner's |
-| 9.5 | The reach of a change: what depends on it, as a part of the risk band | planned next, below; needs an amendment to ADR-0044 the owner accepts |
+| 9.5 | The reach of a change: what depends on it, as a part of the risk band | done, amendment to ADR-0044, below |
 
 The Dafny pilot (`docs/plan.md`, follow-ups) needs its own ADR and the owner's decision.
 
@@ -97,14 +97,41 @@ The procedure and the record are [docs/runbooks/comparison.md](../../../docs/run
 - One run per issue and side; the same prompt can end differently.
 - Plain means one prompt without corrections, which is less than a patient person would get out of it.
 
-## The reach of a change (9.5, planned)
+## The reach of a change (9.5)
 
-The rule band looks at the paths a change touches and at escape hatches, not at how much depends on the changed files. In the spine, `errors.ts`, `fields.ts` and `fs-paths.ts` are used, directly or through others, by 75, 52 and 50 of its 91 files, and all three are in the low band (counted from the imports on 2026-12-25, type imports included, tests and test helpers left out). The risk assessor may raise such a change, but by its own judgement and after the reviews have run at the lower band.
+The path rules look at the paths a change touches, not at how much depends on the changed files. The gate now counts that, from the imports of the job's base commit, before the checks and the reviews, since both depend on the band.
 
-- **Measured by code** with the rule band, before the gate's checks and the reviews, since both depend on the band: the files and modules that depend on the changed ones, and whether a public interface changed.
-- **Only raises the band.** A small reach never lowers what the path rules say: one line in the sign-in reaches few files and is still high.
-- **Unknown is said.** Calls over HTTP, a database, configuration or a language without an analysis do not show in imports; the result is then "unknown", never "small".
-- **What a person reads first.** The pull request and the panel name the changed files with the widest reach or a rule of their own, and why, as the place to start; on the medium and high bands the person still reads the diff. The risk assessor already writes such a list (`Look at first`), but it does not reach the pull request today.
-- **Who merges does not change.** A person merges every pull request; the reach is one input for auto-merge of low-risk work in Phase 10.
+| Step | What |
+| --- | --- |
+| Read | One `git grep` finds the import lines of JavaScript, TypeScript, Vue, Svelte and Python files, another the `package.json`, `tsconfig*.json` and `jsconfig.json` files |
+| Follow | Relative names, `imports` and `exports` of `package.json`, `paths` and `baseUrl`, the project's own packages, Python modules with and without dots. A package from outside is not followed |
+| Count | Per changed file: the files that import it themselves, and all that use it through others too. Not counted: tests, fakes and fixtures, and imports of types only |
+| Raise | From 10 direct users on the rule band is at least medium; never high, and nothing is lowered |
+| Say | `rule-band.md` holds the highest count and how many changed files are unknown, without paths. `read-first.md` lists at most 10 files with a rule of their own or with users, the highest band first, then the most used, with the reason and whether an offered line (`export`, a public `def` or `class`) was changed or taken out |
 
-Open: what "unknown" does to the band (proposed: it is shown and leaves the band as it is); the thresholds, set from real jobs; which languages come first (proposed: TypeScript and Python); whether a tool or our own reading of imports does the analysis.
+`read-first.md` stands in the pull request, in the panel and among the risk assessor's inputs. It never goes to the hub.
+
+### Unknown
+
+- Settings, SQL, styles and code in another language: "who uses these files does not show in imports". Prose, pictures, tests and new code files count as used by nobody.
+- An import of shipped code that nobody can follow (no such file, a name put together while the code runs or written on the next line): the counts are then "at least".
+- When git cannot read the base's code (more than 16 MB of import lines, a minute without an answer), nothing is counted, the text says so and the job goes on.
+- Unknown never changes the band.
+
+### Limits
+
+- Use over HTTP, a database, a queue, settings or plugins is not seen. The risk assessor may raise the band for it.
+- `from package import (` with the names on later lines counts as use of every module of that package.
+- A file that others get through an index file that exports it again has that index file as its only direct user. The count with those through others shows the rest, but does not raise the band.
+- A settings file over 256 KB is not read.
+- An import line longer than 2,000 characters is left out; it is packed code.
+- Imports inside the script part of Vue and Svelte files are read, but such a file itself counts as unknown when it changes.
+- A change to an offer that spans several lines is noticed only when the first line changes.
+- The threshold of 10 comes from this repository (14 of 272 code files have as many users). It is looked at again once real jobs show how often it raises a band for nothing.
+
+### Acceptance
+
+1. A change to a file ten others import gets the security reviewer and the deep checks, also when the build takes those imports out.
+2. A small reach never lowers what the path rules say.
+3. The pull request names the file and why, and says that a file it does not name is not safe for that reason.
+4. A language without an analysis is called unknown, never small.
