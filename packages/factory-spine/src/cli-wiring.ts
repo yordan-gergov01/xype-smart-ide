@@ -8,6 +8,7 @@ import { ClaudeCliAuth, findClaude, startLogin } from '#spine/claude-auth.ts';
 import { ClaudeProcessRunner } from '#spine/claude-process-runner.ts';
 import type { BrowserChecker, BrowserExplorer } from '#spine/browser-checker.ts';
 import type { CodeHost } from '#spine/code-host.ts';
+import { hubAccess } from '#spine/cli-hub.ts';
 import type { FactoryWiring } from '#spine/cli-run.ts';
 import {
   BrowserCheckError,
@@ -26,6 +27,7 @@ import { GhProposalHost } from '#spine/gh-proposal-host.ts';
 import type { ProposalHost } from '#spine/proposal-host.ts';
 import { gitValue } from '#spine/git.ts';
 import { githubRepo, type IssueSource } from '#spine/issues.ts';
+import { withoutHub } from '#spine/hub-settings.ts';
 import { BROWSER_PROGRAM, findBrowser, PlaywrightChecker } from '#spine/playwright-checker.ts';
 import { STEP_FILES } from '#spine/process-group.ts';
 import { ShellGate } from '#spine/shell-gate.ts';
@@ -166,7 +168,9 @@ export async function askText(terminal: Terminal, question: string): Promise<str
 }
 
 /** The real adapters, built only by a composition root: the CLI's entry or the Factory panel. */
-export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
+export function realWiring(all: Env, signal: AbortSignal): FactoryWiring {
+  // Only the hub's adapter sees the hub's variables.
+  const env = withoutHub(all);
   const home = homedir();
   const terminal = { input: process.stdin, output: process.stdout };
   let file: string | undefined;
@@ -198,5 +202,6 @@ export function realWiring(env: Env, signal: AbortSignal): FactoryWiring {
     host: (root) => githubHost(env, root),
     proposals: (root) => githubProposals(env, root),
     watchEvery: WATCH_EVERY_MS,
+    hub: hubAccess(all),
   };
 }

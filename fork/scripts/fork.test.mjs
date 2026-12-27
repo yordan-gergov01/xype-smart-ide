@@ -16,7 +16,7 @@ import { bundleExtension, bundleNode } from './bundle.mjs';
 import { FORK, readJson } from './cli.mjs';
 import { forbiddenParts } from './package-check.mjs';
 import { applyOverlay, assertPrivate } from './product.mjs';
-import { activationProblems } from './smoke-log.mjs';
+import { activationProblems, activityBarProblems } from './smoke-log.mjs';
 
 const temp = () => mkdtempSync(path.join(tmpdir(), 'xype-fork-'));
 
@@ -146,6 +146,18 @@ test('the smoke run wants every extension activated and none failed', () => {
     'xype.xype-home failed',
     'xype.other not active',
   ]);
+});
+
+test('a new profile has the Factory first and no icon of Run and Debug', () => {
+  const factory = { id: 'workbench.view.extension.xype-factory', pinned: true };
+  const debug = { id: 'workbench.view.debug', pinned: false };
+  assert.deepEqual(activityBarProblems(JSON.stringify([factory, debug])), []);
+  assert.deepEqual(activityBarProblems(JSON.stringify([{ ...debug, pinned: true }, factory])), [
+    'first in the activity bar: workbench.view.debug',
+    'Run and Debug is not hidden',
+  ]);
+  assert.equal(activityBarProblems('[]').length, 2);
+  assert.equal(activityBarProblems(undefined).length, 1);
 });
 
 test('patches carry a reason and LF line endings', () => {

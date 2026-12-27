@@ -13,16 +13,47 @@ describe('escapeHatches', () => {
     ['a.test.ts', "it.skipIf(true)('x', f)", 'skipped-test'],
     ['a.test.ts', "it.fails('x', f)", 'skipped-test'],
     ['test_a.py', '@pytest.mark.skipif(True)', 'skipped-test'],
+    ['a.test.ts', "suite.todo('x')", 'skipped-test'],
+    ['a.test.ts', "context.fixme('x', f)", 'skipped-test'],
+    ['a.test.ts', "test.runIf(false)('x', f)", 'skipped-test'],
+    ['a.test.ts', "xit('x', f)", 'skipped-test'],
+    ['a.test.ts', "xdescribe ('x', f)", 'skipped-test'],
+    ['test_a.py', '@pytest.mark.xfail', 'skipped-test'],
+    ['test_a.py', "    pytest.skip('later')", 'skipped-test'],
+    ['test_a.py', "@unittest.skip('later')", 'skipped-test'],
+    ['a_test.go', '  t.Skip()', 'skipped-test'],
+    ['a_test.go', '  t.SkipNow()', 'skipped-test'],
     ['a.rs', '#[ignore]', 'skipped-test'],
+    ['A.TSX', "test.skip('x', f)", 'skipped-test'],
+    ['a.mts', "it.skip('x', f)", 'skipped-test'],
+    ['a.cjs', "it.skip('x', f)", 'skipped-test'],
     ['a.ts', 'x();\0', 'unreadable-code'],
     ['a.test.ts', 'fc.assert(p, { numRuns: 1 })', 'weak-property-run'],
+    ['a.test.ts', 'fc.assert(p, { numRuns : 99 })', 'weak-property-run'],
     ['test_a.py', '@settings(max_examples=5)', 'weak-property-run'],
+    ['test_a.py', '@settings(max_examples = 99)', 'weak-property-run'],
     ['a.ts', '// eslint-disable-next-line', 'silenced-check'],
     ['a.ts', '// @ts-expect-error', 'silenced-check'],
     ['a.py', 'x = f()  # type: ignore[arg-type]', 'silenced-check'],
+    ['a.ts', '// @ts-ignore', 'silenced-check'],
+    ['a.ts', '// @ts-nocheck', 'silenced-check'],
+    ['a.ts', '/* v8 ignore next */', 'silenced-check'],
+    ['a.js', '/* istanbul ignore else */', 'silenced-check'],
+    ['a.py', 'x = f()  #noqa: S105', 'silenced-check'],
+    ['a.py', 'x = f()  # nosec', 'silenced-check'],
     ['a.py', 'pass  # pragma: no cover', 'silenced-check'],
+    ['a.go', 'x() //nolint', 'silenced-check'],
+    ['a.rs', '#[allow(dead_code)]', 'silenced-check'],
+    ['a.rs', '#![allow(dead_code)]', 'silenced-check'],
     ['a.dfy', 'lemma {:axiom} L()', 'unproved-part'],
+    ['a.dfy', '  assume x > 0;', 'unproved-part'],
+    ['a.dfy', 'method {:verify  false} M()', 'unproved-part'],
+    ['a.dfy', 'method {:extern} M()', 'unproved-part'],
     ['a.lean', '  sorry', 'unproved-part'],
+    ['a.lean', 'axiom choice : p', 'unproved-part'],
+    ['a.lean', '  native_decide', 'unproved-part'],
+    ['a.rs', '#[verifier::external_body]', 'unproved-part'],
+    ['a.rs', 'admit ();', 'unproved-part'],
     ['a.rs', 'assume(x > 0);', 'unproved-part'],
   ])('finds in %s: %s', (path, line, name) => {
     expect(hatches(path, line)).toEqual([name]);
@@ -33,7 +64,16 @@ describe('escapeHatches', () => {
     ['a.ts', 'items.skip(3); const only = 1; iterator.only;'],
     ['a.test.ts', '{ numRuns: 1000 }'],
     ['test_a.py', 'max_examples=200'],
+    ['a.test.ts', '{ numRuns: 100 }'],
+    ['test_a.py', 'max_examples=100'],
+    ['a.test.ts', "it.each(rows)('x', f)"],
+    ['a.ts', 'exit(1); maxit(2)'],
     ['a.ts', 'assume(x)'],
+    ['a.rs', 'assumed(x); readmit(y)'],
+    ['a.lean', 'theorem axiomatic : p'],
+    ['notes.txt', '# noqa'],
+    ['a.tsv', 'it.skip'],
+    ['a.md', 'x\0'],
   ])('leaves ordinary text in %s alone: %s', (path, line) => {
     expect(hatches(path, line)).toEqual([]);
   });
@@ -42,7 +82,25 @@ describe('escapeHatches', () => {
     const gone = (path: string): readonly string[] => escapeHatches(new Map(), [path]);
     expect(gone('src/a.test.ts')).toEqual(['deleted-test']);
     expect(gone('tests/unit/helpers.py')).toEqual(['deleted-test']);
-    expect(gone('src/a.ts')).toEqual([]);
+    for (const path of ['src/a_test.go', 'src/a-spec.js', 'src/test_a.py', '__tests__/a.js']) {
+      expect(gone(path)).toEqual(['deleted-test']);
+    }
+    for (const path of ['src/a.ts', 'tests/readme.md', 'src/latest/a.ts', 'src/contest.ts']) {
+      expect(gone(path)).toEqual([]);
+    }
+  });
+
+  it('names every hatch once, sorted, whatever file it is in', () => {
+    const added = new Map([
+      ['b.test.ts', ["it.skip('x')", "it.only('y')", '// eslint-disable-line']],
+      ['a.ts', ['fine()', '// @ts-ignore']],
+    ]);
+    expect(escapeHatches(added, ['a.test.ts'])).toEqual([
+      'deleted-test',
+      'silenced-check',
+      'skipped-test',
+    ]);
+    expect(escapeHatches(new Map(), [])).toEqual([]);
   });
 });
 

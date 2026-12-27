@@ -44,10 +44,19 @@ test('the page allows only its own style, script and image', () => {
   expect(page([])).not.toMatch(/https?:/);
 });
 
-test('the page can ask only for a known action or a position', () => {
+test('the page can ask only for a known action, a position or a job', () => {
   expect(parseRequest({ action: 'open' })).toEqual({ kind: 'action', action: ACTIONS[0] });
   expect(parseRequest({ project: 2 })).toEqual({ kind: 'project', index: 2 });
-  for (const message of [{ action: 'workbench.action.quit' }, { project: 'x' }, null, 'open']) {
+  expect(parseRequest({ job: '0/issue-1' })).toEqual({ kind: 'job', ref: '0/issue-1' });
+  expect(parseRequest({ ask: 'jobs' })).toEqual({ kind: 'jobs' });
+  for (const message of [
+    { action: 'workbench.action.quit' },
+    { project: 'x' },
+    { job: 1 },
+    { ask: 'x' },
+    null,
+    'open',
+  ]) {
     expect(parseRequest(message)).toBeUndefined();
   }
 });

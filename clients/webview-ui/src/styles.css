@@ -11,8 +11,10 @@ html {
   font: 14px/1.5 var(--xype-font-sans, sans-serif);
 }
 
+/* The IDE gives the page a padding of its own. */
 body {
   margin: 0;
+  padding: 0;
 }
 
 h1 {

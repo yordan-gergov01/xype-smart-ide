@@ -19,6 +19,8 @@ _Avoid_: repo (when the factory's view of it is meant)
 
 **Dashboard host** (`Host`): where the dashboard runs, a browser tab or an IDE webview; it decides how the hub is reached and who picks the theme (ADR-0051).
 
+**Relay** (`HubRelay`): the extension's half of the dashboard in the IDE; it does on the hub what the page asks for in messages, and nothing else (ADR-0054).
+
 **Factory panel**: the view in the IDE where a developer sees jobs, reads specs and evidence, and approves.
 
 **Home**: the page XYPE IDE shows in an empty window: start actions and recent projects.
@@ -57,8 +59,12 @@ _Avoid_: orchestrator agent
 
 **Project docs**: `project-docs.md`, the list of a project's own documentation that the spine makes from the base commit; every agent of a job reads it before anything else.
 
+**Mutant**: a copy of the code with one deliberate mistake; a test must fail on it. The **mutation score** is the share of mutants the tests noticed.
+
 **Scores**: what `xype-factory scores` counts from the jobs on this machine (first-time shares, stops, cost, reviewers' findings); counts only, never one total.
 _Avoid_: rating, grade
+
+**Hidden tests**: tests written from an issue before anyone works on it and shown to neither side of a comparison. **Right the first time**: the first result passes all of them and the project's checks.
 
 **Exchange folders**: `.xype-in/` (inputs the spine writes for a stage) and `.xype-out/` (the one file an agent writes) in a worktree; rewritten every run and never committed.
 
@@ -178,6 +184,10 @@ _Avoid_: job store (that is the spine's local `JobStore`)
 **Factory event**: one message a spine sends the hub about a job: created, a transition, a finished agent run or a review verdict; metadata only (ADR-0047).
 
 **Ledger**: the hub's `job_events` table, one row per accepted factory event; it makes repeats harmless and orders the live stream.
+
+**Outbox**: the folder in the user's XYPE home where factory events wait until the hub has them (ADR-0053).
+
+**Job observer**: what the spine tells about a job after each change; it has no say in the job.
 
 **Position**: an event's place in the ledger; a client resumes the live stream from the last one it saw.
 

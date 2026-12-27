@@ -1,5 +1,5 @@
-// What the home page can ask for. The page sends an action's id or a project's position,
-// never a command or a path, so its messages cannot run anything else.
+// What the home page can ask for. The page sends an action's id, a project's position or a
+// listed job's reference, never a command or a path, so its messages cannot run anything else.
 
 export interface HomeAction {
   readonly id: string;
@@ -16,14 +16,16 @@ export const ACTIONS: readonly HomeAction[] = [
 
 export type HomeRequest =
   | { readonly kind: 'action'; readonly action: HomeAction }
-  | { readonly kind: 'project'; readonly index: number };
+  | { readonly kind: 'project'; readonly index: number }
+  | { readonly kind: 'job'; readonly ref: string }
+  | { readonly kind: 'jobs' };
 
 export function parseRequest(message: unknown): HomeRequest | undefined {
   if (typeof message !== 'object' || message === null) return undefined;
-  if ('project' in message && Number.isInteger(message.project)) {
-    return { kind: 'project', index: message.project as number };
-  }
-  const id = 'action' in message ? message.action : undefined;
+  const { action: id, project, job, ask } = message as Readonly<Record<string, unknown>>;
+  if (Number.isInteger(project)) return { kind: 'project', index: project as number };
+  if (typeof job === 'string') return { kind: 'job', ref: job };
+  if (ask === 'jobs') return { kind: 'jobs' };
   const action = ACTIONS.find((candidate) => candidate.id === id);
   return action ? { kind: 'action', action } : undefined;
 }

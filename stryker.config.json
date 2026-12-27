@@ -1,0 +1,24 @@
+{
+  "testRunner": "vitest",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "vitest": { "configFile": "packages/factory-spine/vitest.pure.config.ts" },
+  "mutate": [
+    "packages/factory-spine/src/transitions.ts",
+    "packages/factory-spine/src/risk.ts",
+    "packages/factory-spine/src/glob.ts",
+    "packages/factory-spine/src/escape-hatches.ts",
+    "packages/factory-spine/src/review-docs.ts"
+  ],
+  "ignorePatterns": [
+    "**",
+    "!package.json",
+    "!tsconfig.base.json",
+    "!.factory/risk.json",
+    "!tools/vitest-network-guard.mjs",
+    "!packages/factory-spine/**",
+    "!packages/factory-pack/**"
+  ],
+  "thresholds": { "high": 90, "low": 80, "break": 75 },
+  "reporters": ["clear-text"],
+  "concurrency": 3
+}

@@ -19,7 +19,13 @@ const CROSS_FOLDER = {
 };
 const FAKES = { group: ['**/testing/*'], message: 'Fakes are for tests only (rule 03).' };
 const HUB_ADAPTER = {
-  group: ['**/http-hub.ts', '**/token-session.ts'],
+  group: [
+    '**/http-hub.ts',
+    '**/hub-relay.ts',
+    '**/message-hub.ts',
+    '**/remembering-hub.ts',
+    '**/token-session.ts',
+  ],
   message: 'Only a host builds the hub adapter; use the Hub interface.',
 };
 const VSCODE_BAN = {
@@ -36,6 +42,9 @@ export default tseslint.config(
       'server',
       'fork/vscode',
       'fork/VSCode-*',
+      // Copies of the repository: other sessions' worktrees and mutation testing's sandbox.
+      '.claude/worktrees',
+      '.stryker-tmp',
     ],
   },
   {

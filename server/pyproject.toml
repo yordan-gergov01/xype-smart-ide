@@ -95,6 +95,14 @@ markers = [
     "integration: needs real infrastructure (testcontainers)",
 ]
 
+# Mutation testing of the rules that need no database (ADR-0055). The tests that read the
+# TypeScript sources cannot find them from mutmut's copy.
+[tool.mutmut]
+source_paths = ["common_lib/factory.py", "common_lib/runs.py"]
+also_copy = ["common_lib", "tests", "pyproject.toml"]
+pytest_add_cli_args = ["-k", "not typescript and not spines_events"]
+pytest_add_cli_args_test_selection = ["tests/unit/common_lib/test_factory.py"]
+
 [tool.coverage.run]
 branch = true
 source = ["common_lib", "backend", "devtools"]

@@ -4,6 +4,10 @@
   "version": "0.1.0",
   "description": "The XYPE dashboard: board, spending and cycle time of every factory job, in the browser and in the IDE.",
   "type": "module",
+  "exports": {
+    "./hub": "./src/hub/index.ts",
+    "./build": "./scripts/build.mjs"
+  },
   "engines": {
     "node": ">=24"
   },

@@ -1,4 +1,5 @@
 import type { Clock } from '#spine/clock.ts';
+import { NO_OBSERVER, type JobObserver } from '#spine/job-observer.ts';
 import { newJob, type Actor, type Job } from '#spine/job.ts';
 import type { JobStore } from '#spine/job-store.ts';
 import { applyEvent, type FactoryEvent } from '#spine/transitions.ts';
@@ -11,8 +12,11 @@ import { applyEvent, type FactoryEvent } from '#spine/transitions.ts';
 export class Spine {
   readonly #store: JobStore;
   readonly #clock: Clock;
+  /** Told what happened, once it is on disk. */
+  readonly observer: JobObserver;
 
-  constructor(store: JobStore, clock: Clock) {
+  constructor(store: JobStore, clock: Clock, observer: JobObserver = NO_OBSERVER) {
+    this.observer = observer;
     this.#store = store;
     this.#clock = clock;
   }
@@ -20,6 +24,7 @@ export class Spine {
   async create(issue: number): Promise<Job> {
     const job = newJob(issue, this.#clock.now());
     await this.#store.create(job);
+    await this.observer.created(job);
     return job;
   }
 
@@ -41,7 +46,14 @@ export class Spine {
     return this.#apply(id, event, 'human');
   }
 
-  #apply(id: string, event: FactoryEvent, by: Actor): Promise<Job> {
-    return this.#store.update(id, (job) => applyEvent(job, event, by, this.#clock.now()));
+  async #apply(id: string, event: FactoryEvent, by: Actor): Promise<Job> {
+    const seen: Job[] = [];
+    const after = await this.#store.update(id, (job) => {
+      seen.push(job);
+      return applyEvent(job, event, by, this.#clock.now());
+    });
+    const before = seen.at(-1);
+    if (before !== undefined) await this.observer.moved(before, event, after);
+    return after;
   }
 }

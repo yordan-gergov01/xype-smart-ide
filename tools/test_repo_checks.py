@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -14,6 +18,7 @@ from check_commit_msg import check  # noqa: E402
 from check_paid_config import CONFIG_FILES, PAID_HOSTS  # noqa: E402
 from check_paid_config import findings as paid_config_findings  # noqa: E402
 from check_size import glob_to_regex, long_functions  # noqa: E402
+from mutation_score import main as mutation_score  # noqa: E402
 
 
 class CommitMessageTests(unittest.TestCase):
@@ -135,6 +140,50 @@ class VitestGuardTests(unittest.TestCase):
         packages = {p.parent for p in ROOT.glob("packages/*/package.json")}
         packages |= {p.parent for p in ROOT.glob("clients/*/package.json")}
         self.assertEqual(packages, {c.parent for c in configs}, "a package without a vitest config")
+
+
+class DeepCheckTests(unittest.TestCase):
+    def test_the_gate_mutates_the_modules_the_weekly_run_does(self) -> None:
+        config = json.loads((ROOT / "stryker.config.json").read_text(encoding="utf-8"))
+        listed = config["mutate"]
+        script = (ROOT / ".factory" / "deep-checks.sh").read_text(encoding="utf-8")
+        rules = re.search(r"^  rules='(.*)'$", script, re.MULTILINE)
+        assert rules is not None
+        names = re.search(r"\((.*)\)", rules.group(1))
+        assert names is not None
+        folder = "packages/factory-spine/src/"
+        self.assertEqual(sorted(listed), sorted(f"{folder}{n}.ts" for n in names.group(1).split("|")))
+        self.assertGreater(config["thresholds"]["break"], 0)
+        for path in listed:
+            self.assertRegex(path, rules.group(1))
+            self.assertTrue((ROOT / path).is_file(), path)
+
+    def test_mutation_runs_keep_the_network_guard(self) -> None:
+        pure = ROOT / "packages/factory-spine/vitest.pure.config.ts"
+        text = pure.read_text(encoding="utf-8")
+        self.assertIn("test: { ...base.test, include:", text)
+        self.assertNotIn("setupFiles", text)
+
+    def _score(self, minimum: str, **counts: int) -> tuple[int, str]:
+        names = ("killed", "survived", "no_tests", "timeout", "suspicious", "segfault")
+        stats = dict.fromkeys((*names, "check_was_interrupted_by_user"), 0) | counts
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "stats.json"
+            path.write_text(json.dumps(stats), encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = mutation_score(["", str(path), minimum])
+        return code, out.getvalue()
+
+    def test_a_score_below_the_minimum_fails(self) -> None:
+        self.assertEqual(self._score("75", killed=7, timeout=1, survived=1, no_tests=1)[0], 0)
+        code, text = self._score("81", killed=7, timeout=1, survived=1, no_tests=1)
+        self.assertEqual(code, 1)
+        self.assertIn("80.0% (8 of 10)", text)
+
+    def test_a_run_that_did_not_finish_fails(self) -> None:
+        self.assertEqual(self._score("0")[0], 1)
+        self.assertEqual(self._score("0", killed=9, check_was_interrupted_by_user=1)[0], 1)
 
 
 if __name__ == "__main__":

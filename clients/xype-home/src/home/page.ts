@@ -4,6 +4,7 @@
 import { cssVariables } from '@xype/design-tokens';
 
 import { ACTIONS } from './actions.ts';
+import { escapeHtml } from './html.ts';
 import type { RecentProject } from './recent.ts';
 
 export interface PageOptions {
@@ -30,6 +31,7 @@ export function homePage(options: PageOptions): string {
 <section aria-labelledby="start"><h2 id="start">Start</h2><ul class="actions">
 ${ACTIONS.map(({ id, label }) => `<li><button data-action="${id}">${label}</button></li>`).join('\n')}
 </ul></section>
+<section id="jobs" aria-labelledby="jobs-title" hidden></section>
 <section aria-labelledby="projects"><h2 id="projects">Projects</h2>${projectList(projects)}</section>
 </main>
 <script nonce="${nonce}">${SCRIPT}</script>
@@ -44,21 +46,41 @@ function projectList(projects: readonly RecentProject[]): string {
       `<li><button data-project="${String(index)}"><strong>${escapeHtml(name)}</strong> ` +
       `<span>${escapeHtml(location)}</span></button></li>`,
   );
-  return `<ul class="projects">\n${items.join('\n')}\n</ul>`;
+  return `<ul class="rows">\n${items.join('\n')}\n</ul>`;
 }
 
-export function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (char) => `&#${String(char.charCodeAt(0))};`);
-}
+/** A hidden page is unloaded, so nothing is read while nobody looks. */
+const REFRESH_MS = 10_000;
 
 const SCRIPT = `
 const api = acquireVsCodeApi();
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
-  const { action, project } = button.dataset;
-  api.postMessage(project === undefined ? { action } : { project: Number(project) });
+  const { action, project, job } = button.dataset;
+  if (job !== undefined) api.postMessage({ job });
+  else api.postMessage(project === undefined ? { action } : { project: Number(project) });
 });
+// The host answers with the section's inside. It is drawn again only when it changed. The
+// focus stays on the same job, or the first when that is gone; it is never taken from
+// another part of the IDE.
+const jobs = document.getElementById('jobs');
+let shown = '';
+addEventListener('message', ({ data }) => {
+  if (typeof data.jobs !== 'string' || data.jobs === shown) return;
+  const active = document.activeElement;
+  const focused = document.hasFocus() && jobs.contains(active) ? active.dataset.job : undefined;
+  shown = data.jobs;
+  jobs.innerHTML = shown;
+  jobs.hidden = shown === '';
+  if (focused === undefined) return;
+  const buttons = [...jobs.querySelectorAll('button')];
+  const same = buttons.find((button) => button.dataset.job === focused);
+  (same ?? buttons[0] ?? document.querySelector('button')).focus();
+});
+const askForJobs = () => api.postMessage({ ask: 'jobs' });
+askForJobs();
+setInterval(askForJobs, ${String(REFRESH_MS)});
 document.querySelector('button').focus();
 `;
 
@@ -100,7 +122,7 @@ button {
 }
 button:hover { background: var(--xype-raised); }
 button:focus-visible { outline: 2px solid var(--xype-primary); outline-offset: 1px; }
-.projects button { border-width: 0 0 1px; padding: 10px 8px; width: 100%; }
-.projects strong { font-weight: 500; }
-.projects span, p { color: var(--xype-muted); }
+.rows button { overflow-wrap: anywhere; border-width: 0 0 1px; padding: 10px 8px; width: 100%; }
+.rows strong { font-weight: 500; }
+.rows span, p { color: var(--xype-muted); }
 `;

@@ -28,7 +28,8 @@ Chosen option: **1**.
 - `packages/design-tokens` holds the values, with the place on the site each comes from. It has no runtime dependencies.
 - `clients/xype-home`, a second built-in extension, generates **XYPE Dark** and **XYPE Light**: structural and accent colours are tokens; syntax colours are upstream's (MIT).
 - The light theme uses the site's own values in other roles: white, its greys, and the darker brand green for accents, because the lighter green is too weak on white.
-- The same extension holds the home page (start actions and recent projects) and the default settings an extension may set.
+- The same extension holds the home page (start actions, unfinished factory jobs and recent projects) and the default settings an extension may set.
+- The home page shows jobs of projects that are not open, so their files are read without a click. Therefore `xype-ai` reads only a project it ran in before (it runs only in trusted workspaces, and keeps the last 50 in the IDE's own state), only on a drive path, with bounded lists and titles. Nothing of it reaches the hub or a log. Accepted, because the person trusted the project: a link at or above its folder is followed, all of its job files are read though the answer is short, and trust withdrawn later is not noticed until the project falls out of the 50.
 - The icon is the X of the site's logo on the site's background colour; the site has no separate icon.
 
 ### Consequences
