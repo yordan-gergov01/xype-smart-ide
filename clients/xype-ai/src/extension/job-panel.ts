@@ -9,7 +9,8 @@ import { mergeTarget, type JobDetails } from 'factory-spine';
 
 import { offeredActions } from '@/factory/actions';
 import type { Decision, Outcome } from '@/factory/decisions';
-import { escapeHtml, jobPage } from '@/factory/page';
+import { escapeHtml } from '@/factory/html';
+import { jobPage } from '@/factory/page';
 import { parseRequest, type PageRequest } from '@/factory/request';
 
 import { showError, showInformation } from './dialogs.ts';

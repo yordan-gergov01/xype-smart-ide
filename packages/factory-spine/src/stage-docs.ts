@@ -30,8 +30,9 @@ const INDENTED = /^\s{2,}(?:[-*+]\s+)?(?:\*\*|__)?\d{1,4}[.):]/;
 const PROPERTY = /^[ \t]{0,3}(?:[-*+][ \t]+)?(?:\*\*|__)?P\d{1,4}[.):]/m;
 const NO_PROPERTIES = /^[^\p{L}]{0,5}none[^\p{L}]{1,5}\p{L}/iu;
 const RISK = /^[^\p{L}]{0,5}(low|medium|high)\b/iu;
-const FENCE_OPEN = /^[ \t]*(?:(?:[-*+]|\d{1,4}[.)])[ \t]+)?(`{3,}(?=[^`]*$)|~{3,})/;
-const FENCE_CLOSE = /^[ \t]*(`{3,}|~{3,})[ \t]*$/;
+/** Also what the panel reads documents with: both must see the same code blocks. */
+export const FENCE_OPEN = /^[ \t]*(?:(?:[-*+]|\d{1,4}[.)])[ \t]+)?(`{3,}(?=[^`]*$)|~{3,})/;
+export const FENCE_CLOSE = /^[ \t]*(`{3,}|~{3,})[ \t]*$/;
 
 function fail(file: string, problem: string): never {
   throw new DocumentRefusedError(`the agent's ${file} ${problem}`);

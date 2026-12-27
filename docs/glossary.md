@@ -79,6 +79,8 @@ _Avoid_: retrospective, self-improvement
 
 **Sign-in method**: what `claude auth status` reports as `authMethod`; the factory runs only on `claude.ai`, the user's own subscription.
 
+**Original text** (of a job's document): the document line by line as it is in the job folder, behind "Show original" on the job's page; an approval holds for it, not for its readable form.
+
 **Runner**: the seam through which the spine runs one stage's agent; the real adapter spawns the user's `claude -p`, the **fake runner** replays recorded sessions.
 
 **Fake claude**: `fake-claude.mjs`, an executable stand-in for the `claude` binary that checks the flags it gets and prints a recorded session; tests run the real runner against it.

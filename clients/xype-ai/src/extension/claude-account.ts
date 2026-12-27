@@ -5,7 +5,7 @@ import * as vscode from 'vscode';
 
 import type { ClaudeAuth, ClaudeModel, ClaudeModels } from 'factory-spine';
 
-import { accountText, claudeState, type ClaudeState } from '@/factory/account';
+import { accountText, claudeSignIn, type SignIn } from '@/factory/account';
 
 import { showInformation } from './dialogs.ts';
 
@@ -23,8 +23,8 @@ async function openInstallPage(): Promise<void> {
 }
 
 /** Another sign-in takes the place of the one there is, in every program that uses it. */
-async function agreesToChange(state: ClaudeState): Promise<boolean> {
-  const question = `${accountText(state).short}. Sign in with another Claude account?`;
+async function agreesToChange(now: SignIn): Promise<boolean> {
+  const question = `${accountText(now).short}. Sign in with another Claude account?`;
   const detail = 'It changes the account of Claude Code everywhere on this computer.';
   const yes = 'Sign in again';
   return (await vscode.window.showWarningMessage(question, { modal: true, detail }, yes)) === yes;
@@ -35,8 +35,8 @@ export class ClaudeAccount implements vscode.Disposable {
   readonly #changed = new vscode.EventEmitter<void>();
   readonly #stop = new AbortController();
   readonly #listening: readonly vscode.Disposable[];
-  #state: ClaudeState = 'checking';
-  #checking: Promise<ClaudeState> | undefined;
+  #now: SignIn = { state: 'checking' };
+  #checking: Promise<SignIn> | undefined;
   #terminal: vscode.Terminal | undefined;
   #signingIn: Promise<void> | undefined;
   #models: Promise<readonly ClaudeModel[]> | undefined;
@@ -49,7 +49,7 @@ export class ClaudeAccount implements vscode.Disposable {
       }),
       // The person may have installed Claude Code or signed in elsewhere meanwhile.
       vscode.window.onDidChangeWindowState(({ focused }) => {
-        if (focused && this.#state !== 'signed-in') void this.check();
+        if (focused && this.#now.state !== 'signed-in') void this.check();
       }),
     ];
   }
@@ -59,17 +59,17 @@ export class ClaudeAccount implements vscode.Disposable {
   }
 
   /** What is known now; the first question starts the check. */
-  get state(): ClaudeState {
-    if (this.#state === 'checking') void this.check();
-    return this.#state;
+  get now(): SignIn {
+    if (this.#now.state === 'checking') void this.check();
+    return this.#now;
   }
 
   /** The same, once there is an answer. */
-  async known(): Promise<ClaudeState> {
-    return this.#state === 'checking' ? this.check() : this.#state;
+  async known(): Promise<SignIn> {
+    return this.#now.state === 'checking' ? this.check() : this.#now;
   }
 
-  check(): Promise<ClaudeState> {
+  check(): Promise<SignIn> {
     this.#checking ??= this.#ask().finally(() => (this.#checking = undefined));
     return this.#checking;
   }
@@ -95,28 +95,28 @@ export class ClaudeAccount implements vscode.Disposable {
     return claude.models.list(this.#stop.signal);
   }
 
-  async #ask(): Promise<ClaudeState> {
+  async #ask(): Promise<SignIn> {
     this.#models = undefined;
-    const state = await claudeState(this.#access.claude()?.auth, this.#stop.signal);
-    if (this.#stop.signal.aborted) return state;
-    this.#state = state;
+    const now = await claudeSignIn(this.#access.claude()?.auth, this.#stop.signal);
+    if (this.#stop.signal.aborted) return now;
+    this.#now = now;
     // The Jobs view then offers the next step as a button.
-    void vscode.commands.executeCommand('setContext', 'xype.factory.claude', state);
+    void vscode.commands.executeCommand('setContext', 'xype.factory.claude', now.state);
     this.#changed.fire();
-    return state;
+    return now;
   }
 
   /** What a click on the account does: the next useful thing in its state. */
   async act(): Promise<void> {
-    const state = await this.check();
-    if (state === 'missing') {
+    const now = await this.check();
+    if (now.state === 'missing') {
       await openInstallPage();
-    } else if (state === 'signed-out' || state === 'other-sign-in') await this.signIn();
-    else await this.#menu(state);
+    } else if (now.state === 'signed-out' || now.state === 'other-sign-in') await this.signIn();
+    else await this.#menu(now);
   }
 
-  async #menu(state: ClaudeState): Promise<void> {
-    const { short, detail } = accountText(state);
+  async #menu(now: SignIn): Promise<void> {
+    const { short, detail } = accountText(now);
     const other = { label: 'Sign in with another account…' };
     const again = { label: 'Check again' };
     const options = { title: `Claude: ${short}`, placeHolder: detail };
@@ -137,15 +137,15 @@ export class ClaudeAccount implements vscode.Disposable {
   }
 
   async #start(): Promise<void> {
-    const state = await vscode.window.withProgress(
+    const now = await vscode.window.withProgress(
       { location: vscode.ProgressLocation.Window, title: 'Asking Claude Code' },
       () => this.check(),
     );
-    if (state === 'missing') {
+    if (now.state === 'missing') {
       await openInstallPage();
       return;
     }
-    if (state !== 'signed-out' && !(await agreesToChange(state))) return;
+    if (now.state !== 'signed-out' && !(await agreesToChange(now))) return;
     this.#terminal = await this.#access.openSignIn();
   }
 
@@ -153,7 +153,8 @@ export class ClaudeAccount implements vscode.Disposable {
   async #ended(): Promise<void> {
     this.#terminal = undefined;
     await this.#checking?.catch(() => undefined);
-    if ((await this.check()) === 'signed-in') void showInformation('You are signed in to Claude.');
+    const now = await this.check();
+    if (now.state === 'signed-in') void showInformation(`${accountText(now).short}.`);
   }
 
   dispose(): void {

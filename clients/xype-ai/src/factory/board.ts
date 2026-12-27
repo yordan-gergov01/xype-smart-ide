@@ -12,7 +12,7 @@ export function groupOf({ job, running, held }: JobSummary): Group {
   return 'Ready to run';
 }
 
-const STAGE_NAMES: Readonly<Partial<Record<JobSummary['job']['stage'], string>>> = {
+export const STAGE_NAMES: Readonly<Partial<Record<JobSummary['job']['stage'], string>>> = {
   'spec-approval': 'spec approval',
   gate: 'checks',
   pr: 'pull request',

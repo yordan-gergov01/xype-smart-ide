@@ -27,7 +27,7 @@ const cli = (method: string, env: Record<string, string> = {}): ClaudeCliAuth =>
 authContract('ClaudeCliAuth', (scenario) => cli(METHOD[scenario]));
 authContract('FakeClaudeAuth', (scenario) => {
   const status: Readonly<Record<AuthScenario, AuthStatus | 'broken'>> = {
-    subscription: { loggedIn: true, method: 'claude.ai' },
+    subscription: { loggedIn: true, method: 'claude.ai', account: 'sample@example.invalid' },
     'api-key': { loggedIn: true, method: 'api_key' },
     'signed-out': { loggedIn: false, method: 'none' },
     broken: 'broken',
@@ -48,6 +48,13 @@ describe('ClaudeCliAuth', () => {
       loggedIn: true,
       method: 'unknown',
     });
+  });
+
+  it('takes no account that is not an address', async () => {
+    for (const email of ['two words@example.invalid', 'a@b\u202Ec', 'a\u3164b@c.d', '<b>@x', 7]) {
+      const status = await cli('claude.ai', { SAMPLE_EMAIL: JSON.stringify(email) }).status(live());
+      expect(status).toEqual({ loggedIn: true, method: 'claude.ai' });
+    }
   });
 
   it('refuses a relative executable', () => {

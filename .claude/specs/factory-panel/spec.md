@@ -21,7 +21,7 @@ The view "Setup", under the jobs, is there without a project too.
 
 | Row | Says | A click |
 |---|---|---|
-| Claude | Checking, not installed, not signed in, signed in with a Claude plan, signed in without one, or not checked | Opens the install page, signs in, or offers another account and a new check |
+| Claude | Checking, not installed, not signed in, signed in (as which account), signed in without a Claude plan, or not checked | Opens the install page, signs in, or offers another account and a new check |
 | Project | No folder, not set up, or set up | Opens a folder, or runs `setup` |
 | Models | One row per step the project has: its model, and "your choice" when it is not the project's | Offers the models Claude Code lists for the person's plan, a typed name and the project's model; the one in use is first |
 
@@ -31,7 +31,12 @@ The view "Setup", under the jobs, is there without a project too.
 
 ## A job's page
 
-Title, stage, risk band, estimated cost, the stages, and every document of the job; the one the next step needs is open. All text is shown as text with every line kept. The written words and the opened documents survive a redraw; the words are dropped once the job moves on.
+Title, stage, risk band, estimated cost, the stages, and every document of the job; the one the next step needs is open. The documents stand in a list in the order of the work (Look here first, Task, Plan, Work, Review, Result), each with a word on where it stands; one is open at a time. The written words and the open document survive a redraw; both are dropped once the job moves on.
+
+- A sentence above the buttons says what the person does now.
+- Headings, lists, tables, quotes, code and bold are made readable. Anything else in the text stays in sight as written, and hidden characters show as codes. No word is lost, except the lines the spine writes around an issue and the colour codes of a log; the first line of an intake, a review or the risk rules is said in words.
+- A failed log starts with the lines that look wrong, then its end, then all of it.
+- "Show original" shows the text line by line as it is. An approval holds for that text.
 
 | Job | Buttons, the next step first |
 |---|---|

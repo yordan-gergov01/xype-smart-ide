@@ -5,7 +5,7 @@ import * as vscode from 'vscode';
 
 import { ModelChoiceError, printable, type ModelSetting } from 'factory-spine';
 
-import { accountText, type ClaudeState } from '@/factory/account';
+import { accountText, type ClaudeState, type SignIn } from '@/factory/account';
 import { modelLabel, modelsSummary, stepAbout, stepName } from '@/factory/models';
 
 import type { ClaudeAccount } from './claude-account.ts';
@@ -16,7 +16,7 @@ type Models =
   | { readonly problem: string; readonly repair: string };
 
 export type SetupNode =
-  | { readonly kind: 'claude'; readonly state: ClaudeState }
+  | { readonly kind: 'claude'; readonly now: SignIn }
   | { readonly kind: 'models'; readonly models: Models }
   | { readonly kind: 'step'; readonly setting: ModelSetting }
   | { readonly kind: 'project' };
@@ -38,8 +38,9 @@ function row(label: string, description: string, icon: string, command: string):
   return item;
 }
 
-function claudeItem(state: ClaudeState): vscode.TreeItem {
-  const { short, detail, action } = accountText(state);
+function claudeItem(now: SignIn): vscode.TreeItem {
+  const { state } = now;
+  const { short, detail, action } = accountText(now);
   // A row does not look like a button, so it says what a click does.
   const next = state === 'signed-in' || state === 'checking' ? '' : ` · ${action}`;
   const item = row('Claude', `${short}${next}`, CLAUDE_ICONS[state], 'xype.factory.account');
@@ -98,7 +99,7 @@ export class SetupView implements vscode.TreeDataProvider<SetupNode> {
   };
 
   getTreeItem(node: SetupNode): vscode.TreeItem {
-    if (node.kind === 'claude') return claudeItem(node.state);
+    if (node.kind === 'claude') return claudeItem(node.now);
     if (node.kind === 'models') return modelsItem(node.models);
     if (node.kind === 'step') return stepItem(node.setting);
     if (this.#factory === undefined) {
@@ -123,7 +124,7 @@ export class SetupView implements vscode.TreeDataProvider<SetupNode> {
       if (node.kind !== 'models' || 'problem' in node.models) return [];
       return node.models.settings.map((setting) => ({ kind: 'step', setting }));
     }
-    const claude: SetupNode = { kind: 'claude', state: this.#account.state };
+    const claude: SetupNode = { kind: 'claude', now: this.#account.now };
     if (this.#factory?.isSetUp() !== true) return [claude, { kind: 'project' }];
     const models = await this.#factory.models().then(
       (settings): Models => ({ settings }),
