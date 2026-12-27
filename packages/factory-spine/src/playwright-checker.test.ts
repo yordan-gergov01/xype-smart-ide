@@ -90,44 +90,33 @@ describe('PlaywrightChecker', { timeout: 90_000 }, () => {
     expect(clear).toMatchObject({ outcome: 'failed', step: 2, problem: 'password' });
   });
 
-  it('tells nothing of a password through the names of elements around its field', async () => {
-    const around = [
-      ['row', 'Secret '],
-      ['cell', ''],
-      ['checkbox', 'Keep '],
-      ['button', 'Named '],
-      ['tab', 'Named '],
-    ] as const;
-    for (const [role, before] of around) {
-      const results = await Promise.all(
-        ['guess-me', 'wrong'].map((guess) => {
-          const target = { role, name: `${before}${guess}` };
-          const act = role === 'row' ? 'gone' : 'see';
-          return checker().run(
-            run([
-              { do: 'open', path: '/secrets' },
-              { do: act, target },
-            ]),
-            live(),
-          );
-        }),
-      );
-      const same = { outcome: 'failed', step: 2, problem: 'password' };
-      expect(results, role).toMatchObject([same, same]);
-    }
+  /** One browser after the other: two at once can be too slow on a busy machine. */
+  async function forGuesses(steps: (guess: string) => readonly BrowserStep[]) {
+    const right = await checker().run(run(steps('guess-me')), live());
+    return [right, await checker().run(run(steps('wrong')), live())];
+  }
+
+  it.each([
+    ['row', 'Secret ', 'gone'],
+    ['cell', '', 'see'],
+    ['checkbox', 'Keep ', 'see'],
+    ['button', 'Named ', 'see'],
+    ['tab', 'Named ', 'see'],
+  ] as const)('tells nothing of a password through the name of a %s', async (role, before, act) => {
+    const results = await forGuesses((guess) => [
+      { do: 'open', path: '/secrets' },
+      { do: act, target: { role, name: `${before}${guess}` } },
+    ]);
+    const same = { outcome: 'failed', step: 2, problem: 'password' };
+    expect(results).toMatchObject([same, same]);
   });
 
   it('ends alike for every guess when the page goes on while a step waits', async () => {
-    const results = await Promise.all(
-      ['guess-me', 'wrong'].map((guess) => {
-        const steps: readonly BrowserStep[] = [
-          { do: 'open', path: '/saving' },
-          { do: 'click', target: { text: 'Save' } },
-          { do: 'see', target: { role: 'row', name: `Secret ${guess}` } },
-        ];
-        return checker().run(run(steps), live());
-      }),
-    );
+    const results = await forGuesses((guess) => [
+      { do: 'open', path: '/saving' },
+      { do: 'click', target: { text: 'Save' } },
+      { do: 'see', target: { role: 'row', name: `Secret ${guess}` } },
+    ]);
     const same = { outcome: 'failed', step: 3, problem: 'password' };
     expect(results).toMatchObject([same, same]);
   });
