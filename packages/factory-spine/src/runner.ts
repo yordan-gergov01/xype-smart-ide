@@ -66,6 +66,10 @@ export function checkStageRun(stage: StageRun): void {
   }
 }
 
+/** Whether a run ended because it used up its turns or its budget. */
+export const usedUp = (subtype: string): boolean =>
+  subtype === 'error_max_turns' || subtype === 'error_max_budget_usd';
+
 /**
  * The arguments after the executable. Never `--bare` (hooks must run). The guard is
  * always added: only the user's settings and the pack's apply, no MCP server starts,

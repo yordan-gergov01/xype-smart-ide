@@ -1,19 +1,20 @@
 import { createHash } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { agentPrompt } from 'factory-pack';
-
-import { assertSubscription } from '#spine/claude-auth.ts';
+import {
+  agentText,
+  draftText,
+  needsPerson,
+  privateFolders,
+  readyForAgent,
+  withoutLeaks,
+} from '#spine/cli-agent.ts';
 import { claudeOf, planLine, type FactoryCommand } from '#spine/cli-run.ts';
-import { refuseHeld } from '#spine/cut-off-steps.ts';
 import { ConfigInvalidError, FactoryError } from '#spine/errors.ts';
 import { ExploreState, exploreFolder } from '#spine/explore-state.ts';
 import { explore, type Exploration } from '#spine/explorer.ts';
 import { parseFactoryConfig, type ExploreConfig } from '#spine/factory-config.ts';
-import { JobFolder } from '#spine/job-folder.ts';
-import { printable } from '#spine/printable.ts';
 import type { ProposalDraft, ProposalHost } from '#spine/proposal-host.ts';
 import { proposalOf } from '#spine/proposals.ts';
 import { Worktrees } from '#spine/worktrees.ts';
@@ -41,9 +42,7 @@ async function planOf({ root, wiring }: FactoryCommand): Promise<NightPlan> {
     if (config === undefined) throw new ConfigInvalidError('the project has none committed');
     throw new ConfigInvalidError('explore needs the blocks "verify" and "explore"');
   }
-  const notes = (await trees.readAtBase(sha, '.factory/agents/explorer.md')) ?? '';
-  const project = notes.trim() === '' ? '' : `\n## Project notes\n\n${notes}`;
-  const prompt = `${agentPrompt('explorer')}${project}`;
+  const prompt = await agentText(trees, sha, 'explorer');
   const host = await wiring.proposals(root);
   const { address } = verify;
   const all = JSON.stringify([host.name, address, limits, prompt]);
@@ -105,17 +104,11 @@ function draftsOf(
   { address }: NightPlan,
   { root, out }: FactoryCommand,
 ): readonly ProposalDraft[] {
-  const folders = [
-    [root, '.'],
-    [tmpdir(), '<tmp>'],
-    [homedir(), '~'],
-  ] as const;
-  return confirmed.flatMap((finding) => {
-    const draft = proposalOf(finding, { address, folders });
-    if (!('leaks' in draft)) return [draft];
-    out(`a proposal was dropped: it holds ${draft.leaks.join(', ')}`);
-    return [];
-  });
+  const hide = { address, folders: privateFolders(root) };
+  return withoutLeaks(
+    confirmed.map((finding) => proposalOf(finding, hide)),
+    out,
+  );
 }
 
 /** Creates the issues one by one; the first that fails ends it, and a later night finds the rest. */
@@ -133,16 +126,9 @@ async function create(
   }
 }
 
-function needsPerson({ interactive }: FactoryCommand, name: string): void {
-  if (!interactive) throw new FactoryError(`${name} needs a person at an interactive terminal`);
-}
-
 /** Also ends a permission given for other settings, whichever command sees the change. */
 async function ready(command: FactoryCommand): Promise<NightPlan> {
-  const { wiring, spine, root } = command;
-  assertSubscription(await claudeOf(wiring).auth.status(wiring.signal));
-  // What an earlier step may have changed for all jobs (the stage guard) is used here too.
-  await refuseHeld(new JobFolder(root), '', await spine.list());
+  await readyForAgent(command);
   const plan = await planOf(command);
   await plan.state.has('unattended');
   return plan;
@@ -159,7 +145,7 @@ async function attended(command: FactoryCommand): Promise<number> {
   }
   return plan.state.locked(async () => {
     const { drafts, found } = await night(plan, command);
-    for (const { title, body } of drafts) out(`\n=== ${printable(title)}\n\n${printable(body)}\n`);
+    for (const draft of drafts) out(draftText(draft));
     if (drafts.length > 0) {
       const question = `Create these ${String(drafts.length)} issues on ${plan.host.name}? [y/N] `;
       if (await wiring.confirm(question)) await create(plan, drafts, command);
