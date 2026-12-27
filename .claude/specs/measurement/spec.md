@@ -10,6 +10,7 @@ How well the factory works, in numbers a person can trace back to jobs, and what
 | 9.2 | Stronger checks for this repository: mutation testing, counterexample search, static analysis, TypeScript coverage | done, ADR-0055 |
 | 9.3   | Retro: proposals from the scores, as GitHub issues without the `factory` label, each confirmed by a person         | open; uses the proposal code of slice 7.2 |
 | 9.4 | Comparison with plain prompting on the same issues | procedure and record done, below; the runs are the owner's |
+| 9.5 | The reach of a change: what depends on it, as a part of the risk band | planned after 9.3, below; needs an amendment to ADR-0044 the owner accepts |
 
 The Dafny pilot (`docs/plan.md`, follow-ups) needs its own ADR and the owner's decision.
 
@@ -58,3 +59,15 @@ The procedure and the record are [docs/runbooks/comparison.md](../../../docs/run
 - The person who runs it knows which side wrote what; only the tests and the checks are blind to it.
 - One run per issue and side; the same prompt can end differently.
 - Plain means one prompt without corrections, which is less than a patient person would get out of it.
+
+## The reach of a change (9.5, planned)
+
+The rule band looks at the paths a change touches and at escape hatches, not at how much depends on the changed files. In the spine, `errors.ts`, `fields.ts` and `fs-paths.ts` are used, directly or through others, by 75, 52 and 50 of its 91 files, and all three are in the low band (counted from the imports on 2026-12-25, type imports included, tests and test helpers left out). The risk assessor may raise such a change, but by its own judgement and after the reviews have run at the lower band.
+
+- **Measured by code** with the rule band, before the gate's checks and the reviews, since both depend on the band: the files and modules that depend on the changed ones, and whether a public interface changed.
+- **Only raises the band.** A small reach never lowers what the path rules say: one line in the sign-in reaches few files and is still high.
+- **Unknown is said.** Calls over HTTP, a database, configuration or a language without an analysis do not show in imports; the result is then "unknown", never "small".
+- **What a person reads first.** The pull request and the panel name the changed files with the widest reach or a rule of their own, and why, as the place to start; on the medium and high bands the person still reads the diff. The risk assessor already writes such a list (`Look at first`), but it does not reach the pull request today.
+- **Who merges does not change.** A person merges every pull request; the reach is one input for auto-merge of low-risk work in Phase 10.
+
+Open: what "unknown" does to the band (proposed: it is shown and leaves the band as it is); the thresholds, set from real jobs; which languages come first (proposed: TypeScript and Python); whether a tool or our own reading of imports does the analysis.
