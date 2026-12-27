@@ -15,7 +15,7 @@ import { fingerprintOf, parseExploreDoc, type Finding } from '#spine/explore-doc
 import { explore, MAX_ROUNDS, type ExplorerDeps } from '#spine/explorer.ts';
 import type { ExploreConfig } from '#spine/factory-config.ts';
 import { findBrowser, PlaywrightChecker } from '#spine/playwright-checker.ts';
-import { fingerprintIn, type KnownProposal } from '#spine/proposal-host.ts';
+import { markIn, type KnownProposal } from '#spine/proposal-host.ts';
 import { proposalOf } from '#spine/proposals.ts';
 import {
   answer,
@@ -147,7 +147,7 @@ describe('a proposal', () => {
     expect(draft.title).toBe('Explorer: the orders page shows an internal error');
     expect(draft.body).not.toMatch(/test\.example\.com|home\/person/);
     expect(draft.body.replace(/```text\n[^]*?\n```/g, '')).not.toMatch(/@someone|#1/);
-    expect(fingerprintIn(draft.body)).toBe(fingerprintOf(finding));
+    expect(markIn(draft.body)?.fingerprint).toBe(fingerprintOf(finding));
   });
 
   it('is not made when it holds a sign-in value', () => {
@@ -170,7 +170,9 @@ describe('a night', () => {
 
   it('does not report again what an earlier night proposed', async () => {
     const fingerprint = fingerprintOf(doc(ORDERS_FINDING));
-    const known: KnownProposal[] = [{ number: 4, title: 'Explorer: orders', fingerprint }];
+    const known: KnownProposal[] = [
+      { kind: 'explorer', number: 4, title: 'Explorer: orders', fingerprint },
+    ];
     const { runner, read } = fakeExplorer([answer([], [ORDERS_FINDING])]);
     const browser = pass();
     const { confirmed } = await explore(deps(runner, browser), LIMITS, known, live());

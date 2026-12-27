@@ -1,6 +1,6 @@
 import { CodeHostError } from '#spine/errors.ts';
 import {
-  fingerprintIn,
+  markIn,
   type KnownProposal,
   type ProposalDraft,
   type ProposalHost,
@@ -32,8 +32,8 @@ export class MemoryProposalHost implements ProposalHost {
   known(): Promise<readonly KnownProposal[]> {
     if (this.#setup.broken === true) return Promise.reject(new CodeHostError('broken'));
     const known = this.issues.flatMap(({ author, title, body }, i) => {
-      const fingerprint = author === 'me' ? fingerprintIn(body) : undefined;
-      return fingerprint === undefined ? [] : [{ number: i + 1, title, fingerprint }];
+      const mark = author === 'me' ? markIn(body) : undefined;
+      return mark === undefined ? [] : [{ number: i + 1, title, ...mark }];
     });
     return Promise.resolve(known);
   }

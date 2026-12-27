@@ -1,5 +1,9 @@
-/** An issue the explorer opened on an earlier night. */
+/** Who proposed: the explorer from pages, the retro from the factory's own jobs. */
+export type ProposalKind = 'explorer' | 'retro';
+
+/** An issue the factory opened earlier. */
 export interface KnownProposal {
+  readonly kind: ProposalKind;
   readonly number: number;
   readonly title: string;
   readonly fingerprint: string;
@@ -29,11 +33,27 @@ export interface ProposalHost {
   create(draft: ProposalDraft, signal: AbortSignal): Promise<{ readonly url: string }>;
 }
 
-const MARK = /^Explorer-Finding: ([0-9a-f]{16})$/gm;
+/** How the last line of each kind of proposal begins. */
+export const MARKS: Readonly<Record<ProposalKind, string>> = {
+  explorer: 'Explorer-Finding: ',
+  retro: 'Retro-Proposal: ',
+};
+const KINDS = ['explorer', 'retro'] as const satisfies readonly ProposalKind[];
+const MARK = new RegExp(`^(${KINDS.map((kind) => MARKS[kind]).join('|')})([0-9a-f]{16})$`, 'gm');
 
 /** The last line of a proposal; the agent's text stands above it. */
-export const markOf = (fingerprint: string): string => `Explorer-Finding: ${fingerprint}`;
+export const markOf = (kind: ProposalKind, fingerprint: string): string =>
+  `${MARKS[kind]}${fingerprint}`;
 
-export function fingerprintIn(body: string): string | undefined {
-  return [...body.replaceAll('\r\n', '\n').matchAll(MARK)].at(-1)?.[1];
+/** The last mark of any kind, so text quoted above it cannot name another proposal. */
+export function markIn(body: string): Pick<KnownProposal, 'kind' | 'fingerprint'> | undefined {
+  const [, begin, fingerprint] = [...body.replaceAll('\r\n', '\n').matchAll(MARK)].at(-1) ?? [];
+  const kind = KINDS.find((known) => MARKS[known] === begin);
+  return kind === undefined || fingerprint === undefined ? undefined : { kind, fingerprint };
 }
+
+/** The proposals of one kind. */
+export const ofKind = (
+  known: readonly KnownProposal[],
+  kind: ProposalKind,
+): readonly KnownProposal[] => known.filter((proposal) => proposal.kind === kind);

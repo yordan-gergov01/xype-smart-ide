@@ -8,9 +8,9 @@ How well the factory works, in numbers a person can trace back to jobs, and what
 | ----- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
 | 9.1   | `xype-factory scores`: counts from the jobs on this machine                                                        | this spec, below                          |
 | 9.2 | Stronger checks for this repository: mutation testing, counterexample search, static analysis, TypeScript coverage | done, ADR-0055 |
-| 9.3   | Retro: proposals from the scores, as GitHub issues without the `factory` label, each confirmed by a person         | open; uses the proposal code of slice 7.2 |
+| 9.3   | Retro: proposals from the scores, as GitHub issues without the `factory` label, each confirmed by a person         | done, ADR-0057, below |
 | 9.4 | Comparison with plain prompting on the same issues | procedure and record done, below; the runs are the owner's |
-| 9.5 | The reach of a change: what depends on it, as a part of the risk band | planned after 9.3, below; needs an amendment to ADR-0044 the owner accepts |
+| 9.5 | The reach of a change: what depends on it, as a part of the risk band | planned next, below; needs an amendment to ADR-0044 the owner accepts |
 
 The Dafny pilot (`docs/plan.md`, follow-ups) needs its own ADR and the owner's decision.
 
@@ -44,6 +44,43 @@ The Dafny pilot (`docs/plan.md`, follow-ups) needs its own ADR and the owner's d
 - A run that broke off without a result (a crash, Ctrl+C) leaves no line in `runs.jsonl`, so it is in neither the runs nor the costs; the output says so. A run whose document the spine refused is not a failed run.
 - When the host refuses a pull request for good, the job waits without the status `needs-human`; that is not counted as a stop.
 - The scores say how the factory's own steps went, not whether merged code was right. Defects found after the merge count once `verify` (7.1) records them.
+
+## Retro (9.3)
+
+`xype-factory retro` proposes changes to the project's `.factory/` from its newest 20 jobs. ADR-0057; [runbook](../../../docs/runbooks/retro.md).
+
+| Signal | A job shows it when | Nearest score |
+| --- | --- | --- |
+| `spec-sent-back` | its first event at `spec-approval` is `spec.changes-requested` | Spec approved as first written |
+| `checks-failed` | its first event at `gate` is `gate.failed` | Checks passed the first time |
+| `review-sent-back` | its first event at `review` is `review.changes` | Review passed in its first round |
+| `findings-refuted` | the refuter rejected a blocker or a major | Per reviewer: refuted |
+| `limit-reached` | an agent run hit its turns or its budget | Per agent: hit a limit |
+| `needed-person` | it stopped with `needs-human` | Stops that needed a person |
+| `verify-failed` | after the merge not every criterion was proven in the browser, also when one could not be checked there | none |
+
+A stage that broke down or a cancelled job counts as a miss in the scores, but no failed check or critical review here (at most `needed-person` or `limit-reached`): the issue would otherwise claim more than the record says.
+
+1. The spine finds the signals that at least two jobs show. Without one it ends before any question or sign-in check.
+2. It shows them with the limits of the `retro` block and asks. It reads the earlier proposals; when that fails nothing is run.
+3. The agent works in an empty folder outside the project with the read-only tools of the reviewers. A document of the wrong form gets one more try within the same limits; a run that hits a limit ends the retro.
+4. The spine drops a proposal that names fewer than two jobs or one without the signal, a pair of signal and file that was proposed before, and what is over `max_proposals`; it prints why.
+5. The person sees each issue in full and decides on each by itself. One that cannot be created does not end the others; the command then exits with 1.
+
+### Limits
+
+- That the named jobs share the cause the agent describes is its judgement, not checked.
+- Reviews of a repeated round or before a new spec are gone, as for the scores; of failed checks only the last log is kept (`gate-failed.log`, also for jobs that passed later). Jobs run before this slice have none.
+- A job file can try to steer the agent; it can then propose something of the file's choice, which a person reads.
+- A "no" at the question is not remembered. A created issue silences its signal and file until its last line is taken out.
+- Changes to the pack are not proposed.
+
+### Acceptance
+
+1. With one job in trouble nothing is asked and nothing runs.
+2. A proposal that names a job without the signal is dropped, whatever the agent says.
+3. Nothing is created without a yes for that issue, and an earlier pair is not proposed again.
+4. No issue or spec file, and no value shaped like a sign-in in a job file or a setting, reaches the agent as an input. The project's own notes for the retro (`agents/retro.md`) are part of its instructions, as for every agent.
 
 ## Comparison with plain prompting (9.4)
 

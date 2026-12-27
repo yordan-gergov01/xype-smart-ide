@@ -15,7 +15,7 @@ import { ConfigInvalidError, FactoryError } from '#spine/errors.ts';
 import { ExploreState, exploreFolder } from '#spine/explore-state.ts';
 import { explore, type Exploration } from '#spine/explorer.ts';
 import { parseFactoryConfig, type ExploreConfig } from '#spine/factory-config.ts';
-import type { ProposalDraft, ProposalHost } from '#spine/proposal-host.ts';
+import { ofKind, type ProposalDraft, type ProposalHost } from '#spine/proposal-host.ts';
 import { proposalOf } from '#spine/proposals.ts';
 import { Worktrees } from '#spine/worktrees.ts';
 
@@ -78,7 +78,7 @@ async function night(plan: NightPlan, command: FactoryCommand): Promise<Result> 
   await writeFile(systemPromptFile, plan.prompt);
   try {
     // Before anything is paid for: without them a known problem could be proposed again.
-    const known = await plan.host.known(wiring.signal);
+    const known = ofKind(await plan.host.known(wiring.signal), 'explorer');
     const deps = { runner, browser: wiring.browser, work, systemPromptFile, address, report: out };
     const found = await explore(deps, limits, known, wiring.signal);
     summary(found).forEach((line) => {
@@ -102,12 +102,12 @@ function summary({ confirmed, leftOut, turns, costUsd, failure }: Exploration): 
 function draftsOf(
   { confirmed }: Exploration,
   { address }: NightPlan,
-  { root, out }: FactoryCommand,
+  command: FactoryCommand,
 ): readonly ProposalDraft[] {
-  const hide = { address, folders: privateFolders(root) };
+  const hide = { address, folders: privateFolders(command) };
   return withoutLeaks(
     confirmed.map((finding) => proposalOf(finding, hide)),
-    out,
+    command.out,
   );
 }
 

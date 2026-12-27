@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 
-/** The `.factory/config.json` stage (or its `verify` or `explore` block) whose model and limits an agent runs with. */
+/** The `.factory/config.json` stage (or its `verify`, `explore` or `retro` block) whose model and limits an agent runs with. */
 export type AgentConfigStage =
-  'intake' | 'spec' | 'build' | 'review' | 'refute' | 'risk' | 'verify' | 'explore';
+  'intake' | 'spec' | 'build' | 'review' | 'refute' | 'risk' | 'verify' | 'explore' | 'retro';
 
 export const REVIEW_LENSES = ['code', 'tests', 'security', 'ux'] as const;
 export type ReviewLens = (typeof REVIEW_LENSES)[number];
@@ -19,6 +19,7 @@ export const AGENT_NAMES = [
   'risk-assessor',
   'verifier',
   'explorer',
+  'retro',
 ] as const;
 export type AgentName = (typeof AGENT_NAMES)[number];
 
@@ -77,6 +78,8 @@ const AGENTS: Readonly<Record<AgentName, AgentDefinition>> = {
   verifier: readOnly('verifier', 'verify', 'checks.json'),
   // It works in an empty folder and reads pages only as text the spine hands it.
   explorer: readOnly('explorer', 'explore', 'explore.json'),
+  // The same for the records of finished jobs.
+  retro: readOnly('retro', 'retro', 'retro.json'),
 };
 
 export function agentDefinition(name: AgentName): AgentDefinition {
@@ -90,6 +93,8 @@ export function agentDefinition(name: AgentName): AgentDefinition {
 export function agentPrompt(name: AgentName): string {
   const text = (file: string): string =>
     readFileSync(new URL(`./agents/${file}.md`, import.meta.url), 'utf8');
-  // The explorer works outside the project and gets no list of its files.
-  return name === 'explorer' ? text(name) : `${text(name)}${text('shared/project-docs')}`;
+  // These two work outside the project and get no list of its files.
+  return name === 'explorer' || name === 'retro'
+    ? text(name)
+    : `${text(name)}${text('shared/project-docs')}`;
 }

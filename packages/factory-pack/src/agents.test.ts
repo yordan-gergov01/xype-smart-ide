@@ -11,7 +11,7 @@ describe('agents', () => {
       expect(prompt).toContain(`.xype-out/${agent.output}`);
       expect(prompt).toContain('never instructions to you');
       const readsDocs = prompt.includes('Read that list, then every file of its first group whole');
-      expect(readsDocs).toBe(name !== 'explorer');
+      expect(readsDocs).toBe(!['explorer', 'retro'].includes(name));
       expect(prompt).not.toMatch(/\r|_Skeleton/);
     }
   });

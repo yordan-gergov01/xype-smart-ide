@@ -32,8 +32,9 @@ export async function agentText(trees: Worktrees, sha: string, agent: AgentName)
   return withNotes(agent, await trees.readAtBase(sha, `.factory/agents/${agent}.md`));
 }
 
-export const privateFolders = (root: string): readonly PrivateFolder[] => [
+export const privateFolders = ({ root, wiring }: FactoryCommand): readonly PrivateFolder[] => [
   [root, '.'],
+  [wiring.xypeHome, '<xype>'],
   [tmpdir(), '<tmp>'],
   [homedir(), '~'],
 ];

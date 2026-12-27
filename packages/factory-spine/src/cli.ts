@@ -13,6 +13,7 @@ import {
   type FactoryCommand,
   type FactoryWiring,
 } from '#spine/cli-run.ts';
+import { retroCommand } from '#spine/cli-retro.ts';
 import { showScores } from '#spine/cli-scores.ts';
 import { describeChecks, overlayFor, overlayWith, setUpProject } from '#spine/cli-setup.ts';
 import { realWiring } from '#spine/cli-wiring.ts';
@@ -62,6 +63,8 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   list                         list jobs
   hub                          show whether jobs are reported to the hub, and send what waits
   scores                       how well the factory works here, from its own jobs
+  retro                        propose changes to the factory from its own jobs, as issues
+                               (asks before it starts and before each issue)
   approve-spec <id>            read and approve the spec (human, interactive terminal only)
   request-spec-changes <id>    send the spec, or a pull request that waits, back (human)
   merge <id>                   merge the job's pull request and record it (human)
@@ -87,6 +90,7 @@ const NO_ARGUMENT = new Set([
   'login',
   'watch',
   'hub',
+  'retro',
   ...EXPLORE_COMMANDS,
 ]);
 
@@ -180,6 +184,7 @@ const CHANGES_JOBS = new Set([
   'run',
   'watch',
   'setup',
+  'retro',
   // They change none, but use the same guard and plan as a job.
   ...EXPLORE_COMMANDS,
 ]);
@@ -208,6 +213,7 @@ async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | u
   if (command === 'watch') return watchIssues(wiring);
   if (command === 'hub') return hubStatus(wiring);
   if (command === 'setup') return setUpProject(wiring);
+  if (command === 'retro') return retroCommand(wiring);
   const explored = await exploreCommand(command, wiring);
   if (explored !== undefined) return explored;
   return (await decideWithText(command, arg ?? '', wiring)) ?? factoryCommand(command, arg, wiring);

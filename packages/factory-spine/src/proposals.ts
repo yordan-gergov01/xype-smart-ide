@@ -62,7 +62,7 @@ export function proposalOf(finding: Finding, hide: Hidden): Publishable {
     `**Steps**\n\n${block(steps)}`,
     `**Shown**\n\n${block(line(finding.actual))}`,
     `**Expected**\n\n${block(line(finding.expected))}`,
-    markOf(fingerprintOf(finding)),
+    markOf('explorer', fingerprintOf(finding)),
   ].join('\n\n');
   return publishable(finding, { title, body });
 }

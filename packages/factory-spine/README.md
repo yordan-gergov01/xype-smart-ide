@@ -18,7 +18,7 @@ The spine of the XYPE software factory (ADR-0042): each job's state machine, its
 | `specToApprove`, `approveSpec`, `requestSpecChanges`, `answerIntake`, `needsAnswers` | The person's decisions that carry text (slice 4.2); the CLI uses them, and the Factory panel through it. An approval holds only for the text that was shown |
 | `CodeHost`, `EVIDENCE_CHECK` | Publishing the work (slice 4.5): `GhCodeHost` is the GitHub adapter over `gh` and git, `MemoryCodeHost` and `fake-gh.mjs` the fakes; both pass `src/testing/code-host-contract.ts` |
 | `BrowserChecker`, `recordMerge`, `finishUnverified` | Checking merged work in a browser (ADR-0052): `PlaywrightChecker` is the adapter, `FakeBrowserChecker` the fake; both pass `src/testing/browser-checker-contract.ts`. Record a merge with `recordMerge`, which also ends the job of a project without an address |
-| `ProposalHost` | Where the explorer's proposals go (ADR-0052): `GhProposalHost` is the GitHub adapter, `MemoryProposalHost` and `fake-gh.mjs` the fakes; both pass `src/testing/proposal-host-contract.ts` |
+| `ProposalHost` | Where the proposals of the explorer and the retro go (ADR-0052, ADR-0057): `GhProposalHost` is the GitHub adapter, `MemoryProposalHost` and `fake-gh.mjs` the fakes; both pass `src/testing/proposal-host-contract.ts` |
 | `ClaudeAuth`, `findClaude`, `assertSubscription` | Finding the user's `claude` and its sign-in method; `ClaudeCliAuth` is the adapter, `FakeClaudeAuth` the fake; both pass `src/testing/auth-contract.ts` |
 | `runCli`, `realWiring`, `FactoryWiring` | The command line as a function: the Factory panel gives it the IDE's dialogs as `confirm` and `ask` (ADR-0050) |
 | `jobSummary`, `jobDetails`, `jobChanges`, `fileAt` | A job as a person sees it, from its files and git; they change nothing |
@@ -38,6 +38,7 @@ node packages/factory-spine/src/cli.ts init --root <project>
 node packages/factory-spine/src/cli.ts create 42 --root <project>
 node packages/factory-spine/src/cli.ts list --root <project>
 node packages/factory-spine/src/cli.ts scores --root <project>
+node packages/factory-spine/src/cli.ts retro --root <project>
 node packages/factory-spine/src/cli.ts auth
 node packages/factory-spine/src/cli.ts login
 node packages/factory-spine/src/cli.ts run issue-42 --root <project>
@@ -56,6 +57,8 @@ After the merge `run` checks the spec's acceptance criteria in an installed brow
 `setup` gets any project on github.com ready for its first job and says what is missing ([runbook](../../docs/runbooks/new-project.md)): it proposes `checks.sh` from the project's manifests or takes the commands a person types, and tries them on a clean checkout. `run` and `watch` refuse a project whose `checks.sh` is still the template.
 
 `scores` prints how well the factory works on the project, counted from its jobs' records; it reads only ([spec](../../.claude/specs/measurement/spec.md)).
+
+`retro` lets an agent read the jobs behind repeated trouble and proposes changes to `.factory/` as issues; it needs the config's `retro` block, asks before it spends and before each issue, and spends nothing when no trouble repeats ([runbook](../../docs/runbooks/retro.md)).
 
 `init` writes the project's `.factory/` overlay from the pack (`config.json`, `checks.sh`, `deep-checks.sh`, `risk.json`, `README.md`) and adds `.factory/jobs/` to `.gitignore`; it refuses, writing nothing, when an overlay file exists or a path is a link. `parseFactoryConfig` validates `config.json`.
 

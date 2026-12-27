@@ -1,6 +1,7 @@
 import type { Job, Stage } from '#spine/job.ts';
 import type { LensTally, ReviewTally } from '#spine/review-tally.ts';
 import type { RunLine } from '#spine/run-lines.ts';
+import { usedUp } from '#spine/runner.ts';
 import type { EventType } from '#spine/transitions.ts';
 
 /** What the scores are made of: one job's record, as the spine wrote it. */
@@ -50,7 +51,7 @@ export interface Scores {
   readonly unreadRounds: number;
 }
 
-const LIMITS = new Set(['error_max_turns', 'error_max_budget_usd']);
+export const hitLimit = (run: RunLine): boolean => usedUp(run.subtype);
 
 const sum = (values: readonly number[]): number => values.reduce((all, value) => all + value, 0);
 
@@ -62,16 +63,25 @@ function median(values: readonly number[]): number | undefined {
   return low === undefined || high === undefined ? undefined : (low + high) / 2;
 }
 
-const has = (job: Job, type: EventType): boolean => job.history.some((h) => h.event === type);
+export const has = (job: Job, type: EventType): boolean =>
+  job.history.some((h) => h.event === type);
+
+/** Times the job stopped until a person stepped in, the approval and the merge aside. */
+export const stopsOf = (job: Job): number =>
+  job.history.filter((h) => h.status === 'needs-human').length;
 
 const share = (jobs: readonly Job[], good: (job: Job) => boolean): Share => ({
   hits: jobs.filter(good).length,
   of: jobs.length,
 });
 
+/** How the job first left `stage`; undefined while it never did. */
+export const firstLeft = (job: Job, stage: Stage): string | undefined =>
+  job.history.find((h) => h.from === stage)?.event;
+
 /** Of the jobs that left `stage` at least once, those that first left it with `good`. */
 function firstTime(jobs: readonly Job[], stage: Stage, good: EventType): Share {
-  const firsts = jobs.flatMap((job) => job.history.find((h) => h.from === stage)?.event ?? []);
+  const firsts = jobs.flatMap((job) => firstLeft(job, stage) ?? []);
   return { hits: firsts.filter((event) => event === good).length, of: firsts.length };
 }
 
@@ -85,7 +95,7 @@ function agentScores(records: readonly JobRecord[]): readonly AgentScore[] {
       agent,
       runs: runs.length,
       failed: runs.filter((run) => run.isError).length,
-      hitLimit: runs.filter((run) => LIMITS.has(run.subtype)).length,
+      hitLimit: runs.filter(hitLimit).length,
       medianTurns: median(runs.map((run) => run.turns)) ?? 0,
       costUsd: sum(runs.map((run) => run.costUsd)),
     };
@@ -125,7 +135,7 @@ export function scoresOf(records: readonly JobRecord[]): Scores {
       merged.map(({ job }) => job),
       (job) => !has(job, 'resume') && !has(job, 'spec.changes-requested'),
     ),
-    stops: sum(jobs.map((job) => job.history.filter((h) => h.status === 'needs-human').length)),
+    stops: sum(jobs.map((job) => stopsOf(job))),
     medianMergedUsd: median(merged.map(costOf)),
     stoppedUsd: sum(stopped.map(costOf)),
     agents: agentScores(records),
