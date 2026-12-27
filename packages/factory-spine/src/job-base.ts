@@ -118,8 +118,11 @@ export async function loadBase(folder: JobFolder, id: string): Promise<JobBase> 
  * the base copy, appended and never replacing it. Returns its absolute path.
  */
 export async function promptText(folder: JobFolder, id: string, agent: AgentName): Promise<string> {
-  const extra = await folder.read(id, `base/agents/${agent}.md`);
-  const project =
-    extra === undefined || extra.trim() === '' ? '' : `\n## Project notes\n\n${extra}`;
+  return withNotes(agent, await folder.read(id, `base/agents/${agent}.md`));
+}
+
+/** The pack's prompt with the project's notes for the agent after it. */
+export function withNotes(agent: AgentName, notes = ''): string {
+  const project = notes.trim() === '' ? '' : `\n## Project notes\n\n${notes}`;
   return `${agentPrompt(agent)}${project}`;
 }

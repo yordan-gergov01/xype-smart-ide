@@ -57,6 +57,8 @@ async function issueInputs(ctx: StageContext): Promise<Record<string, string>> {
 
 /** The digest of the spec the branch was started for; empty when it has to start over. */
 const BUILT_SPEC = 'build-spec';
+/** The last failed run of the checks; `gate.log` holds the last run, which mostly passed. */
+export const FAILED_CHECKS = 'gate-failed.log';
 /** Why the spine refused the last build; the builder gets it as `last-problem.md`. */
 const BUILD_PROBLEM = 'build-problem.md';
 
@@ -170,6 +172,7 @@ const gate: Step = async (ctx) => {
     throw new StageOutputError('the checks changed the branch');
   }
   if (!result.passed) {
+    await ctx.write(FAILED_CHECKS, result.log);
     const failures = sinceBuildStart(ctx.job).filter((event) => event === 'gate.failed').length;
     if (failures + 1 >= MAX_GATE_FAILURES) {
       throw new StageOutputError(`the gate failed ${String(MAX_GATE_FAILURES)} times in a row`);

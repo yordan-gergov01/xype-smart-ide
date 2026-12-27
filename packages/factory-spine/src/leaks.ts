@@ -22,11 +22,15 @@ export function leaksIn(text: string): readonly string[] {
 }
 
 /** The text with its JSON escapes (`\\u005f`) read, which would hide a value from `leaksIn`. */
-export function unescaped(text: string): string {
+function unescaped(text: string): string {
   return text.replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) =>
     String.fromCharCode(Number.parseInt(hex, 16)),
   );
 }
+
+/** The kinds of sign-in values in a text, also behind JSON escapes. */
+export const leaksInJson = (text: string): readonly string[] =>
+  leaksIn(`${text}\n${unescaped(text)}`);
 
 /**
  * What a change would publish that it must not: the pull request can be public the moment it

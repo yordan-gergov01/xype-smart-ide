@@ -81,12 +81,14 @@ export interface LeftOut {
   readonly unreadable: number;
 }
 
+export const leftText = ({ held, unreadable }: LeftOut): readonly string[] => [
+  ...(held > 0 ? [`Left out, held by the integrity check: ${String(held)}`] : []),
+  ...(unreadable > 0 ? [`Left out, files that cannot be read: ${String(unreadable)}`] : []),
+];
+
 /** The scores as lines for a terminal. */
-export function scoresText(scores: Scores, { held, unreadable }: LeftOut): readonly string[] {
-  const left = [
-    ...(held > 0 ? [`Left out, held by the integrity check: ${String(held)}`] : []),
-    ...(unreadable > 0 ? [`Left out, files that cannot be read: ${String(unreadable)}`] : []),
-  ];
+export function scoresText(scores: Scores, leftOut: LeftOut): readonly string[] {
+  const left = leftText(leftOut);
   if (scores.jobs === 0) return ['No jobs to score yet.', ...left];
   return [
     ...jobLines(scores),

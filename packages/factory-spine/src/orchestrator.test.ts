@@ -75,9 +75,9 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
         },
       },
     });
-    const notInLowRisk = ['refuter', 'reviewer-security', 'reviewer-ux', 'verifier', 'explorer'];
+    const others = ['refuter', 'reviewer-security', 'reviewer-ux', 'verifier', 'explorer', 'retro'];
     expect([...seen.keys()].sort()).toEqual(
-      AGENT_NAMES.filter((name) => !notInLowRisk.includes(name)).sort(),
+      AGENT_NAMES.filter((name) => !others.includes(name)).sort(),
     );
     for (const list of seen.values()) expect(list).toContain('- `README.md`');
   });
@@ -184,6 +184,9 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
     expect(job.stage).toBe('merge');
     expect(gate.runs).toHaveLength(2);
     expect(job.history.filter((h) => h.event === 'gate.failed')).toHaveLength(1);
+    // The next run of the checks replaces gate.log; why they failed stays.
+    expect(await folder.read('issue-5', 'gate.log')).not.toContain('MARK-FAIL');
+    expect(await folder.read('issue-5', 'gate-failed.log')).toContain('MARK-FAIL');
   });
 
   it('needs a person after three failed gates in a row', async () => {
