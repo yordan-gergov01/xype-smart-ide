@@ -1,4 +1,5 @@
 import { assertSubscription } from '#spine/claude-auth.ts';
+import { needsPerson } from '#spine/cli-agent.ts';
 import {
   claudeOf,
   orchestratorFor,
@@ -14,10 +15,6 @@ import { JobFolder } from '#spine/job-folder.ts';
 import { previewText } from '#spine/preview-check.ts';
 import { checkedAccount, purposeOf, signInFor } from '#spine/test-account.ts';
 import { Worktrees } from '#spine/worktrees.ts';
-
-function needsPerson({ interactive }: FactoryCommand, name: string): void {
-  if (!interactive) throw new FactoryError(`${name} needs a person at an interactive terminal`);
-}
 
 /** `check-preview <id>`: the checks before the merge. The job stays where it is. */
 async function checkPreview(command: FactoryCommand, id = ''): Promise<number> {

@@ -40,7 +40,7 @@ import {
   type JobBase,
 } from '#spine/job-base.ts';
 import { serializeJob } from '#spine/job-file.ts';
-import { leaksIn, unescaped } from '#spine/leaks.ts';
+import { leaksInJson } from '#spine/leaks.ts';
 import type { Job, RiskBand } from '#spine/job.ts';
 import { browseWith } from '#spine/browse.ts';
 import { assertNothingRuns, digestOf } from '#spine/owner-decisions.ts';
@@ -404,7 +404,7 @@ export class Orchestrator {
     const definition = agentDefinition(name);
     const out = await readOutput(tree.path, definition.output, output.expect);
     if (name === 'verifier') {
-      const leaks = leaksIn(`${out.text}\n${unescaped(out.text)}`);
+      const leaks = leaksInJson(out.text);
       // Refused before it is kept anywhere, and never handed back to the agent.
       if (leaks.length > 0) {
         throw new DocumentRefusedError(

@@ -55,6 +55,11 @@ export interface ExploreConfig extends StageLimits {
   readonly maxProposals: number;
 }
 
+/** The limits of one look back at the factory's own jobs. */
+export interface RetroConfig extends StageLimits {
+  readonly maxProposals: number;
+}
+
 /** A project's `.factory/config.json`, validated. */
 export interface FactoryConfig {
   readonly pack: string;
@@ -65,11 +70,13 @@ export interface FactoryConfig {
   readonly verify: VerifyConfig | undefined;
   /** Undefined when the project does not want to be explored. */
   readonly explore: ExploreConfig | undefined;
+  /** Undefined when the project does not want proposals from its own jobs. */
+  readonly retro: RetroConfig | undefined;
 }
 
 /** The model and caps an agent runs with. */
 export function limitsFor(config: FactoryConfig, stage: AgentConfigStage): StageLimits {
-  if (stage !== 'verify' && stage !== 'explore') return config.stages[stage];
+  if (stage !== 'verify' && stage !== 'explore' && stage !== 'retro') return config.stages[stage];
   return config[stage] ?? fail(`it has no block "${stage}"`);
 }
 
@@ -236,6 +243,17 @@ function exploreOf(value: unknown, verify: VerifyConfig | undefined): ExploreCon
   };
 }
 
+function retroOf(value: unknown): RetroConfig | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value) || !onlyKeys(value, [...LIMIT_KEYS, 'max_proposals'])) {
+    fail('retro has unknown fields');
+  }
+  return {
+    ...limitsOf(value, 'retro'),
+    maxProposals: integer(value.max_proposals, 1, 10, 'retro.max_proposals'),
+  };
+}
+
 /** Validates `.factory/config.json`; errors name the problem, never the file's content. */
 export function parseFactoryConfig(text: string): FactoryConfig {
   if (Buffer.byteLength(text, 'utf8') > MAX_CONFIG_BYTES) fail('the file is too large');
@@ -245,7 +263,7 @@ export function parseFactoryConfig(text: string): FactoryConfig {
   } catch {
     fail('the file is not JSON');
   }
-  const keys = ['pack', 'parallel_jobs', 'review_rounds', 'stages', 'verify', 'explore'];
+  const keys = ['pack', 'parallel_jobs', 'review_rounds', 'stages', 'verify', 'explore', 'retro'];
   if (!isRecord(value) || !onlyKeys(value, keys)) fail('unknown or missing top-level fields');
   if (typeof value.pack !== 'string' || !VERSION.test(value.pack)) {
     fail('pack must be a version like 1.2.3');
@@ -258,5 +276,6 @@ export function parseFactoryConfig(text: string): FactoryConfig {
     stages: stagesOf(value.stages),
     verify,
     explore: exploreOf(value.explore, verify),
+    retro: retroOf(value.retro),
   };
 }

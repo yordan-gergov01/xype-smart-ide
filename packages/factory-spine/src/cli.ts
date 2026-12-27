@@ -14,6 +14,7 @@ import {
   type FactoryCommand,
   type FactoryWiring,
 } from '#spine/cli-run.ts';
+import { retroCommand } from '#spine/cli-retro.ts';
 import { showScores } from '#spine/cli-scores.ts';
 import { describeChecks, overlayFor, overlayWith, setUpProject } from '#spine/cli-setup.ts';
 import { realWiring } from '#spine/cli-wiring.ts';
@@ -63,6 +64,8 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   list                         list jobs
   hub                          show whether jobs are reported to the hub, and send what waits
   scores                       how well the factory works here, from its own jobs
+  retro                        propose changes to the factory from its own jobs, as issues
+                               (asks before it starts and before each issue)
   approve-spec <id>            read and approve the spec (human, interactive terminal only)
   request-spec-changes <id>    send the spec, or a pull request that waits, back (human)
   check-preview <id>           check the pull request in a browser where it is deployed, before
@@ -92,6 +95,7 @@ const NO_ARGUMENT = new Set([
   'login',
   'watch',
   'hub',
+  'retro',
   ...EXPLORE_COMMANDS,
   ...ACCOUNT_COMMANDS,
 ]);
@@ -187,6 +191,7 @@ const CHANGES_JOBS = new Set([
   'run',
   'watch',
   'setup',
+  'retro',
   // They change none, but use the same guard and plan as a job.
   ...EXPLORE_COMMANDS,
   'save-test-account',
@@ -205,6 +210,16 @@ async function refuseUnsafeStart({ command, arg }: Parsed, wiring: FactoryComman
   }
 }
 
+/** Commands about the whole project, without an argument. */
+const PROJECT_COMMANDS: ReadonlyMap<string, (command: FactoryCommand) => Promise<number>> = new Map(
+  [
+    ['watch', watchIssues],
+    ['hub', hubStatus],
+    ['setup', setUpProject],
+    ['retro', retroCommand],
+  ],
+);
+
 /** The commands that need the real adapters; undefined for the others. */
 async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | undefined> {
   const { command, arg } = parsed;
@@ -213,11 +228,10 @@ async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | u
     wiring.out(jobLine(await createFromIssue(issueNumber(arg), wiring)));
     return 0;
   }
-  if (command === 'watch') return watchIssues(wiring);
-  if (command === 'hub') return hubStatus(wiring);
-  if (command === 'setup') return setUpProject(wiring);
   const other =
-    (await exploreCommand(command, wiring)) ?? (await previewCommand(command, arg, wiring));
+    (await PROJECT_COMMANDS.get(command)?.(wiring)) ??
+    (await exploreCommand(command, wiring)) ??
+    (await previewCommand(command, arg, wiring));
   if (other !== undefined) return other;
   return (await decideWithText(command, arg ?? '', wiring)) ?? factoryCommand(command, arg, wiring);
 }

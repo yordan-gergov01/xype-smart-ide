@@ -59,6 +59,7 @@ Measurement (Phase 9):
 | # | Title | Status | Brief |
 |---|---|---|---|
 | [0055](0055-deep-checks.md) | Deep checks of this repository: mutation testing, counterexamples, static analysis | Accepted (the owner, 2026-12-25) | §3.4, §7.7 |
+| [0057](0057-retro.md) | The retro: changes to the factory proposed from its own jobs | Accepted (the owner, 2026-12-27) | §1.3, §1.5, §3.11, §5.1, §5.2 |
 
 Planned (written in the phase that makes the decision):
 

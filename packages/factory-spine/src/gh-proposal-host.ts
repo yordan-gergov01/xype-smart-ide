@@ -5,7 +5,8 @@ import { isRecord, type Fields } from '#spine/fields.ts';
 import { GhCli, GITHUB, type GhOptions } from '#spine/gh-cli.ts';
 import { FACTORY_LABEL } from '#spine/issues.ts';
 import {
-  fingerprintIn,
+  markIn,
+  MARKS,
   type KnownProposal,
   type ProposalDraft,
   type ProposalHost,
@@ -17,7 +18,9 @@ const LOGIN = /^[A-Za-z0-9_-]{1,64}$/;
 /** Only what is read below; an account's pull requests can have very long texts. */
 const FIELDS =
   '[.[] | {number, title, user: {login: .user.login}, body: ((.body // "") | split("\\n") | ' +
-  'map(select(startswith("Explorer-Finding: "))) | last // ""), ' +
+  `map(select(${Object.values(MARKS)
+    .map((mark) => `startswith("${mark}")`)
+    .join(' or ')})) | last // ""), ` +
   'pull: (.pull_request != null)}]';
 /** Workflows and bots add their labels after the issue was created. */
 const LABEL_WAIT_MS = 5000;
@@ -40,9 +43,9 @@ function proposalIn(item: unknown, login: string): readonly KnownProposal[] {
   }
   const by = isRecord(item.user) ? item.user.login : undefined;
   if (typeof by !== 'string' || by.toLowerCase() !== login.toLowerCase()) return [];
-  const fingerprint = typeof item.body === 'string' ? fingerprintIn(item.body) : undefined;
-  if (fingerprint === undefined || item.pull === true) return [];
-  return [{ number: item.number, title: item.title, fingerprint }];
+  const mark = typeof item.body === 'string' ? markIn(item.body) : undefined;
+  if (mark === undefined || item.pull === true) return [];
+  return [{ number: item.number, title: item.title, ...mark }];
 }
 
 /** The GitHub adapter over the user's `gh`, always naming the host and the repository. */

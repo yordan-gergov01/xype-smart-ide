@@ -36,7 +36,7 @@ describe('GhProposalHost', () => {
     const other = { title: 'x', body: null as unknown as string, author: 'me' };
     const issues = [
       ...Array.from({ length: 100 }, () => other),
-      { title: 'y', body: markOf('c'.repeat(16)), author: 'me' },
+      { title: 'y', body: markOf('explorer', 'c'.repeat(16)), author: 'me' },
     ];
     expect(await fakeGh({ issues }).host.known(live())).toHaveLength(1);
   });

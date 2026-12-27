@@ -68,6 +68,7 @@ export const GOOD_ANSWERS: Required<Answers> = {
   'risk-assessor': ['BAND: low\n\n## Reasons\n\n- sample\n'],
   verifier: [SAMPLE_CHECKS],
   explorer: ['{"visits":[],"findings":[]}'],
+  retro: ['{"proposals":[]}'],
 };
 
 function agentOf(stage: StageRun): AgentName {
