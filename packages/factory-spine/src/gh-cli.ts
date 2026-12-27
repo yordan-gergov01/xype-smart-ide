@@ -84,7 +84,7 @@ export class GhCli {
       if (input.length > 0) await writeFile(join(dir, INPUT), JSON.stringify(call.input));
       text = await this.#spawn([...args, ...input], dir, signal, { ...call, what });
     } finally {
-      await rm(dir, { recursive: true, force: true });
+      await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
     try {
       return JSON.parse(text) as unknown;

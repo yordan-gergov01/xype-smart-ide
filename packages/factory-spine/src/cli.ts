@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 
 import { refuseAfterTrial } from '#spine/checks-trial.ts';
 import { decideWithText } from '#spine/cli-decide.ts';
+import { EXPLORE_COMMANDS, exploreCommand } from '#spine/cli-explore.ts';
 import { hubReporting, hubStatus } from '#spine/cli-hub.ts';
 import { createFromIssue, watchIssues } from '#spine/cli-intake.ts';
 import {
@@ -18,6 +19,7 @@ import { realWiring } from '#spine/cli-wiring.ts';
 import { systemClock, type Clock } from '#spine/clock.ts';
 import { checkCutOffSteps, refuseHeld } from '#spine/cut-off-steps.ts';
 import { FactoryError } from '#spine/errors.ts';
+import { watchedBy } from '#spine/explore-state.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
 import { initProject } from '#spine/init.ts';
 import { serializeJob } from '#spine/job-file.ts';
@@ -52,6 +54,10 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   create <issue>               start a job for GitHub issue <issue> (open, labelled factory,
                                opened by someone who can write to the repository)
   watch                        run new factory issues up to spec approval, at most 5 (asks first)
+  explore                      look for problems at the test deployment and propose issues
+                               (asks before it starts and before it creates any)
+  allow-unattended-explore     let explore-unattended create issues without asking (human)
+  explore-unattended           explore without questions, for a schedule you make by hand
   show <id>                    print a job
   list                         list jobs
   hub                          show whether jobs are reported to the hub, and send what waits
@@ -72,7 +78,17 @@ const HUMAN_COMMANDS: Readonly<Record<string, FactoryEvent>> = {
   cancel: { type: 'cancel' },
 };
 
-const NO_ARGUMENT = new Set(['list', 'scores', 'init', 'setup', 'auth', 'login', 'watch', 'hub']);
+const NO_ARGUMENT = new Set([
+  'list',
+  'scores',
+  'init',
+  'setup',
+  'auth',
+  'login',
+  'watch',
+  'hub',
+  ...EXPLORE_COMMANDS,
+]);
 
 class UsageError extends Error {}
 
@@ -164,14 +180,16 @@ const CHANGES_JOBS = new Set([
   'run',
   'watch',
   'setup',
+  // They change none, but use the same guard and plan as a job.
+  ...EXPLORE_COMMANDS,
 ]);
 
 /** Before a command that changes jobs: nothing else runs and no step or trial left a doubt. */
 async function refuseUnsafeStart({ command, arg }: Parsed, wiring: FactoryCommand): Promise<void> {
   const folder = new JobFolder(wiring.root);
   await assertNothingRuns(wiring.spine, folder);
-  const { watch, xypeHome } = wiring.wiring;
-  const trees = await Worktrees.open(wiring.root, xypeHome);
+  const trees = await Worktrees.open(wiring.root, wiring.wiring.xypeHome);
+  const watch = watchedBy(wiring.wiring, trees);
   if (!ENDS_JOB.has(command)) await refuseAfterTrial(trees, watch);
   await checkCutOffSteps({ folder, trees, watch, report: wiring.out });
   if (arg !== undefined && NEEDS_CLEAN_RECORD.has(command)) {
@@ -190,6 +208,8 @@ async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | u
   if (command === 'watch') return watchIssues(wiring);
   if (command === 'hub') return hubStatus(wiring);
   if (command === 'setup') return setUpProject(wiring);
+  const explored = await exploreCommand(command, wiring);
+  if (explored !== undefined) return explored;
   return (await decideWithText(command, arg ?? '', wiring)) ?? factoryCommand(command, arg, wiring);
 }
 

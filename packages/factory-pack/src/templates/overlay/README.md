@@ -4,7 +4,7 @@ This project's overlay for the XYPE software factory. It overrides the standards
 
 | File                | What                                                                                                          |
 | ------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `config.json`       | Parallel jobs, review rounds, and model, turn and budget caps per stage; an optional `verify` block (`address`, `model`, `max_turns`, `max_budget_usd`) names the test deployment where merged work is checked in a browser |
+| `config.json`       | Parallel jobs, review rounds, and model, turn and budget caps per stage; an optional `verify` block (`address`, `model`, `max_turns`, `max_budget_usd`) names the test deployment where merged work is checked in a browser; an optional `explore` block (`model`, `max_turns`, `max_budget_usd`, `max_minutes`, `max_proposals`) lets `explore` look for problems there |
 | `risk.json`         | Project risk rules: `{ "name", "band", "paths": [globs] }`; they add to the pack's rules and never lower them |
 | `checks.sh`         | The gate: the project's checks, run on a clean checkout of each build, so it installs what it needs; exit 0 passes                     |
 | `deep-checks.sh` | Optional slower checks, run after `checks.sh` for changes on the medium and high risk bands; exit 0 passes |

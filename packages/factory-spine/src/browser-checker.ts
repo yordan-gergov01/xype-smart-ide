@@ -8,6 +8,8 @@ export const PROBLEMS = [
   'many',
   /** The element or the address is there, but not as expected. */
   'mismatch',
+  /** The element is of a kind the step cannot use, such as the value of a heading. */
+  'wrong-kind',
   /** The page went to another address, which is never reachable. */
   'away',
   /** The step would type into a password field. */
@@ -46,6 +48,30 @@ export interface BrowserResult {
 /** Runs one check in a new browser without any sign-in or history. */
 export interface BrowserChecker {
   run(check: BrowserRun, signal: AbortSignal): Promise<BrowserResult>;
+}
+
+/** What a page looked like after the steps of a visit: text of the page, so data only. */
+export interface PageView {
+  /** Without the query, which can hold values. */
+  readonly path: string;
+  readonly title: string;
+  /** Roles, names and texts as a screen reader gets them, without what fields hold. */
+  readonly outline: string;
+  /** Errors no script of the page caught. */
+  readonly scriptErrors: number;
+  /** Answers of the configured address with a status from 500 on. */
+  readonly serverErrors: number;
+}
+
+export interface BrowserVisit {
+  readonly result: BrowserResult;
+  /** Undefined when no page of the configured address was shown. */
+  readonly view: PageView | undefined;
+}
+
+/** Takes steps like a check and also tells what the page showed at the end or where it stopped. */
+export interface BrowserExplorer {
+  visit(run: BrowserRun, signal: AbortSignal): Promise<BrowserVisit>;
 }
 
 export const MIN_CHECK_TIMEOUT_MS = 1000;

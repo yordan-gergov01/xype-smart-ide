@@ -67,6 +67,7 @@ export const GOOD_ANSWERS: Required<Answers> = {
   refuter: [sampleAnswers('refuted', 'code')],
   'risk-assessor': ['BAND: low\n\n## Reasons\n\n- sample\n'],
   verifier: [SAMPLE_CHECKS],
+  explorer: ['{"visits":[],"findings":[]}'],
 };
 
 function agentOf(stage: StageRun): AgentName {

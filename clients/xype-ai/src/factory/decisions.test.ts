@@ -49,7 +49,8 @@ function take(decision: Decision, agrees = true): Promise<Outcome> {
   const wiring: FactoryWiring = {
     claude: undefined,
     gate: { run: no },
-    browser: { run: no },
+    browser: { run: no, visit: no },
+    proposals: no,
     xypeHome: join(root, 'home'),
     login: no,
     confirm: no,

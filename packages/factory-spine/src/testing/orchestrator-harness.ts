@@ -98,10 +98,14 @@ export async function throughApproval(setup: Setup = {}) {
 }
 
 /** The overlay's config with an address to verify deployed work at. */
-export const verifyConfig = (address: string): Readonly<Record<string, string>> => ({
+export const verifyConfig = (
+  address: string,
+  more: object = {},
+): Readonly<Record<string, string>> => ({
   '.factory/config.json': JSON.stringify({
     ...defaultConfig(),
     verify: { address, model: 'claude-sonnet-5-5', max_turns: 30, max_budget_usd: 1.5 },
+    ...more,
   }),
 });
 

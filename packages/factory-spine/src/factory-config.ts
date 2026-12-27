@@ -28,6 +28,12 @@ export interface VerifyConfig extends StageLimits {
   readonly address: string;
 }
 
+/** The limits of one night of the explorer, all its rounds together. */
+export interface ExploreConfig extends StageLimits {
+  readonly maxMinutes: number;
+  readonly maxProposals: number;
+}
+
 /** A project's `.factory/config.json`, validated. */
 export interface FactoryConfig {
   readonly pack: string;
@@ -36,12 +42,14 @@ export interface FactoryConfig {
   readonly stages: Readonly<Record<AgentStage, StageLimits>>;
   /** Undefined when the project names no address: the verify stage is skipped. */
   readonly verify: VerifyConfig | undefined;
+  /** Undefined when the project does not want to be explored. */
+  readonly explore: ExploreConfig | undefined;
 }
 
 /** The model and caps an agent runs with. */
 export function limitsFor(config: FactoryConfig, stage: AgentConfigStage): StageLimits {
-  if (stage !== 'verify') return config.stages[stage];
-  return config.verify ?? fail('it names no address to verify');
+  if (stage !== 'verify' && stage !== 'explore') return config.stages[stage];
+  return config[stage] ?? fail(`it has no block "${stage}"`);
 }
 
 const MODEL = /^[a-z0-9][a-z0-9.-]{0,63}$/;
@@ -132,6 +140,19 @@ function verifyOf(value: unknown): VerifyConfig | undefined {
   return { address: checkedOrigin(value.address), ...limitsOf(value, 'verify') };
 }
 
+function exploreOf(value: unknown, verify: VerifyConfig | undefined): ExploreConfig | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value) || !onlyKeys(value, [...LIMIT_KEYS, 'max_minutes', 'max_proposals'])) {
+    fail('explore has unknown fields');
+  }
+  if (verify === undefined) fail('explore needs the block "verify", which names the address');
+  return {
+    ...limitsOf(value, 'explore'),
+    maxMinutes: integer(value.max_minutes, 5, 240, 'explore.max_minutes'),
+    maxProposals: integer(value.max_proposals, 1, 10, 'explore.max_proposals'),
+  };
+}
+
 /** Validates `.factory/config.json`; errors name the problem, never the file's content. */
 export function parseFactoryConfig(text: string): FactoryConfig {
   if (Buffer.byteLength(text, 'utf8') > MAX_CONFIG_BYTES) fail('the file is too large');
@@ -141,16 +162,18 @@ export function parseFactoryConfig(text: string): FactoryConfig {
   } catch {
     fail('the file is not JSON');
   }
-  const keys = ['pack', 'parallel_jobs', 'review_rounds', 'stages', 'verify'];
+  const keys = ['pack', 'parallel_jobs', 'review_rounds', 'stages', 'verify', 'explore'];
   if (!isRecord(value) || !onlyKeys(value, keys)) fail('unknown or missing top-level fields');
   if (typeof value.pack !== 'string' || !VERSION.test(value.pack)) {
     fail('pack must be a version like 1.2.3');
   }
+  const verify = verifyOf(value.verify);
   return {
     pack: value.pack,
     parallelJobs: integer(value.parallel_jobs, 1, 8, 'parallel_jobs'),
     reviewRounds: integer(value.review_rounds, 1, MAX_REVIEW_ROUNDS, 'review_rounds'),
     stages: stagesOf(value.stages),
-    verify: verifyOf(value.verify),
+    verify,
+    explore: exploreOf(value.explore, verify),
   };
 }

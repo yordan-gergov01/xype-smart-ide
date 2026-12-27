@@ -14,7 +14,8 @@ import { join } from 'node:path';
 /**
  * @typedef {{ number: number, state: string, labels: { name: string }[] }} GhIssue
  * @typedef {{ number: number, title: string, body: string, head: string, base: string, state: string, merged_at: string | null }} GhPull
- * @typedef {{ repo: string, issues: GhIssue[], writers: string[], broken: boolean, published?: string[], remote?: string, pulls?: GhPull[], statuses?: Record<string, unknown>[], labels?: string[], settings?: Record<string, unknown> }} Data
+ * @typedef {{ title: string, body: string, author: string, labels?: string[], state?: string }} GhProposal
+ * @typedef {{ repo: string, proposals?: GhProposal[], autoLabels?: string[], issues: GhIssue[], writers: string[], broken: boolean, published?: string[], remote?: string, pulls?: GhPull[], statuses?: Record<string, unknown>[], labels?: string[], settings?: Record<string, unknown> }} Data
  */
 
 const args = process.argv.slice(2);
@@ -122,6 +123,52 @@ function statusCommand(data, sha) {
   return print({ id: 1 });
 }
 
+/** @param {Data} data @param {GhProposal} issue @param {number} index */
+function issueShape(data, { title, body, author, labels = [] }, index) {
+  const number = index + 1;
+  const url = `https://github.com/${data.repo}/issues/${number}`;
+  const named = labels.map((name) => ({ name }));
+  return { number, title, body, html_url: url, user: { login: author }, labels: named };
+}
+
+/**
+ * The issues of the REST API: listed by creator, and created by the account `me`.
+ * @param {Data} data @param {URL} url @param {string} method
+ */
+function issuesCommand(data, url, method) {
+  const all = (data.proposals ??= []);
+  if (method === 'POST') {
+    const issue = { ...input(), author: 'me', labels: data.autoLabels ?? [] };
+    save({ ...data, proposals: [...all, issue] });
+    // As on GitHub, an automation's label is not in this answer yet.
+    return print({ ...issueShape(data, issue, all.length), labels: [] });
+  }
+  if (url.searchParams.get('state') !== 'all') return 2;
+  const size = Number(url.searchParams.get('per_page'));
+  const from = (Number(url.searchParams.get('page')) - 1) * size;
+  const own = all
+    .map((issue, i) => issueShape(data, issue, i))
+    .filter((issue) => issue.user.login === url.searchParams.get('creator'));
+  return print(own.slice(from, from + size));
+}
+
+/** @param {Data} data @param {number} number @param {string} method */
+function issueByNumber(data, number, method) {
+  const issue = data.proposals?.[number - 1];
+  if (issue === undefined) return notFound();
+  if (method === 'PATCH') Object.assign(issue, input());
+  save(data);
+  return print(issueShape(data, issue, number - 1));
+}
+
+/** @param {Data} data @param {URL} url @param {string} method */
+function itemsCommand(data, url, method) {
+  if (url.pathname === '/issues') return issuesCommand(data, url, method);
+  const number = Number(/^\/issues\/(\d+)$/.exec(url.pathname)?.[1] ?? 0);
+  if (number > 0) return issueByNumber(data, number, method);
+  return url.pathname.startsWith('/pulls') ? pullRoutes(data, url) : 2;
+}
+
 /** @param {Data} data @param {string} path */
 function labelCommand(data, path) {
   const known = (data.labels ??= data.issues.flatMap((i) => i.labels.map((l) => l.name)));
@@ -149,12 +196,13 @@ function hostCommand(data, path) {
   }
   const sha = /^\/statuses\/([0-9a-f]{40})$/.exec(url.pathname)?.[1];
   if (sha !== undefined) return statusCommand(data, sha);
-  return url.pathname.startsWith('/pulls') ? pullRoutes(data, url) : 2;
+  return itemsCommand(data, url, option('--method') ?? '');
 }
 
 /** @param {Data} data */
 function apiCommand(data) {
   if (option('--hostname') !== 'github.com') return 4;
+  if (args.includes('user')) return print({ login: 'me' });
   const path = args.find((arg) => arg.startsWith('repos/')) ?? '';
   if (option('--method') !== undefined && path.startsWith(`repos/${data.repo}`)) {
     return hostCommand(data, path.slice(`repos/${data.repo}`.length));

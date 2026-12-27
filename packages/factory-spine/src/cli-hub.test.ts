@@ -54,6 +54,7 @@ async function setUp(): Promise<void> {
     watch: new Map(),
     issues: () => Promise.resolve(source),
     host: () => Promise.resolve(host),
+    proposals: () => Promise.reject(new Error('unused')),
     watchEvery: 0,
   };
 }

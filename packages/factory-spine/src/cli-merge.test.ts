@@ -7,6 +7,7 @@ import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
+import { MemoryProposalHost } from '#spine/testing/memory-proposal-host.ts';
 import {
   approve,
   factory,
@@ -36,6 +37,7 @@ const cli = (command: string, answer = true, interactive = true): Promise<number
       claude: undefined,
       gate: new FakeGate('pass'),
       browser: new FakeBrowserChecker(),
+      proposals: () => Promise.resolve(new MemoryProposalHost()),
       xypeHome: home,
       login: () => Promise.resolve(1),
       confirm: async (question) => {

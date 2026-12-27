@@ -148,6 +148,8 @@ describe('shell commands', () => {
     'cp e.js ~/app/xype-ai/dist/extension.cjs',
     'node packages/factory-spine/src/cli.ts mark-merged issue-1',
     'node cli.ts finish-unverified issue-1',
+    'node cli.ts allow-unattended-explore',
+    'node cli.ts explore-unattended',
     'npx tsx cli.ts request-spec-changes issue-1',
     'echo x > .factory/jobs/issue-1/job.json',
     'cat ./.factory/jobs/issue-1/job.json',

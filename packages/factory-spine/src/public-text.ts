@@ -4,7 +4,7 @@ import { printable } from '#spine/printable.ts';
 /** A folder of the person's and what stands in its place in a public text. */
 export type PrivateFolder = readonly [path: string, shown: string];
 
-const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Every way the folder is written: either slash, doubled in JSON, `/c/...` for `C:\...`. */
 function patternOf(folder: string): RegExp {
@@ -65,6 +65,9 @@ const TITLE =
 const ACTS =
   /@\w|#\d|\bGH-\d|:\/\/|\[(?:skip|no) \w+\]|\[\w+ skip\]|skip-checks|\\|(?:^|[\s"'`(])~?\/\w/i;
 
+/** Whether GitHub would act on the text, or it hides something; for text outside a code block. */
+export const actsOnHost = (text: string): boolean => ACTS.test(text) || printable(text) !== text;
+
 /**
  * The spec's title, which becomes the title of the pull request and its commit. It stands
  * outside any code block, so it may hold nothing GitHub would act on.
@@ -78,7 +81,7 @@ export function pullTitle(spec: string): string {
         `Commit header of at most ${String(MAX_TITLE)} characters without a period at the end`,
     );
   }
-  if (ACTS.test(title) || printable(title) !== title) {
+  if (actsOnHost(title)) {
     throw new DocumentRefusedError(
       "the agent's spec.md has a title with a mention, an issue number, a link, a whole path, " +
         'a mark that skips checks or a hidden character',

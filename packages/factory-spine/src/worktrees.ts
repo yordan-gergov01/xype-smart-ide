@@ -45,13 +45,16 @@ export interface TreeState {
 export class Worktrees {
   readonly #root: string;
   readonly #base: string;
+  /** Names the project's own folders under the XYPE home. */
+  readonly key: string;
 
   /** `root` is the project (links resolved); `xypeHome` holds `worktrees/`. */
   private constructor(root: string, xypeHome: string) {
     this.#root = root;
     const name = basename(root).replace(/[^A-Za-z0-9._-]/g, '_') || 'project';
     const hash = createHash('sha256').update(root).digest('hex').slice(0, 8);
-    this.#base = join(xypeHome, 'worktrees', `${name}-${hash}`);
+    this.key = `${name}-${hash}`;
+    this.#base = join(xypeHome, 'worktrees', this.key);
   }
 
   /** The project folder, links resolved. */

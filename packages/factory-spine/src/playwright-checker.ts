@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,8 +8,11 @@ import {
   MIN_CHECK_TIMEOUT_MS,
   PROBLEMS,
   type BrowserChecker,
+  type BrowserExplorer,
   type BrowserResult,
   type BrowserRun,
+  type BrowserVisit,
+  type PageView,
   type Problem,
 } from '#spine/browser-checker.ts';
 import { BrowserCheckError, RunnerAbortedError } from '#spine/errors.ts';
@@ -102,6 +105,28 @@ function said(log: string): Said {
   return { step: count(step), problem, blocked: count(blocked) ?? 0 };
 }
 
+/** What the program wrote about the page, field by field; undefined when it wrote nothing. */
+async function viewOf(file: string): Promise<PageView | undefined> {
+  let value: unknown;
+  try {
+    value = JSON.parse(await readFile(file, 'utf8'));
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(value)) return undefined;
+  const { path, title, outline, scriptErrors, serverErrors } = value;
+  if (typeof path !== 'string' || typeof title !== 'string' || typeof outline !== 'string') {
+    return undefined;
+  }
+  return {
+    path,
+    title,
+    outline,
+    scriptErrors: Number(scriptErrors),
+    serverErrors: Number(serverErrors),
+  };
+}
+
 /** The exit code decides; the program's line only says where and why it did not pass. */
 function resultOf({
   exitCode,
@@ -124,7 +149,7 @@ function resultOf({
  * The real adapter: one Node process per check that drives an installed browser with
  * Playwright, with an allowlisted environment, a timeout, and the end of all it started.
  */
-export class PlaywrightChecker implements BrowserChecker {
+export class PlaywrightChecker implements BrowserChecker, BrowserExplorer {
   readonly #options: PlaywrightCheckerOptions;
 
   constructor(options: PlaywrightCheckerOptions) {
@@ -135,13 +160,25 @@ export class PlaywrightChecker implements BrowserChecker {
   }
 
   async run(check: BrowserRun, signal: AbortSignal): Promise<BrowserResult> {
+    return (await this.#go(check, signal, false)).result;
+  }
+
+  visit(check: BrowserRun, signal: AbortSignal): Promise<BrowserVisit> {
+    return this.#go(check, signal, true);
+  }
+
+  async #go(check: BrowserRun, signal: AbortSignal, look: boolean): Promise<BrowserVisit> {
     checkRun(check);
     const { browser, env, stepMs = STEP_MS } = this.#options;
     const folder = await mkdtemp(join(tmpdir(), 'xype-check-'));
     try {
       const input = join(folder, 'input.json');
+      const page = join(folder, 'page.json');
       const { origin, steps, timeoutMs } = check;
-      await writeFile(input, JSON.stringify({ browser, origin, steps, stepMs }));
+      await writeFile(
+        input,
+        JSON.stringify({ browser, origin, steps, stepMs, ...(look && { look: page }) }),
+      );
       const program = {
         file: process.execPath,
         args: [CHECK, input],
@@ -150,7 +187,7 @@ export class PlaywrightChecker implements BrowserChecker {
       };
       const ending = await runToEnd(program, { timeoutMs, graceMs: GRACE_MS }, signal);
       if (ending.aborted) throw new RunnerAbortedError('the browser check was stopped');
-      return resultOf(ending);
+      return { result: resultOf(ending), view: look ? await viewOf(page) : undefined };
     } finally {
       await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }

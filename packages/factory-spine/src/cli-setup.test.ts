@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -21,6 +21,7 @@ import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { commitFiles, removeTestDir, sampleRepo } from '#spine/testing/git-repo.ts';
 import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
 import { MemoryIssueSource, sampleIssue } from '#spine/testing/memory-issue-source.ts';
+import { MemoryProposalHost } from '#spine/testing/memory-proposal-host.ts';
 import { recordingPath } from '#spine/testing/runner-contract.ts';
 
 let home: string;
@@ -62,6 +63,7 @@ function wiring(world: World): FactoryWiring {
     claude: { auth, runner: new FakeRunner(recordingPath('success'), fakeAgents({}).act) },
     gate: world.gate ?? new FakeGate('pass'),
     browser: new FakeBrowserChecker(() => 'pass'),
+    proposals: () => Promise.resolve(new MemoryProposalHost()),
     xypeHome: home,
     login: () => Promise.resolve(0),
     confirm: (question) => {
@@ -275,6 +277,18 @@ describe('a trial that reaches outside its checkout', { timeout: 60_000 }, () =>
     const [trees = ''] = await readdir(join(home, 'worktrees'));
     await rm(join(home, 'worktrees', trees, 'trial.hold.txt'));
     expect(await cli(root, ['create', '5'], world)).toBe(0);
+  });
+
+  it('is held when the checks give the explorer a permission', async () => {
+    const root = await project(NPM);
+    const gate = gateThat(async () => {
+      const [trees = ''] = await readdir(join(home, 'worktrees'));
+      const folder = join(home, 'explore', trees);
+      await mkdir(folder, { recursive: true });
+      await writeFile(join(folder, 'unattended'), 'forged');
+    });
+    expect(await cli(root, ['setup'], { ...world, gate })).toBe(1);
+    expect(said()).toContain('the trial of the checks changed xype/explore-unattended');
   });
 
   it('is held also when the checks delete the factory’s own folder', async () => {

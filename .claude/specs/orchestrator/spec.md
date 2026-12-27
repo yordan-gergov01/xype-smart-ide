@@ -28,7 +28,7 @@ In order: `XYPE_CLAUDE_PATH` (must be absolute), the native installer's place (`
 
 Agents cannot read `.factory/` (stage guard), so before every agent run the spine empties and rewrites `<worktree>/.xype-in/` and empties `.xype-out/`. After the run it reads only the expected file from `.xype-out/`, refuses links, non-files, empty or oversized files (256 KiB) and a wrong first line, and copies it into the job folder. A missing or invalid file is a failed stage (`stage.failed`, needs-human).
 
-Every agent also gets `project-docs.md`: the documentation files of the base commit (README, `CLAUDE.md`, `AGENTS.md`, contributing and editor rules first, at most 15 of them, then more rules, the rules of one part of the project, the project's own AI agents and skills, `docs/`, and files next to the code), found by the spine on every run. The pack adds the instruction to read it first to every prompt. `intake.md` must name at least one listed file under "Project docs", or intake is asked once more and then fails.
+Every agent of a job also gets `project-docs.md`: the documentation files of the base commit (README, `CLAUDE.md`, `AGENTS.md`, contributing and editor rules first, at most 15 of them, then more rules, the rules of one part of the project, the project's own AI agents and skills, `docs/`, and files next to the code), found by the spine on every run. The pack adds the instruction to read it first to each of their prompts. `intake.md` must name at least one listed file under "Project docs", or intake is asked once more and then fails.
 
 | Stage | Agent(s) | Inputs in `.xype-in/` | Output → job folder | First line |
 |---|---|---|---|---|

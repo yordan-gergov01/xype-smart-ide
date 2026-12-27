@@ -1,14 +1,16 @@
 // Runs the steps of one browser check in a new headless browser that can reach one address
 // (playwright-checker.ts starts it). Usage: node check.ts <input.json>. The exit code is the
 // verdict: 0 every step passed, 1 a step did not, 2 nothing can be said about the page. One
-// line on stdout names the step and the problem in fixed words, never what the page holds.
-import { readFile } from 'node:fs/promises';
+// line on stdout names the step and the problem in fixed words, never what the page holds. Only
+// a visit of the explorer also gets a file with what the page showed.
+import { readFile, writeFile } from 'node:fs/promises';
 
 import { chromium, type Browser } from 'playwright-core';
 
 import type { Problem } from '#spine/browser-checker.ts';
 import type { BrowserStep } from '#spine/browser-checks.ts';
 import { openOnlyOriginProxy } from '#spine/browser/only-origin-proxy.ts';
+import { PageWatch } from '#spine/browser/look.ts';
 import { StepDriver, StepProblem } from '#spine/browser/steps.ts';
 
 export interface CheckInput {
@@ -17,6 +19,8 @@ export interface CheckInput {
   readonly origin: string;
   readonly steps: readonly BrowserStep[];
   readonly stepMs: number;
+  /** Where to write what the page showed; without it the program tells nothing of the page. */
+  readonly look?: string;
 }
 
 const ARGS = [
@@ -37,11 +41,14 @@ function launch(browser: string, server: string): Promise<Browser> {
   });
 }
 
-async function check({ browser: path, origin, steps, stepMs }: CheckInput): Promise<number> {
+async function check(input: CheckInput): Promise<number> {
+  const { browser: path, origin, steps, stepMs, look } = input;
   let [blocked, at] = [0, 0];
-  const say = (problem: Problem | null): void => {
+  const end = (problem: Problem | null): number => {
     const step = problem === null || problem === 'browser' ? null : at;
     process.stdout.write(`${JSON.stringify({ step, problem, blocked })}\n`);
+    if (problem === null) return 0;
+    return problem === 'browser' || problem === 'unreachable' ? 2 : 1;
   };
   const proxy = await openOnlyOriginProxy(origin);
   let browser: Browser | undefined;
@@ -54,17 +61,24 @@ async function check({ browser: path, origin, steps, stepMs }: CheckInput): Prom
       if (/^https?:$/.test(protocol) && to !== origin) blocked += 1;
     });
     const page = await context.newPage();
+    const watch = new PageWatch(page, origin);
     const driver = new StepDriver(page, origin, stepMs);
-    for (const step of steps) {
-      at += 1;
-      await driver.take(step);
+    let problem: Problem | null = null;
+    try {
+      for (const step of steps) {
+        at += 1;
+        await driver.take(step);
+      }
+    } catch (error) {
+      problem = error instanceof StepProblem ? error.problem : 'browser';
     }
-    say(null);
-    return 0;
-  } catch (error) {
-    const problem = error instanceof StepProblem ? error.problem : 'browser';
-    say(problem);
-    return problem === 'browser' || problem === 'unreachable' ? 2 : 1;
+    if (look !== undefined) {
+      const view = await watch.view().catch(() => undefined);
+      if (view !== undefined) await writeFile(look, JSON.stringify(view), { flag: 'wx' });
+    }
+    return end(problem);
+  } catch {
+    return end('browser');
   } finally {
     await browser?.close().catch(() => undefined);
     proxy.close();

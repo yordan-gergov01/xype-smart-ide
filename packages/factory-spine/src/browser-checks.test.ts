@@ -46,6 +46,7 @@ describe('the checks an agent wrote', () => {
   it.each([
     ['an unknown step', { do: 'run', code: 'x' }],
     ['a step named like a built-in', { do: 'constructor' }],
+    ['a role that does not exist', { do: 'see', target: { role: 'buton', name: 'Save' } }],
     ['an unknown field', { ...see, timeout: 1 }],
     ['a selector', { do: 'click', target: { css: '#a' } }],
     ['two ways to find an element', { do: 'click', target: { text: 'a', label: 'b' } }],
