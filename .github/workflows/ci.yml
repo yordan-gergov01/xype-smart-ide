@@ -45,7 +45,8 @@ jobs:
           files="$(git diff --name-only --no-renames "origin/${BASE_REF}...HEAD")"
           hit() { if grep -qE "$1" <<<"$files"; then echo true; else echo false; fi; }
           # The edge image holds the dashboard's build, and an integration test builds it.
-          echo "server=$(hit '^(server/|deploy/|tools/|\.github/workflows/|clients/webview-ui/|packages/design-tokens/|((clients|packages)/[^/]+/)?package\.json$|package-lock\.json|tsconfig\.base\.json|\.nvmrc)')" >> "$GITHUB_OUTPUT"
+          # The hub's tests compare its words and events with these files of the spine and the pack.
+          echo "server=$(hit '^(server/|deploy/|tools/|\.github/workflows/|clients/webview-ui/|packages/design-tokens/|packages/factory-spine/src/((job|transitions)\.ts$|testing/recordings/)|packages/factory-pack/src/agents\.ts$|((clients|packages)/[^/]+/)?package\.json$|package-lock\.json|tsconfig\.base\.json|\.nvmrc)')" >> "$GITHUB_OUTPUT"
           echo "deps=$(hit '^(server/requirements/|package-lock\.json|osv-scanner\.toml|\.github/workflows/)')" >> "$GITHUB_OUTPUT"
 
   repo-checks:

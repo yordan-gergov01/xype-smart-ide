@@ -5,7 +5,8 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { GitError, UnsafePathError } from '#spine/errors.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
 import { commonGitDir, git, gitValue } from '#spine/git.ts';
-import { addedLines, type AddedLines } from '#spine/escape-hatches.ts';
+import { addedLines, type ChangedLines } from '#spine/escape-hatches.ts';
+import type { ProjectCode } from '#spine/import-graph.ts';
 import { assertJobId } from '#spine/job.ts';
 import {
   commitWork,
@@ -14,6 +15,7 @@ import {
   singleCommit,
   type ProjectFile,
 } from '#spine/work-commit.ts';
+import { projectCode } from '#spine/project-code.ts';
 
 /** The folders the spine and agents exchange files through; git never tracks them. */
 export const EXCHANGE_DIRS = ['.xype-in', '.xype-out'] as const;
@@ -185,10 +187,7 @@ export class Worktrees {
   }
 
   /** The lines the branch adds, by path, and the files it deletes, since `baseSha`. */
-  async additions(
-    tree: Worktree,
-    baseSha: string,
-  ): Promise<{ readonly added: AddedLines; readonly deleted: readonly string[] }> {
+  async additions(tree: Worktree, baseSha: string): Promise<ChangedLines> {
     // `--text`: a NUL character must not hide a file as binary.
     const flags = ['--text', '--no-renames', '--no-textconv', '--no-ext-diff', '--no-color'];
     const range = [checkedSha(baseSha), await this.head(tree)];
@@ -198,6 +197,7 @@ export class Worktrees {
     const { stdout } = await git(this.#root, gone);
     return {
       added: addedLines(diff.stdout),
+      removed: addedLines(diff.stdout, '-'),
       deleted: stdout.split('\0').filter((path) => path !== ''),
     };
   }
@@ -215,6 +215,17 @@ export class Worktrees {
     const exists = await git(this.#root, ['cat-file', '-e', spec], { okCodes: [1, 128] });
     if (exists.code !== 0) return undefined;
     return (await git(this.#root, ['show', spec])).stdout;
+  }
+
+  /** What the base's files import; undefined when git cannot say (too much code, a timeout). */
+  async codeAtBase(baseSha: string, signal: AbortSignal): Promise<ProjectCode | undefined> {
+    try {
+      const paths = await this.pathsAtBase(baseSha);
+      return await projectCode(this.#root, checkedSha(baseSha), paths, signal);
+    } catch (error) {
+      if (error instanceof GitError) return undefined;
+      throw error;
+    }
   }
 
   /** Every file of the base, with `/`. */

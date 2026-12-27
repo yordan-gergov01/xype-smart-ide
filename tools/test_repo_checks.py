@@ -142,6 +142,21 @@ class VitestGuardTests(unittest.TestCase):
         self.assertEqual(packages, {c.parent for c in configs}, "a package without a vitest config")
 
 
+class PathFilterTests(unittest.TestCase):
+    def test_files_the_hub_tests_read_start_them(self) -> None:
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        found = re.search(r"server=\$\(hit '(.*)'\)", ci)
+        assert found is not None
+        read = set()
+        for test in (ROOT / "server/tests").rglob("*.py"):
+            text = test.read_text(encoding="utf-8")
+            read |= set(re.findall(r'"(?:packages/)?(factory-(?:spine|pack)/[^"]+)"', text))
+        self.assertGreaterEqual(len(read), 3)
+        for path in sorted(read):
+            self.assertTrue((ROOT / "packages" / path).is_file(), path)
+            self.assertRegex(f"packages/{path}", found.group(1))
+
+
 class DeepCheckTests(unittest.TestCase):
     def test_the_gate_mutates_the_modules_the_weekly_run_does(self) -> None:
         config = json.loads((ROOT / "stryker.config.json").read_text(encoding="utf-8"))

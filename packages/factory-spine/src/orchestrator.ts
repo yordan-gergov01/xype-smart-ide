@@ -46,6 +46,7 @@ import { browseWith } from '#spine/browse.ts';
 import { assertNothingRuns, digestOf } from '#spine/owner-decisions.ts';
 import { checkPreview, type PreviewRecord } from '#spine/preview-check.ts';
 import { docsList, PROJECT_DOCS } from '#spine/project-docs.ts';
+import type { PrivateFolder } from '#spine/public-text.ts';
 import type { ClaudeRunner, StageResult, StageRun } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
 import { stopNote } from '#spine/stop-notes.ts';
@@ -93,6 +94,13 @@ function failStage(reason: string): (error: unknown) => never {
     throw error;
   };
 }
+
+const foldersOf = (worktree: string, project: string): readonly PrivateFolder[] => [
+  [worktree, '.'],
+  [project, '.'],
+  [tmpdir(), '<tmp>'],
+  [homedir(), '~'],
+];
 
 /** One step's job, with what all steps of a run share. */
 interface At {
@@ -332,12 +340,7 @@ export class Orchestrator {
       repository: trees.root,
       host: this.#deps.host,
       signal,
-      privateFolders: [
-        [tree.path, '.'],
-        [trees.root, '.'],
-        [tmpdir(), '<tmp>'],
-        [homedir(), '~'],
-      ],
+      privateFolders: foldersOf(tree.path, trees.root),
       expectUntouched: () => this.#expectUntouched(job.id),
       resetToBase: () => trees.resetTo(tree, base.sha),
       commit: async (files, about) => {
@@ -346,6 +349,7 @@ export class Orchestrator {
           .commitAll(tree, files, `chore: ${about} (${job.id})`)
           .catch(failStage(NOT_COMMITTED));
       },
+      baseCode: () => trees.codeAtBase(base.sha, signal),
       basePaths: () => trees.pathsAtBase(base.sha),
       containsBase: () => trees.containsBase(tree, base.sha),
     };

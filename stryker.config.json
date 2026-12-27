@@ -5,6 +5,7 @@
   "mutate": [
     "packages/factory-spine/src/transitions.ts",
     "packages/factory-spine/src/risk.ts",
+    "packages/factory-spine/src/reach.ts",
     "packages/factory-spine/src/glob.ts",
     "packages/factory-spine/src/escape-hatches.ts",
     "packages/factory-spine/src/review-docs.ts"

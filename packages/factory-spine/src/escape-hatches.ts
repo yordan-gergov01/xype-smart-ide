@@ -1,6 +1,13 @@
 /** Lines a change adds, by path. */
 export type AddedLines = ReadonlyMap<string, readonly string[]>;
 
+/** What a change does to lines, and the files it deletes. */
+export interface ChangedLines {
+  readonly added: AddedLines;
+  readonly removed: AddedLines;
+  readonly deleted: readonly string[];
+}
+
 interface Hatch {
   readonly name: string;
   readonly files: RegExp;
@@ -8,7 +15,8 @@ interface Hatch {
 }
 
 const CODE = /\.(?:[cm]?[jt]sx?|py|rs|go|java|kt|cs|rb|php|swift|vue|svelte)$/i;
-const TEST_FILE = /(?:^|\/)(?:tests?|__tests__|spec)\/|[._-](?:test|spec)\.|(?:^|\/)test_[^/]*$/i;
+export const TEST_FILE =
+  /(?:^|\/)(?:tests?|__tests__|spec)\/|[._-](?:test|spec)\.|(?:^|\/)test_[^/]*$/i;
 
 /** Ways to make a check pass without meeting it. A hit makes the change high risk. */
 const HATCHES: readonly Hatch[] = [
@@ -58,30 +66,31 @@ export function escapeHatches(added: AddedLines, deleted: readonly string[]): re
 }
 
 /**
- * The added lines of a `git diff -U0`. Hunk sizes come from the `@@` line, so an added line
+ * The lines a `git diff -U0` adds, or with `-` the ones it takes out. Hunk sizes come from the `@@` line, so a line
  * that looks like a file header is still counted as code of its own file.
  */
-export function addedLines(diff: string): AddedLines {
+export function addedLines(diff: string, sign: '+' | '-' = '+'): AddedLines {
+  const header = `${sign.repeat(3)} `;
   const out = new Map<string, string[]>();
   let lines: string[] = [];
   let left = 0;
   for (const line of diff.split('\n')) {
     if (left > 0) {
       if (line.startsWith('\\')) continue;
-      if (line.startsWith('+')) lines.push(line.slice(1));
+      if (line.startsWith(sign)) lines.push(line.slice(1));
       left -= 1;
       continue;
     }
     const hunk = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line);
     if (hunk !== null) left = Number(hunk[1] ?? '1') + Number(hunk[2] ?? '1');
-    else if (line.startsWith('+++ ')) {
+    else if (line.startsWith(header)) {
       lines = [];
       out.set(
         line
           .slice(4)
           // Git ends a path that has a space with a tab.
           .replace(/\t$/, '')
-          .replace(/^"?b\//, '')
+          .replace(/^"?[ab]\//, '')
           .replace(/"$/, ''),
         lines,
       );

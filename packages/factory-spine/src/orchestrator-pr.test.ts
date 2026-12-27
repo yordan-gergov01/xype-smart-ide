@@ -80,6 +80,13 @@ describe('the pull request stage', { timeout: 120_000 }, () => {
     expect(host.branches.get(BRANCH)).toBe((await pulled()).head);
   });
 
+  it('goes on with a job whose checks ran before the reach was counted', async () => {
+    const { orchestrator, host } = await cutOffAt('defaultBranch');
+    await rm(folder.path('issue-5', 'read-first.md'));
+    expect((await orchestrator.run('issue-5', live())).stage).toBe('merge');
+    expect(host.pulls[0]?.body).toContain('Not counted for this job.');
+  });
+
   it('pushes nothing from a base the host does not have', async () => {
     const host = new MemoryCodeHost({ published: [] });
     await expect(throughApproval({ host })).rejects.toThrow(FactoryError);

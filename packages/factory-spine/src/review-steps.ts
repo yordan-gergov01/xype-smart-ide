@@ -3,7 +3,7 @@ import { REVIEW_LENSES, type ReviewLens } from 'factory-pack';
 import type { ReviewWord } from '#spine/job-observer.ts';
 import { MAX_REVIEW_ROUNDS, type RiskBand } from '#spine/job.ts';
 import { approvedSpec } from '#spine/owner-decisions.ts';
-import { printable } from '#spine/printable.ts';
+import { NO_READ_FIRST, oneLine } from '#spine/reach.ts';
 import { blocks, checkAnswers, checkReview, type Finding } from '#spine/review-docs.ts';
 import { higherBand } from '#spine/risk.ts';
 import { required, specItems } from '#spine/stage-docs.ts';
@@ -13,6 +13,7 @@ import {
   expectGateHead,
   forgetProblems,
   need,
+  READ_FIRST,
   type StageContext,
   type Step,
 } from '#spine/step-context.ts';
@@ -71,9 +72,6 @@ async function takePrevious(ctx: StageContext): Promise<Record<string, string>> 
   if (Object.keys(same).length > 0 || reviewRound === 1) return same;
   return reviewInputs(ctx, reviewRound - 1, { folder: 'previous' });
 }
-
-/** A path as one line, so a file name cannot add a line of its own. */
-const oneLine = (path: string): string => printable(path).replace(/[\n\t]/g, '?');
 
 /** What every judge of the change gets: the approved spec and the change itself. */
 export async function changeInputs(ctx: StageContext): Promise<Record<string, string>> {
@@ -153,6 +151,7 @@ export const risk: Step = async (ctx) => {
     ...(await changeInputs(ctx)),
     'build.md': await need(ctx, 'build.md'),
     'rule-band.md': await need(ctx, 'rule-band.md'),
+    [READ_FIRST]: (await ctx.read(READ_FIRST)) ?? NO_READ_FIRST,
     ...(contested === '' ? {} : { [CONTESTED]: contested }),
   };
   const run = { agent: 'risk-assessor', inputs, expect: 'band', saveAs: 'risk.md' } as const;

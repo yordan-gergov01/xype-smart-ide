@@ -10,7 +10,7 @@ import { needsAnswers, OWNER_NOTES } from '#spine/owner-decisions.ts';
 import { PREVIEW_REPORT, previewNote } from '#spine/preview-check.ts';
 import { CONTESTED, REFUTE } from '#spine/review-steps.ts';
 import { jsonLines } from '#spine/run-lines.ts';
-import { LAST_PROBLEM } from '#spine/step-context.ts';
+import { LAST_PROBLEM, READ_FIRST } from '#spine/step-context.ts';
 import { canSendSpecBack } from '#spine/transitions.ts';
 import { REPORT_FILE } from '#spine/verify-report.ts';
 
@@ -77,6 +77,7 @@ function documentNames(): readonly (readonly [string, string])[] {
     [REPORT_FILE, 'Browser checks'],
     [PREVIEW_REPORT, 'Browser checks before the merge'],
     ['evidence.md', 'Evidence'],
+    [READ_FIRST, 'Read first'],
     ['risk.md', 'Risk'],
     ['rule-band.md', 'Risk rules'],
     [CONTESTED, 'Contested security findings'],

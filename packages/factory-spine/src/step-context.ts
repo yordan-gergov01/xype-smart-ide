@@ -2,10 +2,11 @@ import { AGENT_NAMES, type AgentName, type ReviewLens } from 'factory-pack';
 
 import { DocumentRefusedError, StageOutputError } from '#spine/errors.ts';
 import type { CodeHost } from '#spine/code-host.ts';
-import type { AddedLines } from '#spine/escape-hatches.ts';
+import type { ChangedLines } from '#spine/escape-hatches.ts';
 import type { BrowserResult } from '#spine/browser-checker.ts';
 import type { ProgramStep } from '#spine/browser-checks.ts';
 import type { GateResult } from '#spine/gate.ts';
+import type { ProjectCode } from '#spine/import-graph.ts';
 import type { JobBase } from '#spine/job-base.ts';
 import type { ReviewWord } from '#spine/job-observer.ts';
 import type { Job, RiskBand, Stage } from '#spine/job.ts';
@@ -50,8 +51,8 @@ export interface StageContext {
   state(): Promise<TreeState>;
   /** The branch's diff against the base, size-capped, for agents that cannot run git. */
   diff(): Promise<string>;
-  /** The lines the branch adds since the base, and the files it deletes. */
-  additions(): Promise<{ readonly added: AddedLines; readonly deleted: readonly string[] }>;
+  /** The lines the branch adds and takes out since the base, and the files it deletes. */
+  additions(): Promise<ChangedLines>;
   /** Puts the branch and the worktree back to the base commit. */
   resetToBase(): Promise<void>;
   /** Commits the worktree with `files` as given; false when nothing changed. */
@@ -67,6 +68,8 @@ export interface StageContext {
   /** Fails when anything outside the job changed since the step began, before it can matter. */
   expectUntouched(): Promise<void>;
   readonly signal: AbortSignal;
+  /** The code of the base commit for the reach; undefined when it could not be read. */
+  baseCode(): Promise<ProjectCode | undefined>;
   /** Every file of the base commit. */
   basePaths(): Promise<readonly string[]>;
   /** The branch still contains the base commit. */
@@ -170,6 +173,9 @@ export async function forgetProblems(ctx: StageContext): Promise<void> {
 export async function empty(ctx: StageContext, name: string): Promise<void> {
   if (((await ctx.read(name)) ?? '') !== '') await ctx.write(name, '');
 }
+
+/** The changed files a person reads first, and why; the spine writes it at the gate. */
+export const READ_FIRST = 'read-first.md';
 
 /** The commit the gate passed; review and risk must see exactly it (no change after the gate). */
 export const GATE_HEAD = 'gate-head';

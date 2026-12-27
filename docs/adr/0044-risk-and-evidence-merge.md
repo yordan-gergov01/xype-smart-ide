@@ -75,6 +75,17 @@ This replaces two statements above. The gate runs in a fresh detached checkout o
 - **A merge from the factory** (slice 4.6). `merge` merges only the commit the evidence covers, as one commit, after a person's yes; the host's own rules still decide, and a refusal leaves the job waiting.
 - **A merge is recorded only once it happened.** `mark-merged` asks the host, and says so when the merged branch had commits the evidence does not cover.
 
+## Amendment: the reach of a change (slice 9.5, accepted by the owner, 2026-12-27)
+
+The path rules look at where a file stands, not at who uses it. In this repository `errors.ts` is used by 63 files of the spine and was low.
+
+- **Counted by code, before the reviews.** At each gate pass the spine reads the imports of the base commit and counts, for each changed file, the files that use it. From the base commit, so a build cannot make its own reach look smaller. TypeScript, JavaScript and Python at first, with our own reading of import lines: two `git grep` calls, 0.2 seconds for the 400 files with imports here, no dependency and no project code run. Considered: the compilers' own analysis (needs the project installed, one tool per language) and an existing tool such as dependency-cruiser (one language, a dependency that reads the project's own config).
+- **From ten direct users on, at least medium.** Then the security reviewer joins and the deep checks run. Direct use counts, not use through others: here 31 of 117 files under `packages/` are used by thirty or more through others, but only 9 by ten or more directly, and those are the ones a person would name. Over the whole repository it is 14 of 272. The number is a first one, to be looked at again with real jobs.
+- **Never high, never lower.** High means that the owner alone decides; a count is no reason for that. A small reach lowers nothing: one line in the sign-in has few users and stays high.
+- **Imports of types do not count.** The compiler finds what breaks there. Neither do tests: they are what catches a mistake.
+- **Unknown is said and changes nothing.** Settings, SQL and other languages do not show in imports, and some names cannot be followed. The record then says "unknown" or "at least". Raising the band for it was considered: most changes hold such a file, so the band would lose its meaning.
+- **Read first.** The pull request and the panel list the changed files with a rule of their own and those others use most, with the reason. A file that is not listed is not safe for that reason, and the text says so. The person still reads the diff on the medium and high bands, and still merges every change.
+
 ## Pros and cons of the options
 
 ### Rules plus raising assessor

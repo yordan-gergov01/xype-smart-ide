@@ -21,6 +21,7 @@ const sample = (change: Partial<Evidence> = {}): Evidence => ({
   findings: [],
   coverage: '- C1: `src/a.test.ts`',
   contested: '',
+  readFirst: 'No changed file is used by another.',
   ruleReasons: 'BAND: low',
   assessed: 'low',
   riskReasons: '- sample',
@@ -40,6 +41,7 @@ describe('evidenceBody', () => {
       sample({
         coverage: text,
         contested: text,
+        readFirst: text,
         ruleReasons: text,
         riskReasons: text,
         spec: text,

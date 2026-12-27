@@ -131,10 +131,12 @@ _Avoid_: retrospective, self-improvement
 
 **Risk band**: low, medium or high; set by rules and raised, never lowered, by the risk-assessor.
 
-**Rule band** (`ruleBand`): the band the pack's and the overlay's risk rules give a job's diff, set at each gate pass and never lowered; the floor for the risk stage and the basis for review lenses.
+**Rule band** (`ruleBand`): the band the pack's and the overlay's risk rules, the reach and the escape hatches give a job's diff, set at each gate pass and never lowered; the floor for the risk stage and the basis for review lenses.
 
-**Reach** (of a change): the files and modules that depend on the changed ones, directly or through others. Planned (slice 9.5); it may raise the rule band, never lower it.
+**Reach** (of a change): the files that use a changed one, counted from the imports of the base commit; ten direct users raise the rule band to medium, and nothing lowers it. Changed files whose use imports cannot show are **unknown**.
 _Avoid_: blast radius
+
+**Read first** (`read-first.md`): the spine's list of the changed files with a risk rule of their own or the most users, in the pull request and the panel.
 
 **Risk rules**: named lists of path globs with a band, in the pack (`defaultRiskRules`) and in `.factory/risk.json`; an overlay adds rules and never lowers the pack's.
 
