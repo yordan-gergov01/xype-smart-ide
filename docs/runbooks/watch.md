@@ -37,7 +37,7 @@ It prints the base commit, the models and caps, and asks `Start watching? [y/N]`
 | `changed outside the job` | The watch has stopped; follow the section of that name in [the first real run](first-real-run.md) |
 | `watch started 5 jobs` | Review those specs, then start `watch` again |
 
-Ctrl+C stops the running stage and the watch. The job stays where it was; `run issue-<n>` continues it later.
+Ctrl+C stops the running stage and the watch; press it once and wait for the clean-up, which can take a minute. The job stays where it was; `run issue-<n>` continues it later.
 
 While a watch runs, do not commit, switch branches or edit git config in this repository, since the integrity check would count that as a stage's doing and stop the watch. Commands that change a job (`create`, `approve-spec`, `cancel`, ...) are refused until the run ends.
 

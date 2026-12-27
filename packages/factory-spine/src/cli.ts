@@ -28,6 +28,7 @@ import { serializeJob } from '#spine/job-file.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { assertNothingRuns } from '#spine/owner-decisions.ts';
 import { Spine } from '#spine/spine.ts';
+import { stopHandler } from '#spine/stop-signals.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
 import { Worktrees } from '#spine/worktrees.ts';
 
@@ -279,14 +280,17 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
 
 if (import.meta.main) {
   const stop = new AbortController();
-  // The first Ctrl+C or SIGTERM stops the running stage cleanly (no claude keeps running
-  // on the user's plan); a second one ends the process.
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-    process.once(signal, () => {
-      process.stderr.write('Stopping the running stage…\n');
+  // The first Ctrl+C or SIGTERM stops the running stage: no claude keeps running on the
+  // user's plan.
+  const onSignal = stopHandler({
+    abort: () => {
       stop.abort();
-    });
-  }
+    },
+    say: (text) => process.stderr.write(`${text}\n`),
+    end: (code) => process.exit(code),
+    now: () => performance.now(),
+  });
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, onSignal);
   process.exitCode = await main(process.argv.slice(2), {
     out: (text) => process.stdout.write(`${text}\n`),
     err: (text) => process.stderr.write(`${text}\n`),

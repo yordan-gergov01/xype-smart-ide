@@ -31,7 +31,7 @@ The first time the factory runs your own `claude`: one small job up to spec appr
    node packages/factory-spine/src/cli.ts run issue-<n>
    ```
 
-   Read the plan it prints (base commit, models, caps) and answer `y`. For other models answer `n` and choose them in *Factory* > *Setup* > *Models*, or with `set-model <step>=<model>`. It runs intake, then the spec writer, and stops at `spec-approval / waiting-human`. Ctrl+C at any point stops the running stage; the job stays where it was.
+   Read the plan it prints (base commit, models, caps) and answer `y`. For other models answer `n` and choose them in *Factory* > *Setup* > *Models*, or with `set-model <step>=<model>`. It runs intake, then the spec writer, and stops at `spec-approval / waiting-human`. Ctrl+C at any point stops the running stage; press it once and wait for the prompt to come back, which can take a minute (if it hangs longer, Ctrl+C again ends it). The job stays where it was.
 
    While it runs, do not commit, switch branches or edit git config in this repository: the integrity check would count that as the stage's doing. Fetching is fine.
 
