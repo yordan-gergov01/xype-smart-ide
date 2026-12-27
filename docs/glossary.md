@@ -128,6 +128,9 @@ _Avoid_: rating, grade
 
 **Rule band** (`ruleBand`): the band the pack's and the overlay's risk rules give a job's diff, set at each gate pass and never lowered; the floor for the risk stage and the basis for review lenses.
 
+**Reach** (of a change): the files and modules that depend on the changed ones, directly or through others. Planned (slice 9.5); it may raise the rule band, never lower it.
+_Avoid_: blast radius
+
 **Risk rules**: named lists of path globs with a band, in the pack (`defaultRiskRules`) and in `.factory/risk.json`; an overlay adds rules and never lowers the pack's.
 
 **Evidence**: the record of a job's stages, verdicts, gate results and risk band, written into the PR and confirmed by the commit status `factory/evidence`, which the spine sets on the published commit and no other.
