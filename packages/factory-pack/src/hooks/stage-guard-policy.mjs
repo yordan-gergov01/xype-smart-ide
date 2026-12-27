@@ -35,10 +35,21 @@ const SHELL_RULES = [
   [/xype-factory|factory-spine|factory-pack/i, 'the factory CLI and pack are for people'],
   [/xype-ai[\\/]+dist/i, 'the factory CLI and pack are for people'],
   [
-    /\b(approve-spec|request-spec-changes|mark-merged|finish-unverified|explore-unattended|allow-unattended-explore|check-preview|save-test-account|forget-test-account)\b|\b(merge|resume|cancel)\s+issue-\d/i,
+    /\b(approve-spec|request-spec-changes|mark-merged|finish-unverified|explore-unattended|allow-unattended-explore|check-preview|save-test-account|forget-test-account|set-model)\b|\b(merge|resume|cancel)\s+issue-\d/i,
     'human decisions are for people',
   ],
   [/(^|[^\w.-])\.factory([^\w.-]|$)/i, '.factory/ belongs to the spine'],
+  // The person's choices and the spine's records. Only a job's own folder is open to its
+  // agent, `.xype/worktrees/<project>/<id>/`, and no path that climbs back out of it.
+  [
+    /(^|[^\w.-])\.xype(?![\w-]|[\\/]+worktrees[\\/]+[\w.-]+[\\/]+[\w.-])/i,
+    '.xype/ belongs to the person',
+  ],
+  [
+    /\.xype[\\/]+worktrees[\\/](?:[^\s;&|]*[\\/])?\.\.([\\/\s;&|'")]|$)/i,
+    '.xype/ belongs to the person',
+  ],
+  [/\.step\.json\b/i, 'the records of the steps belong to the spine'],
   [/(^|[^\w.-])\.git([\\/]|\s|$)|\.gitconfig|core\.(hookspath|fsmonitor)/i, 'git internals'],
   [/(^|[\s;&|(`])gh(\.exe)?(\s|$)/i, 'agents do not use gh'],
   [GIT_SUBCOMMAND, 'agents do not push or change git config, remotes or refs'],

@@ -18,7 +18,10 @@ export type HomeRequest =
   | { readonly kind: 'action'; readonly action: HomeAction }
   | { readonly kind: 'project'; readonly index: number }
   | { readonly kind: 'job'; readonly ref: string }
-  | { readonly kind: 'jobs' };
+  | { readonly kind: 'jobs' }
+  | { readonly kind: 'sign-in' }
+  /** The next step of the Claude sign-in. */
+  | { readonly kind: 'claude' };
 
 export function parseRequest(message: unknown): HomeRequest | undefined {
   if (typeof message !== 'object' || message === null) return undefined;
@@ -26,6 +29,8 @@ export function parseRequest(message: unknown): HomeRequest | undefined {
   if (Number.isInteger(project)) return { kind: 'project', index: project as number };
   if (typeof job === 'string') return { kind: 'job', ref: job };
   if (ask === 'jobs') return { kind: 'jobs' };
+  if (ask === 'sign-in') return { kind: 'sign-in' };
+  if (ask === 'claude') return { kind: 'claude' };
   const action = ACTIONS.find((candidate) => candidate.id === id);
   return action ? { kind: 'action', action } : undefined;
 }

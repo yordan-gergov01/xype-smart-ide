@@ -50,6 +50,17 @@ The factory must work for any project quickly (the owner's requirement). A templ
 - Agents know a project from its own documentation. The spine looks for it in every job's base commit, by file name, and gives every agent the list; each prompt starts with reading it. Looking is code, so every agent gets the list and the instruction; whether it read the files cannot be proven. Intake's answer must name at least one of them. Only names are listed: the text stays data from the project and changes no agent's task or limits.
 - The pack's risk rules put the files that say how a project is checked (Makefiles, build wrappers, test and lint settings) at least in the medium band, since generated checks lean on them.
 
+## Amendment: newer default models, and a person's own (2026-12-27)
+
+The owner asked for both.
+
+- **Defaults.** Intake moves from Fable 5.2 to Sonnet 5.6; spec, build and risk use Opus 5.6; review and refute use Sonnet 5.6, and Opus 5.6 for a review at high risk. The caps stay.
+- **Choice.** A person chooses the model of any step, or of all, in the panel's *Setup* view or with `set-model`. The choice is theirs and not the project's, so it is kept outside the repository, in `<XYPE_HOME>/models/<project>.json`, and needs no commit. A step without one uses the project's `config.json`. Turns and budgets stay the project's.
+- **When.** From the next command on, also for a job that has begun: the models come from neither the job's base copy nor its worktree. `run` reads them once, so the plan the person agrees to is what runs; a `watch` that already runs goes on with the models it began with. The model of the explorer is part of the permission for unattended nights, so another one ends it.
+- **Safety.** Code the factory runs could give its own reviewer a weaker model. So `set-model` is a person's command that the stage guard refuses to agents, it does nothing while a job runs, and the integrity check watches the file: a change during a step holds the job.
+- **Which models.** The list comes from the person's own `claude`, never from this repository: the session greeting that Anthropic's Agent SDK reads for `supportedModels()`, without a prompt, so no work is started. Only the models are read from the answer, which also names the account. Asking the Claude API itself would need an API key or the person's token, and both are out (ADR-0041). The greeting is described in the SDK's types, not as a stable contract; when it does not answer, a person can still write a name.
+- A name is checked for its form only. Whether the plan has the model shows when it runs; the run then ends before any work and says so.
+
 ## Pros and cons of the options
 
 ### Pack plus overlay

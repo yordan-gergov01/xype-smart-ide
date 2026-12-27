@@ -108,6 +108,12 @@ export function transitionEvent(
   };
 }
 
+/** The model without Claude Code's mark for a long context; the hub counts by model. */
+function hubModel(name: string): string {
+  const model = name.replace(/\[1m\]$/, '');
+  return MODEL.test(model) ? model : 'other';
+}
+
 /** One agent run without its session id, which only means something on this machine. */
 export function agentEvent(repository: string, job: Job, run: AgentRun): HubEvent {
   const { result } = run;
@@ -116,7 +122,7 @@ export function agentEvent(repository: string, job: Job, run: AgentRun): HubEven
     type: 'agent.finished',
     stage: job.stage,
     agent: run.agent,
-    model: MODEL.test(run.model) ? run.model : 'other',
+    model: hubModel(run.model),
     outcome: OUTCOMES.find((word) => word === result.subtype) ?? 'other',
     is_error: result.isError,
     turns: within(Math.round(result.numTurns), MAX_COUNT),

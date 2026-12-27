@@ -20,6 +20,7 @@ The spine of the XYPE software factory (ADR-0042): each job's state machine, its
 | `BrowserChecker`, `recordMerge`, `finishUnverified` | Checking merged work in a browser (ADR-0052): `PlaywrightChecker` is the adapter, `FakeBrowserChecker` the fake; both pass `src/testing/browser-checker-contract.ts`. Record a merge with `recordMerge`, which also ends the job of a project without an address |
 | `TestAccountStore` | The account the browser checks sign in with (ADR-0056): `WindowsAccountStore` is the adapter for the Credential Manager, `MemoryAccountStore` the fake; both pass `src/testing/account-store-contract.ts` |
 | `ProposalHost` | Where the proposals of the explorer and the retro go (ADR-0052, ADR-0057): `GhProposalHost` is the GitHub adapter, `MemoryProposalHost` and `fake-gh.mjs` the fakes; both pass `src/testing/proposal-host-contract.ts` |
+| `ClaudeModels` | Which models the user's `claude` has; `ClaudeCliModels` is the adapter, `FakeClaudeModels` the fake; both pass the contract in `src/claude-models.test.ts` |
 | `ClaudeAuth`, `findClaude`, `assertSubscription` | Finding the user's `claude` and its sign-in method; `ClaudeCliAuth` is the adapter, `FakeClaudeAuth` the fake; both pass `src/testing/auth-contract.ts` |
 | `runCli`, `realWiring`, `FactoryWiring` | The command line as a function: the Factory panel gives it the IDE's dialogs as `confirm` and `ask` (ADR-0050) |
 | `jobSummary`, `jobDetails`, `jobChanges`, `fileAt` | A job as a person sees it, from its files and git; they change nothing |
@@ -42,6 +43,8 @@ node packages/factory-spine/src/cli.ts scores --root <project>
 node packages/factory-spine/src/cli.ts retro --root <project>
 node packages/factory-spine/src/cli.ts auth
 node packages/factory-spine/src/cli.ts login
+node packages/factory-spine/src/cli.ts models --root <project>
+node packages/factory-spine/src/cli.ts set-model build=claude-opus-5-6 --root <project>
 node packages/factory-spine/src/cli.ts run issue-42 --root <project>
 node packages/factory-spine/src/cli.ts watch --root <project>
 node packages/factory-spine/src/cli.ts hub --root <project>
@@ -59,6 +62,8 @@ After the merge `run` checks the spec's acceptance criteria in an installed brow
 
 `setup` gets any project on github.com ready for its first job and says what is missing ([runbook](../../docs/runbooks/new-project.md)): it proposes `checks.sh` from the project's manifests or takes the commands a person types, and tries them on a clean checkout. `run` and `watch` refuse a project whose `checks.sh` is still the template.
 
+`models` shows the model each step uses and the models your Claude Code has. `set-model <step>=<model>`, or `all=<model>`, chooses another for this person and project, from the next run on; `=default` goes back to the project's. The choices are in `<XYPE_HOME>/models/` ([ADR-0043](../../docs/adr/0043-standards-pack.md)).
+
 `scores` prints how well the factory works on the project, counted from its jobs' records; it reads only ([spec](../../.claude/specs/measurement/spec.md)).
 
 `retro` lets an agent read the jobs behind repeated trouble and proposes changes to `.factory/` as issues; it needs the config's `retro` block, asks before it spends and before each issue, and spends nothing when no trouble repeats ([runbook](../../docs/runbooks/retro.md)).
@@ -67,7 +72,7 @@ After the merge `run` checks the spec's acceptance criteria in an installed brow
 
 `approve-spec` shows the spec (invisible characters as codes) and asks; `request-spec-changes` asks what should change; `resume` after intake's questions asks for the answers. The words, finished with a line that holds only a dot, go to `owner-notes.md` in the job folder.
 
-`approve-spec`, `request-spec-changes`, `merge`, `mark-merged`, `finish-unverified`, `check-preview`, `save-test-account`, `forget-test-account`, `resume` and `cancel` are human decisions and run only at an interactive terminal. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Every stage run carries the pack's stage guard, which refuses these commands and writes to `.factory/`; its shell matching is best effort (see the pack's spec).
+`approve-spec`, `request-spec-changes`, `merge`, `mark-merged`, `finish-unverified`, `check-preview`, `save-test-account`, `forget-test-account`, `set-model`, `resume` and `cancel` are human decisions and run only at an interactive terminal. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Every stage run carries the pack's stage guard, which refuses these commands and writes to `.factory/`; its shell matching is best effort (see the pack's spec).
 
 `hub` shows whether jobs are reported to the hub and sends the events that wait. Reporting is off until `XYPE_HUB_URL`, `XYPE_HUB_CLIENT_ID` and `XYPE_HUB_CLIENT_SECRET` are set, and no job waits for it, fails or changes because of it ([runbook](../../docs/runbooks/hub-events.md)).
 

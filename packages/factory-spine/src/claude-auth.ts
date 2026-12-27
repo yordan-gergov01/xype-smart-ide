@@ -122,7 +122,9 @@ export class ClaudeCliAuth implements ClaudeAuth {
 /** Refuses anything but a subscription sign-in: API-key mode stays off (ADR-0041). */
 export function assertSubscription(status: AuthStatus): void {
   if (!status.loggedIn) {
-    throw new ClaudeAuthError('not signed in to Claude; run `xype-factory login`');
+    throw new ClaudeAuthError(
+      'not signed in to Claude; sign in in the Factory panel, or run `xype-factory login`',
+    );
   }
   if (status.method !== SUBSCRIPTION) {
     throw new ClaudeAuthError(

@@ -138,6 +138,8 @@ _Avoid_: blast radius
 
 **Read first** (`read-first.md`): the spine's list of the changed files with a risk rule of their own or the most users, in the pull request and the panel.
 
+**Model choice**: the model a person chose for a step (or for all) of a project, kept in `<XYPE_HOME>/models/`; it takes the place of the project's model from the next run on and is never committed. What there is to choose from comes from the person's `claude`.
+
 **Risk rules**: named lists of path globs with a band, in the pack (`defaultRiskRules`) and in `.factory/risk.json`; an overlay adds rules and never lowers the pack's.
 
 **Evidence**: the record of a job's stages, verdicts, gate results and risk band, written into the PR and confirmed by the commit status `factory/evidence`, which the spine sets on the published commit and no other.

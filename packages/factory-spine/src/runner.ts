@@ -70,6 +70,13 @@ export function checkStageRun(stage: StageRun): void {
 export const usedUp = (subtype: string): boolean =>
   subtype === 'error_max_turns' || subtype === 'error_max_budget_usd';
 
+/** Why a run failed. Claude refuses a model the plan does not have before it does any work. */
+export function runFailure(agent: string, model: string, result: StageResult): string {
+  const ended = `the ${agent} run ended with ${result.subtype}`;
+  if (result.estimatedCostUsd > 0) return ended;
+  return `${ended} before it did any work; if your Claude plan does not have ${model}, choose another model`;
+}
+
 /**
  * The arguments after the executable. Never `--bare` (hooks must run). The guard is
  * always added: only the user's settings and the pack's apply, no MCP server starts,

@@ -5,6 +5,7 @@ import type { FactoryWiring } from '#spine/cli-run.ts';
 import { fakeAgents } from '#spine/testing/fake-agents.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
+import { FakeClaudeModels } from '#spine/testing/fake-claude-models.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { commitFiles } from '#spine/testing/git-repo.ts';
@@ -62,7 +63,11 @@ function cli(args: string[], { yes = true, interactive = true, types = [] }: Per
   const unused = () => Promise.reject(new Error('not used here'));
   const runner = new FakeRunner(recordingPath('success'), fakeAgents({}).act);
   const wiring: FactoryWiring = {
-    claude: { auth: new FakeClaudeAuth({ loggedIn: true, method: 'claude.ai' }), runner },
+    claude: {
+      auth: new FakeClaudeAuth({ loggedIn: true, method: 'claude.ai' }),
+      models: new FakeClaudeModels(),
+      runner,
+    },
     gate: new FakeGate('pass'),
     browser,
     xypeHome: home,

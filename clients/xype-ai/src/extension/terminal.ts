@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import * as vscode from 'vscode';
 
+import { decidingNames, signInEnvironment } from '@/factory/environment';
 import { findNode, NO_NODE } from '@/factory/node';
 
 const TASK_TYPE = 'xype-factory';
@@ -51,11 +52,55 @@ export async function runInTerminal(
   }
 }
 
-async function start(dist: string, root: string, words: readonly string[]): Promise<void> {
+/** A task takes the project's terminal settings, so those that could redirect it stop it. */
+function refuseProjectEnvironment(): void {
+  const settings = vscode.workspace.getConfiguration('terminal.integrated.env');
+  const names = ['windows', 'osx', 'linux'].flatMap((platform) => {
+    const found = settings.inspect<Record<string, unknown>>(platform);
+    return [found?.workspaceValue, found?.workspaceFolderValue].flatMap((value) =>
+      decidingNames(Object.keys(value ?? {})),
+    );
+  });
+  if (names.length === 0) return;
+  throw new Error(
+    `this project's settings change ${[...new Set(names)].join(', ')} for terminals, which could ` +
+      'redirect the factory. Take that out of terminal.integrated.env in its .vscode/settings.json',
+  );
+}
+
+/** The factory's command line and the Node.js that runs it. */
+async function commandLine(dist: string): Promise<{ node: string; cli: string }> {
   const node = await findNode(dist, process.env, process.platform);
   if (node === undefined) throw new Error(NO_NODE);
+  return { node, cli: join(dist, 'xype-factory', 'cli.mjs') };
+}
+
+/** A command that needs no project, in a terminal that closes when it has worked. */
+export async function openTerminal(
+  dist: string,
+  cwd: string,
+  name: string,
+  words: readonly string[],
+): Promise<vscode.Terminal> {
+  const { node, cli } = await commandLine(dist);
+  const terminal = vscode.window.createTerminal({
+    name,
+    cwd,
+    shellPath: node,
+    shellArgs: [cli, ...words, '--root', cwd],
+    // Strict: no terminal setting of a project takes part.
+    env: signInEnvironment(process.env),
+    strictEnv: true,
+    isTransient: true,
+  });
+  terminal.show();
+  return terminal;
+}
+
+async function start(dist: string, root: string, words: readonly string[]): Promise<void> {
+  refuseProjectEnvironment();
+  const { node, cli } = await commandLine(dist);
   const name = words.join(' ');
-  const cli = join(dist, 'xype-factory', 'cli.mjs');
   // No shell, so no path or name needs quoting.
   const execution = new vscode.ProcessExecution(node, [cli, ...words, '--root', root], {
     cwd: root,

@@ -1,4 +1,6 @@
 import { assertSubscription, type ClaudeAuth } from '#spine/claude-auth.ts';
+import type { ClaudeModels } from '#spine/claude-models.ts';
+import { choicesFor, setModel, showModels } from '#spine/cli-models.ts';
 import type { HubAccess } from '#spine/cli-hub.ts';
 import { requirePublishedBase, type CodeHost } from '#spine/code-host.ts';
 import type { BrowserChecker, BrowserExplorer } from '#spine/browser-checker.ts';
@@ -28,7 +30,9 @@ import type { Job } from '#spine/job.ts';
  * `claude`, the shell gate); tests pass fakes. `claude` is undefined when it was not found.
  */
 export interface FactoryWiring {
-  readonly claude: { readonly auth: ClaudeAuth; readonly runner: ClaudeRunner } | undefined;
+  readonly claude:
+    | { readonly auth: ClaudeAuth; readonly runner: ClaudeRunner; readonly models: ClaudeModels }
+    | undefined;
   readonly gate: GateRunner;
   /** Checks and explores deployed work in a browser. */
   readonly browser: BrowserChecker & BrowserExplorer;
@@ -114,6 +118,7 @@ export async function orchestratorFor(
     clock: command.clock,
     report: command.out,
     watch: watchedBy(wiring, trees),
+    models: await choicesFor(trees, wiring.xypeHome),
   });
 }
 
@@ -202,7 +207,7 @@ export async function removeFinishedWorktree(
   }
 }
 
-/** `run`, `login` and `auth`; undefined for any other command. */
+/** `run`, `models`, `set-model`, `login` and `auth`; undefined for any other command. */
 export async function factoryCommand(
   name: string,
   arg: string | undefined,
@@ -210,6 +215,8 @@ export async function factoryCommand(
 ): Promise<number | undefined> {
   const { wiring, out } = command;
   if (name === 'run') return runJob(arg ?? '', command);
+  if (name === 'models') return showModels(command);
+  if (name === 'set-model') return setModel(arg ?? '', command);
   if (name === 'login') {
     claudeOf(wiring);
     return wiring.login();

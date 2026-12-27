@@ -5,7 +5,7 @@ import { agentDefinition, type AgentName } from 'factory-pack';
 import { DocumentRefusedError, RunnerError, StageOutputError } from '#spine/errors.ts';
 import type { StageLimits } from '#spine/factory-config.ts';
 import { leaksInJson } from '#spine/leaks.ts';
-import { usedUp, type ClaudeRunner } from '#spine/runner.ts';
+import { runFailure, usedUp, type ClaudeRunner } from '#spine/runner.ts';
 import { prepareExchange, readOutput } from '#spine/stage-io.ts';
 
 export interface LoneAgentDeps {
@@ -74,7 +74,7 @@ export class LoneAgent {
     this.costUsd += result.estimatedCostUsd;
     report(`${label}: ${result.subtype}, ${String(result.numTurns)} turns`);
     if (usedUp(result.subtype)) return false;
-    if (result.isError) throw new RunnerError(`the ${this.#name} ended with ${result.subtype}`);
+    if (result.isError) throw new RunnerError(runFailure(this.#name, model, result));
     return true;
   }
 

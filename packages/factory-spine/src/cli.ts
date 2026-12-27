@@ -52,6 +52,9 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   init                         give the project its .factory/ overlay from the pack
   auth                         show whether claude is found and how it is signed in
   login                        sign in to Claude in this terminal (Anthropic's own flow)
+  models                       show the model each step uses
+  set-model <step>=<model>     choose the model of a step, or of all, from the next run on;
+                               <step>=default goes back to the project's (human)
   run <id>                     run a job until it needs you (asks first; uses your Claude plan)
   create <issue>               start a job for GitHub issue <issue> (open, labelled factory,
                                opened by someone who can write to the repository)
@@ -93,6 +96,7 @@ const NO_ARGUMENT = new Set([
   'setup',
   'auth',
   'login',
+  'models',
   'watch',
   'hub',
   'retro',
@@ -191,6 +195,7 @@ const CHANGES_JOBS = new Set([
   'run',
   'watch',
   'setup',
+  'set-model',
   'retro',
   // They change none, but use the same guard and plan as a job.
   ...EXPLORE_COMMANDS,

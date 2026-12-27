@@ -8,7 +8,7 @@
 
    ```json
    "retro": {
-     "model": "claude-opus-5-5",
+     "model": "claude-opus-5-6",
      "max_turns": 40,
      "max_budget_usd": 2,
      "max_proposals": 3

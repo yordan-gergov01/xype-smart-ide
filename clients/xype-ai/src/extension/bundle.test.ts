@@ -1,7 +1,7 @@
 // The built extension on its own, in a folder outside the repository: what the installed
 // IDE gets. A file the build forgot, or code that only works in the checkout, fails here.
 
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -99,9 +99,21 @@ describe('the browser checks', () => {
   });
 });
 
+/** A project whose factory settings are committed, as setup leaves it. */
+async function committedProject(name: string): Promise<string> {
+  const root = join(place, name);
+  await mkdir(root);
+  await node([join(dist, 'xype-factory', 'cli.mjs'), 'init', '--root', root]);
+  const git = (...args: string[]): Buffer => execFileSync('git', ['-C', root, ...args]);
+  git('init', '-q');
+  git('add', '-A');
+  git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'chore: set up');
+  return root;
+}
+
 /** Enough of `vscode` to activate; it records what the extension registers. */
 const VSCODE_STUB = `
-const made = { commands: [], views: [], contexts: [], panels: [], run: {}, settings: {}, changed: [] };
+const made = { commands: [], views: [], contexts: [], panels: [], run: {}, settings: {}, changed: [], opened: [], picks: [], offered: [], typed: '' };
 const panel = () => {
   const on = { gone: [], heard: [] };
   return {
@@ -122,16 +134,23 @@ class Disposable { dispose() {} }
 const watcher = () => ({ onDidChange: () => {}, onDidCreate: () => {}, onDidDelete: () => {}, dispose() {} });
 module.exports = {
   made, EventEmitter, Disposable,
-  env: { remoteName: undefined },
-  Uri: { file: (fsPath) => ({ fsPath }) },
+  env: { remoteName: undefined, openExternal: async ({ address }) => { made.opened.push(address); } },
+  Uri: { file: (fsPath) => ({ fsPath }), parse: (address) => ({ address }) },
   ViewColumn: { Active: -1 },
   RelativePattern: class {},
   TreeItem: class { constructor(label) { this.label = label; } },
   ThemeIcon: class {},
+  ProgressLocation: { Window: 10 },
   TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
   window: {
     createTreeView: (id, options) => { made.views.push([id, options.treeDataProvider]); return new Disposable(); },
     createWebviewPanel: () => { made.panels.push(panel()); return made.panels.at(-1); },
+    onDidCloseTerminal: () => new Disposable(),
+    onDidChangeWindowState: () => new Disposable(),
+    withProgress: (options, work) => work(),
+    setStatusBarMessage: () => new Disposable(),
+    showInputBox: async () => made.typed,
+    showQuickPick: async (given) => { const items = await given; made.offered.push(items.map(({ label }) => label)); const pick = made.picks.shift(); return items.find(({ label }) => label === pick); },
     showInformationMessage: async (text) => { made.contexts.push(text); },
     showErrorMessage: (text) => { made.contexts.push(text); },
   },
@@ -168,6 +187,12 @@ interface Stub {
     run: Record<string, (of?: unknown) => Promise<unknown>>;
     settings: Record<string, string>;
     changed: ((change: unknown) => void)[];
+    opened: string[];
+    /** The labels the person clicks, in order, and what every list offered. */
+    picks: string[];
+    offered: string[][];
+    /** What the person writes in an input box. */
+    typed: string;
   };
   env: { remoteName: string | undefined };
   workspace: { workspaceFolders: unknown };
@@ -190,6 +215,12 @@ describe('the extension', () => {
     extension = require('./extension.cjs') as typeof extension;
   });
 
+  // No test may start the real `claude`; with this address none is found.
+  beforeAll(() => {
+    process.env.XYPE_CLAUDE_PATH = join(place, 'no-claude.exe');
+    process.env.XYPE_HOME = join(place, 'home');
+  });
+
   const remembered = new Map<string, unknown>();
   const activate = (folder: string | undefined): Tree => {
     vscode.workspace.workspaceFolders =
@@ -207,7 +238,14 @@ describe('the extension', () => {
 
   it('starts without a project and in one the factory does not know', async () => {
     expect(await activate(undefined).getChildren()).toEqual([]);
-    expect(vscode.made.commands).toEqual(['xype.dashboard.open', 'xype.factory.unfinished']);
+    expect(vscode.made.commands).toEqual([
+      'xype.dashboard.open',
+      'xype.factory.unfinished',
+      'xype.factory.claude',
+      'xype.factory.account',
+      'xype.factory.login',
+      'xype.factory.refresh',
+    ]);
     const root = join(place, 'plain');
     await mkdir(root);
     expect(await activate(root).getChildren()).toEqual([]);
@@ -240,6 +278,64 @@ describe('the extension', () => {
     const [broken] = await tree.getChildren();
     expect(tree.getTreeItem(broken).label).toBe('The jobs cannot be read');
     expect(tree.getTreeItem(broken).description).toContain('job.json');
+  });
+
+  describe('the setup view', () => {
+    const setupRows = async (): Promise<Record<string, string>> => {
+      const setup = vscode.made.views.findLast(([id]) => id === 'xype.factory.settings')?.[1];
+      if (setup === undefined) throw new Error('no view');
+      const nodes = await setup.getChildren();
+      const all = [
+        ...nodes,
+        ...(await Promise.all(nodes.map((at) => setup.getChildren(at)))).flat(),
+      ];
+      const items = all.map((node) => setup.getTreeItem(node));
+      return Object.fromEntries(items.map(({ label, description }) => [label, description]));
+    };
+
+    it('tells what is missing before a project is open, and leads there', async () => {
+      activate(undefined);
+      expect(await vscode.made.run['xype.factory.claude']?.()).toMatchObject({
+        short: 'Claude Code was not found',
+        action: 'Install',
+      });
+      expect(await setupRows()).toEqual({
+        Claude: 'Claude Code was not found · Install',
+        Project: 'No folder is open · Open one',
+      });
+      await vscode.made.run['xype.factory.account']?.();
+      expect(vscode.made.opened).toEqual(['https://code.claude.com/docs/en/setup']);
+    });
+
+    it('shows the model of every step and lets the person choose another', async () => {
+      const root = await committedProject('models');
+      activate(root);
+      expect(await setupRows()).toMatchObject({
+        Project: 'Set up',
+        Models: 'Sonnet 5.6, Opus 5.6',
+        Build: 'Opus 5.6',
+      });
+      // Without a Claude Code there is no list, and no name comes from this repository.
+      vscode.made.picks = ['Another model…'];
+      vscode.made.typed = ' claude-haiku-5-5 ';
+      await vscode.made.run['xype.factory.models']?.('build');
+      expect(await setupRows()).toMatchObject({ Build: 'Haiku 5.5 · your choice' });
+      expect(vscode.made.offered.at(-1)).toEqual([
+        'The project’s model',
+        'Opus 5.6',
+        'Another model…',
+      ]);
+      vscode.made.picks = ['All steps', 'Another model…'];
+      vscode.made.typed = 'claude-opus-5-6';
+      await vscode.made.run['xype.factory.models']?.();
+      expect(await setupRows()).toMatchObject({ Models: 'Opus 5.6' });
+      vscode.made.picks = [];
+      await vscode.made.run['xype.factory.models']?.('build');
+      expect(vscode.made.offered.at(-1)).toContain('Another model…');
+
+      await vscode.made.run['xype.factory.resetModels']?.();
+      expect(await setupRows()).toMatchObject({ Build: 'Opus 5.6', Review: 'Sonnet 5.6' });
+    }, 60_000);
   });
 
   describe("the dashboard's tab", () => {

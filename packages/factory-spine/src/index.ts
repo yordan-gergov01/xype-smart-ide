@@ -17,6 +17,7 @@ export {
   JobFileInvalidError,
   JobLockedError,
   JobNotFoundError,
+  ModelChoiceError,
   OverlayExistsError,
   OverlayIgnoredError,
   ProjectNotFoundError,
@@ -46,6 +47,7 @@ export {
   type AuthStatus,
   type ClaudeAuth,
 } from '#spine/claude-auth.ts';
+export type { ClaudeModel, ClaudeModels } from '#spine/claude-models.ts';
 export {
   BILLING_VARIABLES,
   CODE_HOST_VARIABLES,
@@ -55,6 +57,7 @@ export {
 } from '#spine/claude-process-runner.ts';
 export {
   AGENT_STAGES,
+  modelName,
   parseFactoryConfig,
   type AgentStage,
   type FactoryConfig,
@@ -78,6 +81,8 @@ export type {
   ProposalKind,
 } from '#spine/proposal-host.ts';
 export { main as runCli, type CliIo } from '#spine/cli.ts';
+export { modelSettings, type ModelSetting } from '#spine/cli-models.ts';
+export type { ModelStep } from '#spine/model-choice.ts';
 export { mergeTarget } from '#spine/cli-decide.ts';
 export type { FactoryWiring } from '#spine/cli-run.ts';
 export type { EventSink, SinkResult, SinkTrouble } from '#spine/event-sink.ts';

@@ -2,7 +2,8 @@ Defaults that cannot come from an extension, because they are application-scoped
 telemetry and crash reports off, the built-in Copilot features off (a repository's settings
 cannot turn them on), and extension signature checks off, because the checker is a closed
 Microsoft module that Code-OSS does not contain; until there is another, extensions do not
-update by themselves either (ADR-0048).
+update by themselves either (ADR-0048). The second side bar starts closed: only Copilot's chat was
+in it, so it was an empty column in every project.
 extensionManagementService.ts and workspacesHistoryMainService.ts read their setting in a
 process where it is not registered, so the default there is the code's own fallback.
 
@@ -95,3 +96,16 @@ index 0580fa6a..7c51a79a 100644
  				'tags': ['usesOnlineServices', 'telemetry'],
  				'markdownDeprecationMessage': localize('enableCrashReporterDeprecated', "If this setting is false, no telemetry will be sent regardless of the new setting's value. Deprecated due to being combined into the {0} setting.", `\`#${TELEMETRY_SETTING_ID}#\``),
  			}
+diff --git a/src/vs/workbench/browser/workbench.contribution.ts b/src/vs/workbench/browser/workbench.contribution.ts
+index 75c746c..ca5faed 100644
+--- a/src/vs/workbench/browser/workbench.contribution.ts
++++ b/src/vs/workbench/browser/workbench.contribution.ts
+@@ -616,7 +616,7 @@ const registry = Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Con
+ 			'workbench.secondarySideBar.defaultVisibility': {
+ 				'type': 'string',
+ 				'enum': ['hidden', 'visibleInWorkspace', 'visible', 'maximizedInWorkspace', 'maximized'],
+-				'default': 'visibleInWorkspace',
++				'default': 'hidden',
+ 				'description': localize('secondarySideBarDefaultVisibility', "Controls the default visibility of the secondary side bar in workspaces or empty windows that are opened for the first time. Can be overridden by the agent sessions startup editor setting."),
+ 				'enumDescriptions': [
+ 					localize('workbench.secondarySideBar.defaultVisibility.hidden', "The secondary side bar is hidden by default."),

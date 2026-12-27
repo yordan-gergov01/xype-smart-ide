@@ -15,6 +15,7 @@ import { Spine } from '#spine/spine.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
+import { FakeClaudeModels } from '#spine/testing/fake-claude-models.ts';
 import {
   fakeAgents,
   SAMPLE_INTAKE,
@@ -83,7 +84,10 @@ const answers =
 function wiring(options: Options): FactoryWiring {
   const status = options.status ?? SUBSCRIPTION;
   return {
-    claude: status === 'missing' ? undefined : { auth: new FakeClaudeAuth(status), runner },
+    claude:
+      status === 'missing'
+        ? undefined
+        : { auth: new FakeClaudeAuth(status), models: new FakeClaudeModels(), runner },
     gate: new FakeGate('pass'),
     browser: new FakeBrowserChecker(),
     xypeHome: home,
@@ -121,7 +125,7 @@ describe('xype-factory run', { timeout: 60_000 }, () => {
   it('shows the plan, asks, and runs the job until it waits for a person', async () => {
     expect(await cli(['run', 'issue-5'])).toBe(0);
     expect(questions).toHaveLength(1);
-    expect(out.some((l) => l.includes('claude-opus-5-5') && l.includes('$10.00'))).toBe(true);
+    expect(out.some((l) => l.includes('claude-opus-5-6') && l.includes('$10.00'))).toBe(true);
     expect(out.at(-1)).toBe('issue-5\tspec-approval\twaiting-human');
   });
 

@@ -20,6 +20,7 @@ import { signalsOf, type SignalJobs } from '#spine/signals.ts';
 import { SAMPLE_CHANGES } from '#spine/testing/fake-agents.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
+import { FakeClaudeModels } from '#spine/testing/fake-claude-models.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { apply } from '#spine/testing/apply.ts';
@@ -288,6 +289,7 @@ describe('xype-factory retro', { timeout: 60_000 }, () => {
     const wiring = (yes: boolean[]): FactoryWiring => ({
       claude: {
         auth: new FakeClaudeAuth({ loggedIn: true, method: 'claude.ai' }),
+        models: new FakeClaudeModels(),
         runner: agent.runner,
       },
       gate: new FakeGate('pass'),

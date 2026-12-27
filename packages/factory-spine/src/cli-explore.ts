@@ -14,6 +14,8 @@ import { claudeOf, planLine, type FactoryCommand } from '#spine/cli-run.ts';
 import { ConfigInvalidError, FactoryError } from '#spine/errors.ts';
 import { ExploreState, exploreFolder } from '#spine/explore-state.ts';
 import { explore, type Exploration } from '#spine/explorer.ts';
+import { choicesFor } from '#spine/cli-models.ts';
+import { withChoices } from '#spine/model-choice.ts';
 import { parseFactoryConfig, type ExploreConfig } from '#spine/factory-config.ts';
 import { ofKind, type ProposalDraft, type ProposalHost } from '#spine/proposal-host.ts';
 import { proposalOf } from '#spine/proposals.ts';
@@ -35,16 +37,17 @@ async function planOf({ root, wiring }: FactoryCommand): Promise<NightPlan> {
   const sha = await trees.projectHead();
   const text = await trees.readAtBase(sha, '.factory/config.json');
   const config = text === undefined ? undefined : parseFactoryConfig(text);
-  const { verify, explore: limits } = config ?? {};
-  if (verify === undefined || limits === undefined) {
+  if (config?.verify === undefined || config.explore === undefined) {
     // Whoever takes a block or the file out ends the nights, also when it comes back.
     await new ExploreState(folder, '').take('unattended');
     if (config === undefined) throw new ConfigInvalidError('the project has none committed');
     throw new ConfigInvalidError('explore needs the blocks "verify" and "explore"');
   }
+  const choices = await choicesFor(trees, wiring.xypeHome);
+  const { explore: limits = config.explore } = withChoices(config, choices);
   const prompt = await agentText(trees, sha, 'explorer');
   const host = await wiring.proposals(root);
-  const { address } = verify;
+  const { address } = config.verify;
   const all = JSON.stringify([host.name, address, limits, prompt]);
   const digest = createHash('sha256').update(all, 'utf8').digest('hex');
   const state = new ExploreState(folder, digest);

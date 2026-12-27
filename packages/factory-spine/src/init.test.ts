@@ -150,7 +150,7 @@ describe('config', () => {
   it("accepts the pack's default", () => {
     const config = parseFactoryConfig(JSON.stringify(defaultConfig()));
     expect(config).toMatchObject({ parallelJobs: 3, reviewRounds: 2 });
-    expect(config.stages.review.modelHighRisk).toBe('claude-opus-5-5');
+    expect(config.stages.review.modelHighRisk).toBe('claude-opus-5-6');
     expect(config.stages.build.maxBudgetUsd).toBe(10);
   });
 

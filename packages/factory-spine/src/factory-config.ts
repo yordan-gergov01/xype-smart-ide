@@ -80,7 +80,8 @@ export function limitsFor(config: FactoryConfig, stage: AgentConfigStage): Stage
   return config[stage] ?? fail(`it has no block "${stage}"`);
 }
 
-const MODEL = /^[a-z0-9][a-z0-9.-]{0,63}$/;
+/** Claude Code writes `[1m]` after a model used with its long context. */
+const MODEL = /^[a-z0-9][a-z0-9.-]{0,63}(\[1m\])?$/;
 const VERSION = /^(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})$/;
 
 function fail(problem: string): never {
@@ -102,14 +103,15 @@ function budget(value: unknown, what: string): number {
   return value as number;
 }
 
-function model(value: unknown, what: string): string {
+/** A name `claude --model` may be given: never an option, a path or a second word. */
+export function modelName(value: unknown, what: string): string {
   if (typeof value !== 'string' || !MODEL.test(value)) fail(`${what} is not a model name`);
   return value;
 }
 
 function limitsOf(value: Fields, what: string): StageLimits {
   return {
-    model: model(value.model, `${what}.model`),
+    model: modelName(value.model, `${what}.model`),
     maxTurns: integer(value.max_turns, 1, 500, `${what}.max_turns`),
     maxBudgetUsd: budget(value.max_budget_usd, `${what}.max_budget_usd`),
   };
@@ -124,7 +126,7 @@ function stageLimits(stage: AgentStage, value: unknown): StageLimits {
   if (value.model_high_risk === undefined) return limits;
   return {
     ...limits,
-    modelHighRisk: model(value.model_high_risk, `stages.${stage}.model_high_risk`),
+    modelHighRisk: modelName(value.model_high_risk, `stages.${stage}.model_high_risk`),
   };
 }
 

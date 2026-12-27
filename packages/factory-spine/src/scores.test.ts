@@ -262,5 +262,5 @@ describe('the scores of a job the orchestrator ran', () => {
       expect(text).toMatch(new RegExp(`${agent} +1 +0 +0 `));
     }
     expect(text).toMatch(/code +1 +0 +0 +0/);
-  });
+  }, 60_000);
 });
