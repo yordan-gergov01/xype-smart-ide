@@ -47,7 +47,7 @@ import { assertNothingRuns, digestOf } from '#spine/owner-decisions.ts';
 import { checkPreview, type PreviewRecord } from '#spine/preview-check.ts';
 import { docsList, PROJECT_DOCS } from '#spine/project-docs.ts';
 import type { PrivateFolder } from '#spine/public-text.ts';
-import type { ClaudeRunner, StageResult, StageRun } from '#spine/runner.ts';
+import { runFailure, type ClaudeRunner, type StageResult, type StageRun } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
 import { stopNote } from '#spine/stop-notes.ts';
 import type { TestAccountStore } from '#spine/test-account.ts';
@@ -58,6 +58,7 @@ import {
   type FirstLine,
   type StageOutput,
 } from '#spine/stage-io.ts';
+import { withChoices, type ModelChoices } from '#spine/model-choice.ts';
 import { StepRecord } from '#spine/step-record.ts';
 import { isStepStage, STEPS } from '#spine/stage-steps.ts';
 import type { StageContext } from '#spine/step-context.ts';
@@ -73,6 +74,8 @@ export interface OrchestratorDeps extends IntegrityDeps {
   /** Where the work is published: the place the person was shown. */
   readonly host: CodeHost;
   readonly gateTimeoutMs?: number;
+  /** The person's models, read once: the run uses what the plan showed. */
+  readonly models?: ModelChoices;
 }
 
 const DEFAULT_GATE_TIMEOUT_MS = 30 * 60 * 1000;
@@ -142,10 +145,15 @@ export class Orchestrator {
     const { folder, trees } = this.#deps;
     if (id !== undefined && (await folder.read(id, 'base/sha')) !== undefined) {
       const base = await loadBase(folder, id);
-      return { sha: base.sha, config: base.config };
+      return { sha: base.sha, config: this.#withModels(base.config) };
     }
     const sha = await trees.projectHead();
-    return { sha, config: parseFactoryConfig((await committedOverlay(trees, sha)).config) };
+    const config = parseFactoryConfig((await committedOverlay(trees, sha)).config);
+    return { sha, config: this.#withModels(config) };
+  }
+
+  #withModels(config: FactoryConfig): FactoryConfig {
+    return withChoices(config, this.#deps.models ?? {});
   }
 
   /** Removes the worktree of a finished (done or rejected) job; the branch stays. */
@@ -199,7 +207,8 @@ export class Orchestrator {
     await checkCutOffSteps(this.#deps);
     await refuseHeld(folder, id, await spine.list());
     await snapshotBase(folder, trees, id, baseSha);
-    const base = await loadBase(folder, id);
+    const loaded = await loadBase(folder, id);
+    const base = { ...loaded, config: this.#withModels(loaded.config) };
     const tree = await trees.ensure(id, base.sha);
     this.#lastAfter = undefined;
     this.#runs = (await folder.read(id, RUNS_FILE)) ?? '';
@@ -403,7 +412,7 @@ export class Orchestrator {
     this.#deps.report(
       `${job.id} ${job.stage}: ${name} ${result.subtype}, ${String(result.numTurns)} turns, $${result.estimatedCostUsd.toFixed(2)}`,
     );
-    if (result.isError) throw new StageOutputError(`the ${name} run ended with ${result.subtype}`);
+    if (result.isError) throw new StageOutputError(runFailure(name, stage.model, result));
     await this.#checkTree(name, tree, before.head);
     const definition = agentDefinition(name);
     const out = await readOutput(tree.path, definition.output, output.expect);

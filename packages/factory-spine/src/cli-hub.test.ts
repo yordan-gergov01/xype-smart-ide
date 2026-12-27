@@ -13,6 +13,7 @@ import type { HubEvent } from '#spine/hub-events.ts';
 import { fakeAgents, SAMPLE_SPEC } from '#spine/testing/fake-agents.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
+import { FakeClaudeModels } from '#spine/testing/fake-claude-models.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
@@ -43,6 +44,7 @@ async function setUp(): Promise<void> {
   wiring = {
     claude: {
       auth: new FakeClaudeAuth({ loggedIn: true, method: 'claude.ai' }),
+      models: new FakeClaudeModels(),
       runner: new FakeRunner(recordingPath('success'), fakeAgents({}).act),
     },
     gate: new FakeGate('pass'),

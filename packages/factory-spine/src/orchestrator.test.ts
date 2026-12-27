@@ -157,9 +157,9 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
     const [intake, , builder] = runner.runs;
     const base = (await folder.read('issue-5', 'base/sha'))?.trim() ?? '';
     const tree = await trees.ensure('issue-5', base);
-    expect(intake).toMatchObject({ cwd: tree.path, model: 'claude-fable-5-2', maxTurns: 30 });
+    expect(intake).toMatchObject({ cwd: tree.path, model: 'claude-sonnet-5-6', maxTurns: 30 });
     expect(intake?.permissionMode).toBe('dontAsk');
-    expect(builder).toMatchObject({ model: 'claude-opus-5-5', permissionMode: 'acceptEdits' });
+    expect(builder).toMatchObject({ model: 'claude-opus-5-6', permissionMode: 'acceptEdits' });
     const prompt = await readFile(intake?.systemPromptFile ?? '', 'utf8');
     expect(prompt).toMatch(/^# Intake agent/);
     expect(prompt).toContain('Sample project note.');
@@ -173,7 +173,7 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
     expect([job.ruleBand, job.riskBand]).toEqual(['high', 'high']);
     const reviewers = runner.runs.filter((r) => r.systemPromptFile?.includes('reviewer-'));
     expect(reviewers).toHaveLength(4);
-    expect(reviewers.every((r) => r.model === 'claude-opus-5-5')).toBe(true);
+    expect(reviewers.every((r) => r.model === 'claude-opus-5-6')).toBe(true);
     expect(await folder.read('issue-5', 'rule-band.md')).toMatch(/^BAND: high/);
   });
 

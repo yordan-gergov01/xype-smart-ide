@@ -9,6 +9,7 @@ import { answer, fakeExplorer, ORDERS_FINDING } from '#spine/testing/explorer-ha
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
+import { FakeClaudeModels } from '#spine/testing/fake-claude-models.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { commitFiles } from '#spine/testing/git-repo.ts';
 import { MemoryProposalHost } from '#spine/testing/memory-proposal-host.ts';
@@ -45,7 +46,11 @@ function commandLine(host = new MemoryProposalHost()) {
       return run(stage, signal);
     };
     return {
-      claude: { auth: new FakeClaudeAuth({ loggedIn: true, method: 'claude.ai' }), runner },
+      claude: {
+        auth: new FakeClaudeAuth({ loggedIn: true, method: 'claude.ai' }),
+        models: new FakeClaudeModels(),
+        runner,
+      },
       gate: new FakeGate('pass'),
       browser: new FakeBrowserChecker(({ steps }) =>
         JSON.stringify(steps.at(-1)) === JSON.stringify(ORDERS_FINDING.expected)
@@ -86,7 +91,7 @@ describe('explore', { timeout: 60_000 }, () => {
     expect(await cli('explore', [false])).toBe(0);
     expect(runs).toHaveLength(0);
     const plan = out.join('\n');
-    expect(plan).toContain('at most 60 turns and $3.00');
+    expect(plan).toContain('claude-sonnet-5-5, at most 60 turns and $3.00');
     expect(plan).toContain('at most 30 minutes');
     expect(plan).toContain('opens only https://test.example.com');
     expect(plan).toContain('at most 2 on github.com/sample/repo, without the label factory');

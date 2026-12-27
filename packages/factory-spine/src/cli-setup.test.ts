@@ -16,6 +16,7 @@ import { fakeAgents } from '#spine/testing/fake-agents.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
+import { FakeClaudeModels } from '#spine/testing/fake-claude-models.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
@@ -61,7 +62,11 @@ function wiring(world: World): FactoryWiring {
   const auth = new FakeClaudeAuth(world.status ?? { loggedIn: true, method: 'claude.ai' });
   const { host } = world;
   return {
-    claude: { auth, runner: new FakeRunner(recordingPath('success'), fakeAgents({}).act) },
+    claude: {
+      auth,
+      models: new FakeClaudeModels(),
+      runner: new FakeRunner(recordingPath('success'), fakeAgents({}).act),
+    },
     gate: world.gate ?? new FakeGate('pass'),
     browser: new FakeBrowserChecker(() => 'pass'),
     proposals: () => Promise.resolve(new MemoryProposalHost()),

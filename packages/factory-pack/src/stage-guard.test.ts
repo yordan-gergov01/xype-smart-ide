@@ -144,6 +144,19 @@ describe('file tools', () => {
 describe('shell commands', () => {
   it.each([
     'xype-factory approve-spec issue-1',
+    'node x.mjs set-model review=claude-haiku-5-5',
+    'echo {} > ~/.xype/models/p-1.json',
+    'echo {} > D:\\u\\.xype\\models\\p-1.json',
+    'cd ~/.xype && ls',
+    'cd ~/.xype; ls',
+    'cd ~/.xype&&cd models',
+    '(cd ~/.xype)',
+    'rm -rf "$HOME/.xype"',
+    'echo {} > ~/.xype"/models/p.json"',
+    'cd ~/.xype/worktrees/p-1',
+    'rm ~/.xype/worktrees/p-1/issue-5.step.json',
+    'rm ../issue-5.step.json',
+    'cp x ~/.xype/worktrees/p-1/../../models/p-1.json',
     'node /opt/x*/cli.mjs merge issue-1',
     'cp e.js ~/app/xype-ai/dist/extension.cjs',
     'node packages/factory-spine/src/cli.ts mark-merged issue-1',
@@ -207,6 +220,11 @@ describe('shell commands', () => {
 
   it.each([
     'npm test',
+    'cd /c/Users/u/.xype/worktrees/p-1/issue-5 && npm test',
+    'node D:\\u\\.xype\\worktrees\\p-1\\issue-5\\x.js',
+    'cat .xype-in/spec.md > .xype-out/build.md',
+    'cat /c/u/.xype//worktrees/p-1/issue-5/app/[...slug].ts',
+    'node -e "require(\'C:\\\\u\\\\.xype\\\\worktrees\\\\p-1\\\\issue-5\\\\x\')"',
     'git status',
     'git diff --stat',
     'git commit -m "fix: x"',

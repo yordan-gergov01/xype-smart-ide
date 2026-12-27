@@ -8,6 +8,7 @@ import { fakeAgents } from '#spine/testing/fake-agents.ts';
 import { FakeBrowserChecker, type CheckScript } from '#spine/testing/fake-browser-checker.ts';
 import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
+import { FakeClaudeModels } from '#spine/testing/fake-claude-models.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
@@ -39,7 +40,11 @@ async function merged(script: CheckScript = 'pass') {
   const unused = () => Promise.reject(new Error('not used here'));
   const wiring = (yes: boolean, signedIn: boolean): FactoryWiring => ({
     claude: signedIn
-      ? { auth: new FakeClaudeAuth({ loggedIn: true, method: 'claude.ai' }), runner }
+      ? {
+          auth: new FakeClaudeAuth({ loggedIn: true, method: 'claude.ai' }),
+          models: new FakeClaudeModels(),
+          runner,
+        }
       : undefined,
     gate: new FakeGate('pass'),
     browser: new FakeBrowserChecker(({ steps }) => (steps.length === 1 ? 'pass' : script)),

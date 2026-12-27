@@ -133,6 +133,11 @@ export class ConfigInvalidError extends FactoryError {
   }
 }
 
+/** The models the person chose cannot be read, or a name cannot be a model. */
+export class ModelChoiceError extends FactoryError {
+  override name = 'ModelChoiceError';
+}
+
 /** `init` found an overlay file already there; it writes nothing rather than overwrite. */
 export class OverlayExistsError extends FactoryError {
   override name = 'OverlayExistsError';

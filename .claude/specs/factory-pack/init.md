@@ -35,7 +35,7 @@ Rules:
 - `stages` has exactly `intake`, `spec`, `build`, `review`, `refute`, `risk`; each has a `model` (lowercase letters, digits, `.` and `-`, not starting with `-`), `max_turns` an integer 1–500, `max_budget_usd` a number 0.01–100 with at most two decimals; only `review` may add `model_high_risk`;
 - larger than 64 KiB (UTF-8 bytes) or not JSON: refused; the reader (4.x) checks the size before reading. `ConfigInvalidError` names the problem, never the file's content.
 
-Default models follow brief §3: intake Fable 5.2, spec, build and risk Opus 5.5, review and refute Sonnet 5.5 (Opus 5.5 for high risk).
+Default models follow brief §3: intake, review and refute Sonnet 5.6 (Opus 5.6 to review high risk), spec, build and risk Opus 5.6.
 
 ## This repository
 

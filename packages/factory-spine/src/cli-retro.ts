@@ -12,6 +12,8 @@ import {
 import { claudeOf, planLine, type FactoryCommand } from '#spine/cli-run.ts';
 import { jobRecords, leftText, scoresText } from '#spine/cli-scores.ts';
 import { ConfigInvalidError, FactoryError } from '#spine/errors.ts';
+import { choicesFor } from '#spine/cli-models.ts';
+import { withChoices } from '#spine/model-choice.ts';
 import { parseFactoryConfig, type RetroConfig } from '#spine/factory-config.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
 import { JobFolder } from '#spine/job-folder.ts';
@@ -56,7 +58,8 @@ async function planOf({ root, spine, wiring }: FactoryCommand): Promise<RetroPla
   const sha = await trees.projectHead();
   const text = await trees.readAtBase(sha, '.factory/config.json');
   if (text === undefined) throw new ConfigInvalidError('the project has none committed');
-  const { retro: limits, verify } = parseFactoryConfig(text);
+  const choices = await choicesFor(trees, wiring.xypeHome);
+  const { retro: limits, verify } = withChoices(parseFactoryConfig(text), choices);
   if (limits === undefined) throw new ConfigInvalidError('retro needs the block "retro"');
   const folder = new JobFolder(root);
   const jobs = (await spine.list()).slice(-LAST_JOBS);

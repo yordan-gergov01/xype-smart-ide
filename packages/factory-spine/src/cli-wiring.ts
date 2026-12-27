@@ -6,6 +6,7 @@ import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 
 import { ClaudeCliAuth, findClaude, startLogin } from '#spine/claude-auth.ts';
+import { ClaudeCliModels } from '#spine/claude-models.ts';
 import { ClaudeProcessRunner } from '#spine/claude-process-runner.ts';
 import type { BrowserChecker, BrowserExplorer } from '#spine/browser-checker.ts';
 import type { CodeHost } from '#spine/code-host.ts';
@@ -224,6 +225,7 @@ export function realWiring(all: Env, signal: AbortSignal): FactoryWiring {
         ? undefined
         : {
             auth: new ClaudeCliAuth(executable, env),
+            models: new ClaudeCliModels(executable, env),
             runner: new ClaudeProcessRunner({ executable, env }),
           },
     gate: shellGate(env),

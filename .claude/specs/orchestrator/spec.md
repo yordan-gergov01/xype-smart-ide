@@ -10,7 +10,7 @@ Implements brief §2.9, §3.1–§3.7, §4.5 and ADR-0041/0042. Builds on the st
 | `xype-factory login` | person | Starts `claude auth login` in this terminal; the sign-in happens in Anthropic's own flow |
 | `xype-factory auth` | anyone | Prints whether `claude` is found and the sign-in method (`claude.ai`, `none`, …); nothing else |
 
-`run` refuses without an interactive terminal, without `claude`, or with any sign-in method but `claude.ai` (API-key mode stays off, ADR-0041). Ctrl+C stops the running stage; even when `claude` or the checks end normally after it, no event is sent, the job stays where it was and `run` continues it. The plan shown before the question comes from the committed config and writes nothing; the job starts from the base commit shown there. SIGTERM stops like Ctrl+C. `cancel`, `merge` and `mark-merged` remove the job's worktree.
+`run` refuses without an interactive terminal, without `claude`, or with any sign-in method but `claude.ai` (API-key mode stays off, ADR-0041). Ctrl+C stops the running stage; even when `claude` or the checks end normally after it, no event is sent, the job stays where it was and `run` continues it. The plan shown before the question comes from the committed config with the person's model choices in it (ADR-0043) and writes nothing; the job starts from the base commit shown there. SIGTERM stops like Ctrl+C. `cancel`, `merge` and `mark-merged` remove the job's worktree.
 
 ## Finding `claude`
 

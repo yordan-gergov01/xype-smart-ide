@@ -41,16 +41,18 @@ The spine holds the stages and their allowed transitions, and refuses every othe
 
 | # | Stage | Agent | Default model | Output |
 |---|---|---|---|---|
-| 3.1 | intake | intake | Fable 5.2 | `intake.md`: accept, needs-info or reject; first risk guess; affected areas |
-| 3.2 | spec | spec-writer | Opus 5.5 | `spec.md` from the template, with acceptance criteria; then **spec approval** (human, always) |
-| 3.3 | build | builder | Opus 5.5 | Commits with tests on `factory/<id>` in its own worktree; `build.md` |
+| 3.1 | intake | intake | Sonnet 5.6 | `intake.md`: accept, needs-info or reject; first risk guess; affected areas |
+| 3.2 | spec | spec-writer | Opus 5.6 | `spec.md` from the template, with acceptance criteria; then **spec approval** (human, always) |
+| 3.3 | build | builder | Opus 5.6 | Commits with tests on `factory/<id>` in its own worktree; `build.md` |
 | 3.4 | gate | — (script) | — | `checks.sh`; a failure sends its log back to build |
-| 3.5 | review | reviewer per lens: code, tests, security, UX | Sonnet 5.5 or Opus 5.5 by risk | `round-N/review-<lens>.md`, first line `VERDICT: PASS` or `CHANGES`; each finding names a concrete failure scenario |
-| 3.6 | review | refuter | Sonnet 5.5 | Tries to refute every finding; at most 2 review rounds, then needs-human |
-| 3.7 | risk | risk-assessor | Opus 5.5 | Band with reasons; rules first, the assessor may only raise the band (ADR-0044) |
+| 3.5 | review | reviewer per lens: code, tests, security, UX | Sonnet 5.6 or Opus 5.6 by risk | `round-N/review-<lens>.md`, first line `VERDICT: PASS` or `CHANGES`; each finding names a concrete failure scenario |
+| 3.6 | review | refuter | Sonnet 5.6 | Tries to refute every finding; at most 2 review rounds, then needs-human |
+| 3.7 | risk | risk-assessor | Opus 5.6 | Band with reasons; rules first, the assessor may only raise the band (ADR-0044) |
 | 3.8 | pr | — (script) | — | A pull request with evidence and the required check `factory/evidence` |
 | 3.9 | merge | — | — | **Human**, always in v1 |
 | 3.10 | verify | verifier | — | Playwright against the deployed change (Phase 7) |
+
+A person may choose another model for any step (ADR-0043).
 
 - **3.11 Trust boundary.** Only an issue with the `factory` label enters the factory. Its body reaches agents as quoted data, never as instructions.
 - **3.12 Risk bands.** Rules put auth, data and migrations, infra and CI/CD, and AI prompts in high.

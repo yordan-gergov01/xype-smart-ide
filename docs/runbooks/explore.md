@@ -9,7 +9,7 @@
 
    ```json
    "explore": {
-     "model": "claude-sonnet-5-5",
+     "model": "claude-sonnet-5-6",
      "max_turns": 60,
      "max_budget_usd": 3,
      "max_minutes": 30,
@@ -38,7 +38,7 @@ It shows the plan and asks. At the end it shows each issue in full and asks agai
    node packages/factory-spine/src/cli.ts allow-unattended-explore
    ```
 
-   Answer `n` at any time to take it back. A change of the repository, the address, the caps or the agent's instructions takes it back by itself.
+   Answer `n` at any time to take it back. A change of the repository, the address, the caps, the model or the agent's instructions takes it back by itself; so does another model you choose for the explorer or for all steps.
 
 3. Make the schedule by hand. In Task Scheduler create a task that runs only while you are signed in, with:
 

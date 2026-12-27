@@ -9,7 +9,7 @@ Implements brief §3.10 with ADR-0052. Builds on the orchestrator (spec `orchest
 ```json
 "verify": {
   "address": "https://test.example.com",
-  "model": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-6",
   "max_turns": 30,
   "max_budget_usd": 1.5
 }

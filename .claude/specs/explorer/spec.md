@@ -8,7 +8,7 @@ An optional block next to `verify`, whose address it uses. All fields are requir
 
 ```json
 "explore": {
-  "model": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-6",
   "max_turns": 60,
   "max_budget_usd": 3,
   "max_minutes": 30,
