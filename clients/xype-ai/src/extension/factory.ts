@@ -12,15 +12,19 @@ import {
   jobChanges,
   jobDetails,
   JobFolder,
+  modelSettings,
   realWiring,
   Spine,
   systemClock,
   type JobChanges,
   type JobDetails,
   type JobSummary,
+  type ModelSetting,
+  type ModelStep,
 } from 'factory-spine';
 
 import { decide, type Decision, type Outcome } from '@/factory/decisions';
+import { chooseModel } from '@/factory/models';
 import { projectJobs } from '@/factory/project-jobs';
 
 /** One stage writes several files; the views read them once. */
@@ -33,6 +37,7 @@ export class Factory implements vscode.Disposable {
   readonly #changed = new vscode.EventEmitter<void>();
   readonly #stop = new AbortController();
   readonly #watchers: readonly vscode.FileSystemWatcher[];
+  readonly #focus: vscode.Disposable;
   #timer: NodeJS.Timeout | undefined;
 
   constructor(root: string) {
@@ -42,6 +47,10 @@ export class Factory implements vscode.Disposable {
     this.#watchers = ['.factory/jobs/**', '.factory/config.json'].map((glob) =>
       vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, glob)),
     );
+    // A commit or a choice made elsewhere changes what the next run uses.
+    this.#focus = vscode.window.onDidChangeWindowState(({ focused }) => {
+      if (focused) this.refresh();
+    });
     for (const watcher of this.#watchers) {
       for (const event of [watcher.onDidChange, watcher.onDidCreate, watcher.onDidDelete]) {
         event(() => {
@@ -69,6 +78,17 @@ export class Factory implements vscode.Disposable {
 
   jobs(): Promise<readonly JobSummary[]> {
     return projectJobs(this.root);
+  }
+
+  /** The model the next run of each step uses. */
+  models(): Promise<readonly ModelSetting[]> {
+    return modelSettings(this.root, realWiring(process.env, this.#stop.signal).xypeHome);
+  }
+
+  async chooseModel(step: ModelStep | 'all', model: string | undefined): Promise<void> {
+    const wiring = realWiring(process.env, this.#stop.signal);
+    await chooseModel(this.root, step, model, wiring);
+    this.refresh();
   }
 
   async details(id: string): Promise<JobDetails> {
@@ -101,6 +121,7 @@ export class Factory implements vscode.Disposable {
     clearTimeout(this.#timer);
     this.#stop.abort();
     this.#changed.dispose();
+    this.#focus.dispose();
     for (const watcher of this.#watchers) watcher.dispose();
   }
 }

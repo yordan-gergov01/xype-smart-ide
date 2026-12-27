@@ -84,10 +84,24 @@
         {
           "id": "xype.factory.board",
           "name": "Jobs"
+        },
+        {
+          "id": "xype.factory.settings",
+          "name": "Setup"
         }
       ]
     },
     "viewsWelcome": [
+      {
+        "view": "xype.factory.board",
+        "contents": "The factory works with your own Claude Code, which is not on this computer yet.\n[Install Claude Code](command:xype.factory.account)",
+        "when": "xype.factory.claude == 'missing'"
+      },
+      {
+        "view": "xype.factory.board",
+        "contents": "Sign in with your Claude account to start. It opens in your browser, on Anthropic’s own page.\n[Sign In to Claude](command:xype.factory.login)",
+        "when": "xype.factory.claude == 'signed-out' || xype.factory.claude == 'other-sign-in'"
+      },
       {
         "view": "xype.factory.board",
         "contents": "Open a project to use the factory.\n[Open Folder](command:vscode.openFolder)",
@@ -129,8 +143,7 @@
         "command": "xype.factory.refresh",
         "title": "Refresh",
         "category": "XYPE Factory",
-        "icon": "$(refresh)",
-        "enablement": "workspaceFolderCount > 0"
+        "icon": "$(refresh)"
       },
       {
         "command": "xype.factory.run",
@@ -161,12 +174,35 @@
       {
         "command": "xype.factory.login",
         "title": "Sign In to Claude",
+        "category": "XYPE Factory"
+      },
+      {
+        "command": "xype.factory.account",
+        "title": "Claude Account",
+        "category": "XYPE Factory"
+      },
+      {
+        "command": "xype.factory.models",
+        "title": "Choose Models",
         "category": "XYPE Factory",
+        "icon": "$(edit)",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.resetModels",
+        "title": "Use the Project's Models for All Steps",
+        "category": "XYPE Factory",
+        "icon": "$(discard)",
         "enablement": "workspaceFolderCount > 0"
       },
       {
         "command": "xype.factory.unfinished",
         "title": "Unfinished Jobs for the Home Page",
+        "category": "XYPE Factory"
+      },
+      {
+        "command": "xype.factory.claude",
+        "title": "Claude Sign-In for the Home Page",
         "category": "XYPE Factory"
       }
     ],
@@ -174,6 +210,10 @@
       "commandPalette": [
         {
           "command": "xype.factory.unfinished",
+          "when": "false"
+        },
+        {
+          "command": "xype.factory.claude",
           "when": "false"
         }
       ],
@@ -199,8 +239,9 @@
           "group": "navigation@4"
         },
         {
-          "command": "xype.factory.login",
-          "when": "view == xype.factory.board"
+          "command": "xype.factory.refresh",
+          "when": "view == xype.factory.settings",
+          "group": "navigation@1"
         }
       ],
       "view/item/context": [
@@ -213,6 +254,16 @@
           "command": "xype.factory.changes",
           "when": "view == xype.factory.board && viewItem =~ /^job\\./",
           "group": "1_job"
+        },
+        {
+          "command": "xype.factory.models",
+          "when": "view == xype.factory.settings && viewItem == models",
+          "group": "inline@1"
+        },
+        {
+          "command": "xype.factory.resetModels",
+          "when": "view == xype.factory.settings && viewItem =~ /^models/",
+          "group": "inline@2"
         }
       ]
     }

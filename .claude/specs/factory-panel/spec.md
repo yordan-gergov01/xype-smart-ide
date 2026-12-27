@@ -15,6 +15,20 @@ The view "Factory" in the activity bar lists the jobs of the first folder of the
 
 It follows the job files (read at most every 300 ms). When a job file is broken, the board says which instead of the jobs, never nothing. A project without `.factory/config.json` gets a button that sets it up; one without jobs gets "New Job from Issue" and "Watch for Issues".
 
+## Setup
+
+The view "Setup", under the jobs, is there without a project too.
+
+| Row | Says | A click |
+|---|---|---|
+| Claude | Checking, not installed, not signed in, signed in with a Claude plan, signed in without one, or not checked | Opens the install page, signs in, or offers another account and a new check |
+| Project | No folder, not set up, or set up | Opens a folder, or runs `setup` |
+| Models | One row per step the project has: its model, and "your choice" when it is not the project's | Offers the models Claude Code lists for the person's plan, a typed name and the project's model; the one in use is first |
+
+- The sign-in is checked when the view first shows, after a sign-in, on Refresh, and when the window gets the focus while the person is not signed in.
+- A choice of a model runs `set-model`, so a running job or a doubt about the last step refuses it and says why.
+- The home page shows the Claude row's words and its next step.
+
 ## A job's page
 
 Title, stage, risk band, estimated cost, the stages, and every document of the job; the one the next step needs is open. All text is shown as text with every line kept. The written words and the opened documents survive a redraw; the words are dropped once the job moves on.
@@ -36,8 +50,8 @@ Title, stage, risk band, estimated cost, the stages, and every document of the j
 
 - A decision runs the command of the same name with a modal question; what the command refuses, the panel shows as the reason.
 - An approval or an answer holds only for the text the page showed, a merge only for the pull request and commit it showed. A click on an older drawing of the page does nothing.
-- `run`, `check-preview`, `watch` and `login` open a terminal; a second one of the same name is refused while the first runs.
-- Commands of the extension: `create`, `watch`, `refresh`, `run`, `open`, `changes`, `setup` (in the terminal, like `run`), `login`. Decisions about a job are not commands: they are taken on its page only. `unfinished`, hidden from the palette, answers the home page.
+- `run`, `check-preview`, `watch` and `setup` open a terminal; a second one of the same name is refused while the first runs. `login` has a terminal of its own that closes after the sign-in, and needs no project.
+- Commands of the extension: `create`, `watch`, `refresh`, `run`, `open`, `changes`, `setup` (in the terminal, like `run`), `login`, `account`, `models`, `resetModels`. Decisions about a job are not commands: they are taken on its page only. `unfinished` and `claude`, hidden from the palette, answer the home page.
 
 ## Not in this slice
 

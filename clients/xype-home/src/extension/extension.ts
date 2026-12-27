@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 
 import { parseRequest, type HomeRequest } from '@/home/actions';
+import { claudeHtml } from '@/home/claude';
 import { JobReader } from '@/home/job-reader';
 import { jobsHtml, mayRead, NO_JOBS, type HomeJobs } from '@/home/jobs';
 import { homePage } from '@/home/page';
@@ -70,16 +71,36 @@ function answerPage(panel: vscode.WebviewPanel, projects: readonly RecentProject
   let listed = NO_JOBS;
   let closed = false;
   panel.onDidDispose(() => (closed = true));
+  const tell = async (words: Readonly<Record<string, string>>): Promise<void> => {
+    if (!closed) await panel.webview.postMessage(words);
+  };
   panel.webview.onDidReceiveMessage(async (message: unknown) => {
     const request = parseRequest(message);
     if (request === undefined) return;
+    if (request.kind === 'sign-in') {
+      await tell({ claude: claudeHtml(await readClaude()) });
+      return;
+    }
+    if (request.kind === 'claude') {
+      await vscode.commands.executeCommand('xype.factory.account');
+      return;
+    }
     if (request.kind !== 'jobs') {
       await open(request, projects, listed);
       return;
     }
     listed = await reader.refresh();
-    if (!closed) await panel.webview.postMessage({ jobs: jobsHtml(listed) });
+    await tell({ jobs: jobsHtml(listed) });
   });
+}
+
+async function readClaude(): Promise<unknown> {
+  try {
+    return await vscode.commands.executeCommand('xype.factory.claude');
+  } catch {
+    // `xype-ai` is off: home says nothing about the sign-in.
+    return undefined;
+  }
 }
 
 async function readJobs({ uri }: RecentProject): Promise<unknown> {
@@ -88,7 +109,7 @@ async function readJobs({ uri }: RecentProject): Promise<unknown> {
 }
 
 async function open(
-  request: Exclude<HomeRequest, { kind: 'jobs' }>,
+  request: Exclude<HomeRequest, { kind: 'jobs' | 'sign-in' | 'claude' }>,
   projects: readonly RecentProject[],
   { jobs }: HomeJobs,
 ): Promise<void> {

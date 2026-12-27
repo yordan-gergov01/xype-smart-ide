@@ -49,6 +49,8 @@ test('the page can ask only for a known action, a position or a job', () => {
   expect(parseRequest({ project: 2 })).toEqual({ kind: 'project', index: 2 });
   expect(parseRequest({ job: '0/issue-1' })).toEqual({ kind: 'job', ref: '0/issue-1' });
   expect(parseRequest({ ask: 'jobs' })).toEqual({ kind: 'jobs' });
+  expect(parseRequest({ ask: 'sign-in' })).toEqual({ kind: 'sign-in' });
+  expect(parseRequest({ ask: 'claude' })).toEqual({ kind: 'claude' });
   for (const message of [
     { action: 'workbench.action.quit' },
     { project: 'x' },

@@ -49,6 +49,15 @@ Chosen option: **1**.
 
 `clients/xype-ai/src/factory/decisions.test.ts` checks the decisions against the real spine, merging against a fake code host. `src/extension/bundle.test.ts` builds the extension into a folder outside the repository, activates it and runs the shipped command line and stage guard. The installer's smoke run starts the shipped command line with the shipped Node.js.
 
+## Amendment: the Setup view (2026-12-27)
+
+The panel used the sign-in of the `claude` on the computer without saying so, and its sign-in command needed an open project. The owner, already signed in through Claude Code, could not tell why nothing asked them to.
+
+- A second view, **Setup**, always shows the Claude sign-in, the project's settings and the model of each step. A click on a row does the next useful thing. The home page shows the sign-in too, and the empty Jobs view offers it as a button.
+- The sign-in is asked from `claude auth status`, only whether there is one and of which kind, and kept in memory. The panel never shows or keeps an email address, and never reads a credential (ADR-0041).
+- Signing in needs no project, so it runs in a terminal of its own instead of a task.
+- It says that another account changes Claude Code on the whole computer before it starts.
+
 ## Pros and cons of the options
 
 ### Calling the functions and repeating the checks

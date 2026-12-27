@@ -11,6 +11,11 @@ For the owner's check at the end. It uses your Claude plan only where a terminal
 
 | Do | Pass when |
 |---|---|
+| Start without a project | The home page and *Setup* in Factory say whether you are signed in to Claude, and through what |
+| Click *Claude* in *Setup* | Not signed in: a terminal opens and your browser shows Anthropic's page; afterwards the row says "Signed in". Signed in: you can choose another account |
+| Click *Build* under *Models*, choose another model | The row says the model and "your choice"; the plan of the next run shows it |
+| Click the arrow beside *Models* | Every step has the project's model again |
+| Choose a model while a job runs | It says that the job runs, and changes nothing |
 | Open Factory in the activity bar | The board shows the project's jobs, or a button to set the factory up or start a job |
 | New Job from Issue, with an issue labelled `factory` | The job is under "Ready to run" |
 | Run Job | A terminal shows the plan and asks; after `y` the job is under "Running" |

@@ -31,6 +31,7 @@ export function homePage(options: PageOptions): string {
 <section aria-labelledby="start"><h2 id="start">Start</h2><ul class="actions">
 ${ACTIONS.map(({ id, label }) => `<li><button data-action="${id}">${label}</button></li>`).join('\n')}
 </ul></section>
+<section id="claude" aria-labelledby="claude-title" hidden></section>
 <section id="jobs" aria-labelledby="jobs-title" hidden></section>
 <section aria-labelledby="projects"><h2 id="projects">Projects</h2>${projectList(projects)}</section>
 </main>
@@ -51,36 +52,46 @@ function projectList(projects: readonly RecentProject[]): string {
 
 /** A hidden page is unloaded, so nothing is read while nobody looks. */
 const REFRESH_MS = 10_000;
+/** `xype-ai` answers from memory; the person who has just signed in should see it. */
+const SIGN_IN_MS = 2000;
 
 const SCRIPT = `
 const api = acquireVsCodeApi();
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
-  const { action, project, job } = button.dataset;
-  if (job !== undefined) api.postMessage({ job });
+  const { action, project, job, ask } = button.dataset;
+  if (ask !== undefined) api.postMessage({ ask });
+  else if (job !== undefined) api.postMessage({ job });
   else api.postMessage(project === undefined ? { action } : { project: Number(project) });
 });
-// The host answers with the section's inside. It is drawn again only when it changed. The
+// The host answers with the inside of a section. It is drawn again only when it changed. The
 // focus stays on the same job, or the first when that is gone; it is never taken from
 // another part of the IDE.
-const jobs = document.getElementById('jobs');
-let shown = '';
-addEventListener('message', ({ data }) => {
-  if (typeof data.jobs !== 'string' || data.jobs === shown) return;
+const shown = {};
+const draw = (name, html) => {
+  if (typeof html !== 'string' || html === (shown[name] ?? '')) return;
+  const section = document.getElementById(name);
   const active = document.activeElement;
-  const focused = document.hasFocus() && jobs.contains(active) ? active.dataset.job : undefined;
-  shown = data.jobs;
-  jobs.innerHTML = shown;
-  jobs.hidden = shown === '';
+  const focused = document.hasFocus() && section.contains(active) ? active.dataset : undefined;
+  shown[name] = html;
+  section.innerHTML = html;
+  section.hidden = html === '';
   if (focused === undefined) return;
-  const buttons = [...jobs.querySelectorAll('button')];
-  const same = buttons.find((button) => button.dataset.job === focused);
+  const buttons = [...section.querySelectorAll('button')];
+  const same = buttons.find((button) => button.dataset.job === focused.job);
   (same ?? buttons[0] ?? document.querySelector('button')).focus();
+};
+addEventListener('message', ({ data }) => {
+  draw('claude', data.claude);
+  draw('jobs', data.jobs);
 });
-const askForJobs = () => api.postMessage({ ask: 'jobs' });
-askForJobs();
-setInterval(askForJobs, ${String(REFRESH_MS)});
+const keepAsking = (ask, every) => {
+  api.postMessage({ ask });
+  setInterval(() => api.postMessage({ ask }), every);
+};
+keepAsking('sign-in', ${String(SIGN_IN_MS)});
+keepAsking('jobs', ${String(REFRESH_MS)});
 document.querySelector('button').focus();
 `;
 
@@ -125,4 +136,6 @@ button:focus-visible { outline: 2px solid var(--xype-primary); outline-offset: 1
 .rows button { overflow-wrap: anywhere; border-width: 0 0 1px; padding: 10px 8px; width: 100%; }
 .rows strong { font-weight: 500; }
 .rows span, p { color: var(--xype-muted); }
+#claude p { margin: 0 0 8px; }
+#claude strong { color: var(--xype-foreground); font-weight: 500; }
 `;

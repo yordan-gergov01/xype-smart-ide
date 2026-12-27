@@ -1,42 +1,71 @@
 // The extension's entry, bundled to `dist/extension.cjs`. `src/extension/` is the only code
 // that imports `vscode`. It is not enabled in untrusted workspaces (package.json).
 
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import * as vscode from 'vscode';
 
+import { realWiring, type ModelStep } from 'factory-spine';
+
+import { accountText } from '@/factory/account';
 import type { Decision } from '@/factory/decisions';
 import { unfinishedJobs } from '@/factory/project-jobs';
 import { rememberProject, trustedProjects } from '@/factory/trusted-projects';
 
 import { BoardView } from './board-view.ts';
 import { provideChanges, showChanges } from './changes-view.ts';
+import { ClaudeAccount } from './claude-account.ts';
 import { Dashboard } from './dashboard.ts';
 import { showError, showInformation } from './dialogs.ts';
 import { Factory } from './factory.ts';
 import { jobPanels, type JobCommands } from './job-panel.ts';
-import { runInTerminal } from './terminal.ts';
+import { chooseModels } from './model-picker.ts';
+import { SetupView } from './setup-view.ts';
+import { openTerminal, runInTerminal } from './terminal.ts';
 
 export function activate(context: vscode.ExtensionContext): void {
+  const dist = join(context.extensionPath, 'dist');
   const dashboard = new Dashboard(context.extensionPath, context.secrets);
+  const account = new ClaudeAccount({
+    claude: () => realWiring(process.env, new AbortController().signal).claude,
+    openSignIn: () => openTerminal(dist, homedir(), 'Sign in to Claude', ['login']),
+  });
   context.subscriptions.push(
     dashboard,
+    account,
     vscode.commands.registerCommand('xype.dashboard.open', () => dashboard.open()),
     vscode.commands.registerCommand('xype.factory.unfinished', (of: unknown) =>
       unfinishedJobs(of, trustedProjects(context.globalState)),
     ),
+    // For the home page: the sign-in in words, never more.
+    vscode.commands.registerCommand('xype.factory.claude', async () =>
+      accountText(await account.known()),
+    ),
   );
   const root = vscode.workspace.workspaceFolders?.find(({ uri }) => uri.scheme === 'file');
   const factory = root === undefined ? undefined : new Factory(root.uri.fsPath);
+  const setup = vscode.window.createTreeView('xype.factory.settings', {
+    treeDataProvider: new SetupView(account, factory),
+  });
   const view = vscode.window.createTreeView('xype.factory.board', {
     treeDataProvider: new BoardView(factory),
   });
-  context.subscriptions.push(view);
+  context.subscriptions.push(setup, view);
+  // Also with Setup closed: the Jobs view offers the sign-in as a button.
+  void account.known();
+  register(context, commandsAnywhere(account, factory));
   if (factory === undefined) return;
   void rememberProject(context.globalState, factory.root).then(undefined, showError);
   context.subscriptions.push(factory, provideChanges(factory));
-  const dist = join(context.extensionPath, 'dist');
-  for (const [name, command] of Object.entries(commandsOf(factory, dist))) {
+  register(context, commandsOf(factory, account, dist));
+}
+
+function register(
+  context: vscode.ExtensionContext,
+  commands: Readonly<Record<string, Command>>,
+): void {
+  for (const [name, command] of Object.entries(commands)) {
     context.subscriptions.push(
       vscode.commands.registerCommand(`xype.factory.${name}`, async (of?: unknown) => {
         await command(of).catch(showError);
@@ -47,7 +76,26 @@ export function activate(context: vscode.ExtensionContext): void {
 
 type Command = (of: unknown) => Promise<unknown>;
 
-function commandsOf(factory: Factory, dist: string): Readonly<Record<string, Command>> {
+/** What works without a project too: a person signs in before they open one. */
+function commandsAnywhere(
+  account: ClaudeAccount,
+  factory: Factory | undefined,
+): Readonly<Record<string, Command>> {
+  return {
+    account: () => account.act(),
+    login: () => account.signIn(),
+    refresh: () => {
+      factory?.refresh();
+      return account.check();
+    },
+  };
+}
+
+function commandsOf(
+  factory: Factory,
+  account: ClaudeAccount,
+  dist: string,
+): Readonly<Record<string, Command>> {
   const inTerminal = (...words: string[]): Promise<void> =>
     runInTerminal(dist, factory.root, words);
   const jobs: JobCommands = {
@@ -67,15 +115,16 @@ function commandsOf(factory: Factory, dist: string): Readonly<Record<string, Com
     run: withJob(jobs.run),
     changes: withJob(jobs.changes),
     watch: () => inTerminal('watch'),
-    login: () => inTerminal('login'),
     setup: () => inTerminal('setup'),
     create: () => createJob(factory),
-    refresh: () => {
-      factory.refresh();
-      return Promise.resolve();
-    },
+    models: (of) => chooseModels(factory, account, stepOf(of)),
+    resetModels: () => factory.chooseModel('all', undefined),
   };
 }
+
+/** The step of a clicked row; a menu passes the row above the steps. */
+const stepOf = (of: unknown): ModelStep | undefined =>
+  typeof of === 'string' ? (of as ModelStep) : undefined;
 
 /** The job a board entry or another command names, or the one the person picks. */
 async function chosenJob(factory: Factory, of: unknown): Promise<string | undefined> {
