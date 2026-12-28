@@ -111,7 +111,7 @@ Decided by the owner on 2026-12-22.
 - **The group cannot be left early.** On Windows a small launcher waits until it is in the step's job object before it starts `claude` or the checks. If the helper that holds the job ends before the spine asks it to, Windows ends the step's processes, possibly with exit code 0, so the spine refuses that step's result.
 - **A killed spine does not skip the check.** The snapshot before a step, and what the spine wrote since, are kept in `~/.xype` while the step runs. If a run ends in the middle of a step, the next command that runs or changes any job compares first and holds the job, and every job that was touched, on a difference (`runs.jsonl`, branches, HEAD and the user's settings are left out there: people change those between runs).
 - **What the owner accepts.** A builder's command, or code it wrote and the checks run, can:
-  - read any file the person can read, and every environment variable but the billing and code-host ones (the checks get only an allowlist);
+  - read any file the person can read, and every environment variable but the billing and code-host ones and, since slice 4.8, those whose names say they hold a sign-in, such as `NPM_TOKEN` (the checks get only an allowlist);
   - use the network and the sign-ins saved on the machine: push to GitHub, call `gh`, start another `claude` outside the turn and cost caps;
   - write outside the worktree, where only the watched places are noticed;
   - delete or forge the kept snapshot and then end the spine, or start a process through another service (a scheduled task), which outlives the step; both could hide a change or forge an approval.
