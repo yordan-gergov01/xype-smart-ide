@@ -10,10 +10,11 @@ import type { ProjectCode } from '#spine/import-graph.ts';
 import type { JobBase } from '#spine/job-base.ts';
 import type { ReviewWord } from '#spine/job-observer.ts';
 import type { Job, RiskBand, Stage } from '#spine/job.ts';
+import { OWNER_NOTES } from '#spine/owner-decisions.ts';
 import type { PrivateFolder } from '#spine/public-text.ts';
 import type { FirstLine, StageOutput } from '#spine/stage-io.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
-import type { ProjectFile } from '#spine/work-commit.ts';
+import type { CommitRules, FileRange } from '#spine/work-commit.ts';
 import type { TreeState } from '#spine/worktrees.ts';
 
 export interface BrowseAt {
@@ -45,18 +46,21 @@ export interface StageContext {
    * names. `signedIn` signs the test account in first; no step ever sees it.
    */
   browse(steps: readonly ProgramStep[], at: BrowseAt): Promise<BrowserResult>;
-  /** Paths the job's branch changed since the base. */
-  changedPaths(): Promise<string[]>;
+  /** Paths the job's branch changed since the base, or that changed between two commits. */
+  changedPaths(from?: string, to?: string): Promise<string[]>;
   head(): Promise<string>;
   state(): Promise<TreeState>;
   /** The branch's diff against the base, size-capped, for agents that cannot run git. */
   diff(): Promise<string>;
   /** The lines the branch adds and takes out since the base, and the files it deletes. */
   additions(): Promise<ChangedLines>;
-  /** Puts the branch and the worktree back to the base commit. */
-  resetToBase(): Promise<void>;
-  /** Commits the worktree with `files` as given; false when nothing changed. */
-  commit(files: readonly ProjectFile[], about: string): Promise<boolean>;
+  /**
+   * Puts the branch and the worktree to a commit of the job. With `ignored`, files git ignores
+   * go too, except installed dependencies: a build's output can hold the code it was made from.
+   */
+  resetTo(sha: string, also?: { readonly ignored: boolean }): Promise<void>;
+  /** Commits the worktree under these rules; false when nothing changed. */
+  commit(about: string, rules?: CommitRules<FileRange>): Promise<boolean>;
   /** The files of `head` as one commit on the base, which moves no branch. */
   squash(head: string, message: string): Promise<string>;
   /** The project folder, whose repository holds every commit of the job. */
@@ -84,6 +88,27 @@ export async function need(ctx: StageContext, name: string): Promise<string> {
   if (text === undefined) throw new StageOutputError(`the job has no ${name}`);
   return text;
 }
+
+const NO_ISSUE = '(No issue text: this job was created by hand.)\n';
+
+/** The issue and, where there are any, the person's notes. */
+export async function issueInputs(ctx: StageContext): Promise<Record<string, string>> {
+  const inputs: Record<string, string> = { 'issue.md': (await ctx.read('issue.md')) ?? NO_ISSUE };
+  const notes = (await ctx.read(OWNER_NOTES)) ?? '';
+  if (notes !== '') inputs[OWNER_NOTES] = notes;
+  return inputs;
+}
+
+/** The digest of the spec the branch was started for; empty when it has to start over. */
+export const BUILT_SPEC = 'build-spec';
+/** Why the spine refused the last build; the builder gets it as `last-problem.md`. */
+export const BUILD_PROBLEM = 'build-problem.md';
+/** What the test writer says about its tests, for the builder and the reviewers. */
+export const TESTS_DOC = 'tests.md';
+/** Why the builder refused the tests; the test writer answers it. */
+export const DISPUTE = 'dispute.md';
+/** The findings the next build must answer; empty when only the tests were found wanting. */
+export const OPEN_FINDINGS = 'open-findings';
 
 /** The input that tells an agent why the spine refused its last answer. */
 export const LAST_PROBLEM = 'last-problem.md';
@@ -159,6 +184,11 @@ export async function document<T>(
     ctx.report(`${error.message}; asking the ${agent} once more`);
     return attempt();
   }
+}
+
+/** Forgets an agent's refused document, but not why it was refused. */
+export async function forgetAnswer(ctx: StageContext, agent: AgentName): Promise<void> {
+  await empty(ctx, refusedFile(agent));
 }
 
 /** Forgets every agent's refused document. */

@@ -57,11 +57,19 @@ export const CODE_HOST_VARIABLES: readonly RegExp[] = [
   /^GITHUB_ENTERPRISE_TOKEN$/,
 ];
 
-const WITHHELD = [...BILLING_VARIABLES, ...CODE_HOST_VARIABLES, HUB_VARIABLES];
+/**
+ * Names that say they hold a sign-in to something else (`NPM_TOKEN`, `AWS_SECRET_ACCESS_KEY`):
+ * agents read text from outside and run commands, and none of their work needs one. Claude
+ * Code's own variables are not among them.
+ */
+export const SIGN_IN_VARIABLES =
+  /^(?!CLAUDE_).*(?:TOKEN(?!S)|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIAL|(?:API|ACCESS|PRIVATE|SIGNING|ENCRYPTION)_?KEY|(?:DATABASE|REDIS|MONGO\w*|POSTGRES\w*|SENTRY)_(?:URL|URI|DSN)|CONNECTION_?STRING|_PWD$|_PAT$)/;
+
+const WITHHELD = [...BILLING_VARIABLES, ...CODE_HOST_VARIABLES, HUB_VARIABLES, SIGN_IN_VARIABLES];
 
 const STDERR_TAIL = 4096;
 
-/** `env` without billing variables, code-host or hub credentials: what every `claude` gets. */
+/** `env` without billing variables and without credentials for anything but Claude itself: what every `claude` gets. */
 export function childEnv(env: ClaudeProcessRunnerOptions['env']): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(env)) {

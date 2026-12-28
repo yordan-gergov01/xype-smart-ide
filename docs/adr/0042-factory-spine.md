@@ -66,7 +66,7 @@ Unit tests drive every transition and every refusal through the public CLI or AP
 - **The base.** On a job's first run the spine records the project's `HEAD` as its base and copies the committed overlay of that commit into `.factory/jobs/<id>/base/`; the job reads its config, risk rules, `checks.sh` and agent additions only from there, never from a worktree.
 - **Exchange folders.** Agents cannot read `.factory/`, so the spine writes a stage's inputs into `<worktree>/.xype-in/` and reads the one expected file from `.xype-out/`; both are rewritten every run, excluded in git, and every output is checked (no links, size, UTF-8, first line) before it is copied to the job folder.
 - **Run lock.** `run.lock` in the job folder keeps two `run` processes off one job.
-- **Tree checks.** After every agent the worktree must be on `factory/<id>` at the same commit, and only the builder may leave changes, which the spine commits (slice 4.3). The branch must still contain the base. The gate's commit is recorded (`gate-head`) and review and risk refuse to run on any other. Reviewers, the refuter and the risk assessor get the branch's diff (`changes.diff`, size-capped), since they cannot run git.
+- **Tree checks.** After every agent the worktree must be on `factory/<id>` at the same commit, and only the builder, and since slice 4.8 the test writer, may leave changes, which the spine commits (slice 4.3). The branch must still contain the base. The gate's commit is recorded (`gate-head`) and review and risk refuse to run on any other. Reviewers, the refuter and the risk assessor get the branch's diff (`changes.diff`, size-capped), since they cannot run git.
 - **Stops.** A run whose signal fired is a stop, even when `claude` or the checks ended normally first: no event is sent and the job stays where it was. Showing the plan before the y/N question writes nothing; the base is recorded only once the run starts.
 - **Finished jobs.** The worktree goes when a job is rejected by intake or cancelled, or when the merge is recorded.
 
@@ -91,7 +91,7 @@ Decided by the owner on 2026-12-21.
 ## Amendment: the build (slice 4.3)
 
 - **The spine writes history, the builder writes files.** The builder never commits, so a branch holds only commits the spine made, and approved files go in exactly as approved.
-- **Tests come from the spec.** Property tests are written by the spec writer and approved by a person before the builder starts, so the builder is not the author of the tests that judge it.
+- **Tests come from the spec** (replaced in slice 4.8, below)**.** Property tests are written by the spec writer and approved by a person before the builder starts, so the builder is not the author of the tests that judge it.
 - **The gate sees only the commit.** It runs on a fresh detached checkout, which costs an install on every gate and removes the question of what else lay in the folder.
 - **Weakened checks raise the risk, they do not fail the gate.** Some are legitimate; a high band brings every reviewer on the stronger model and a person decides at the merge.
 - **A bad spec has a way back** from a stuck build, instead of only cancelling the job.
@@ -108,6 +108,21 @@ Decided by the owner on 2026-12-21.
 - **`run` needs the host from the start.** A base commit the host does not have is refused before anything is paid for.
 - **Back from the merge.** `spec.changes-requested` is also allowed while the pull request waits, and at the `pr` stage, also when it is active: the host may refuse the work for good.
 - **A change found between two steps stops the job before the next step** (it used to be reported after it). From this slice a step can publish, so the comparison has to come first.
+
+## Amendment: independent tests (slice 4.8, accepted by the owner, 2026-12-27)
+
+This replaces "Tests come from the spec" of slice 4.3. There the spec writer wrote the property tests inside the spec, a person approved their code, and the builder wrote every other test itself.
+
+- **A stage between the approval and the build.** A separate agent writes all tests from the issue and the spec, before the code exists; the builder makes them pass. Whoever writes the code no longer writes the tests that judge it.
+- **The person approves words, not test code.** Criteria, properties and the interface stand in the spec in plain language. Nobody reads test code before the build any more; the tests reviewer does afterwards, and the person can at the merge.
+- **The spec names the interface.** Tests written before the code need file names, signatures and visible behaviour, so the spec has a section for them.
+- **Held by git, not by a request.** The spine takes the tests from their own commit into every commit of the build. Considered: a rule in the stage guard against edits (does not cover shell commands) and refusing a build that touched a test (pays for a new build to undo one line).
+- **Independent the second time too.** Tests mended after a dispute or a review are written with the build out of sight. The worktree is put back to the tests, ignored build output included, and the writer gets only what was said about the tests. That is not a wall: the build's commits still exist in the repository, a dispute and a review speak of the code, and installed libraries stay. The prompt forbids looking for the commits, and nothing enforces it. So the pull request says the writer was not given the code, not that it could not see it.
+- **One dispute, then a person.** Tests can be wrong. Without a way to say so the builder would burn its tries at the gate; with an open one the two agents could argue forever.
+- **A weak test is the writer's.** Findings of the tests lens go to the test writer first, never to the builder.
+- **What no test can show** is written down as `UNTESTABLE` with the reason, by the writer and again by the tests reviewer. It needs no finding, and the pull request tells the person to judge it.
+- **Not promised.** That each new test fails before the build. The agent is asked to check it, the spine does not: a change of behaviour can leave some new tests passing, and running the project's checks twice would double the slowest step.
+- **The issue meets a shell.** The test writer reads the issue's text and can run commands; before, no agent did both. It needs the issue to write tests from what was asked, and commands to see its tests fail and pass the project's linter, since nobody after it may mend them. What limits it: only issues a person with write access opened enter; the text is quoted as data; the stage guard refuses pushes, `gh` and the hosts of paid models; variables whose names say they hold a sign-in are taken out of the environment of every agent; the spine commits test files only; and the integrity check notices a change to git's settings, other branches, the jobs and a list of the person's settings. What does not: it runs with the user's rights and without a sandbox, like the builder. A shell command can read files the user can read, sign-in files of other tools included, and send them to a host that is not on the list. Someone who can open an issue in the repository, or whose text a writer copies into one, could try to talk it into that. Considered: no shell (a formatting mistake would then stop every build) and no issue (tests from the spec alone; the owner asked for both).
 
 ## More information
 

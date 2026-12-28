@@ -11,6 +11,7 @@ export const STAGE_NAMES: Readonly<Record<Stage, string>> = {
   intake: 'Intake',
   spec: 'Spec',
   'spec-approval': 'Spec approval',
+  tests: 'Tests',
   build: 'Build',
   gate: 'Gate',
   review: 'Review',

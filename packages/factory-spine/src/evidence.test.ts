@@ -16,7 +16,8 @@ const sample = (change: Partial<Evidence> = {}): Evidence => ({
   spec: SAMPLE_SPEC,
   specDigest: 'd'.repeat(64),
   items: ['C1', 'P1'],
-  propertyTests: [],
+  testFiles: [],
+  noTests: '',
   lenses: ['code', 'tests'],
   findings: [],
   coverage: '- C1: `src/a.test.ts`',
@@ -45,7 +46,7 @@ describe('evidenceBody', () => {
         ruleReasons: text,
         riskReasons: text,
         spec: text,
-        propertyTests: ['@someone.ts'],
+        testFiles: ['@someone.ts'],
         findings: [
           { lens: 'code', id: 'F1', severity: 'minor', title: '@someone', body: 'Scenario: x' },
         ],
@@ -77,11 +78,13 @@ describe('evidenceBody', () => {
 
   it('names what was not checked', () => {
     const low = evidenceBody(sample({ diffCut: true }));
-    expect(low).toContain('No property test was approved for P1.');
+    expect(low).toContain('No test was written before the build.');
     expect(low).toContain('Not reviewed on this band: security, ux.');
     expect(low).toContain('only its first part');
-    const tested = evidenceBody(sample({ propertyTests: ['src/a.property.test.ts'] }));
-    expect(tested).not.toContain('No property test was approved');
+    const none = evidenceBody(sample({ noTests: 'only a text changes' }));
+    expect(none).toContain('only a text changes');
+    const tested = evidenceBody(sample({ testFiles: ['src/a.property.test.ts'] }));
+    expect(tested).not.toContain('No test was written');
     expect(tested).toContain('src/a.property.test.ts');
   });
 });

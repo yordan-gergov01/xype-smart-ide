@@ -7,13 +7,16 @@ import { NO_READ_FIRST, oneLine } from '#spine/reach.ts';
 import { blocks, checkAnswers, checkReview, type Finding } from '#spine/review-docs.ts';
 import { higherBand } from '#spine/risk.ts';
 import { required, specItems } from '#spine/stage-docs.ts';
+import type { FactoryEvent } from '#spine/transitions.ts';
 import {
   document,
   empty,
   expectGateHead,
   forgetProblems,
   need,
+  OPEN_FINDINGS,
   READ_FIRST,
+  TESTS_DOC,
   type StageContext,
   type Step,
 } from '#spine/step-context.ts';
@@ -109,6 +112,14 @@ async function contest(
   await ctx.write(CONTESTED, [before, ...fresh].filter((text) => text !== '').join('\n'));
 }
 
+/** Where the round's standing findings send the work: a weak test is its writer's to mend. */
+async function verdictOn(ctx: StageContext, standing: readonly Finding[]): Promise<FactoryEvent> {
+  if (standing.length === 0) return { type: 'review.passed' };
+  const others = standing.filter(({ lens }) => lens !== 'tests');
+  await ctx.write(OPEN_FINDINGS, others.map(({ lens, id }) => `${lens} ${id}\n`).join(''));
+  return { type: others.length < standing.length ? 'review.tests-weak' : 'review.changes' };
+}
+
 export const review: Step = async (ctx) => {
   await expectGateHead(ctx);
   const { reviewRound, ruleBand } = ctx.job;
@@ -117,10 +128,12 @@ export const review: Step = async (ctx) => {
   const change = await changeInputs(ctx);
   const inputs = { ...change, 'build.md': await need(ctx, 'build.md'), ...previous };
   const items = specItems(change['spec.md'] ?? '');
+  const about = (await ctx.read(TESTS_DOC)) ?? '';
   const found: Finding[] = [];
   for (const lens of lensesFor(ruleBand, await ctx.changedPaths())) {
     const saveAs = `${round}/review-${lens}.md`;
-    const run = { agent: `reviewer-${lens}`, inputs, expect: 'verdict', saveAs } as const;
+    const given = lens === 'tests' && about !== '' ? { ...inputs, [TESTS_DOC]: about } : inputs;
+    const run = { agent: `reviewer-${lens}`, inputs: given, expect: 'verdict', saveAs } as const;
     const { findings, word } = await document(ctx, run, (out) => ({
       findings: checkReview(lens, out, items),
       word: out.word as ReviewWord,
@@ -141,7 +154,10 @@ export const review: Step = async (ctx) => {
     (out) => checkAnswers(out, found),
   );
   await contest(ctx, known, refuted);
-  return { type: refuted.length === open.length ? 'review.passed' : 'review.changes' };
+  return verdictOn(
+    ctx,
+    open.filter((finding) => !refuted.includes(finding)),
+  );
 };
 
 export const risk: Step = async (ctx) => {

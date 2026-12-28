@@ -11,6 +11,7 @@ import { lstatIfAny, renameOver } from '#spine/fs-paths.ts';
 export const MODEL_STEPS = [
   'intake',
   'spec',
+  'tests',
   'build',
   'review',
   'review-high-risk',

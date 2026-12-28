@@ -11,7 +11,15 @@ import { MAX_REVIEW_ROUNDS } from '#spine/job.ts';
 export const MAX_CONFIG_BYTES = 64 * 1024;
 
 /** The stages that run an agent, each with its own limits. */
-export const AGENT_STAGES = ['intake', 'spec', 'build', 'review', 'refute', 'risk'] as const;
+export const AGENT_STAGES = [
+  'intake',
+  'spec',
+  'tests',
+  'build',
+  'review',
+  'refute',
+  'risk',
+] as const;
 export type AgentStage = (typeof AGENT_STAGES)[number];
 
 export interface StageLimits {
@@ -131,15 +139,12 @@ function stageLimits(stage: AgentStage, value: unknown): StageLimits {
 }
 
 function stagesOf(value: unknown): Record<AgentStage, StageLimits> {
-  const keys = isRecord(value) ? Object.keys(value) : [];
-  if (
-    !isRecord(value) ||
-    keys.length !== AGENT_STAGES.length ||
-    !AGENT_STAGES.every((s) => keys.includes(s))
-  ) {
+  // A config from before the test writer has no row for it: it then works as the builder does.
+  const stages = isRecord(value) ? { tests: value.build, ...value } : ({} as Fields);
+  const keys = Object.keys(stages);
+  if (keys.length !== AGENT_STAGES.length || !AGENT_STAGES.every((s) => keys.includes(s))) {
     fail(`stages must list exactly ${AGENT_STAGES.join(', ')}`);
   }
-  const stages = value;
   return Object.fromEntries(
     AGENT_STAGES.map((stage) => [stage, stageLimits(stage, stages[stage])]),
   ) as Record<AgentStage, StageLimits>;

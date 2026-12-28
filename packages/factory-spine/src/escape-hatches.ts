@@ -1,3 +1,5 @@
+import { changesTestSettings, CODE, isTestPath } from '#spine/test-paths.ts';
+
 /** Lines a change adds, by path. */
 export type AddedLines = ReadonlyMap<string, readonly string[]>;
 
@@ -13,10 +15,6 @@ interface Hatch {
   readonly files: RegExp;
   readonly line: RegExp;
 }
-
-const CODE = /\.(?:[cm]?[jt]sx?|py|rs|go|java|kt|cs|rb|php|swift|vue|svelte)$/i;
-export const TEST_FILE =
-  /(?:^|\/)(?:tests?|__tests__|spec)\/|[._-](?:test|spec)\.|(?:^|\/)test_[^/]*$/i;
 
 /** Ways to make a check pass without meeting it. A hit makes the change high risk. */
 const HATCHES: readonly Hatch[] = [
@@ -49,7 +47,7 @@ const HATCHES: readonly Hatch[] = [
 ];
 
 /** Names of the escape hatches a change opens, sorted; never paths or code. */
-export function escapeHatches(added: AddedLines, deleted: readonly string[]): readonly string[] {
+export function escapeHatches({ added, removed, deleted }: ChangedLines): readonly string[] {
   const found = new Set<string>();
   for (const [path, lines] of added) {
     for (const hatch of HATCHES.filter((h) => h.files.test(path))) {
@@ -61,7 +59,12 @@ export function escapeHatches(added: AddedLines, deleted: readonly string[]): re
     ([path, lines]) => CODE.test(path) && lines.some((line) => line.includes('\0')),
   );
   if (hidden) found.add('unreadable-code');
-  if (deleted.some((path) => CODE.test(path) && TEST_FILE.test(path))) found.add('deleted-test');
+  if (deleted.some((path) => CODE.test(path) && isTestPath(path))) found.add('deleted-test');
+  // The tests stay as they were and never run: nobody would notice from the test files.
+  const settings = [...added, ...removed].some(([path, lines]) => changesTestSettings(path, lines));
+  if (settings || deleted.some((path) => changesTestSettings(path, []))) {
+    found.add('changed-test-settings');
+  }
   return [...found].sort();
 }
 

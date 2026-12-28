@@ -97,6 +97,7 @@ describe('the models a person chooses', { timeout: 60_000 }, () => {
     expect(settings.map(({ step }) => step)).toEqual([
       'intake',
       'spec',
+      'tests',
       'build',
       'review',
       'review-high-risk',

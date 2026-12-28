@@ -34,6 +34,7 @@ const TO_APPROVAL: readonly FactoryEvent[] = [
 const TO_GATE: readonly FactoryEvent[] = [
   ...TO_APPROVAL,
   { type: 'spec.approved' },
+  { type: 'tests.written' },
   { type: 'build.done' },
 ];
 const PASS_GATE: FactoryEvent = { type: 'gate.passed', band: 'low' };
@@ -70,6 +71,7 @@ describe('scoresOf', () => {
       { type: 'spec.changes-requested' },
       { type: 'spec.written' },
       { type: 'spec.approved' },
+      { type: 'tests.written' },
       { type: 'build.done' },
       { type: 'gate.failed' },
       { type: 'build.done' },
@@ -119,6 +121,7 @@ describe('scoresOf', () => {
       { type: 'spec.changes-requested' },
       { type: 'spec.written' },
       { type: 'spec.approved' },
+      { type: 'tests.written' },
       { type: 'build.done' },
       PASS_GATE,
       ...TO_MERGED,

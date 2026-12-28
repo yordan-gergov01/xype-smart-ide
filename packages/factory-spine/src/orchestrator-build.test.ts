@@ -1,5 +1,4 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readdir } from 'node:fs/promises';
 
 import { describe, expect, it } from 'vitest';
 
@@ -22,30 +21,6 @@ useSampleFactory();
 
 // Real git on Windows is slow under a parallel test run.
 describe('a build', { timeout: 120_000 }, () => {
-  const TEST_FILE = 'src/x.property.test.ts';
-  const withTest = (body: string): string =>
-    SAMPLE_SPEC.replace(
-      'None: the sample has no library.',
-      `\`\`\`ts file=${TEST_FILE}\n${body}\n\`\`\``,
-    );
-
-  it("commits the approved property tests first and puts back the builder's changes to them", async () => {
-    const seen: string[] = [];
-    const { trees } = await throughApproval({
-      answers: { 'spec-writer': [withTest('approved();')] },
-      agents: {
-        sideEffect: async (agent, cwd) => {
-          if (agent !== 'builder') return;
-          seen.push(await readFile(join(cwd, TEST_FILE), 'utf8'));
-          await writeFile(join(cwd, TEST_FILE), 'weaker();\n');
-        },
-      },
-    });
-    expect(seen).toEqual(['approved();\n']);
-    const head = await trees.head(await trees.ensure('issue-5', await trees.projectHead()));
-    expect(await trees.readAtBase(head, TEST_FILE)).toBe('approved();\n');
-  });
-
   it('runs the gate on a clean checkout, without what the builder left ignored', async () => {
     const found: string[] = [];
     const parts = await factory({
@@ -77,9 +52,8 @@ describe('a build', { timeout: 120_000 }, () => {
     expect(agentsRun(runner).filter((name) => name === 'builder')).toHaveLength(2);
   });
 
-  it('fails a build that adds nothing to the approved tests, and tells the next one', async () => {
+  it('fails a build that changes nothing, and tells the next one', async () => {
     const { job, orchestrator, agents } = await throughApproval({
-      answers: { 'spec-writer': [withTest('approved();')] },
       agents: { builderFiles: (call) => (call === 1 ? {} : { 'src/a.ts': 'x\n' }) },
     });
     expect([job.stage, job.status]).toEqual(['build', 'needs-human']);
@@ -107,7 +81,7 @@ describe('a build', { timeout: 120_000 }, () => {
 
   it('starts the branch over when a stuck build sends the spec back', async () => {
     const { orchestrator, trees, agents } = await throughApproval({
-      answers: { 'spec-writer': [SAMPLE_SPEC, withTest('second();')] },
+      answers: { 'spec-writer': [SAMPLE_SPEC, `${SAMPLE_SPEC}\nSecond.\n`] },
       gate: ['fail', 'fail', 'fail', 'pass'],
     });
     expect((await spine.get('issue-5')).status).toBe('needs-human');
@@ -118,6 +92,6 @@ describe('a build', { timeout: 120_000 }, () => {
     expect(agents.inputs.get('spec-writer')?.[1]).toContain('previous-spec.md');
     const base = await trees.projectHead();
     const paths = await trees.changedPaths(await trees.ensure('issue-5', base), base);
-    expect(paths).toEqual(['src/change-4.ts', TEST_FILE]);
+    expect(paths).toEqual(['src/change-4.ts']);
   });
 });

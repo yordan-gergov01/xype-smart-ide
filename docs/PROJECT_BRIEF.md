@@ -43,7 +43,8 @@ The spine holds the stages and their allowed transitions, and refuses every othe
 |---|---|---|---|---|
 | 3.1 | intake | intake | Sonnet 5.6 | `intake.md`: accept, needs-info or reject; first risk guess; affected areas |
 | 3.2 | spec | spec-writer | Opus 5.6 | `spec.md` from the template, with acceptance criteria; then **spec approval** (human, always) |
-| 3.3 | build | builder | Opus 5.6 | Commits with tests on `factory/<id>` in its own worktree; `build.md` |
+| 3.2a | tests | test-writer | Opus 5.6 | Tests from the issue and the spec, which the builder cannot change; `tests.md` (ADR-0042) |
+| 3.3 | build | builder | Opus 5.6 | Commits that make them pass on `factory/<id>` in its own worktree; `build.md` |
 | 3.4 | gate | — (script) | — | `checks.sh`; a failure sends its log back to build |
 | 3.5 | review | reviewer per lens: code, tests, security, UX | Sonnet 5.6 or Opus 5.6 by risk | `round-N/review-<lens>.md`, first line `VERDICT: PASS` or `CHANGES`; each finding names a concrete failure scenario |
 | 3.6 | review | refuter | Sonnet 5.6 | Tries to refute every finding; at most 2 review rounds, then needs-human |
@@ -79,7 +80,7 @@ A person may choose another model for any step (ADR-0043).
 
 - **5.1 Metadata-only hub.** The hub stores ids, stages, verdicts, risk bands, times, estimated cost and links to issues and PRs. Never code, file names, specs, reviews or transcripts; those stay in `.factory/jobs/` and in the PR.
 - **5.2 External text is data.** Issue bodies and other external text reach agents quoted, as data.
-- **5.3 Least privilege for agents.** The builder writes only in its worktree; agents never push, the spine pushes `factory/*`. No agent reaches production, deploys, secrets or `.env` files; hooks and `--disallowedTools` enforce it.
+- **5.3 Least privilege for agents.** The test writer and the builder write only in their worktree; agents never push, the spine pushes `factory/*`. No agent reaches production, deploys, secrets or `.env` files; hooks and `--disallowedTools` enforce it.
 - **5.4 No real Claude in tests or CI.** A fake `claude` runner replays recorded stream-json sessions; a network guard in each test process (Python and Node) refuses every non-local host, and the Node one also refuses to start the real `claude`. Only the owner runs real jobs, by hand.
 - **5.5 Secrets.** Never in the repo, in tracked config or in job files; gitleaks and the paid-config guard check it (ADR-0012).
 - **5.6 Transport.** TLS on every hop of the hub, with a local dev CA (ADR-0036).

@@ -22,9 +22,10 @@ const forward: Readonly<Record<Job['stage'], readonly FactoryEvent['type'][]>> =
   intake: ['intake.accepted', 'intake.needs-info'],
   spec: ['spec.written'],
   'spec-approval': ['spec.approved', 'spec.changes-requested'],
-  build: ['build.done'],
+  tests: ['tests.written'],
+  build: ['build.done', 'build.done', 'build.disputed'],
   gate: ['gate.passed', 'gate.failed'],
-  review: ['review.passed', 'review.changes'],
+  review: ['review.passed', 'review.changes', 'review.tests-weak'],
   risk: ['risk.assessed'],
   pr: ['pr.opened'],
   merge: ['merge.done', 'spec.changes-requested'],
@@ -103,6 +104,7 @@ describe('any sequence of events', { timeout: 120_000 }, () => {
       if (opened === -1) return;
       const steps = [
         'spec.approved',
+        'tests.written',
         'build.done',
         'gate.passed',
         'review.passed',
@@ -111,6 +113,20 @@ describe('any sequence of events', { timeout: 120_000 }, () => {
       const at = steps.map((name) => events.lastIndexOf(name, opened));
       expect(at).toEqual([...at].sort((a, b) => a - b));
       expect(at[0]).toBeGreaterThan(events.lastIndexOf('spec.written', opened));
+    });
+  });
+
+  it('lets the builder refuse the tests of a spec once, then asks a person', async () => {
+    await holds((states) => {
+      let refused = 0;
+      for (const { event, to, status } of (states.at(-1) as Job).history) {
+        if (event === 'spec.approved') refused = 0;
+        if (event !== 'build.disputed') continue;
+        refused += 1;
+        expect([to, status]).toEqual(
+          refused === 1 ? ['tests', 'active'] : ['build', 'needs-human'],
+        );
+      }
     });
   });
 

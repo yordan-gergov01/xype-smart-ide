@@ -150,5 +150,5 @@ async def test_one_job_is_visible_live(settings: BackendSettings) -> None:
     assert spending["total"] == {"runs": 4, "estimated_cost_usd": 3.75}
     assert (cycle["jobs"], cycle["total"]["median_seconds"]) == (1, 6000)
     assert (board["position"], sum(c["total"] for c in board["columns"])) == (seen[-1]["id"], 0)
-    assert 'xype_factory_events_total{outcome="accepted"} 16.0' in metrics
+    assert f'xype_factory_events_total{{outcome="accepted"}} {len(events)}.0' in metrics
     assert "xype_factory_open_streams 0.0" in metrics

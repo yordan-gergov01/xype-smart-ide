@@ -51,6 +51,7 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
     expect(agentsRun(runner)).toEqual([
       'intake',
       'spec-writer',
+      'test-writer',
       'builder',
       'reviewer-code',
       'reviewer-tests',
@@ -62,7 +63,7 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
       expect(await folder.read('issue-5', name)).toBeDefined();
     }
     const runs = (await folder.read('issue-5', 'runs.jsonl'))?.trim().split('\n') ?? [];
-    expect(runs).toHaveLength(6);
+    expect(runs).toHaveLength(7);
     expect(JSON.parse(runs[0] ?? '{}')).toMatchObject({ agent: 'intake', costUsd: 0.0123 });
     expect(lines.some((l) => l.includes('read the pull request, then merge issue-5'))).toBe(true);
   });
@@ -180,8 +181,8 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
   it('sends a failed gate back to build with its log', async () => {
     const { job, gate, agents } = await throughApproval({ gate: ['fail', 'pass'] });
     expect(agents.inputs.get('builder')).toEqual([
-      ['project-docs.md', 'spec.md'],
-      ['gate.log', 'project-docs.md', 'spec.md'],
+      ['project-docs.md', 'spec.md', 'tests.md'],
+      ['gate.log', 'project-docs.md', 'spec.md', 'tests.md'],
     ]);
     expect(job.stage).toBe('merge');
     expect(gate.runs).toHaveLength(2);

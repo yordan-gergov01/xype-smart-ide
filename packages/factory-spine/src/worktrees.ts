@@ -10,10 +10,13 @@ import type { ProjectCode } from '#spine/import-graph.ts';
 import { assertJobId } from '#spine/job.ts';
 import {
   commitWork,
+  filesOf,
   freshIndex,
   linkedFolders,
   singleCommit,
-  type ProjectFile,
+  type CommitRules,
+  type FileRange,
+  type KeptFile,
 } from '#spine/work-commit.ts';
 import { projectCode } from '#spine/project-code.ts';
 
@@ -175,15 +178,16 @@ export class Worktrees {
     return `${stdout.slice(0, maxChars)}\n${DIFF_CUT}`;
   }
 
-  /** Puts the branch and the worktree back to `sha`; ignored files (dependencies) stay. */
-  async resetTo(tree: Worktree, sha: string): Promise<void> {
+  /** Puts the branch and the worktree back to `sha`; installed dependencies always stay. */
+  async resetTo(tree: Worktree, sha: string, { ignored = false } = {}): Promise<void> {
     const paths = [sha, await this.head(tree)].map((commit) => this.pathsAtBase(commit));
     for (const link of await linkedFolders(tree.path, (await Promise.all(paths)).flat())) {
       await rm(link, { recursive: true, force: true });
     }
     await freshIndex(tree.path);
     await git(tree.path, ['reset', '-q', '--hard', checkedSha(sha)]);
-    await git(tree.path, ['clean', '-ffdq']);
+    const all = ['-x', ...DEPENDENCIES.flatMap((name) => ['-e', name])];
+    await git(tree.path, ['clean', '-ffdq', ...(ignored ? all : [])]);
   }
 
   /** The lines the branch adds, by path, and the files it deletes, since `baseSha`. */
@@ -202,9 +206,10 @@ export class Worktrees {
     };
   }
 
-  /** Paths the branch changed since `baseSha`, with `/`; renames count as delete and add. */
-  async changedPaths(tree: Worktree, baseSha: string): Promise<string[]> {
-    const args = ['diff', '--name-only', '--no-renames', '-z', checkedSha(baseSha), 'HEAD'];
+  /** Paths that changed from `from` to `to` or the branch's head; a rename is two. */
+  async changedPaths(tree: Worktree, from: string, to?: string): Promise<string[]> {
+    const until = to === undefined ? 'HEAD' : checkedSha(to);
+    const args = ['diff', '--name-only', '--no-renames', '-z', checkedSha(from), until];
     const { stdout } = await git(tree.path, args);
     return stdout.split('\0').filter((path) => path !== '');
   }
@@ -305,16 +310,16 @@ export class Worktrees {
     await git(this.#root, ['worktree', 'prune']);
   }
 
-  /**
-   * Commits everything in the worktree, with `files` as given; false when nothing changed
-   * (work-commit.ts).
-   */
+  /** Commits everything in the worktree under `rules`; false when nothing changed (work-commit.ts). */
   async commitAll(
     tree: Worktree,
-    files: readonly ProjectFile[],
     message: string,
+    { keep = [], only }: CommitRules<FileRange> = {},
   ): Promise<boolean> {
-    return commitWork(tree.path, files, message);
+    const files: KeptFile[] = [];
+    for (const { from, to } of keep)
+      files.push(...(await filesOf(this.#root, checkedSha(from), checkedSha(to))));
+    return commitWork(tree.path, message, { keep: files, ...(only && { only }) });
   }
 
   /** The files of `head` as one commit on the base, for the pull request (work-commit.ts). */
@@ -353,6 +358,9 @@ export class Worktrees {
     await appendFile(file, `${lead}# XYPE factory exchange folders\n${missing.join('\n')}\n`);
   }
 }
+
+/** Folders of installed libraries, slow to make again and never the project's own code. */
+const DEPENDENCIES = ['node_modules', '.venv', 'venv', 'vendor'];
 
 function checkedSha(value: string): string {
   if (!SHA.test(value)) throw new GitError('not a full commit id');

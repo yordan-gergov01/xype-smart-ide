@@ -33,6 +33,7 @@ describe('the review and risk stages', { timeout: 120_000 }, () => {
       'review/review-code.md',
       'review/review-tests.md',
       'spec.md',
+      'tests.md',
     ]);
     expect([job.stage, job.status, job.reviewRound]).toEqual(['review', 'needs-human', 2]);
     expect(agentsRun(runner).filter((a) => a === 'builder')).toHaveLength(2);

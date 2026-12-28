@@ -16,10 +16,10 @@ describe('agents', () => {
     }
   });
 
-  it('lets only the builder edit outside .xype-out/ or run commands', () => {
+  it('lets only the test writer and the builder edit outside .xype-out/ or run commands', () => {
     for (const name of AGENT_NAMES) {
       const { allowedTools, permissionMode } = agentDefinition(name);
-      if (name === 'builder') {
+      if (name === 'builder' || name === 'test-writer') {
         expect(permissionMode).toBe('acceptEdits');
         continue;
       }

@@ -1,7 +1,8 @@
-import { readdir } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { BrowserRun } from '#spine/browser-checker.ts';
 import type { BrowserStep } from '#spine/browser-checks.ts';
@@ -189,14 +190,20 @@ describe('PlaywrightChecker', { timeout: 90_000 }, () => {
   });
 
   it('takes the answer of a gateway for no answer, and leaves no browser profile', async () => {
-    const left = async () =>
-      (await readdir(tmpdir())).filter((name) => /^(playwright_|xype-check-)/.test(name)).length;
-    const before = await left();
+    // A folder of its own: other test files start browsers at the same time.
+    const own = await mkdtemp(join(tmpdir(), 'xype-left-'));
+    for (const name of ['TEMP', 'TMP', 'TMPDIR']) vi.stubEnv(name, own);
+    onTestFinished(async () => {
+      vi.unstubAllEnvs();
+      await rm(own, { recursive: true, force: true });
+    });
+    expect(tmpdir()).toBe(own);
     const down = await checker().run(run([{ do: 'open', path: '/down' }]), live());
     expect(down).toMatchObject({ outcome: 'not-checked', step: 1, problem: 'unreachable' });
     const slow = { ...run([{ do: 'open', path: '/slow' }]), timeoutMs: 4000 };
     expect(await checker(60_000).run(slow, live())).toMatchObject({ problem: 'timeout' });
-    expect(await left()).toBe(before);
+    const left = (await readdir(own)).filter((name) => /^(playwright_|xype-check-)/.test(name));
+    expect(left).toEqual([]);
   });
 
   it('shows a page without what its fields hold and without link targets', async () => {

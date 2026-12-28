@@ -1,7 +1,7 @@
 import { isBuiltin } from 'node:module';
 import { posix } from 'node:path';
 
-import { TEST_FILE } from '#spine/escape-hatches.ts';
+import { TEST_FILE } from '#spine/test-paths.ts';
 import { isRecord, type Fields } from '#spine/fields.ts';
 
 /** The code of one commit, as far as its imports tell what uses what. */

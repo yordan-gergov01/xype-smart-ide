@@ -86,6 +86,12 @@ The path rules look at where a file stands, not at who uses it. In this reposito
 - **Unknown is said and changes nothing.** Settings, SQL and other languages do not show in imports, and some names cannot be followed. The record then says "unknown" or "at least". Raising the band for it was considered: most changes hold such a file, so the band would lose its meaning.
 - **Read first.** The pull request and the panel list the changed files with a rule of their own and those others use most, with the reason. A file that is not listed is not safe for that reason, and the text says so. The person still reads the diff on the medium and high bands, and still merges every change.
 
+## Amendment: who wrote the tests (slice 4.8, accepted by the owner, 2026-12-27)
+
+- **A changed test is a risk.** The builder gets its tests from another agent (ADR-0042). When it changes or removes a test the project already had, the change is high, like a skipped or deleted one: it may be right, and a person should see it. So is a change to the settings of a test runner, and to the usual ones inside `package.json` or `pyproject.toml` (known by their names, so an unusual one can be missed): tests that stay as they were prove nothing when they no longer run.
+- **Findings go to who can settle them.** A finding of the tests lens that stands sends the job to the test writer, the others to the builder. Both count as the same review round.
+- **The record names them.** The pull request lists the test files the builder could not change, or the test writer's reason for writing none.
+
 ## Pros and cons of the options
 
 ### Rules plus raising assessor

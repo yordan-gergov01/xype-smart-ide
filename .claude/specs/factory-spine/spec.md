@@ -9,7 +9,7 @@ Brief §2.2, §3; ADR-0042. Scope is this slice only: no runner (3.4), no pack o
 ## Job
 
 ```ts
-type Stage = 'intake' | 'spec' | 'spec-approval' | 'build' | 'gate' | 'review' | 'risk' | 'pr' | 'merge' | 'verify';
+type Stage = 'intake' | 'spec' | 'spec-approval' | 'tests' | 'build' | 'gate' | 'review' | 'risk' | 'pr' | 'merge' | 'verify';
 type Status = 'active' | 'waiting-human' | 'needs-human' | 'done' | 'rejected';
 type RiskBand = 'low' | 'medium' | 'high';
 
@@ -39,19 +39,22 @@ Every event names who may send it. `spine` events come from the orchestrator's c
 | intake / active | `intake.needs-info` | spine | intake / needs-human |
 | intake / active | `intake.rejected` | spine | intake / rejected |
 | spec / active | `spec.written` | spine | spec-approval / waiting-human |
-| spec-approval / waiting-human | `spec.approved` | human | build / active |
+| spec-approval / waiting-human | `spec.approved` | human | tests / active |
 | spec-approval / waiting-human | `spec.changes-requested` | human | spec / active |
+| tests / active | `tests.written` | spine | build / active |
 | build / active | `build.done` | spine | gate / active |
+| build / active | `build.disputed` | spine | tests / active the first time since the approval, then build / needs-human |
 | gate / active | `gate.passed` | spine | review / active, round + 1 |
 | gate / active | `gate.failed` | spine | build / active |
 | review / active | `review.passed` | spine | risk / active |
 | review / active | `review.changes` | spine | build / active if round < 2, else review / needs-human |
+| review / active | `review.tests-weak` | spine | tests / active if round < 2, else review / needs-human |
 | risk / active | `risk.assessed` (band) | spine | pr / active; the band may only rise |
 | pr / active | `pr.opened` | spine | merge / waiting-human |
 | merge / waiting-human | `spec.changes-requested` | human | spec / active; the bands stay; also from pr / active |
 | merge / waiting-human | `merge.done` | human | verify / active; its events are in the spec `verifier` |
 | any / active | `stage.failed` | spine | same stage / needs-human |
-| any / needs-human | `resume` | human | same stage / active |
+| any / needs-human | `resume` | human | same stage / active; after the last review round build, or tests when a test was found wanting |
 | any not done or rejected, except verify | `cancel` | human | same stage / rejected |
 
 `applyEvent(job, event, by, now)` also refuses an event from the wrong sender: `Spine.send` sends as the spine, `Spine.decide` as a person. Everything else is refused with `TransitionRefusedError` (job id, stage, status, event), and the job is not written. That covers a review without a passed gate, a merge before the PR, a lowered risk band and a third review round. Evidence completeness is checked by the `pr` step before it sends `pr.opened` (orchestrator spec).

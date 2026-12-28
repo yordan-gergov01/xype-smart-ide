@@ -183,7 +183,7 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
     expect(await cli(['approve-spec', 'issue-5'], swapped)).toBe(1);
     expect(err.at(-1)).toContain('changed while you read it');
     expect(await cli(['approve-spec', 'issue-5'])).toBe(0);
-    expect(out.at(-1)).toBe('issue-5\tbuild\tactive');
+    expect(out.at(-1)).toBe('issue-5\ttests\tactive');
   });
 
   it('sends the spec back with what should change, next to the old spec', async () => {
@@ -285,7 +285,7 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
     await cli(['approve-spec', 'issue-5']);
     await writeFile(jobFile('spec.md'), `${SAMPLE_SPEC}More.\n`);
     await cli(['run', 'issue-5']);
-    expect(out.at(-1)).toBe('issue-5\tbuild\tneeds-human');
+    expect(out.at(-1)).toBe('issue-5\ttests\tneeds-human');
     expect(out.some((l) => l.includes('not the text a person approved'))).toBe(true);
   });
 });

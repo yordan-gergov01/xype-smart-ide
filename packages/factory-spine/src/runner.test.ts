@@ -56,6 +56,21 @@ describe('ClaudeProcessRunner', () => {
     });
   });
 
+  it('hands no sign-in for another tool to an agent, and Claude its own', () => {
+    const withheld = ['NPM_TOKEN', 'AWS_SECRET_ACCESS_KEY', 'DB_PASSWORD', 'OPENAI_API_KEY'];
+    const more = ['DATABASE_URL', 'Azure_Client_Secret', 'SENTRY_DSN', 'PGPASSWORD', 'MYSQL_PWD'];
+    const kept = [
+      'PATH',
+      'MAX_THINKING_TOKENS',
+      'CLAUDE_CODE_OAUTH_TOKEN',
+      'KEYBOARD',
+      'NODE_OPTIONS',
+      'APPDATA',
+    ];
+    const all = [...withheld, ...more, ...kept].map((name) => [name, 'not-a-real-value']);
+    expect(Object.keys(childEnv(Object.fromEntries(all) as Record<string, string>))).toEqual(kept);
+  });
+
   it('agrees with the fake claude on which variables are billing variables', () => {
     for (const name of BILLING_NAMES) {
       expect(BILLING_VARIABLES.some((rule) => rule.test(name.toUpperCase()))).toBe(true);

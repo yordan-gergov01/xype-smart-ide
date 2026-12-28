@@ -7,10 +7,13 @@ export function codeOf(error: unknown): string | undefined {
   return error instanceof Error && 'code' in error ? String(error.code) : undefined;
 }
 
-/** `lstat` that returns undefined for a missing path; links are reported, never followed. */
+/**
+ * `lstat` that returns undefined for a missing path; links are reported, never followed.
+ * Below a file nothing exists either: Linux says so with a code of its own.
+ */
 export async function lstatIfAny(path: string): Promise<Stats | undefined> {
   return lstat(path).catch((error: unknown) => {
-    if (codeOf(error) === 'ENOENT') return undefined;
+    if (codeOf(error) === 'ENOENT' || codeOf(error) === 'ENOTDIR') return undefined;
     throw error;
   });
 }

@@ -8,15 +8,17 @@ import { hideFolders, pullTitle } from '#spine/public-text.ts';
 import { blocks, checkAnswers, checkReview, type Finding } from '#spine/review-docs.ts';
 import { CONTESTED, contestedText, lensesFor, REFUTE } from '#spine/review-steps.ts';
 import { NO_READ_FIRST } from '#spine/reach.ts';
-import { required, specItems, specTests } from '#spine/stage-docs.ts';
+import { required, specItems } from '#spine/stage-docs.ts';
 import { firstWord, type FirstLine, type StageOutput } from '#spine/stage-io.ts';
 import {
   expectGateHead,
   need,
   READ_FIRST,
+  TESTS_DOC,
   type StageContext,
   type Step,
 } from '#spine/step-context.ts';
+import { protectedPaths } from '#spine/tests-record.ts';
 import { DIFF_CUT } from '#spine/worktrees.ts';
 
 /** Every commit the spine pushed or was about to push for the job, one per line. */
@@ -32,7 +34,10 @@ function incomplete(what: string): never {
 /** Refuses a job whose record does not show every stage passed after the last approval. */
 function finished(job: Job): Evidence['job'] {
   const events = job.history.map((entry) => entry.event);
-  const at = PASSED.map((event) => events.lastIndexOf(event));
+  // A job from before the test writer never had the stage.
+  const tested = job.history.some(({ to }) => to === 'tests');
+  const passed = tested ? PASSED.toSpliced(1, 0, 'tests.written') : PASSED;
+  const at = passed.map((event) => events.lastIndexOf(event));
   if (at.includes(-1) || at.some((index, i) => index < (at[i - 1] ?? 0))) {
     incomplete('the job did not pass every stage in order');
   }
@@ -80,6 +85,13 @@ async function lastRound(
   return { lenses, findings, coverage, contested };
 }
 
+/** The test writer's reason for writing no test; empty when it wrote some or never ran. */
+async function whyNoTests(ctx: StageContext): Promise<string> {
+  const text = (await ctx.read(TESTS_DOC)) ?? '';
+  if (firstWord(text, 'tests') !== 'NONE') return '';
+  return required(TESTS_DOC, text, ['Reason'])('Reason');
+}
+
 /** What the pull request claims, checked against the job; anything missing fails. */
 async function collect(ctx: StageContext): Promise<Omit<Evidence, 'published'>> {
   const head = await expectGateHead(ctx);
@@ -97,7 +109,8 @@ async function collect(ctx: StageContext): Promise<Omit<Evidence, 'published'>> 
     spec: hide(spec),
     specDigest: digestOf(spec),
     items,
-    propertyTests: specTests(spec).map((test) => test.path),
+    testFiles: await protectedPaths(ctx),
+    noTests: hide(await whyNoTests(ctx)),
     ...round,
     findings: round.findings.map((finding) => ({ ...finding, title: hide(finding.title) })),
     coverage: hide(round.coverage),

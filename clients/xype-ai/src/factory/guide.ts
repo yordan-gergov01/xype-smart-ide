@@ -17,8 +17,11 @@ function stuck({ job, needsAnswers }: JobDetails): string {
   if (last === 'verify.failed') {
     return 'The change is merged, but not every criterion was seen to work in a browser. Read the browser checks, then try again or finish without proof.';
   }
-  if (last === 'review.changes') {
-    return 'Reviewers still ask for changes after the last round. Read the reviews: “Try again” builds and reviews once more, “Send back” changes the spec.';
+  if (last === 'review.changes' || last === 'review.tests-weak') {
+    return 'Reviewers still ask for changes after the last round. Read the reviews: “Try again” works on them and reviews once more, “Send back” changes the spec.';
+  }
+  if (last === 'build.disputed') {
+    return 'The builder says for the second time that a test does not fit the spec. Read “Refused tests” and “Tests”: “Send back” settles it in the spec, “Try again” builds once more with the tests as they are.';
   }
   return 'The factory stopped here and needs you. The last problem says why; once it is solved, try again.';
 }

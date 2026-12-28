@@ -154,6 +154,13 @@ describe('config', () => {
     expect(config.stages.build.maxBudgetUsd).toBe(10);
   });
 
+  it('lets the test writer work as the builder does in a config from before it', () => {
+    const config = valid();
+    delete stages(config).tests;
+    const { tests, build } = parseFactoryConfig(JSON.stringify(config)).stages;
+    expect(tests).toEqual(build);
+  });
+
   const broken: readonly [string, (c: Record<string, unknown>) => void][] = [
     ['an unknown field', (c) => (c.notes = 'x')],
     ['a missing field', (c) => delete c.stages],

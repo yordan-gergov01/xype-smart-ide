@@ -13,6 +13,8 @@ export type Answers = Partial<Record<AgentName, readonly (string | null)[]>>;
 export interface FakeAgentsOptions {
   /** Files the builder writes on its n-th call (from 1); default one new source file. */
   readonly builderFiles?: (call: number) => Readonly<Record<string, string>>;
+  /** Files the test writer writes on its n-th call; default none. */
+  readonly testFiles?: (call: number) => Readonly<Record<string, string>>;
   /** Something an agent does besides its output (a stray edit, a commit), for misbehaviour tests. */
   readonly sideEffect?: (agent: AgentName, cwd: string) => Promise<void>;
 }
@@ -26,7 +28,14 @@ export const SAMPLE_REJECT = 'DECISION: reject\n\n## Reason\n\nAlready done.\n';
 export const SAMPLE_SPEC =
   '# feat: sample change\n\n## Problem\n\nSample.\n\n## Scope\n\nSample.\n\n## Out of scope\n\nThe rest.\n\n' +
   '## Acceptance criteria\n\n1. Given a, when b, then c.\n\n## Properties\n\nP1. For every x, f(f(x)) = f(x).\n\n' +
-  '## Property tests\n\nNone: the sample has no library.\n\n## Open questions\n\nNone\n';
+  '## Interfaces\n\n- `src/a.ts`: `f(x)`\n\n## Open questions\n\nNone\n';
+
+/** The test writer's answers, without and with test files. */
+export const SAMPLE_NO_TESTS = 'TESTS: NONE\n\n## Reason\n\nThe sample needs none.\n';
+export const SAMPLE_TESTS =
+  'TESTS: WRITTEN\n\n## Coverage\n\n- C1: `src/w.test.ts`, "sample"\n- P1: `src/w.test.ts`, "sample"\n';
+/** The builder's refusal of the tests. */
+export const SAMPLE_DISPUTE = 'DISPUTE: TESTS\n\n## Dispute\n\nC1 asks for more.\n';
 
 const COVERAGE =
   '\n## Coverage\n\n- C1: `src/a.test.ts`, "sample"\n- P1: `src/a.test.ts`, "sample"\n';
@@ -59,6 +68,7 @@ export const SAMPLE_CHECKS = JSON.stringify({
 export const GOOD_ANSWERS: Required<Answers> = {
   intake: [SAMPLE_INTAKE],
   'spec-writer': [SAMPLE_SPEC],
+  'test-writer': [SAMPLE_NO_TESTS],
   builder: ['Sample build notes.\n'],
   'reviewer-code': [SAMPLE_PASS],
   'reviewer-tests': [SAMPLE_PASS],
@@ -84,9 +94,20 @@ export interface FakeAgents {
   readonly inputs: Map<AgentName, string[][]>;
 }
 
+/** What the two agents that write files leave in the worktree. */
+function filesOf(
+  agent: AgentName,
+  call: number,
+  { builderFiles, testFiles }: FakeAgentsOptions,
+): Readonly<Record<string, string>> {
+  if (agent === 'test-writer') return testFiles?.(call) ?? {};
+  if (agent !== 'builder') return {};
+  return builderFiles?.(call) ?? { [`src/change-${String(call)}.ts`]: 'x\n' };
+}
+
 /**
  * Agents played in the worktree: each notes its inputs, writes its scripted output into
- * `.xype-out/`, and the builder changes files.
+ * `.xype-out/`, and the test writer and the builder change files.
  */
 export function fakeAgents(answers: Answers, options: FakeAgentsOptions = {}): FakeAgents {
   const inputs = new Map<AgentName, string[][]>();
@@ -98,10 +119,7 @@ export function fakeAgents(answers: Answers, options: FakeAgentsOptions = {}): F
     const call = seen.length;
     const list = answers[agent] ?? GOOD_ANSWERS[agent];
     const text = list[Math.min(call, list.length) - 1] ?? null;
-    if (agent === 'builder') {
-      const files = options.builderFiles?.(call) ?? { [`src/change-${String(call)}.ts`]: 'x\n' };
-      await writeFiles(stage.cwd, files);
-    }
+    await writeFiles(stage.cwd, filesOf(agent, call, options));
     await options.sideEffect?.(agent, stage.cwd);
     if (text === null) return;
     await mkdir(join(stage.cwd, '.xype-out'), { recursive: true });

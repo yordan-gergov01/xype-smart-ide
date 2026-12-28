@@ -24,7 +24,7 @@ import {
   UnsafePathError,
 } from '#spine/errors.ts';
 import { limitsFor, parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
-import type { GateResult, GateRunner } from '#spine/gate.ts';
+import { DEFAULT_GATE_TIMEOUT_MS, type GateResult, type GateRunner } from '#spine/gate.ts';
 import {
   changedNames,
   gitConfigDigest,
@@ -78,15 +78,15 @@ export interface OrchestratorDeps extends IntegrityDeps {
   readonly models?: ModelChoices;
 }
 
-const DEFAULT_GATE_TIMEOUT_MS = 30 * 60 * 1000;
 /** One metadata line per agent run. */
 export const RUNS_FILE = 'runs.jsonl';
 /** Kept under the stage output limit, so a reviewer's input is never larger than its output may be. */
 const MAX_DIFF_CHARS = 200 * 1024;
 
 const NOT_COMMITTED =
-  'the work could not be committed: a nested repository, a link or a file in the place of a ' +
-  'property test, or a file git cannot store is in the way';
+  'the work could not be committed: a nested repository, a link in the place of a test, or a ' +
+  'file git cannot store is in the way';
+const WRITES_FILES: ReadonlySet<AgentName> = new Set(['test-writer', 'builder']);
 
 /** Turns a git or path error, which an agent's files can cause, into a failed stage. */
 function failStage(reason: string): (error: unknown) => never {
@@ -338,7 +338,7 @@ export class Orchestrator {
         this.#deps.spine.observer.reviewed(job, lens, verdict, this.#deps.clock.now()),
       runGate: (band) => this.#runGate(at, band),
       browse: browseWith(this.#deps, at),
-      changedPaths: () => trees.changedPaths(tree, base.sha),
+      changedPaths: (from = base.sha, to) => trees.changedPaths(tree, from, to),
       head: () => trees.head(tree),
       state: () => trees.state(tree),
       diff: () =>
@@ -351,11 +351,11 @@ export class Orchestrator {
       signal,
       privateFolders: foldersOf(tree.path, trees.root),
       expectUntouched: () => this.#expectUntouched(job.id),
-      resetToBase: () => trees.resetTo(tree, base.sha),
-      commit: async (files, about) => {
+      resetTo: (sha, also) => trees.resetTo(tree, sha, also),
+      commit: async (about, rules) => {
         await clearExchange(tree.path);
         return trees
-          .commitAll(tree, files, `chore: ${about} (${job.id})`)
+          .commitAll(tree, `chore: ${about} (${job.id})`, rules)
           .catch(failStage(NOT_COMMITTED));
       },
       baseCode: () => trees.codeAtBase(base.sha, signal),
@@ -430,12 +430,12 @@ export class Orchestrator {
   }
 
   /**
-   * After any agent: the worktree is on the job's branch at the same commit; only the
-   * builder may have changed files, which the spine then commits.
+   * After any agent: the worktree is on the job's branch at the same commit; only those who
+   * write files may have changed any, which the spine then commits.
    */
   async #checkTree(name: AgentName, tree: Worktree, headBefore: string): Promise<void> {
     const after = await this.#deps.trees.state(tree);
-    if (!after.onBranch || (name !== 'builder' && !after.clean)) {
+    if (!after.onBranch || (!WRITES_FILES.has(name) && !after.clean)) {
       throw new StageOutputError(`the ${name} agent left the worktree off its branch or unclean`);
     }
     if (after.head !== headBefore) {

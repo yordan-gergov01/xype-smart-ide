@@ -36,6 +36,11 @@
         ]
       },
       {
+        "stage": "tests",
+        "total": 0,
+        "jobs": []
+      },
+      {
         "stage": "build",
         "total": 1,
         "jobs": [
