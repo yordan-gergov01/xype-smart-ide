@@ -79,6 +79,7 @@ describe('signalsOf', () => {
     { type: 'intake.accepted' },
     { type: 'spec.written' },
     { type: 'spec.approved' },
+    { type: 'tests.written' },
     { type: 'build.done' },
   ];
   const TO_REVIEW: readonly FactoryEvent[] = [...TO_GATE, { type: 'gate.passed', band: 'low' }];
@@ -111,7 +112,9 @@ describe('signalsOf', () => {
       ['spec-sent-back'],
     ],
     ['failed checks', [...TO_GATE, { type: 'gate.failed' }], ['checks-failed']],
+    ['refused tests', [...TO_GATE.slice(0, -1), { type: 'build.disputed' }], ['tests-disputed']],
     ['a critical review', [...TO_REVIEW, { type: 'review.changes' }], ['review-sent-back']],
+    ['a weak test', [...TO_REVIEW, { type: 'review.tests-weak' }], ['review-sent-back']],
     [
       'criteria that were not proven',
       [...TO_VERIFY, { type: 'verify.failed' }],
@@ -272,6 +275,7 @@ describe('xype-factory retro', { timeout: 60_000 }, () => {
       await spine.send(id, { type: 'intake.accepted' });
       await spine.send(id, { type: 'spec.written' });
       await spine.decide(id, { type: 'spec.approved' });
+      await spine.send(id, { type: 'tests.written' });
       await spine.send(id, { type: 'build.done' });
       await spine.send(id, { type: 'gate.failed' });
       await spine.send(id, { type: 'build.done' });

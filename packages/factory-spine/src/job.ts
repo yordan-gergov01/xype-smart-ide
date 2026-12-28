@@ -4,6 +4,7 @@ export const STAGES = [
   'intake',
   'spec',
   'spec-approval',
+  'tests',
   'build',
   'gate',
   'review',

@@ -56,7 +56,7 @@ async def assert_a_whole_job_is_stored(world: World) -> None:
     card = await world.only_job(who)
     assert (card.repository, card.issue, card.created_at) == ("acme/shop", 7, START)
     state = card.state
-    assert (state.stage, state.status, state.seq) == (Stage.VERIFY, Status.DONE, 10)
+    assert (state.stage, state.status, state.seq) == (Stage.VERIFY, Status.DONE, 11)
     assert (state.rule_band, state.risk_band) == (RiskBand.MEDIUM, RiskBand.HIGH)
     assert (state.pr, state.review_round) == (52, 1)
     assert state.estimated_cost_usd == Decimal("3.75")
@@ -257,6 +257,20 @@ async def assert_the_verify_stage_is_stored(world: World) -> None:
         assert (await world.store.append(who, [last])).accepted == [last]
 
 
+async def assert_the_tests_stage_is_stored(world: World) -> None:
+    """The builder refuses its tests, then a review does (migration 0004)."""
+    who, job, name = await world.member(), JobScript(START), TransitionName
+    events: list[FactoryEvent] = [
+        job.move(name.SPEC_APPROVED, Stage.TESTS, actor=Actor.HUMAN),
+        job.ran(AgentName.TEST_WRITER, SONNET, "0.50"),
+        job.move(name.TESTS_WRITTEN, Stage.BUILD),
+        job.move(name.BUILD_DISPUTED, Stage.TESTS),
+        job.move(name.REVIEW_TESTS_WEAK, Stage.TESTS),
+    ]
+    assert list((await world.store.append(who, events)).accepted) == events
+    assert (await world.only_job(who)).state.stage is Stage.TESTS
+
+
 async def assert_spending_names_a_bounded_number_of_models(world: World) -> None:
     who, script = await world.member(), JobScript(START)
     runs = [
@@ -325,6 +339,7 @@ async def assert_recreated_jobs_stay_apart(world: World) -> None:
 CONTRACT: tuple[Callable[[World], Awaitable[None]], ...] = (
     assert_a_whole_job_is_stored,
     assert_the_verify_stage_is_stored,
+    assert_the_tests_stage_is_stored,
     assert_order_and_repeats_do_not_matter,
     assert_the_first_event_in_a_place_wins,
     assert_teams_never_meet,

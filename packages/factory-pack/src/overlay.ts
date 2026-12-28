@@ -28,6 +28,7 @@ export function defaultConfig(): OverlayConfig {
     stages: {
       intake: { model: 'claude-sonnet-5-6', max_turns: 30, max_budget_usd: 1 },
       spec: { model: 'claude-opus-5-6', max_turns: 40, max_budget_usd: 3 },
+      tests: { model: 'claude-opus-5-6', max_turns: 80, max_budget_usd: 5 },
       build: { model: 'claude-opus-5-6', max_turns: 120, max_budget_usd: 10 },
       review: {
         model: 'claude-sonnet-5-6',

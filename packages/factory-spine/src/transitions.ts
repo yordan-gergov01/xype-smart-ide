@@ -16,11 +16,14 @@ export type FactoryEvent =
   | { readonly type: 'spec.written' }
   | { readonly type: 'spec.approved' }
   | { readonly type: 'spec.changes-requested' }
+  | { readonly type: 'tests.written' }
   | { readonly type: 'build.done' }
+  | { readonly type: 'build.disputed' }
   | { readonly type: 'gate.passed'; readonly band: RiskBand }
   | { readonly type: 'gate.failed' }
   | { readonly type: 'review.passed' }
   | { readonly type: 'review.changes' }
+  | { readonly type: 'review.tests-weak' }
   | { readonly type: 'risk.assessed'; readonly band: RiskBand }
   | { readonly type: 'pr.opened' }
   | { readonly type: 'merge.done' }
@@ -72,7 +75,7 @@ function risesOrKeeps(job: Job, band: RiskBand): boolean {
   return bandRank(band) >= Math.max(bandRank(job.ruleBand), bandRank(job.riskBand));
 }
 
-const AFTER_APPROVAL: readonly Stage[] = ['build', 'gate', 'review', 'risk', 'pr'];
+const AFTER_APPROVAL: readonly Stage[] = ['tests', 'build', 'gate', 'review', 'risk', 'pr'];
 
 /** The spec or the pull request waits for a person, or a later stage needs a person and the spec may be why. */
 export function canSendSpecBack(job: Job): boolean {
@@ -80,6 +83,37 @@ export function canSendSpecBack(job: Job): boolean {
   // The host can refuse the work for good (a rule, a found secret) with the job still active.
   if (job.stage === 'pr' && job.status === 'active') return true;
   return job.status === 'needs-human' && AFTER_APPROVAL.includes(job.stage);
+}
+
+/** What the reviews of a round can ask for: another build, or first other tests. */
+export const REVIEW_EVENTS: readonly string[] = ['review.changes', 'review.tests-weak'];
+
+/** The builder may refuse the tests of an approved spec once; then a person decides. */
+function mayDispute({ history }: Job): boolean {
+  const events = history.map((entry) => entry.event);
+  return events.lastIndexOf('build.disputed') < events.lastIndexOf('spec.approved');
+}
+
+/** Findings that stand send the work back, or after the last round to a person. */
+function sentBack(to: Stage): Rule {
+  return {
+    actor: 'spine',
+    refuse: at('review', 'active'),
+    to: (job) =>
+      job.reviewRound < MAX_REVIEW_ROUNDS
+        ? { stage: to, status: 'active' }
+        : { stage: 'review', status: 'needs-human' },
+  };
+}
+
+/**
+ * Where a person's `resume` goes on. Findings that stood after the last round need new work:
+ * reviewing the same commit again could only pass by luck.
+ */
+function resumeAt({ stage, history }: Job): Stage {
+  const last = history.at(-1)?.event;
+  if (last === 'review.changes') return 'build';
+  return last === 'review.tests-weak' ? 'tests' : stage;
 }
 
 /** Merged work a person may close without a full check. */
@@ -95,7 +129,7 @@ const RULES: Readonly<Record<EventType, Rule>> = {
   'spec.approved': {
     actor: 'human',
     refuse: at('spec-approval', 'waiting-human'),
-    to: () => ({ stage: 'build', status: 'active' }),
+    to: () => ({ stage: 'tests', status: 'active' }),
   },
   'spec.changes-requested': {
     actor: 'human',
@@ -106,7 +140,16 @@ const RULES: Readonly<Record<EventType, Rule>> = {
     // A new spec starts its reviews over; the rule band stays, as it never drops.
     to: () => ({ stage: 'spec', status: 'active', reviewRound: 0 }),
   },
+  'tests.written': step('tests', 'build'),
   'build.done': step('build', 'gate'),
+  'build.disputed': {
+    actor: 'spine',
+    refuse: at('build', 'active'),
+    to: (job) =>
+      mayDispute(job)
+        ? { stage: 'tests', status: 'active' }
+        : { stage: 'build', status: 'needs-human' },
+  },
   'gate.passed': {
     actor: 'spine',
     refuse: at('gate', 'active'),
@@ -123,14 +166,9 @@ const RULES: Readonly<Record<EventType, Rule>> = {
   },
   'gate.failed': step('gate', 'build'),
   'review.passed': step('review', 'risk'),
-  'review.changes': {
-    actor: 'spine',
-    refuse: at('review', 'active'),
-    to: (job) =>
-      job.reviewRound < MAX_REVIEW_ROUNDS
-        ? { stage: 'build', status: 'active' }
-        : { stage: 'review', status: 'needs-human' },
-  },
+  'review.changes': sentBack('build'),
+  // A missing or weak test is the test writer's to mend, never the builder's.
+  'review.tests-weak': sentBack('tests'),
   'risk.assessed': {
     actor: 'spine',
     refuse: (job, event) =>
@@ -163,12 +201,7 @@ const RULES: Readonly<Record<EventType, Rule>> = {
   resume: {
     actor: 'human',
     refuse: (job) => (job.status === 'needs-human' ? undefined : 'the job does not need a human'),
-    // Findings that stood after the last round need a build: reviewing the same commit again
-    // could only pass by luck.
-    to: (job) => ({
-      stage: job.history.at(-1)?.event === 'review.changes' ? 'build' : job.stage,
-      status: 'active',
-    }),
+    to: (job) => ({ stage: resumeAt(job), status: 'active' }),
   },
   cancel: {
     actor: 'human',

@@ -53,7 +53,8 @@ The Dafny pilot (`docs/plan.md`, follow-ups) needs its own ADR and the owner's d
 | --- | --- | --- |
 | `spec-sent-back` | its first event at `spec-approval` is `spec.changes-requested` | Spec approved as first written |
 | `checks-failed` | its first event at `gate` is `gate.failed` | Checks passed the first time |
-| `review-sent-back` | its first event at `review` is `review.changes` | Review passed in its first round |
+| `tests-disputed` | the builder refused its tests (`build.disputed`) | none |
+| `review-sent-back` | its first event at `review` is `review.changes` or `review.tests-weak` | Review passed in its first round |
 | `findings-refuted` | the refuter rejected a blocker or a major | Per reviewer: refuted |
 | `limit-reached` | an agent run hit its turns or its budget | Per agent: hit a limit |
 | `needed-person` | it stopped with `needs-human` | Stops that needed a person |

@@ -2,8 +2,9 @@ import { REVIEW_LENSES, type ReviewLens } from 'factory-pack';
 
 import type { Job, RiskBand } from '#spine/job.ts';
 import { quoted } from '#spine/public-text.ts';
-import { READ_FIRST } from '#spine/step-context.ts';
-import { blocks, type Finding } from '#spine/review-docs.ts';
+import { oneLine } from '#spine/reach.ts';
+import { READ_FIRST, TESTS_DOC } from '#spine/step-context.ts';
+import { blocks, untestable, type Finding } from '#spine/review-docs.ts';
 
 /** What the pull request says about how the change was made; every field comes from the job. */
 export interface Evidence {
@@ -18,8 +19,10 @@ export interface Evidence {
   readonly specDigest: string;
   /** The spec's numbered criteria and properties (`C1`, `P1`). */
   readonly items: readonly string[];
-  /** Paths of the property tests approved with the spec. */
-  readonly propertyTests: readonly string[];
+  /** The test writer's files, as the builder had to take them. */
+  readonly testFiles: readonly string[];
+  /** Why the test writer wrote no test; empty when it did. */
+  readonly noTests: string;
   readonly lenses: readonly ReviewLens[];
   /** The findings of the last review round. */
   readonly findings: readonly Finding[];
@@ -57,7 +60,8 @@ function sinceApproval(job: Job): readonly { readonly event: string; readonly at
   return job.history.slice(job.history.findLastIndex((h) => h.event === 'spec.approved'));
 }
 
-function stageTable({ job, specDigest, head, lenses, deepChecks }: Evidence): string {
+function stageTable(evidence: Evidence): string {
+  const { job, specDigest, head, lenses, deepChecks, testFiles } = evidence;
   const events = sinceApproval(job);
   const last = (event: string): string => events.findLast((h) => h.event === event)?.at ?? '';
   const failed = events.filter((h) => h.event === 'gate.failed').length;
@@ -65,6 +69,11 @@ function stageTable({ job, specDigest, head, lenses, deepChecks }: Evidence): st
   const again = failed === 0 ? '' : `, after ${String(failed)} failed`;
   const rows = [
     ['Spec', `approved by a person (sha256 \`${specDigest.slice(0, 16)}\`)`, 'spec.approved'],
+    [
+      'Tests',
+      `${String(testFiles.length)} files written, changed or removed by the test writer`,
+      'tests.written',
+    ],
     ['Build', `commit \`${head.slice(0, 12)}\``, 'build.done'],
     ['Gate', `checks passed on a clean checkout${deep}${again}`, 'gate.passed'],
     ['Review', `passed in round ${String(job.reviewRound)}: ${lenses.join(', ')}`, 'review.passed'],
@@ -81,17 +90,16 @@ function stageTable({ job, specDigest, head, lenses, deepChecks }: Evidence): st
 
 /** What the reader must not take for shown: the limits of every check above. */
 function unproved(evidence: Evidence): string {
-  const { items, propertyTests, lenses, deepChecks, diffCut } = evidence;
+  const { testFiles, coverage, lenses, deepChecks, diffCut } = evidence;
   const skipped = REVIEW_LENSES.filter((lens) => !lenses.includes(lens));
-  const properties = items.filter((item) => item.startsWith('P'));
   const lines = [
     'Tests and property tests look for a counterexample. That none was found is not a proof.',
     "The reviews and the risk assessment are models' judgments; the spine checked their form.",
     'Libraries, the compiler or runtime, and the code this change calls are taken as correct.',
   ];
-  if (properties.length > 0 && propertyTests.length === 0) {
-    lines.push(`No property test was approved for ${properties.join(', ')}.`);
-  }
+  if (testFiles.length === 0) lines.push('No test was written before the build.');
+  const unshown = untestable(coverage);
+  if (unshown.length > 0) lines.push(`No test can show ${unshown.join(', ')}: judge it yourself.`);
   if (skipped.length > 0) lines.push(`Not reviewed on this band: ${skipped.join(', ')}.`);
   if (deepChecks === 'none') lines.push('The project has no deep checks.');
   if (deepChecks === 'low-band') lines.push('Deep checks do not run on the low band.');
@@ -134,15 +142,21 @@ function risk({ job, assessed, contested, ruleReasons, riskReasons }: Evidence):
   );
 }
 
-function checkedParts({ coverage, propertyTests, job }: Evidence): string {
+function checkedParts({ coverage, testFiles, noTests, job }: Evidence): string {
   const file = `round-${String(job.reviewRound)}/review-tests.md`;
   const named =
     coverage === ''
       ? 'The spec numbers no criterion or property, so no list of what covers them was asked for.'
       : `What covers each criterion (C) and property (P), as the tests reviewer names it:\n\n${quoted(coverage, MAX_PART, file)}`;
-  if (propertyTests.length === 0) return named;
-  const files = quoted(propertyTests.join('\n'), MAX_PART, 'spec.md');
-  return `${named}\n\nProperty tests approved with the spec and committed unchanged:\n\n${files}`;
+  if (testFiles.length === 0) {
+    if (noTests === '') return named;
+    return `${named}\n\nThe test writer wrote no test because:\n\n${quoted(noTests, MAX_PART, TESTS_DOC)}`;
+  }
+  const files = quoted(testFiles.map(oneLine).join('\n'), MAX_PART, TESTS_DOC);
+  return (
+    `${named}\n\nWritten, changed or removed by a separate agent from the issue and the spec. It was ` +
+    `not given the new code, and the builder could not change these files:\n\n${files}`
+  );
 }
 
 /** The pull request's body. */

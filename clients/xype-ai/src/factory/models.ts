@@ -13,7 +13,8 @@ import {
 const STEPS: Readonly<Record<ModelStep, readonly [name: string, about: string]>> = {
   intake: ['Read the issue', 'Decides whether the issue is clear enough to work on'],
   spec: ['Write the spec', 'Says what will be built, for your approval'],
-  build: ['Build', 'Writes the code and its tests'],
+  tests: ['Write the tests', 'Turns the approved spec into tests before the code exists'],
+  build: ['Build', 'Writes the code that makes the tests pass'],
   review: ['Review', 'Looks for problems in the change'],
   'review-high-risk': ['Review of high-risk changes', 'The same, when the change is risky'],
   refute: ['Check the findings', 'Drops review findings that do not hold'],

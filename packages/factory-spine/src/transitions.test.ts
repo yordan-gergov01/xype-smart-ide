@@ -13,6 +13,7 @@ const TO_REVIEW: readonly FactoryEvent[] = [
   { type: 'intake.accepted' },
   { type: 'spec.written' },
   { type: 'spec.approved' },
+  { type: 'tests.written' },
   { type: 'build.done' },
   { type: 'gate.passed', band: 'low' },
 ];
@@ -32,6 +33,7 @@ describe('the happy path', () => {
       'intake.accepted',
       'spec.written',
       'spec.approved',
+      'tests.written',
       'build.done',
       'gate.passed',
       'review.passed',
@@ -63,7 +65,7 @@ describe('the happy path', () => {
     expect(job.history[2]).toMatchObject({
       at: T0.toISOString(),
       from: 'spec-approval',
-      to: 'build',
+      to: 'tests',
       status: 'active',
     });
   });
@@ -77,7 +79,7 @@ describe('the happy path', () => {
 
 describe('loops back', () => {
   it('sends a failed gate back to build', () => {
-    expect(walk([...TO_REVIEW.slice(0, 4), { type: 'gate.failed' }]).stage).toBe('build');
+    expect(walk([...TO_REVIEW.slice(0, 5), { type: 'gate.failed' }]).stage).toBe('build');
   });
 
   it('sends requested spec changes back to spec', () => {
@@ -102,8 +104,9 @@ describe('loops back', () => {
   });
 
   it.each([
-    ['build', TO_REVIEW.slice(0, 3)],
-    ['gate', TO_REVIEW.slice(0, 4)],
+    ['tests', TO_REVIEW.slice(0, 3)],
+    ['build', TO_REVIEW.slice(0, 4)],
+    ['gate', TO_REVIEW.slice(0, 5)],
     ['review', TO_REVIEW],
     ['risk', [...TO_REVIEW, { type: 'review.passed' }]],
     ['pr', [...TO_REVIEW, { type: 'review.passed' }, { type: 'risk.assessed', band: 'low' }]],
@@ -148,6 +151,7 @@ describe('a job sent back from its pull request', () => {
       [
         { type: 'spec.written' },
         { type: 'spec.approved' },
+        { type: 'tests.written' },
         { type: 'build.done' },
         { type: 'gate.passed', band: 'high' },
       ],
@@ -201,6 +205,28 @@ describe('merged work', () => {
   });
 });
 
+describe('the tests of a spec', () => {
+  const building = walk(TO_REVIEW.slice(0, 4));
+
+  it('go back to their writer once when the builder refuses them, then to a person', () => {
+    const again = apply(building, { type: 'build.disputed' });
+    expect(again).toMatchObject({ stage: 'tests', status: 'active' });
+    const twice = walk([{ type: 'tests.written' }, { type: 'build.disputed' }], again);
+    expect(twice).toMatchObject({ stage: 'build', status: 'needs-human' });
+    expect(apply(twice, { type: 'resume' })).toMatchObject({ stage: 'build', status: 'active' });
+    const fresh = walk([{ type: 'spec.changes-requested' }, ...TO_REVIEW.slice(1, 4)], twice);
+    expect(apply(fresh, { type: 'build.disputed' }).stage).toBe('tests');
+  });
+
+  it('go back to their writer when a review finds them wanting, also after the last round', () => {
+    const weak = walk([...TO_REVIEW, { type: 'review.tests-weak' }]);
+    expect(weak).toMatchObject({ stage: 'tests', status: 'active', reviewRound: 1 });
+    const last = walk([...TO_REVIEW.slice(3), { type: 'review.tests-weak' }], weak);
+    expect(last).toMatchObject({ stage: 'review', status: 'needs-human', reviewRound: 2 });
+    expect(apply(last, { type: 'resume' })).toMatchObject({ stage: 'tests', status: 'active' });
+  });
+});
+
 describe('side exits', () => {
   it('needs a human when intake lacks information', () => {
     expect(walk([{ type: 'intake.needs-info' }])).toMatchObject({
@@ -214,7 +240,7 @@ describe('side exits', () => {
   });
 
   it('needs a human when a stage fails, and resumes there', () => {
-    const failed = walk([...TO_REVIEW.slice(0, 3), { type: 'stage.failed' }]);
+    const failed = walk([...TO_REVIEW.slice(0, 4), { type: 'stage.failed' }]);
     expect(failed).toMatchObject({ stage: 'build', status: 'needs-human' });
     expect(apply(failed, { type: 'resume' })).toMatchObject({
       stage: 'build',
@@ -232,8 +258,9 @@ describe('side exits', () => {
 
 describe('refusals', () => {
   const refused: readonly [string, readonly FactoryEvent[], FactoryEvent][] = [
-    ['a review without a passed gate', TO_REVIEW.slice(0, 4), { type: 'review.passed' }],
+    ['a review without a passed gate', TO_REVIEW.slice(0, 5), { type: 'review.passed' }],
     ['a merge before the PR', [...TO_REVIEW, { type: 'review.passed' }], { type: 'merge.done' }],
+    ['a build before its tests', TO_REVIEW.slice(0, 3), { type: 'build.done' }],
     ['a build before spec approval', TO_REVIEW.slice(0, 2), { type: 'build.done' }],
     ['an approval of an unwritten spec', TO_REVIEW.slice(0, 1), { type: 'spec.approved' }],
     ['a resume of an active job', [], { type: 'resume' }],

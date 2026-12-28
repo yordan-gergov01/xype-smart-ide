@@ -93,7 +93,7 @@ def test_a_whole_job_folds_into_where_it_ended() -> None:
     events = whole_job(START)
     merged, end = START + timedelta(minutes=100), START + timedelta(minutes=160)
     done = JobState(
-        seq=10,
+        seq=11,
         stage=Stage.VERIFY,
         status=Status.DONE,
         review_round=1,
@@ -105,7 +105,7 @@ def test_a_whole_job_folds_into_where_it_ended() -> None:
         finished_at=end,
     )
     assert _folded(events) == done
-    before = replace(done, seq=9, status=Status.ACTIVE, updated_at=merged, finished_at=None)
+    before = replace(done, seq=10, status=Status.ACTIVE, updated_at=merged, finished_at=None)
     assert _folded(events[:-1]) == before
 
 

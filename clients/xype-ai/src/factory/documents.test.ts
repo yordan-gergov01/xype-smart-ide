@@ -117,6 +117,8 @@ describe('the documents of a job', () => {
       'round-1/refute.md',
       'gate.log',
       'build.md',
+      'dispute.md',
+      'tests.md',
       'intake.md',
       'issue.md',
     ];
@@ -125,7 +127,7 @@ describe('the documents of a job', () => {
       ['Look here first', 'last-problem.md'],
       ['Task', 'issue.md', 'intake.md'],
       ['Plan', 'spec.md'],
-      ['Work', 'build.md', 'gate.log'],
+      ['Work', 'tests.md', 'dispute.md', 'build.md', 'gate.log'],
       ['Review', 'round-2/refute.md', 'round-1/refute.md', 'contested.md'],
       ['Result', 'evidence.md'],
     ]);
@@ -147,6 +149,10 @@ describe('guideOf', () => {
       'not every criterion',
     ],
     [{ stage: 'verify', status: 'needs-human', history: [event('stage.failed')] }, 'last problem'],
+    [
+      { stage: 'build', status: 'needs-human', history: [event('build.disputed')] },
+      'a test does not fit the spec',
+    ],
     [{ stage: 'verify', status: 'done' }, 'finished'],
     [{ stage: 'build', status: 'rejected' }, 'stopped'],
   ] as const)('says what a person does now (%#)', (job, words) => {

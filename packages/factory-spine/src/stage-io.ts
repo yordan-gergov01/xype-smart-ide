@@ -11,13 +11,15 @@ export const FIRST_LINE = {
   decision: /^DECISION: (accept|needs-info|reject)$/,
   verdict: /^VERDICT: (PASS|CHANGES)$/,
   band: /^BAND: (low|medium|high)$/,
+  tests: /^TESTS: (WRITTEN|NONE)$/,
+  dispute: /^DISPUTE: (TESTS)$/,
   title: /^# (\S.*)$/,
   any: /^([^]*)$/,
 } as const;
 export type FirstLine = keyof typeof FIRST_LINE;
 /** Longer than any verdict with marks around it; it also bounds the trimming. */
 const MAX_KEYED_LINE = 200;
-const KEYED: ReadonlySet<FirstLine> = new Set(['decision', 'verdict', 'band']);
+const KEYED: ReadonlySet<FirstLine> = new Set(['decision', 'verdict', 'band', 'tests', 'dispute']);
 
 export interface StageOutput {
   readonly text: string;

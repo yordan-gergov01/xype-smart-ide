@@ -93,7 +93,7 @@ _Avoid_: retrospective, self-improvement
 
 **Recorded session**: a stream-json transcript used as a test fixture by the fake runner and the fake claude. The first ones are synthetic, written to the documented shapes; real recordings of sample repos replace them, scrubbed of paths and names.
 
-**Agent**: a Claude Code subagent definition that does the open-ended work of one stage (intake, spec-writer, builder, reviewer, refuter, risk-assessor, verifier, explorer, retro).
+**Agent**: a Claude Code subagent definition that does the open-ended work of one stage (intake, spec-writer, test-writer, builder, reviewer, refuter, risk-assessor, verifier, explorer, retro).
 
 **Spec approval**: the human decision that a job's spec may be built; always required. It holds for the exact text the person was shown (`spec-approved` keeps its sha256).
 
@@ -101,7 +101,13 @@ _Avoid_: retrospective, self-improvement
 
 **Property**: a statement in the spec that holds for every input or every order of operations (`P1. ...`), so a property-based test can check it; required from medium risk on.
 
-**Property test**: a test file that checks a property over many inputs; written by the spec writer inside the spec, approved with it, committed by the spine and out of the builder's hands.
+**Property test**: a test that checks a property over many inputs; written by the test writer from the approved property.
+
+**Test writer**: the agent that turns the issue and the approved spec into tests before the build. It never sees the build, and the builder cannot change its files.
+
+**Dispute**: the builder's refusal of a test that does not fit the spec (`dispute.md`); the test writer answers it once for a spec, then a person decides.
+
+**Tests commit**: the test writer's files alone on the job's base; every commit of the build takes them from there.
 
 **Escape hatch**: a change that makes a check pass without meeting it (a skipped or deleted test, a silenced checker, an unproved part); it puts the job in the high band.
 

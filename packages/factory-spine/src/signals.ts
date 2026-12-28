@@ -1,10 +1,12 @@
 import { firstLeft, has, hitLimit, stopsOf, type JobRecord } from '#spine/scores.ts';
+import { REVIEW_EVENTS } from '#spine/transitions.ts';
 
 /** What can go wrong in a job, told from its record by code and never by an agent. */
 export const SIGNALS = {
   'spec-sent-back': 'a person sent the first spec back',
   'checks-failed': 'the first build failed the checks',
   'review-sent-back': 'the first review asked for changes',
+  'tests-disputed': 'the builder refused the tests it was given',
   'findings-refuted': 'reviewers raised blockers or majors that were refuted',
   'limit-reached': 'an agent used up its turns or its budget',
   'needed-person': 'the job stopped until a person stepped in',
@@ -23,7 +25,8 @@ export const MIN_JOBS = 2;
 const SHOWS: Readonly<Record<Signal, (record: JobRecord) => boolean>> = {
   'spec-sent-back': ({ job }) => firstLeft(job, 'spec-approval') === 'spec.changes-requested',
   'checks-failed': ({ job }) => firstLeft(job, 'gate') === 'gate.failed',
-  'review-sent-back': ({ job }) => firstLeft(job, 'review') === 'review.changes',
+  'review-sent-back': ({ job }) => REVIEW_EVENTS.includes(firstLeft(job, 'review') ?? ''),
+  'tests-disputed': ({ job }) => has(job, 'build.disputed'),
   'findings-refuted': ({ reviews }) => reviews.lenses.some((lens) => lens.refuted > 0),
   'limit-reached': ({ runs }) => runs.some(hitLimit),
   'needed-person': ({ job }) => stopsOf(job) > 0,

@@ -7,8 +7,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GitError, InvalidJobIdError, UnsafePathError } from '#spine/errors.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
 import { commonGitDir, git, gitValue } from '#spine/git.ts';
-import { commitFiles, removeTestDir, sampleRepo } from '#spine/testing/git-repo.ts';
-import { Worktrees } from '#spine/worktrees.ts';
+import { commitFiles, removeTestDir, sampleRepo, writeFiles } from '#spine/testing/git-repo.ts';
+import type { FileRange } from '#spine/work-commit.ts';
+import { Worktrees, type Worktree } from '#spine/worktrees.ts';
 
 let repo: string;
 let home: string;
@@ -92,47 +93,110 @@ describe('Worktrees', { timeout: 30_000 }, () => {
     expect(await lstatIfAny(marker)).toBeUndefined();
   });
 
-  it('commits the given files as given, never through a link', async () => {
-    const base = await trees.projectHead();
-    const tree = await trees.ensure('issue-7', base);
-    expect(await trees.commitAll(tree, [], 'nothing')).toBe(false);
-    const file = { path: 'src/deep/a.ts', text: 'x\n' };
-    expect(await trees.commitAll(tree, [file], 'one')).toBe(true);
-    expect(await trees.readAtBase(await trees.head(tree), file.path)).toBe('x\n');
-    await symlink(home, join(tree.path, 'away'), 'junction');
-    await expect(
-      trees.commitAll(tree, [{ path: 'away/b.ts', text: 'x\n' }], 'two'),
-    ).rejects.toBeInstanceOf(UnsafePathError);
-    expect(await lstatIfAny(join(home, 'b.ts'))).toBeUndefined();
+  /** A commit of tests on the base, put aside as the test writer's. */
+  async function testsOf(tree: Worktree, files: Record<string, string>): Promise<FileRange> {
+    const from = await trees.head(tree);
+    await writeFiles(tree.path, files);
+    await trees.commitAll(tree, 'tests');
+    return { from, to: await trees.head(tree) };
+  }
+
+  it('commits the kept files as they were, never through a link', async () => {
+    const tree = await trees.ensure('issue-7', await trees.projectHead());
+    expect(await trees.commitAll(tree, 'nothing')).toBe(false);
+    const keep = [await testsOf(tree, { 'tests/a.ts': 'x\n' })];
+    await rm(join(tree.path, 'tests'), { recursive: true });
+    await symlink(home, join(tree.path, 'tests'), 'junction');
+    await expect(trees.commitAll(tree, 'two', { keep })).rejects.toBeInstanceOf(UnsafePathError);
+    expect(await lstatIfAny(join(home, 'a.ts'))).toBeUndefined();
   });
 
-  it('commits an approved file whatever a stage did to the index or the ignore rules', async () => {
-    const base = await trees.projectHead();
+  it('keeps the tests whatever a stage did to them, the index or the ignore rules', async () => {
+    const base = await commitFiles(repo, { 'tests/old.ts': 'old\n' });
     const tree = await trees.ensure('issue-7', base);
-    const approved = { path: 'src/p.property.ts', text: 'approved\n' };
-    await writeFile(join(tree.path, '.gitignore'), 'src/\n');
-    expect(await trees.commitAll(tree, [approved], 'chore: first')).toBe(true);
-    // Out of the index and ignored.
-    await git(tree.path, ['rm', '-q', '--cached', approved.path]);
-    await writeFile(join(tree.path, 'b.ts'), 'x\n');
-    await trees.commitAll(tree, [approved], 'chore: second');
-    expect(await trees.readAtBase(await trees.head(tree), approved.path)).toBe('approved\n');
-    // A weaker copy staged and hidden, and a lock left by a stopped git call.
-    await writeFile(join(tree.path, approved.path), 'weaker\n');
-    await git(tree.path, ['add', '-f', approved.path]);
-    await git(tree.path, ['update-index', '--skip-worktree', approved.path]);
+    await rm(join(tree.path, 'tests/old.ts'));
+    const keep = [await testsOf(tree, { 'tests/p.ts': 'kept\n', 'tests/q.ts': 'kept\n' })];
+    const kept = async (): Promise<unknown[]> => {
+      const head = await trees.head(tree);
+      expect((await trees.state(tree)).clean).toBe(true);
+      return Promise.all(
+        ['tests/p.ts', 'tests/q.ts', 'tests/old.ts'].map((path) => trees.readAtBase(head, path)),
+      );
+    };
+    const all = ['kept\n', 'kept\n', undefined];
+    // Deleted, out of the index and ignored, and a test the writer removed is back.
+    await writeFiles(tree.path, { '.gitignore': 'tests/\n', 'tests/old.ts': 'back\n' });
+    await git(tree.path, ['rm', '-q', '--cached', 'tests/p.ts']);
+    await rm(join(tree.path, 'tests/q.ts'));
+    expect(await trees.commitAll(tree, 'first', { keep })).toBe(true);
+    expect(await kept()).toEqual(all);
+    // A weaker copy staged and hidden, a folder in a test's place, and a stopped git's lock.
+    await writeFile(join(tree.path, 'tests/p.ts'), 'weaker\n');
+    await git(tree.path, ['add', '-f', 'tests/p.ts']);
+    await git(tree.path, ['update-index', '--skip-worktree', 'tests/p.ts']);
+    await rm(join(tree.path, 'tests/q.ts'));
+    await writeFiles(tree.path, { 'tests/q.ts/in.ts': 'x\n' });
     const lock = ['rev-parse', '--path-format=absolute', '--git-path', 'index.lock'];
     await writeFile(await gitValue(tree.path, lock), '');
-    expect(await trees.commitAll(tree, [approved], 'chore: third')).toBe(false);
-    expect(await trees.readAtBase(await trees.head(tree), approved.path)).toBe('approved\n');
+    expect(await trees.commitAll(tree, 'second', { keep })).toBe(false);
+    expect(await kept()).toEqual(all);
+    // A file in the place of the whole folder.
+    await rm(join(tree.path, 'tests'), { recursive: true });
+    await writeFile(join(tree.path, 'tests'), 'x\n');
+    await trees.commitAll(tree, 'third', { keep });
+    expect(await kept()).toEqual(all);
+  });
+
+  it('drops what stands in the way of the tests: another letter case, a folder', async () => {
+    const base = await commitFiles(repo, { 'tests/old.ts': 'old\n' });
+    const tree = await trees.ensure('issue-7', base);
+    await rm(join(tree.path, 'tests/old.ts'));
+    const range = await testsOf(tree, { 'tests/a.ts': 'kept\n' });
+    await trees.resetTo(tree, base);
+    await writeFiles(tree.path, { 'tests/A.ts': 'build\n' });
+    await rm(join(tree.path, 'tests/old.ts'));
+    await writeFiles(tree.path, { 'tests/old.ts/in.ts': 'build\n' });
+    await trees.commitAll(tree, 'build', { keep: [range] });
+    expect((await trees.changedPaths(tree, base)).sort()).toEqual(['tests/a.ts', 'tests/old.ts']);
+    expect(await trees.readAtBase(await trees.head(tree), 'tests/a.ts')).toBe('kept\n');
     expect((await trees.state(tree)).clean).toBe(true);
+  });
+
+  it.skipIf(process.platform === 'win32')('refuses a link as a test', async () => {
+    const tree = await trees.ensure('issue-7', await trees.projectHead());
+    await symlink('/etc/hostname', join(tree.path, 'a.test.ts'));
+    await expect(trees.commitAll(tree, 'work', { only: () => true })).rejects.toThrow('a.test.ts');
+  });
+
+  it('takes ignored output away with a reset when asked, never installed libraries', async () => {
+    const base = await commitFiles(repo, { '.gitignore': 'dist/\nnode_modules/\n' });
+    const tree = await trees.ensure('issue-7', base);
+    const files = { 'dist/a.js': 'x\n', 'node_modules/a/i.js': 'x\n' };
+    await writeFiles(tree.path, files);
+    await trees.resetTo(tree, base);
+    expect(await lstatIfAny(join(tree.path, 'dist/a.js'))).toBeDefined();
+    await trees.resetTo(tree, base, { ignored: true });
+    expect(await lstatIfAny(join(tree.path, 'dist/a.js'))).toBeUndefined();
+    expect(await lstatIfAny(join(tree.path, 'node_modules/a/i.js'))).toBeDefined();
+  });
+
+  it('refuses a commit with files outside what it may touch, and names them', async () => {
+    const tree = await trees.ensure('issue-7', await trees.projectHead());
+    await writeFiles(tree.path, { 'a.test.ts': 'x\n', 'a.ts': 'x\n' });
+    const only = (path: string): boolean => path.endsWith('.test.ts');
+    await expect(trees.commitAll(tree, 'work', { only })).rejects.toThrow('not tests: a.ts;');
+    await rm(join(tree.path, 'a.ts'));
+    expect(await trees.commitAll(tree, 'work', { only })).toBe(true);
+    await writeFile(join(await commonGitDir(repo), 'info', 'exclude'), 'b.test.ts\n');
+    await writeFiles(tree.path, { 'b.test.ts': 'x\n' });
+    await expect(trees.commitAll(tree, 'more', { only })).rejects.toThrow('ignore rules');
   });
 
   it.runIf(process.platform === 'win32')('drops a file named nul before a commit', async () => {
     const tree = await trees.ensure('issue-7', await trees.projectHead());
     await writeFile(`\\\\?\\${tree.path}\\nul`, 'x');
     await writeFile(join(tree.path, 'a.ts'), 'x\r\n');
-    expect(await trees.commitAll(tree, [], 'chore: work')).toBe(true);
+    expect(await trees.commitAll(tree, 'chore: work')).toBe(true);
     // Committed with LF, though the file has CRLF.
     expect(await trees.readAtBase(await trees.head(tree), 'a.ts')).toBe('x\n');
     expect((await trees.state(tree)).clean).toBe(true);
@@ -143,10 +207,10 @@ describe('Worktrees', { timeout: 30_000 }, () => {
     const tree = await trees.ensure('issue-7', base);
     await git(tree.path, ['init', '-q', 'sub']);
     await commitFiles(join(tree.path, 'sub'), { 'a.ts': 'x\n' });
-    await expect(trees.commitAll(tree, [], 'chore: work')).rejects.toThrow('nested repository');
+    await expect(trees.commitAll(tree, 'chore: work')).rejects.toThrow('nested repository');
     // Also when a stage already staged it.
     await git(tree.path, ['add', 'sub']);
-    await expect(trees.commitAll(tree, [], 'chore: work')).rejects.toThrow('nested repository');
+    await expect(trees.commitAll(tree, 'chore: work')).rejects.toThrow('nested repository');
     await trees.resetTo(tree, base);
     expect(await lstatIfAny(join(tree.path, 'sub'))).toBeUndefined();
   });
@@ -157,7 +221,7 @@ describe('Worktrees', { timeout: 30_000 }, () => {
     await mkdir(outside);
     await writeFile(join(outside, 'private.txt'), 'private\n');
     await symlink(outside, join(tree.path, 'link'), 'junction');
-    await trees.commitAll(tree, [], 'chore: work').catch(() => false);
+    await trees.commitAll(tree, 'chore: work').catch(() => false);
     const { stdout } = await git(tree.path, ['ls-tree', '-r', '--name-only', 'HEAD']);
     expect(stdout).not.toContain('private.txt');
   });

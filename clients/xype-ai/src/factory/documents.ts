@@ -25,6 +25,8 @@ const PLACES: Readonly<Record<string, Group>> = {
   'intake.md': 'Task',
   'owner-notes.md': 'Task',
   'spec.md': 'Plan',
+  'tests.md': 'Work',
+  'dispute.md': 'Work',
   'build.md': 'Work',
   'gate.log': 'Work',
   'contested.md': 'Review',
@@ -56,6 +58,8 @@ const WORDS: Readonly<Record<string, Standing>> = {
   'DECISION: reject': { words: 'Refused', tone: 'bad' },
   'VERDICT: PASS': { words: 'Passed', tone: 'good' },
   'VERDICT: CHANGES': { words: 'Asks for changes', tone: 'bad' },
+  'TESTS: WRITTEN': { words: 'Written', tone: 'good' },
+  'TESTS: NONE': { words: 'None needed', tone: 'wait' },
   'BAND: low': { words: 'Low risk', tone: 'good' },
   'BAND: medium': { words: 'Medium risk', tone: 'wait' },
   'BAND: high': { words: 'High risk', tone: 'bad' },
@@ -65,6 +69,7 @@ const WORDS: Readonly<Record<string, Standing>> = {
 const DECIDES: readonly (readonly [RegExp, string])[] = [
   [/^intake\.md$/, 'DECISION: '],
   [/^round-\d+\/re(?:view-[a-z]+|fute)\.md$/, 'VERDICT: '],
+  [/^tests\.md$/, 'TESTS: '],
   [/^rule-band\.md$/, 'BAND: '],
 ];
 

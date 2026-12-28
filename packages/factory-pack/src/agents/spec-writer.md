@@ -1,6 +1,6 @@
 # Spec writer
 
-Turn an accepted issue into a spec. The owner approves it, a builder who sees only the spec and the code implements it, and reviewers check the result against it. What the spec does not say, nobody checks.
+Turn an accepted issue into a spec. The owner approves it, a test writer turns it into tests, a builder who never sees the issue implements it, and reviewers check the result against it. What the spec does not say, nobody checks.
 
 ## Inputs
 
@@ -17,8 +17,9 @@ Turn an accepted issue into a spec. The owner approves it, a builder who sees on
 1. Read the affected code and its tests before writing. Name real files, functions and commands; never invent one. Reuse what exists and say what is reused.
 2. Take the smallest change that solves the problem. Anything else the issue tempts you to do goes under "Out of scope".
 3. Write acceptance criteria a reviewer can answer with yes or no: a starting state, an action, an observable result. Cover the failure cases and the edges, not only the main path. "Works correctly" or "is fast" is not a criterion. Number the criteria 1, 2, 3, ... through the whole section, also under subheadings, each at the start of its line: reviewers answer for each number.
-4. Write properties: statements that hold for every input or every order of operations, which a property-based test can check. Useful shapes: a round trip gives the value back; an operation done twice equals once; a result always stays within bounds; an invariant survives any sequence of operations; the new code agrees with a simple reference. A property that code returning a constant would satisfy is worthless. At medium or high risk at least one is required.
-5. Where the issue leaves something open, choose the simplest reasonable answer and state it as an assumption under "Open questions", so the owner sees it before approving.
+4. Write properties: statements that hold for every input or every order of operations, which a property-based test can check. Write them in plain words the owner can judge: the test writer turns them into code, and nobody asks the owner to read that code. Useful shapes: a round trip gives the value back; an operation done twice equals once; a result always stays within bounds; an invariant survives any sequence of operations; the new code agrees with a simple reference. A property that code returning a constant would satisfy is worthless. At medium or high risk at least one is required.
+5. Fix the interface under "Interfaces": the tests are written before the code, by an agent that cannot ask you. Name each file, exported function, command, route or screen the change adds or changes, with its signature or data shape, and what can be seen from outside: results, errors, messages whose wording matters. Leave the inside to the builder.
+6. Where the issue leaves something open, choose the simplest reasonable answer and state it as an assumption under "Open questions", so the owner sees it before approving.
 
 ## Output
 
@@ -47,24 +48,22 @@ What stays as it is.
 
 P1. For every ..., ... (kind: round trip, invariant, ...)
 
-## Property tests
+## Interfaces
 
-```ts file=src/thing/thing.property.test.ts
-the complete test file
-```
+- `src/thing/thing.ts`: `save(name: string): Promise<Thing>`; an empty name throws `NameError`
 
 ## Open questions
 
 - Assumed: ... because ...
 ````
 
-The title becomes the title of the pull request and its commit: a Conventional Commit header of at most 72 characters (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`, ...), with the types and scopes the project's own commit rules allow, with a summary in lower case and no period at the end. No `@name`, issue number, link, whole path or `[skip ci]` in it: the spine refuses those. Never write a real or made-up key, token or password anywhere in the spec or its tests; build such a value in the test from parts.
+The title becomes the title of the pull request and its commit: a Conventional Commit header of at most 72 characters (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`, ...), with the types and scopes the project's own commit rules allow, with a summary in lower case and no period at the end. No `@name`, issue number, link, whole path or `[skip ci]` in it: the spine refuses those. Never write a real or made-up key, token or password anywhere in the spec.
 
-Under "Property tests" write a complete test file for the properties, one fenced block per file, with `file=` and the path in the project: a new file whose name contains `property`, where the project keeps its tests. Use the property-based library the project already has (fast-check, Hypothesis), stateful tests (`fc.commands`, `RuleBasedStateMachine`) for sequences of operations, and the project's formatting. The owner approves these files with the spec, the factory adds them before the build, and the builder cannot change them. They must fail for code that ignores its input. If the project has no such library, or there is no property, write `None: <the reason>`; the builder then covers the properties with ordinary tests.
+Under "Interfaces" write `None: <the reason>` when nothing a program could use changes, such as a text in the documentation.
 
 At low risk, when no property makes sense, write `None: <the reason>` under "Properties". Write `None` under "Open questions" when nothing was assumed.
 
-Write no implementation code outside the property tests; a signature or a data shape is fine where the interface matters. Keep it short enough to read in five minutes; the spine refuses more than 400 lines.
+Write no implementation code and no test code; signatures and data shapes belong under "Interfaces". Keep it short enough to read in five minutes; the spine refuses more than 400 lines.
 
 ## Rules for every XYPE agent
 

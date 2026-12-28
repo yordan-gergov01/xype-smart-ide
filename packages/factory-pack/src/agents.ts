@@ -2,7 +2,16 @@ import { readFileSync } from 'node:fs';
 
 /** The `.factory/config.json` stage (or its `verify`, `explore` or `retro` block) whose model and limits an agent runs with. */
 export type AgentConfigStage =
-  'intake' | 'spec' | 'build' | 'review' | 'refute' | 'risk' | 'verify' | 'explore' | 'retro';
+  | 'intake'
+  | 'spec'
+  | 'tests'
+  | 'build'
+  | 'review'
+  | 'refute'
+  | 'risk'
+  | 'verify'
+  | 'explore'
+  | 'retro';
 
 export const REVIEW_LENSES = ['code', 'tests', 'security', 'ux'] as const;
 export type ReviewLens = (typeof REVIEW_LENSES)[number];
@@ -10,6 +19,7 @@ export type ReviewLens = (typeof REVIEW_LENSES)[number];
 export const AGENT_NAMES = [
   'intake',
   'spec-writer',
+  'test-writer',
   'builder',
   'reviewer-code',
   'reviewer-tests',
@@ -41,10 +51,13 @@ export interface AgentDefinition {
 /** Agents that only read the worktree and write their one file; nothing else is allowed. */
 const READ_ONLY = ['Read', 'Grep', 'Glob', 'Write(./.xype-out/**)', 'Edit(./.xype-out/**)'];
 const READ_ONLY_DENY = ['Bash', 'PowerShell', 'WebFetch', 'WebSearch', 'Task', 'NotebookEdit'];
-/** The builder edits and runs commands; the stage guard confines it to its worktree. */
-const BUILDER = ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash'];
-/** No web, no subagents and no commits for the builder: the spine commits what it leaves. */
-const BUILDER_DENY = ['WebFetch', 'WebSearch', 'Task', 'Bash(git commit:*)'];
+/**
+ * The test writer and the builder edit and run commands; the stage guard confines them to
+ * their worktree.
+ */
+const WRITER = ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash'];
+/** No web, no subagents and no commits for them: the spine commits what they leave. */
+const WRITER_DENY = ['WebFetch', 'WebSearch', 'Task', 'Bash(git commit:*)'];
 
 function readOnly(name: AgentName, stage: AgentConfigStage, output: string): AgentDefinition {
   return {
@@ -57,17 +70,22 @@ function readOnly(name: AgentName, stage: AgentConfigStage, output: string): Age
   };
 }
 
+function writer(name: AgentName, stage: AgentConfigStage, output: string): AgentDefinition {
+  return {
+    name,
+    stage,
+    permissionMode: 'acceptEdits',
+    allowedTools: WRITER,
+    disallowedTools: WRITER_DENY,
+    output,
+  };
+}
+
 const AGENTS: Readonly<Record<AgentName, AgentDefinition>> = {
   intake: readOnly('intake', 'intake', 'intake.md'),
   'spec-writer': readOnly('spec-writer', 'spec', 'spec.md'),
-  builder: {
-    name: 'builder',
-    stage: 'build',
-    permissionMode: 'acceptEdits',
-    allowedTools: BUILDER,
-    disallowedTools: BUILDER_DENY,
-    output: 'build.md',
-  },
+  'test-writer': writer('test-writer', 'tests', 'tests.md'),
+  builder: writer('builder', 'build', 'build.md'),
   'reviewer-code': readOnly('reviewer-code', 'review', 'review-code.md'),
   'reviewer-tests': readOnly('reviewer-tests', 'review', 'review-tests.md'),
   'reviewer-security': readOnly('reviewer-security', 'review', 'review-security.md'),

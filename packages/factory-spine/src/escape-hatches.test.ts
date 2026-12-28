@@ -3,9 +3,37 @@ import { describe, expect, it } from 'vitest';
 import { addedLines, escapeHatches } from '#spine/escape-hatches.ts';
 
 const hatches = (path: string, line: string): readonly string[] =>
-  escapeHatches(new Map([[path, [line]]]), []);
+  escapeHatches({ added: new Map([[path, [line]]]), removed: new Map(), deleted: [] });
 
 describe('escapeHatches', () => {
+  it.each([
+    ['vite.config.ts', 'x'],
+    ['packages/a/vitest.workspace.ts', 'x'],
+    ['server/pytest.ini', 'x'],
+    ['package.json', '    "test": "true",'],
+    ['pyproject.toml', '[tool.pytest.ini_options]'],
+    ['pyproject.toml', 'addopts = "--ignore=tests/a.py"'],
+    ['package.json', '    "check": "vitest run --exclude a",'],
+    ['package.json', '    "exclude": ["a"]'],
+  ])('notices settings of the test runner in %s', (path, line) => {
+    expect(hatches(path, line)).toEqual(['changed-test-settings']);
+    const lines = new Map([[path, [line]]]);
+    const taken = escapeHatches({ added: new Map(), removed: lines, deleted: [] });
+    expect(taken).toEqual(['changed-test-settings']);
+  });
+
+  it('takes a dependency for no test setting', () => {
+    for (const name of ['left-pad', 'vitest', 'testcontainers', '@playwright/test'])
+      expect(hatches('package.json', `    "${name}": "^1.0.0",`)).toEqual([]);
+  });
+
+  it('notices a deleted test of any language', () => {
+    for (const path of ['app/src/ThingTest.java', 'MyApp.Tests/ThingTests.cs', 'src/a.test.ts']) {
+      const gone = escapeHatches({ added: new Map(), removed: new Map(), deleted: [path] });
+      expect(gone).toEqual(['deleted-test']);
+    }
+  });
+
   it.each([
     ['a.test.ts', "it.skip('x', f)", 'skipped-test'],
     ['a.test.ts', "describe.only('x', f)", 'skipped-test'],
@@ -79,7 +107,8 @@ describe('escapeHatches', () => {
   });
 
   it('finds a deleted test, not another deleted file', () => {
-    const gone = (path: string): readonly string[] => escapeHatches(new Map(), [path]);
+    const gone = (path: string): readonly string[] =>
+      escapeHatches({ added: new Map(), removed: new Map(), deleted: [path] });
     expect(gone('src/a.test.ts')).toEqual(['deleted-test']);
     expect(gone('tests/unit/helpers.py')).toEqual(['deleted-test']);
     for (const path of ['src/a_test.go', 'src/a-spec.js', 'src/test_a.py', '__tests__/a.js']) {
@@ -95,12 +124,12 @@ describe('escapeHatches', () => {
       ['b.test.ts', ["it.skip('x')", "it.only('y')", '// eslint-disable-line']],
       ['a.ts', ['fine()', '// @ts-ignore']],
     ]);
-    expect(escapeHatches(added, ['a.test.ts'])).toEqual([
+    expect(escapeHatches({ added, removed: new Map(), deleted: ['a.test.ts'] })).toEqual([
       'deleted-test',
       'silenced-check',
       'skipped-test',
     ]);
-    expect(escapeHatches(new Map(), [])).toEqual([]);
+    expect(escapeHatches({ added: new Map(), removed: new Map(), deleted: [] })).toEqual([]);
   });
 });
 

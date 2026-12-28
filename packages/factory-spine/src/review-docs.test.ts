@@ -1,7 +1,7 @@
 import { agentPrompt, REVIEW_LENSES } from 'factory-pack';
 import { describe, expect, it } from 'vitest';
 
-import { checkAnswers, checkReview, type Finding } from '#spine/review-docs.ts';
+import { checkAnswers, checkReview, type Finding, untestable } from '#spine/review-docs.ts';
 import { specItems } from '#spine/stage-docs.ts';
 import { SAMPLE_CHANGES, SAMPLE_PASS, SAMPLE_SPEC } from '#spine/testing/fake-agents.ts';
 
@@ -109,9 +109,26 @@ describe('checkReview', () => {
   });
 });
 
+describe('what no test can show', () => {
+  const review = (line: string) => ({
+    text: `VERDICT: PASS\n\n## Coverage\n\n${line}\n- P1: \`a.test.ts\`\n\n## Findings\n\nNone\n`,
+    word: 'PASS',
+  });
+
+  it('needs a reason and no finding', () => {
+    const line = '- **C1**: `UNTESTABLE`, only a person can judge it';
+    expect(checkReview('tests', review(line), ['C1', 'P1'])).toEqual([]);
+    expect(untestable(`${line}\n- P1: a.test.ts, "UNTESTABLE input"`)).toEqual(['C1']);
+    expect(() => checkReview('tests', review('- C1: untestable'), ['C1', 'P1'])).toThrow('reason');
+  });
+});
+
 describe('specItems', () => {
   it('names the criteria and properties by their numbers', () => {
     expect(specItems(SAMPLE_SPEC)).toEqual(['C1', 'P1']);
+    // Approved before the spec had this section.
+    const older = SAMPLE_SPEC.replace('## Interfaces', '## Property tests');
+    expect(specItems(older)).toEqual(['C1', 'P1']);
     const more = SAMPLE_SPEC.replace(
       '1. Given a',
       '1. Given a\n   1. a detail\n**2)** Given 7 x',

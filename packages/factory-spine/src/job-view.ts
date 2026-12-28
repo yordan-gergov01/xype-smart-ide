@@ -10,7 +10,7 @@ import { needsAnswers, OWNER_NOTES } from '#spine/owner-decisions.ts';
 import { PREVIEW_REPORT, previewNote } from '#spine/preview-check.ts';
 import { CONTESTED, REFUTE } from '#spine/review-steps.ts';
 import { jsonLines } from '#spine/run-lines.ts';
-import { LAST_PROBLEM, READ_FIRST } from '#spine/step-context.ts';
+import { DISPUTE, LAST_PROBLEM, READ_FIRST, TESTS_DOC } from '#spine/step-context.ts';
 import { canSendSpecBack } from '#spine/transitions.ts';
 import { REPORT_FILE } from '#spine/verify-report.ts';
 
@@ -88,6 +88,8 @@ function documentNames(): readonly (readonly [string, string])[] {
       ]),
       [`round-${String(round)}/${REFUTE}`, `Review ${String(round)}: refuter`],
     ]),
+    [TESTS_DOC, 'Tests'],
+    [DISPUTE, 'Refused tests'],
     ['build.md', 'Build'],
     ['gate.log', 'Checks log'],
     ['intake.md', 'Intake'],

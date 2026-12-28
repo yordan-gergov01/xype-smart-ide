@@ -65,6 +65,10 @@ function findingsOf(lens: ReviewLens, file: string, section: string): Finding[] 
   return found;
 }
 
+/** Nobody can write a test for it, such as the wording of a text; the reason must follow. */
+const UNTESTABLE = /^[^\p{L}\p{N}]*UNTESTABLE\b/iu;
+const REASON = /UNTESTABLE\b[^\p{L}\p{N}]+[\p{L}\p{N}]/iu;
+
 /** The items one coverage line speaks about, and whether it names a test for them. */
 function coverageOf(line: string): { readonly items: readonly string[]; readonly has: boolean } {
   const [, names = '', says = ''] = COVERAGE.exec(line) ?? [];
@@ -73,8 +77,16 @@ function coverageOf(line: string): { readonly items: readonly string[]; readonly
   return { items: (names.match(/[CP]\d+/gi) ?? []).map((name) => name.toUpperCase()), has };
 }
 
-/** Whether every item has a test; an item no line speaks about is refused. */
-function allCovered(file: string, section: string, items: readonly string[]): boolean {
+/** The items a coverage section says no test can show; a person has to judge them. */
+export function untestable(section: string): readonly string[] {
+  const lines = plain(section)
+    .split('\n')
+    .filter((line) => UNTESTABLE.test(COVERAGE.exec(line)?.[2] ?? ''));
+  return [...new Set(lines.flatMap((line) => coverageOf(line).items))];
+}
+
+/** Whether every item has a test, or a reason why none can be written; an item no line speaks about is refused. */
+export function allCovered(file: string, section: string, items: readonly string[]): boolean {
   const covered = new Map<string, boolean>();
   for (const line of plain(section).split('\n')) {
     const { items: named, has } = coverageOf(line);
@@ -84,6 +96,12 @@ function allCovered(file: string, section: string, items: readonly string[]): bo
     }
   }
   const left = items.filter((item) => !covered.has(item));
+  const bare =
+    untestable(section).length > 0 &&
+    plain(section)
+      .split('\n')
+      .some((line) => UNTESTABLE.test(COVERAGE.exec(line)?.[2] ?? '') && !REASON.test(line));
+  if (bare) fail(file, 'says UNTESTABLE without a reason under "## Coverage"');
   if (left.length > 0) fail(file, `says nothing under "## Coverage" about ${left.join(', ')}`);
   return items.every((item) => covered.get(item) === true);
 }

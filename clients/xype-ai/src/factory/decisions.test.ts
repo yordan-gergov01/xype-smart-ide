@@ -100,7 +100,7 @@ describe('approving a spec', () => {
     const approve = { kind: 'approve', id, seen: SPEC } as const;
     expect(await take(approve, false)).toEqual({ done: false, message: '' });
     expect(await stage()).toBe('spec-approval');
-    expect(await take(approve)).toEqual({ done: true, message: 'issue-5\tbuild\tactive' });
+    expect(await take(approve)).toEqual({ done: true, message: 'issue-5\ttests\tactive' });
     expect(questions).toHaveLength(2);
   });
 
@@ -187,6 +187,7 @@ describe('merging', () => {
   beforeEach(async () => {
     await waitForApproval();
     await spine.decide(id, { type: 'spec.approved' });
+    await spine.send(id, { type: 'tests.written' });
     await spine.send(id, { type: 'build.done' });
     await spine.send(id, { type: 'gate.passed', band: 'low' });
     await spine.send(id, { type: 'review.passed' });

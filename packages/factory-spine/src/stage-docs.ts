@@ -1,6 +1,5 @@
 import { DocumentRefusedError } from '#spine/errors.ts';
 import { RISK_BANDS, type RiskBand } from '#spine/job.ts';
-import { propertyTests, type PropertyTest } from '#spine/property-tests.ts';
 
 /** The sections `intake.md` must have for each decision. */
 export const INTAKE_SECTIONS = {
@@ -16,7 +15,7 @@ export const SPEC_SECTIONS = [
   'Out of scope',
   'Acceptance criteria',
   'Properties',
-  'Property tests',
+  'Interfaces',
   'Open questions',
 ] as const;
 
@@ -163,7 +162,8 @@ export function checkIntake(text: string, decision: string, docs: readonly strin
  * the first property, as the spec numbers them.
  */
 export function specItems(spec: string): readonly string[] {
-  const section = required('spec.md', spec, SPEC_SECTIONS);
+  // Only what is read here: a spec approved under an older form must still be judged.
+  const section = required('spec.md', spec, ['Acceptance criteria', 'Properties']);
   const numbers = (text: string, mark: RegExp): string[] =>
     text
       .split('\n')
@@ -177,11 +177,6 @@ export function specItems(spec: string): readonly string[] {
     fail('spec.md', 'uses the number of a criterion or a property twice');
   }
   return items;
-}
-
-/** The property test files the spec holds. */
-export function specTests(spec: string): readonly PropertyTest[] {
-  return propertyTests(required('spec.md', spec, SPEC_SECTIONS)('Property tests'));
 }
 
 /**
@@ -203,7 +198,6 @@ export function checkSpec(text: string, guess: RiskBand): void {
     );
   }
   specItems(text);
-  propertyTests(section('Property tests'));
   const properties = section('Properties');
   if (PROPERTY.test(properties)) return;
   if (guess !== 'low') fail('spec.md', `has no numbered property, required at ${guess} risk`);
