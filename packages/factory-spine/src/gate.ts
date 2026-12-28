@@ -37,6 +37,8 @@ export interface GateRunner {
 }
 
 export const MAX_GATE_LOG_CHARS = 64 * 1024;
+/** For a whole test suite on a small, busy machine; it only has to end checks that hang. */
+export const DEFAULT_GATE_TIMEOUT_MS = 60 * 60 * 1000;
 export const MIN_GATE_TIMEOUT_MS = 1000;
 export const MAX_GATE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 

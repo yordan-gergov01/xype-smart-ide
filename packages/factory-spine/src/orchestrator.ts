@@ -24,7 +24,7 @@ import {
   UnsafePathError,
 } from '#spine/errors.ts';
 import { limitsFor, parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
-import type { GateResult, GateRunner } from '#spine/gate.ts';
+import { DEFAULT_GATE_TIMEOUT_MS, type GateResult, type GateRunner } from '#spine/gate.ts';
 import {
   changedNames,
   gitConfigDigest,
@@ -78,7 +78,6 @@ export interface OrchestratorDeps extends IntegrityDeps {
   readonly models?: ModelChoices;
 }
 
-const DEFAULT_GATE_TIMEOUT_MS = 30 * 60 * 1000;
 /** One metadata line per agent run. */
 export const RUNS_FILE = 'runs.jsonl';
 /** Kept under the stage output limit, so a reviewer's input is never larger than its output may be. */

@@ -6,7 +6,7 @@ import type { FactoryCommand } from '#spine/cli-run.ts';
 import { FactoryError, IntegrityHoldError } from '#spine/errors.ts';
 import { watchedBy } from '#spine/explore-state.ts';
 import { codeOf, lstatIfAny, readIfAny, renameOver, writeNew } from '#spine/fs-paths.ts';
-import type { GateResult } from '#spine/gate.ts';
+import { DEFAULT_GATE_TIMEOUT_MS, type GateResult } from '#spine/gate.ts';
 import { changedNames, takeSnapshot, type IntegritySnapshot } from '#spine/integrity.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { assertNothingRuns } from '#spine/owner-decisions.ts';
@@ -14,7 +14,6 @@ import { printable } from '#spine/printable.ts';
 import { StepRecord } from '#spine/step-record.ts';
 import { Worktrees } from '#spine/worktrees.ts';
 
-const TIMEOUT_MS = 30 * 60 * 1000;
 /** Stands where a job's id would: no job folder has this name. */
 const TRIAL = 'trial';
 const OVERLAY = 'overlay/';
@@ -115,7 +114,7 @@ async function watched(
   await record.save(before, new Map());
   try {
     const checksFile = join(root, '.factory', 'checks.sh');
-    const gate = { ...run, checksFile, timeoutMs: TIMEOUT_MS, band: 'low' } as const;
+    const gate = { ...run, checksFile, timeoutMs: DEFAULT_GATE_TIMEOUT_MS, band: 'low' } as const;
     return await wiring.gate.run(gate, wiring.signal);
   } finally {
     // Checks that leave nothing to compare with are held too.
