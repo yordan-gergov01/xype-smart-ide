@@ -157,7 +157,10 @@ describe('Worktrees', { timeout: 30_000 }, () => {
     await rm(join(tree.path, 'tests/old.ts'));
     await writeFiles(tree.path, { 'tests/old.ts/in.ts': 'build\n' });
     await trees.commitAll(tree, 'build', { keep: [range] });
-    expect((await trees.changedPaths(tree, base)).sort()).toEqual(['tests/a.ts', 'tests/old.ts']);
+    // Linux holds both names, so there the other one is a file of its own.
+    const other = process.platform === 'linux' ? ['tests/A.ts'] : [];
+    const changed = (await trees.changedPaths(tree, base)).sort();
+    expect(changed).toEqual([...other, 'tests/a.ts', 'tests/old.ts']);
     expect(await trees.readAtBase(await trees.head(tree), 'tests/a.ts')).toBe('kept\n');
     expect((await trees.state(tree)).clean).toBe(true);
   });

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { renameOver } from '#spine/fs-paths.ts';
+import { lstatIfAny, renameOver } from '#spine/fs-paths.ts';
 
 let dir: string;
 let from: string;
@@ -28,6 +28,12 @@ function refusing(times: number, code = 'EPERM'): typeof rename {
     await rename(a, b);
   };
 }
+
+it('finds nothing at a missing path, nor below a file', async () => {
+  expect(await lstatIfAny(join(dir, 'none'))).toBeUndefined();
+  expect(await lstatIfAny(join(to, 'below'))).toBeUndefined();
+  expect((await lstatIfAny(to))?.isFile()).toBe(true);
+});
 
 describe('renameOver', () => {
   it.each(['EPERM', 'EBUSY', 'EACCES'])('tries again after %s', async (code) => {

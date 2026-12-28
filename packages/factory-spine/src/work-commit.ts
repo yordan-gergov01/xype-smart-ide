@@ -133,7 +133,9 @@ async function stageKept(dir: string, files: readonly KeptFile[]): Promise<void>
 /** Makes the kept files in the worktree what the index says. */
 async function restoreKept(dir: string, files: readonly KeptFile[]): Promise<void> {
   for (const [path = ''] of gone(files)) {
-    await rm(join(dir, path), { recursive: true, force: true });
+    // `force` does not cover a file in the place of the folder the path is in.
+    const there = await lstatIfAny(join(dir, path));
+    if (there !== undefined) await rm(join(dir, path), { recursive: true, force: true });
   }
   await inParts(dir, ['checkout-index', '-f', '-u', '--'], here(files));
 }
