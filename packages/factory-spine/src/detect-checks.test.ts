@@ -2,10 +2,12 @@ import { spawnSync } from 'node:child_process';
 
 import { describe, expect, it } from 'vitest';
 
-import { checksScript, isUnfilled, typedScript } from '#spine/checks-script.ts';
-import { findShell } from '#spine/cli-wiring.ts';
+import { boxJson, dockerfileFor, dockerfileFrom, isImage } from '#spine/box-setup.ts';
+import { parseBoxSettings } from '#spine/box/settings.ts';
+import { checksScript, installScript, isUnfilled, typedScript } from '#spine/checks-script.ts';
 import { detectChecks } from '#spine/detect-checks.ts';
 import type { ProjectFiles } from '#spine/project-files.ts';
+import { localShell } from '#spine/testing/local-shell.ts';
 
 /** A project given as its files' texts. */
 function project(files: Readonly<Record<string, string>>): ProjectFiles {
@@ -62,11 +64,11 @@ const KINDS: readonly [name: string, files: Record<string, string>, lines: strin
     'Python with pip',
     { 'requirements.txt': 'flask==3\n', 'tests/test_app.py': '', 'ruff.toml': '' },
     [
-      'python_env',
-      '"$py" -m pip install --quiet -r requirements.txt',
-      '"$py" -m pip install --quiet ruff pytest',
-      '"$py" -m ruff check .',
-      '"$py" -m pytest',
+      'python3 -m venv .venv',
+      '.venv/bin/python -m pip install --quiet -r requirements.txt',
+      '.venv/bin/python -m pip install --quiet ruff pytest',
+      '.venv/bin/python -m ruff check .',
+      '.venv/bin/python -m pytest',
     ],
   ],
   [
@@ -76,10 +78,10 @@ const KINDS: readonly [name: string, files: Record<string, string>, lines: strin
         '[project]\nname = "x"\n[project.optional-dependencies]\ndev = [\n  "pytest>=8",\n  "mypy",\n]\n[tool.mypy]\n[tool.pytest.ini_options]\n',
     },
     [
-      'python_env',
-      `"$py" -m pip install --quiet -e '.[dev]'`,
-      '"$py" -m mypy .',
-      '"$py" -m pytest',
+      'python3 -m venv .venv',
+      `.venv/bin/python -m pip install --quiet -e '.[dev]'`,
+      '.venv/bin/python -m mypy .',
+      '.venv/bin/python -m pytest',
     ],
   ],
   [
@@ -105,11 +107,11 @@ const KINDS: readonly [name: string, files: Record<string, string>, lines: strin
       'mypy.ini': '',
     },
     [
-      'python_env',
-      '"$py" -m pip install --quiet -r requirements.txt',
-      '"$py" -m pip install --quiet mypy',
-      '"$py" -m mypy .',
-      '"$py" manage.py test',
+      'python3 -m venv .venv',
+      '.venv/bin/python -m pip install --quiet -r requirements.txt',
+      '.venv/bin/python -m pip install --quiet mypy',
+      '.venv/bin/python -m mypy .',
+      '.venv/bin/python manage.py test',
     ],
   ],
   [
@@ -119,21 +121,33 @@ const KINDS: readonly [name: string, files: Record<string, string>, lines: strin
         '[project]\n[dependency-groups]\ndev = ["pytest"]\n[tool.pytest.ini_options]\n',
     },
     [
-      'python_env',
-      `"$py" -m pip install --quiet -e '.'`,
-      '"$py" -m pip install --quiet pytest',
-      '"$py" -m pytest',
+      'python3 -m venv .venv',
+      `.venv/bin/python -m pip install --quiet -e '.'`,
+      '.venv/bin/python -m pip install --quiet pytest',
+      '.venv/bin/python -m pytest',
     ],
   ],
-  ['Go', { 'go.mod': 'module x\n' }, ['go vet ./...', 'go test ./...']],
+  ['Go', { 'go.mod': 'module x\n' }, ['go mod download', 'go vet ./...', 'go test ./...']],
   [
     'a Rust workspace',
     { 'Cargo.toml': '[workspace]\n', 'Cargo.lock': '', 'crates/a/Cargo.toml': '[package]\n' },
-    ['cargo test --workspace --locked'],
+    ['cargo fetch --locked', 'cargo test --workspace --locked'],
   ],
-  ['.NET', { 'App.sln': '', 'src/App.Tests.csproj': '' }, ['dotnet test']],
-  ['Maven with a wrapper', { 'pom.xml': '', mvnw: '', 'a/pom.xml': '' }, ['sh ./mvnw -B verify']],
-  ['Gradle', { 'build.gradle.kts': '', 'settings.gradle.kts': '' }, ['gradle check']],
+  [
+    '.NET',
+    { 'App.sln': '', 'src/App.Tests.csproj': '' },
+    ['dotnet restore', 'dotnet test --no-restore'],
+  ],
+  [
+    'Maven with a wrapper',
+    { 'pom.xml': '', mvnw: '', 'a/pom.xml': '' },
+    ['sh ./mvnw -B verify -DskipTests', 'sh ./mvnw -B -o verify'],
+  ],
+  [
+    'Gradle',
+    { 'build.gradle.kts': '', 'settings.gradle.kts': '' },
+    ['gradle testClasses', 'gradle --offline check'],
+  ],
   [
     'PHP',
     { 'composer.json': '{}', 'phpunit.xml.dist': '' },
@@ -152,16 +166,19 @@ const KINDS: readonly [name: string, files: Record<string, string>, lines: strin
   ['only a Makefile', { Makefile: 'test: build\n\t./run\n', 'main.zig': '' }, ['make test']],
 ];
 
-const shell = findShell(process.env, process.platform);
+const shell = localShell();
 
 describe('detectChecks', () => {
   it.each(KINDS)('reads the checks of %s', async (_name, files, lines) => {
     const { found } = await detectChecks(project(files));
     expect(found.flatMap(({ install, checks }) => [...install, ...checks])).toEqual(lines);
-    const script = checksScript(found);
-    expect(isUnfilled(script)).toBe(false);
-    if (shell === undefined) throw new Error('no sh to check the script with');
-    expect(spawnSync(shell, ['-n'], { input: script }).status).toBe(0);
+    expect(isUnfilled(checksScript(found))).toBe(false);
+    if (shell === undefined) throw new Error('no sh to check the scripts with');
+    for (const script of [checksScript(found), installScript(found)]) {
+      expect(spawnSync(shell, ['-n'], { input: script }).status).toBe(0);
+    }
+    expect(dockerfileFor(found)).toMatch(/\nFROM \S+\n/);
+    expect(parseBoxSettings(boxJson(found)).commands.size).toBeGreaterThanOrEqual(1);
   });
 
   it('checks each part of a project in its own folder', async () => {
@@ -242,6 +259,44 @@ describe('detectChecks', () => {
       project({ 'package.json': scripts('lint'), 'go/go.mod': '', 'go/a_test.go': '' }),
     );
     expect(found.map(({ tests }) => tests)).toEqual([false, true]);
+  });
+});
+
+describe('the box setup proposes', () => {
+  const found = async (files: Record<string, string>) => (await detectChecks(project(files))).found;
+
+  it('names each check once, as a command that takes words', async () => {
+    const both = await found({
+      'web/package.json': scripts('test', 'lint'),
+      'web/package-lock.json': '',
+      'api/requirements.txt': 'pytest\n',
+      'api/tests/test_a.py': '',
+    });
+    const { commands, hosts } = parseBoxSettings(boxJson(both));
+    expect(hosts).toContain('pypi.org');
+    expect(hosts).not.toContain('proxy.golang.org');
+    expect([...commands].map(([name, { run, dir }]) => [name, run, dir])).toEqual([
+      ['web-lint', 'npm run lint --', 'web'],
+      ['web-test', 'npm run test --', 'web'],
+      ['web-tool', 'npx --no-install', 'web'],
+      ['web-add-library', 'npm install', 'web'],
+      ['api-pytest', '.venv/bin/python -m pytest', 'api'],
+      ['api-module', '.venv/bin/python -m', 'api'],
+    ]);
+    expect(commands.get('web-add-library')?.network).toBe(true);
+    expect(commands.get('web-test')).toMatchObject({ args: true, network: false });
+    expect(dockerfileFor(both)).toMatch(/FROM node:\S+\nCOPY --from=python:/);
+  });
+
+  it('leaves a mix no single image has to the person', async () => {
+    const mix = await found({ 'go.mod': '', 'web/package.json': scripts('test') });
+    expect(dockerfileFor(mix)).toBeUndefined();
+  });
+
+  it('takes only a name for an image a person types', () => {
+    expect(dockerfileFrom('debian:12')).toMatch(/\nFROM debian:12\n$/);
+    expect(['debian:12', 'ghcr.io/a/b:1.2'].every(isImage)).toBe(true);
+    expect(['', 'a b', 'a\nRUN x', '--platform=x y', '$(id)'].some(isImage)).toBe(false);
   });
 });
 

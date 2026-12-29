@@ -18,6 +18,7 @@ import { retro } from '#spine/retro.ts';
 import type { JobRecord } from '#spine/scores.ts';
 import { signalsOf, type SignalJobs } from '#spine/signals.ts';
 import { SAMPLE_CHANGES } from '#spine/testing/fake-agents.ts';
+import { FakeBoxes } from '#spine/testing/fake-boxes.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
 import { FakeClaudeModels } from '#spine/testing/fake-claude-models.ts';
@@ -296,6 +297,7 @@ describe('xype-factory retro', { timeout: 60_000 }, () => {
         models: new FakeClaudeModels(),
         runner: agent.runner,
       },
+      boxes: new FakeBoxes(),
       gate: new FakeGate('pass'),
       browser: new FakeBrowserChecker(),
       xypeHome: home,

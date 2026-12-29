@@ -11,6 +11,8 @@ it('knows the variables a project may not set, in any case', () => {
     'GIT_DIR',
     'TEMP',
     'NODE_PATH',
+    'ProgramFiles',
+    'DOCKER_HOST',
   ];
   expect(decidingNames([...names, 'PYTHONPATH', 'NODE_ENV', 'DATABASE_URL', 'HOMEPAGE'])).toEqual(
     names,

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'v
 import type { BrowserRun } from '#spine/browser-checker.ts';
 import type { BrowserStep } from '#spine/browser-checks.ts';
 import { BrowserCheckError } from '#spine/errors.ts';
-import { findBrowser, PlaywrightChecker } from '#spine/playwright-checker.ts';
+import { PlaywrightChecker } from '#spine/playwright-checker.ts';
 import { browserCheckerContract } from '#spine/testing/browser-checker-contract.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { cleanOutline } from '#spine/browser/look.ts';
@@ -17,10 +17,9 @@ import {
   sampleSite,
   type SampleSite,
 } from '#spine/testing/sample-site.ts';
+import { testChecker } from '#spine/testing/test-browser.ts';
 
-const browser = findBrowser(process.env, process.platform);
-const checker = (stepMs = 5000): PlaywrightChecker =>
-  new PlaywrightChecker({ browser: browser ?? '/no-browser', env: process.env, stepMs });
+const checker = testChecker;
 const live = (): AbortSignal => new AbortController().signal;
 
 browserCheckerContract('FakeBrowserChecker', (script) => new FakeBrowserChecker(script));

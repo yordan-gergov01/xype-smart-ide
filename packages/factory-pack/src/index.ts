@@ -1,6 +1,6 @@
 // The pack's public interface (rule 03); other packages import only from here.
 import { spawnSync } from 'node:child_process';
-import { isAbsolute } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export {
@@ -31,6 +31,19 @@ export class PackError extends Error {
 /** Absolute path of the PreToolUse hook every stage run carries; it lives outside worktrees. */
 export const STAGE_GUARD_HOOK = fileURLToPath(new URL('./hooks/stage-guard.mjs', import.meta.url));
 
+/** The policy of that hook, which the box server asks about files a command changed. */
+export const STAGE_GUARD_POLICY = fileURLToPath(
+  new URL('./hooks/stage-guard-policy.mjs', import.meta.url),
+);
+
+/** The built-in tools an agent can have. None runs a command. */
+export const FILE_TOOLS = ['Read', 'Grep', 'Glob', 'Edit', 'Write'] as const;
+/** Claude Code's own ways to run a command on this machine: never for an agent (ADR-0058). */
+export const SHELL_TOOLS = ['Bash', 'PowerShell', 'Monitor'] as const;
+/** The spine's server that runs commands in the closed box, and its one tool. */
+export const BOX_SERVER = 'box';
+export const BOX_TOOL = 'mcp__box__run';
+
 /**
  * Permission rules passed as `--disallowedTools` on every stage run, after the stage's own.
  * Path rules sit here, not in the settings: per the permissions docs a flag's `./` anchors
@@ -38,12 +51,7 @@ export const STAGE_GUARD_HOOK = fileURLToPath(new URL('./hooks/stage-guard.mjs',
  * confirmed by the owner's check). The hook checks the same ground more strictly.
  */
 export const FIXED_DENY: readonly string[] = [
-  'Bash(xype-factory:*)',
-  'Bash(gh:*)',
-  'Bash(git push:*)',
-  'Bash(git config:*)',
-  'Bash(git remote:*)',
-  'Bash(git credential:*)',
+  ...SHELL_TOOLS,
   'Edit(./.factory/**)',
   'Edit(./**/.factory/**)',
   'Edit(./.git/**)',
@@ -104,13 +112,14 @@ const verified = new Set<string>();
 function selfTest(node: string, hookFile: string, worktree: string): void {
   const key = `${node}\0${hookFile}`;
   if (verified.has(key)) return;
-  const exitOf = (command: string): number | null =>
+  const exitOf = (tool: string, input: object): number | null =>
     spawnSync(node, [hookFile, '--worktree', worktree], {
-      input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }),
+      input: JSON.stringify({ tool_name: tool, tool_input: input }),
       timeout: 10_000,
       windowsHide: true,
     }).status;
-  if (exitOf('xype-factory approve-spec issue-1') !== 2 || exitOf('npm test') !== 0) {
+  const denied = exitOf('Bash', { command: 'npm test' }) === 2;
+  if (!denied || exitOf('Read', { file_path: join(worktree, 'README.md') }) !== 0) {
     throw new PackError('the stage guard hook does not run correctly with this Node');
   }
   verified.add(key);
@@ -134,7 +143,11 @@ export function stageGuard(options: StageGuardOptions): StageGuard {
         },
       ],
     },
-    env: Object.fromEntries(BLANKED_VARIABLES.map((name) => [name, ''])),
+    env: {
+      ...Object.fromEntries(BLANKED_VARIABLES.map((name) => [name, ''])),
+      // The box's tool is there from the start: the search that finds tools later is not.
+      ENABLE_TOOL_SEARCH: 'false',
+    },
   };
   return { settings: JSON.stringify(settings), deny: FIXED_DENY };
 }

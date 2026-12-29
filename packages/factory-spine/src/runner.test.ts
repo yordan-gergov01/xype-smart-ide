@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { FIXED_DENY, stageGuard } from 'factory-pack';
+import { BOX_TOOL, FIXED_DENY, stageGuard } from 'factory-pack';
 import { describe, expect, it } from 'vitest';
 
 import { BILLING_VARIABLES, childEnv, ClaudeProcessRunner } from '#spine/claude-process-runner.ts';
@@ -18,6 +18,8 @@ import {
 
 const FAKE_CLAUDE = fileURLToPath(new URL('./testing/fake-claude.mjs', import.meta.url));
 const BASE_ENV = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot };
+/** Windows would look for a program in the working folder first. */
+const LOOKUP = process.platform === 'win32' ? { NoDefaultCurrentDirectoryInExePath: '1' } : {};
 const live = (): AbortSignal => new AbortController().signal;
 
 function fakeProcess(recording: Recording, env: Record<string, string> = {}): ClaudeProcessRunner {
@@ -51,6 +53,7 @@ describe('ClaudeProcessRunner', () => {
     const names = ['GH_TOKEN', 'GITHUB_TOKEN', 'gh_enterprise_token', 'GITHUB_ENTERPRISE_TOKEN'];
     const env = Object.fromEntries(names.map((name) => [name, 'not-a-real-value']));
     expect(childEnv({ ...env, PATH: '/usr/bin', GH_PAGER: '' })).toEqual({
+      ...LOOKUP,
       PATH: '/usr/bin',
       GH_PAGER: '',
     });
@@ -68,7 +71,8 @@ describe('ClaudeProcessRunner', () => {
       'APPDATA',
     ];
     const all = [...withheld, ...more, ...kept].map((name) => [name, 'not-a-real-value']);
-    expect(Object.keys(childEnv(Object.fromEntries(all) as Record<string, string>))).toEqual(kept);
+    const names = Object.keys(childEnv(Object.fromEntries(all) as Record<string, string>));
+    expect(names.filter((name) => !(name in LOOKUP))).toEqual(kept);
   });
 
   it('agrees with the fake claude on which variables are billing variables', () => {
@@ -146,18 +150,27 @@ describe('stage runs', () => {
   it('always adds the pack guard after the stage rules', () => {
     const guard = stageGuard({ worktree: SAMPLE_STAGE.cwd });
     const args = claudeArgs({ ...SAMPLE_STAGE, disallowedTools: [] }, guard);
-    expect(args.slice(args.indexOf('--setting-sources'), args.indexOf('--settings') + 2)).toEqual([
-      '--setting-sources',
-      'user',
-      '--settings',
-      guard.settings,
-    ]);
+    expect(args).toContain('--restricted');
+    expect(args[args.indexOf('--settings') + 1]).toBe(guard.settings);
     expect(args).toContain('--strict-mcp-config');
     const denied = args.slice(args.indexOf('--disallowedTools') + 1);
     expect(denied.slice(0, FIXED_DENY.length)).toEqual(FIXED_DENY);
     const withStage = claudeArgs(SAMPLE_STAGE, guard);
     const tail = withStage.slice(withStage.indexOf('--disallowedTools') + 1);
-    expect(tail.slice(0, 2 + FIXED_DENY.length)).toEqual(['Bash', 'WebFetch', ...FIXED_DENY]);
+    expect(tail.slice(0, 1 + FIXED_DENY.length)).toEqual(['WebFetch', ...FIXED_DENY]);
+  });
+
+  it('starts the box server, and allows its tool, only for a stage with a box', () => {
+    const guard = stageGuard({ worktree: SAMPLE_STAGE.cwd });
+    const plain = claudeArgs(SAMPLE_STAGE, guard);
+    expect(plain).not.toContain('--mcp-config');
+    expect(plain).not.toContain(BOX_TOOL);
+    const box = { command: '/node', args: ['server.ts', 'x'] };
+    const args = claudeArgs({ ...SAMPLE_STAGE, box }, guard);
+    expect(JSON.parse(args[args.indexOf('--mcp-config') + 1] ?? '')).toEqual({
+      mcpServers: { box },
+    });
+    expect(args.slice(args.indexOf('--allowedTools'))).toContain(BOX_TOOL);
   });
 
   it('passes every limit the fake claude checks', async () => {

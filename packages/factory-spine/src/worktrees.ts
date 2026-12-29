@@ -257,36 +257,11 @@ export class Worktrees {
   /** Removes the job's worktree and step record; the branch stays for the pull request. */
   async remove(jobId: string): Promise<void> {
     const path = join(this.#base, assertJobId(jobId));
-    for (const folder of [path, this.#gatePath(jobId)]) {
-      if ((await lstatIfAny(folder)) !== undefined) await this.#delete(folder);
-    }
+    if ((await lstatIfAny(path)) !== undefined) await this.#delete(path);
     await rm(this.recordPath(jobId), { force: true });
   }
 
-  /**
-   * A clean checkout of `sha` next to the job's worktree, for the gate: nothing the builder
-   * left uncommitted or ignored (`node_modules`, build output) can help the checks pass.
-   */
-  async checkout(jobId: string, sha: string): Promise<string> {
-    const path = this.#gatePath(jobId);
-    await this.#delete(path);
-    await git(this.#root, ['worktree', 'add', '-q', '--detach', path, checkedSha(sha)]);
-    return path;
-  }
-
-  /** A clean checkout of `sha` for a trial of the checks, outside any job. */
-  async trialCheckout(sha: string): Promise<string> {
-    await this.dropTrial();
-    const { path } = this.trial;
-    await git(this.#root, ['worktree', 'add', '-q', '--detach', path, checkedSha(sha)]);
-    return path;
-  }
-
-  dropTrial(): Promise<void> {
-    return this.#delete(this.trial.path);
-  }
-
-  /** Where a trial of the checks works and what it leaves, next to the jobs' worktrees. */
+  /** What a trial of the checks leaves, next to the jobs' worktrees; it has no worktree. */
   get trial(): Readonly<Record<'path' | 'lock' | 'record' | 'hold', string>> {
     const at = (name: string): string => join(this.#base, `trial.${name}`);
     return { path: at('gate'), lock: at('lock'), record: at('step.json'), hold: at('hold.txt') };
@@ -294,14 +269,6 @@ export class Worktrees {
 
   async prepareTrial(): Promise<void> {
     await mkdir(this.#base, { recursive: true });
-  }
-
-  async dropCheckout(jobId: string): Promise<void> {
-    await this.#delete(this.#gatePath(jobId));
-  }
-
-  #gatePath(jobId: string): string {
-    return join(this.#base, `${assertJobId(jobId)}.gate`);
   }
 
   /** Deletes a worktree folder without entering links, then forgets it. */

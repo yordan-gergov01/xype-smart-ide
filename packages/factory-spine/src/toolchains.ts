@@ -12,7 +12,7 @@ export interface Folder {
 }
 
 export interface Commands {
-  /** Makes a clean checkout ready. */
+  /** Fetches everything the checks need, which then run without a network. */
   readonly install: readonly string[];
   /** Fail when something is wrong; without any the folder is not checked. */
   readonly checks: readonly string[];
@@ -87,7 +87,7 @@ const node: Toolchain = {
     const scripts = scriptsOf(manifest);
     const checks = NODE_CHECKS.filter((name) => scripts.has(name));
     return {
-      // Its install would point the shared git config of the person's clone at its hooks.
+      // Its hooks would run on commits, which nobody makes in the box.
       install: [
         ...(folder.text('package.json').includes('husky') ? ['export HUSKY=0'] : []),
         install,
@@ -105,6 +105,8 @@ const REQUIREMENTS = [
   'dev-requirements.txt',
   'test-requirements.txt',
 ];
+/** The project's own Python in the box. */
+const VENV = '.venv/bin/python';
 const EXTRAS = ['dev', 'test', 'tests'];
 
 /** One check: a module to run, or for `script` a file of the project. */
@@ -155,7 +157,7 @@ const missingOf = (checks: readonly PythonCheck[], known: string): readonly stri
     .map(({ tool }) => tool);
 
 function withPip({ names, text }: Folder, checks: readonly PythonCheck[]): readonly string[] {
-  const pip = '"$py" -m pip install --quiet';
+  const pip = `${VENV} -m pip install --quiet`;
   const files = REQUIREMENTS.filter((name) => names.has(name));
   const project = text('pyproject.toml');
   const extras = extrasOf(project);
@@ -165,7 +167,7 @@ function withPip({ names, text }: Folder, checks: readonly PythonCheck[]): reado
   const missing = missingOf(checks, known);
   const wanted = extras.size > 0 ? `[${[...extras.keys()].join(',')}]` : '';
   return [
-    'python_env',
+    'python3 -m venv .venv',
     ...files.map((name) => `${pip} -r ${name}`),
     ...(asPackage ? [`${pip} -e '.${wanted}'`] : []),
     ...(missing.length > 0 ? [`${pip} ${missing.join(' ')}`] : []),
@@ -195,7 +197,7 @@ const python: Toolchain = {
       const install = ['poetry install --no-interaction', ...(missing.length > 0 ? [add] : [])];
       return { install, checks: lines('poetry run', 'poetry run python'), tests };
     }
-    return { install: withPip(folder, found), checks: lines('"$py" -m', '"$py"'), tests };
+    return { install: withPip(folder, found), checks: lines(`${VENV} -m`, VENV), tests };
   },
 };
 
@@ -204,21 +206,28 @@ function fixed(
   name: string,
   manifest: RegExp,
   checks: (folder: Folder) => readonly string[],
-  more: Partial<Toolchain> & { readonly testFile: RegExp },
+  more: Partial<Toolchain> & {
+    readonly testFile: RegExp;
+    readonly install: (folder: Folder) => readonly string[];
+  },
 ): Toolchain {
-  const { testFile, ...rest } = more;
+  const { testFile, install, ...rest } = more;
   const commands = (folder: Folder): Commands => ({
-    install: [],
+    install: install(folder),
     checks: checks(folder),
     tests: has(folder, testFile),
   });
   return { name, manifest, covers: always, reads: [], commands, ...rest };
 }
 
+const mavenOf = (names: ReadonlySet<string>): string => (names.has('mvnw') ? 'sh ./mvnw' : 'mvn');
+const gradleOf = (names: ReadonlySet<string>): string =>
+  names.has('gradlew') ? 'sh ./gradlew' : 'gradle';
 const JVM_TEST = /(?:^|\/)src\/[^/]*test[^/]*\//i;
 
 const go = fixed('Go', /^go\.mod$/, () => ['go vet ./...', 'go test ./...'], {
   testFile: /_test\.go$/,
+  install: () => ['go mod download'],
   covers: () => false,
 });
 const rust = fixed(
@@ -231,25 +240,31 @@ const rust = fixed(
   // Rust tests live inside the code, so their absence cannot be seen from the names.
   {
     testFile: /\.rs$/,
+    install: ({ names }) => [`cargo fetch${names.has('Cargo.lock') ? ' --locked' : ''}`],
     covers: ({ text }) => /^\[workspace/m.test(text('Cargo.toml')),
     reads: ['Cargo.toml'],
   },
 );
-const dotnet = fixed('.NET', /(?:\.slnx?|tests?\.[cf]sproj)$/i, () => ['dotnet test'], {
-  testFile: /tests?\.[cf]sproj$/i,
-  inTestFolders: true,
-});
-const maven = fixed(
-  'Maven',
-  /^pom\.xml$/,
-  ({ names }) => [`${names.has('mvnw') ? 'sh ./mvnw' : 'mvn'} -B verify`],
-  { testFile: JVM_TEST },
+const dotnet = fixed(
+  '.NET',
+  /(?:\.slnx?|tests?\.[cf]sproj)$/i,
+  () => ['dotnet test --no-restore'],
+  {
+    testFile: /tests?\.[cf]sproj$/i,
+    install: () => ['dotnet restore'],
+    inTestFolders: true,
+  },
 );
+const maven = fixed('Maven', /^pom\.xml$/, ({ names }) => [`${mavenOf(names)} -B -o verify`], {
+  testFile: JVM_TEST,
+  // Only a real build fetches every plugin it uses.
+  install: ({ names }) => [`${mavenOf(names)} -B verify -DskipTests`],
+});
 const gradle = fixed(
   'Gradle',
   /^(?:build|settings)\.gradle(?:\.kts)?$/,
-  ({ names }) => [`${names.has('gradlew') ? 'sh ./gradlew' : 'gradle'} check`],
-  { testFile: JVM_TEST },
+  ({ names }) => [`${gradleOf(names)} --offline check`],
+  { testFile: JVM_TEST, install: ({ names }) => [`${gradleOf(names)} testClasses`] },
 );
 
 const php: Toolchain = {

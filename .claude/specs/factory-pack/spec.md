@@ -24,7 +24,7 @@ Before any agent runs, every stage run carries a guard that callers cannot remov
 The spine depends on the pack. `ClaudeProcessRunner.run` builds the guard itself for each stage (`cwd` must be absolute), so no caller can leave it out; `claudeArgs(stage, guard)` always adds:
 
 ```
---setting-sources user --settings <json> --strict-mcp-config --disallowedTools <stage rules> <FIXED_DENY>
+--restricted --tools <file tools> --settings <json> --strict-mcp-config --disallowedTools <stage rules> <FIXED_DENY>
 ```
 
 ## Pack settings (inline JSON)
@@ -43,20 +43,20 @@ The spine depends on the pack. `ClaudeProcessRunner.run` builds the guard itself
 |---|---|
 | `Edit`, `Write`, `MultiEdit`, `NotebookEdit` | no path field; any path field that is not a non-empty string; any path (as given, and with links of its nearest existing folder resolved) outside the worktree, a network or device path, or with a `.factory` or `.git` segment, `.claude/settings*.json`, under `.claude/hooks/`, `.mcp.json`, a `.env` file (not `.env.example`), in the pack or the Claude Code config folder (`CLAUDE_CONFIG_DIR`, `~/.claude`, `~/.claude.json`) |
 | `Read`, `NotebookRead`, `LS`, `Grep`, `Glob` | a path outside the worktree, a network path, a `.env` file, the config folder or the pack; `Read` without a path; a `Glob` pattern or `Grep` glob that is absolute, climbs with `..`, or names `.env` or `.claude` |
-| `Bash`, `PowerShell` | the command names the factory CLI or pack, a human command, `.factory`, git internals or `.gitconfig`, `gh`, a git `push`/`fetch`/`config`/`remote`/`update-ref`/`symbolic-ref`/`tag`/`replace` subcommand, `git branch -f/-d/-m`, `rev-parse --git-dir`-style lookups, `git -c`, `--no-verify` or `commit -n`, Claude Code config (any `.claude` path except a worktree-relative `rules`, `agents`, `commands`, `skills` or `specs` that does not climb with `..`), a `.env` file, a token name, a bare `env`/`printenv`/`set`/`export` or an environment listing, or a network path |
-| any other tool | checked by its fields: a string `command` as a shell command, any path field as a write |
+| `mcp__box__run` | never: its commands run in the closed box ([isolation](../isolation/spec.md)) |
+| any other tool, `Bash`, `PowerShell` and `Monitor` first | always |
 
 Paths compare case-insensitively on Windows. Network and device paths (`\\host\…`, `//host/…`, `\\?\…`) and names ending in a dot or space are refused before any file access; links are resolved only for a path that passed as written.
 
 ## Known limits
 
-- Shell commands are not confined to the worktree; they run with the user's rights and the matching is best effort. Plain commands can write the shared git folder's hooks and config (through `git rev-parse` output or a glob), move shared refs, write shell profiles or rewrite `job.json` with valid content. Plan follow-ups: the spine's integrity check after each stage (before the first real job), then a sandbox.
+- The guard holds the file tools only. What runs commands is the box server, which agents reach through one tool (ADR-0058).
 - The user's sign-in token is in the agent's environment; listing commands are refused, other ways to print it are not.
 - `Grep` inside the worktree may read a `.env` file that is neither hidden nor git-ignored.
 - The project's own hooks do not run in stage runs; for this repository that drops the paid-host and destructive-command guards (plan follow-up: load `tools/paid_api_hosts.txt` into the guard).
 - The builder can still write `CLAUDE.md`, `.claude/agents/` and `.claude/commands/` in its worktree; the review and risk stages see that in the diff.
 - Five behaviours are not documented and cannot be shown with the fake runner; the owner checks them by hand before the first real job ([runbook](../../../docs/runbooks/stage-guard-check.md)):
-  1. `--settings` loads with `--setting-sources user`;
+  1. `--settings` loads with `--restricted`;
   2. hooks from `--settings` run in `-p` mode, with their `args`;
   3. denials hold under `acceptEdits` and `dontAsk`;
   4. `""` in the settings `env` acts as unset.

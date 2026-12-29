@@ -15,68 +15,17 @@ import { fileURLToPath } from 'node:url';
  * @typedef {{ worktree: string[], pack: string[], config: string[], configFile: string }} Roots
  */
 
-const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
-const WRITE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
-const READ_TOOLS = new Set(['Read', 'NotebookRead', 'LS', 'Grep', 'Glob']);
+const WRITE_TOOLS = new Set(['Edit', 'Write']);
+const READ_TOOLS = new Set(['Read', 'Grep', 'Glob']);
+/** Runs a command in the closed box (ADR-0058); its input names no path of this machine. */
+const BOX_TOOL = 'mcp__box__run';
 const PATH_FIELDS = ['file_path', 'notebook_path', 'path'];
-/** A git subcommand in command position (after `git` and its global options). */
-const GIT_SUBCOMMAND =
-  /\bgit(?:\.exe)?((\s+-C\s+\S+)|(\s+--[\w-]+(=\S+)?))*\s+(push|fetch|config|remote|update-ref|symbolic-ref|tag|replace|credential[\w-]*)\b/i;
-
 /** The field of a search tool that names files, not content. */
 const PATTERN_FIELD = new Map([
   ['Glob', 'pattern'],
   ['Grep', 'glob'],
 ]);
 const ENV_FILE = /(^|[^\w.])\.env(?![\w-]|\.example\b)/i;
-
-/** @type {readonly [RegExp, string][]} */
-const SHELL_RULES = [
-  [/xype-factory|factory-spine|factory-pack/i, 'the factory CLI and pack are for people'],
-  [/xype-ai[\\/]+dist/i, 'the factory CLI and pack are for people'],
-  [
-    /\b(approve-spec|request-spec-changes|mark-merged|finish-unverified|explore-unattended|allow-unattended-explore|check-preview|save-test-account|forget-test-account|set-model)\b|\b(merge|resume|cancel)\s+issue-\d/i,
-    'human decisions are for people',
-  ],
-  [/(^|[^\w.-])\.factory([^\w.-]|$)/i, '.factory/ belongs to the spine'],
-  // The person's choices and the spine's records. Only a job's own folder is open to its
-  // agent, `.xype/worktrees/<project>/<id>/`, and no path that climbs back out of it.
-  [
-    /(^|[^\w.-])\.xype(?![\w-]|[\\/]+worktrees[\\/]+[\w.-]+[\\/]+[\w.-])/i,
-    '.xype/ belongs to the person',
-  ],
-  [
-    /\.xype[\\/]+worktrees[\\/](?:[^\s;&|]*[\\/])?\.\.([\\/\s;&|'")]|$)/i,
-    '.xype/ belongs to the person',
-  ],
-  [/\.step\.json\b/i, 'the records of the steps belong to the spine'],
-  [/(^|[^\w.-])\.git([\\/]|\s|$)|\.gitconfig|core\.(hookspath|fsmonitor)/i, 'git internals'],
-  [/(^|[\s;&|(`])gh(\.exe)?(\s|$)/i, 'agents do not use gh'],
-  [GIT_SUBCOMMAND, 'agents do not push or change git config, remotes or refs'],
-  [/\bgit\b.*\sbranch\s+(-\S*[dfm]|--(force|delete|move))/i, 'agents do not move branches'],
-  [/--(git-common-dir|git-dir|git-path|absolute-git-dir)\b/i, 'git internals'],
-  [/\bgit\s+-c\b|--no-verify|\bgit\b[^;&|\n]*\bcommit\b[^;&|\n]*\s-[a-z]*n/i, 'git hooks stay on'],
-  [
-    /\.claude(\.json|[\\/]+(?!(rules|agents|commands|skills|specs)([\\/]|$))|\s|$)/i,
-    'claude config',
-  ],
-  // Only a worktree-relative `.claude/rules/...` is allowed: not one under a home or
-  // absolute folder, and never one that climbs back out with `..`.
-  [/(?<!(^|[\s'"=])\.)[\\/]\.claude\b|\.claude[\\/][^\s;&|]*\.\./i, 'claude config'],
-  [/\.credentials|CLAUDE_CODE_OAUTH_TOKEN|CLAUDE_CONFIG_DIR|ANTHROPIC_\w*(KEY|TOKEN)/i, 'tokens'],
-  [
-    /\.git-credentials|git-credential|[._]netrc|\.config[\\/]+gh\b|GitHub CLI|(^|[\s'"=\\/])\.ssh\b/i,
-    'saved sign-ins are not for agents',
-  ],
-  [
-    /\b(cmdkey|vaultcmd)\b|\bCred(Read|Enumerate)|PasswordVault|credential\.ps1|Get-StoredCredential/i,
-    'saved sign-ins are not for agents',
-  ],
-  [ENV_FILE, '.env files are not for agents'],
-  [/(^|[;&|(`]\s*)(env|printenv|set|export|compgen\s+-e)\s*($|[;&|)`>])/i, 'the environment'],
-  [/\b(gci|ls|dir|get-childitem)\s+env:|\$env:|\[environment\]|\benviron\b/i, 'the environment'],
-  [/(^|[\s'"=])(\\\\|\/\/)[^\s\\/]+[\\/]/, 'network paths are not for agents'],
-];
 
 /**
  * The paid endpoints of a host list, lowercase. A missing file throws and an empty list
@@ -149,7 +98,7 @@ function rootsOf(place) {
 /** @type {Problem} */
 function readProblem(p, roots) {
   if (!inside(p, roots.worktree)) return 'agents stay in their worktree';
-  const name = p.slice(p.lastIndexOf('/') + 1);
+  const name = p.slice(p.lastIndexOf('/') + 1).toLowerCase();
   if ((name === '.env' || name.startsWith('.env.')) && name !== '.env.example') return '.env files';
   if (inside(p, roots.config) || p === roots.configFile) return 'the claude config folder';
   if (inside(p, roots.pack)) return 'the pack is not for agents';
@@ -158,11 +107,13 @@ function readProblem(p, roots) {
 
 /** @type {Problem} */
 function writeProblem(p, roots) {
-  const segments = p.split('/');
+  // Without case on every system: some disks ignore it wherever they are.
+  const segments = p.toLowerCase().split('/');
+  const file = segments.at(-1) ?? '';
   if (segments.includes('.factory')) return '.factory/ belongs to the spine';
   if (segments.includes('.git')) return 'git internals are not for agents';
-  if (/\/\.claude\/(settings[^/]*\.json$|hooks(\/|$))/.test(p)) return 'claude settings and hooks';
-  if (p.endsWith('/.mcp.json')) return 'MCP config is not for agents';
+  if (/\/\.claude\/(settings[^/]*\.json$|hooks(\/|$))/i.test(p)) return 'claude settings and hooks';
+  if (file === '.mcp.json') return 'MCP config is not for agents';
   return readProblem(p, roots);
 }
 
@@ -174,6 +125,10 @@ function pathProblem(given, place, problem) {
   // Windows drops a trailing dot or space from a name, so `.git.` could mean `.git`.
   if (given.split(/[\\/]/).some((s) => /[. ]$/.test(s) && s !== '.' && s !== '..')) {
     return 'names ending in a dot or space are not for agents';
+  }
+  // Windows reads `name:stream` as a part of `name`, also of one that does not exist yet.
+  if (given.replace(/^[a-z]:(?=[\\/])/i, '').includes(':')) {
+    return 'names with a colon are not for agents';
   }
   const full = path.resolve(place.worktree, given);
   if (/^[\\/]{2}/.test(full)) return 'network and device paths are not for agents';
@@ -212,23 +167,9 @@ function checkPaths(tool, input, place, problem, needsPath) {
   return why === undefined ? ALLOW : deny(why);
 }
 
-/** @param {unknown} command @param {Place} place @returns {Decision} */
-function checkShell(command, place) {
-  if (typeof command !== 'string') return deny('no command to check');
-  // The spellings of one path in Git Bash and PowerShell: escaped or quoted spaces, `/c/`.
-  const text = command
-    .replace(/\\(?= )|['"]/g, '')
-    .replaceAll('\\', '/')
-    .toLowerCase()
-    .replace(/(^|[\s=:;&|(`])\/([a-z])(?=\/)/g, '$1$2:');
-  if (text.includes(place.packDir.replaceAll('\\', '/').toLowerCase())) return deny('the pack');
-  const hit = SHELL_RULES.find(([rule]) => rule.test(command));
-  return hit === undefined ? ALLOW : deny(hit[1]);
-}
-
 /**
- * Decides one PreToolUse call. Tools it does not know are checked by their fields: a
- * `command` as a shell command, any path as a write.
+ * Decides one PreToolUse call: the file tools inside the worktree and the box. Any other tool
+ * is refused, a shell above all, also one a later Claude Code brings.
  * @param {unknown} payload @param {Place} place @returns {Decision}
  */
 export function decide(payload, place) {
@@ -236,17 +177,24 @@ export function decide(payload, place) {
   const input = payload.tool_input;
   if (!isRecord(input)) return deny('unknown tool input');
   const tool = payload.tool_name;
-  // Any field of any tool (a command, a URL, a search) naming a paid endpoint: stage runs
-  // keep the paid-API guard the project's own hooks give interactive sessions.
+  // Any field naming a paid endpoint: stage runs keep the paid-API guard the project's own
+  // hooks give interactive sessions.
   const text = JSON.stringify(input).toLowerCase();
   if (paidHosts().some((host) => text.includes(host)))
     return deny('paid model APIs are not for agents');
-  if (SHELL_TOOLS.has(tool) || typeof input.command === 'string') {
-    const shell = checkShell(input.command, place);
-    if (!shell.allow || SHELL_TOOLS.has(tool)) return shell;
-  }
+  if (tool === BOX_TOOL) return ALLOW;
   if (READ_TOOLS.has(tool)) return checkPaths(tool, input, place, readProblem, tool === 'Read');
-  return checkPaths(tool, input, place, writeProblem, WRITE_TOOLS.has(tool));
+  if (WRITE_TOOLS.has(tool)) return checkPaths(tool, input, place, writeProblem, true);
+  return deny('agents have only the file tools and the box');
+}
+
+/**
+ * Why a file that a command changed in the box may not be written into the worktree; undefined
+ * when it may. The same rules as for an agent's own write.
+ * @param {string} file @param {Place} place @returns {string | undefined}
+ */
+export function writeRefusal(file, place) {
+  return pathProblem(file, place, writeProblem);
 }
 
 /**

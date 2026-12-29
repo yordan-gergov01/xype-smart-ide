@@ -17,7 +17,8 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:box": "vitest run --config vitest.box.config.ts"
   },
   "dependencies": {
     "factory-pack": "0.1.0",

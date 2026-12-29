@@ -48,6 +48,7 @@ let host: Pick<CodeHost, 'name' | 'pull' | 'merge'> | undefined;
 function take(decision: Decision, agrees = true): Promise<Outcome> {
   const wiring: FactoryWiring = {
     claude: undefined,
+    boxes: { ready: no, open: no, sweep: no },
     gate: { run: no },
     browser: { run: no, visit: no },
     proposals: no,

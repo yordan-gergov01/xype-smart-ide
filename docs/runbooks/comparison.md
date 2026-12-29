@@ -78,6 +78,7 @@ Then for each side, with `<commit>` the first line of `.factory/jobs/issue-<n>/p
 ```bash
 git checkout --detach <commit>
 git checkout <start commit> -- .factory
+sh .factory/install.sh
 CI=true XYPE_BASE_SHA=<start commit> sh .factory/checks.sh
 ```
 

@@ -332,7 +332,9 @@ describe('a night in a real browser', { timeout: 120_000 }, () => {
     expect(read[1]).toContain('Internal error 500');
     expect(read[1]).toContain('Uncaught script errors: 1');
     // What fields hold and sign-in values never reach the agent.
-    expect(read.join('\n').replaceAll('option "Private Plan"', '')).not.toMatch(/Private|ghp_|773/);
+    // The random marker around a page can hold any digits.
+    const pages = read.join('\n').replaceAll(/PAGE [0-9a-f]{32}/g, 'PAGE');
+    expect(pages.replaceAll('option "Private Plan"', '')).not.toMatch(/Private|ghp_|773/);
     expect(site.strays()).toBe(0);
   });
 });

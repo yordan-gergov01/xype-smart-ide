@@ -95,7 +95,6 @@ export { findProgram, pathDirs, type Env } from '#spine/find-program.ts';
 export { FsJobStore } from '#spine/fs-job-store.ts';
 export { MAX_GATE_LOG_CHARS, type GateResult, type GateRun, type GateRunner } from '#spine/gate.ts';
 export { higherBand, parseRiskRules, ruleBand, type RuleBand } from '#spine/risk.ts';
-export { GATE_VARIABLES, ShellGate, type ShellGateOptions } from '#spine/shell-gate.ts';
 export type { GhOptions } from '#spine/gh-cli.ts';
 export { GhIssueSource } from '#spine/gh-issue-source.ts';
 export { initProject } from '#spine/init.ts';

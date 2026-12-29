@@ -85,7 +85,11 @@ _Avoid_: retrospective, self-improvement
 
 **Fake claude**: `fake-claude.mjs`, an executable stand-in for the `claude` binary that checks the flags it gets and prints a recorded session; tests run the real runner against it.
 
-**Stage guard**: what every stage run carries from the pack: the user's and the pack's settings only, a fail-closed PreToolUse hook, no MCP servers and the fixed deny rules.
+**Stage guard**: what every stage run carries from the pack: the user's and the pack's settings only, a fail-closed PreToolUse hook that allows the file tools and the box, no other MCP server, and the fixed deny rules.
+
+**Box** (closed box): the Docker container in which an agent's commands and the gate's checks run, without a network or anything of the machine (ADR-0058). `box.Dockerfile`, `install.sh` and `box.json` describe a project's box.
+
+**Box server**: the spine's small program through which an agent runs a listed command in its box; it brings the changed files back after checking them.
 
 **Fixed deny rules** (`FIXED_DENY`): permission rules the runner appends to every stage's `--disallowedTools`; callers cannot remove them.
 
@@ -115,7 +119,7 @@ _Avoid_: retrospective, self-improvement
 
 **Risk guess**: intake's first estimate of the band, from the issue alone; it decides only how strict the spec must be, never the band.
 
-**Gate**: the project's `checks.sh` from the base commit, run by the spine on a clean checkout of each build with an allowlisted environment and a timeout; only exit 0 passes, and a failure returns its log to the builder.
+**Gate**: the project's `checks.sh` from the base commit, run by the spine on each build in a new closed box with a timeout; only exit 0 passes, and a failure returns its log to the builder.
 
 **Lens**: one review perspective (code, tests, security, UX) with its own reviewer agent.
 
@@ -198,7 +202,7 @@ _Avoid_: rules pack
 
 **Setup**: `xype-factory setup`; gets a project ready for its first job: proposes its checks, reports what is missing and tries the checks. It may be run again.
 
-**Trial** (of the checks): one run of `checks.sh` on a clean checkout of the current commit, before any job, to see that the project passes its own checks.
+**Trial** (of the checks): one run of `checks.sh` on the current commit in a closed box, before any job, to see that the project passes its own checks.
 
 **Factory config**: `.factory/config.json`: parallel jobs, review rounds, and model, turn and budget caps per agent stage; validated strictly when read.
 

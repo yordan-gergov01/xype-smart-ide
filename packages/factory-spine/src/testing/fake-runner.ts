@@ -39,7 +39,7 @@ export class FakeRunner implements ClaudeRunner {
     if (signal.aborted) throw new RunnerAbortedError('the stage run was stopped before it began');
     this.runs.push(stage);
     await this.#act?.(stage);
-    const reader = new SessionReader();
+    const reader = new SessionReader({ boxed: stage.box !== undefined });
     const text = await readFile(this.#recordingFor(stage), 'utf8');
     for (const line of text.split('\n')) {
       const fake = parseFake(line);

@@ -20,7 +20,7 @@ import { BrowserCheckError, RunnerAbortedError } from '#spine/errors.ts';
 import { checkedOrigin } from '#spine/factory-config.ts';
 import { isRecord } from '#spine/fields.ts';
 import { envValue, findProgram, pathDirs, type Env } from '#spine/find-program.ts';
-import { allowedEnv, runToEnd, type Ending } from '#spine/shell-gate.ts';
+import { allowedEnv, runToEnd, type Ending } from '#spine/run-to-end.ts';
 
 /** The folder of the program that drives the browser; the integrity check watches it. */
 export const BROWSER_PROGRAM = fileURLToPath(new URL('./browser/', import.meta.url));
@@ -64,6 +64,11 @@ export interface PlaywrightCheckerOptions {
   readonly env: Env;
   /** How long one step may wait for the page. */
   readonly stepMs?: number;
+  /**
+   * False only for tests in a closed box, where the browser cannot make a sandbox of its own:
+   * the box is the sandbox, and the pages are the tests' own.
+   */
+  readonly sandbox?: boolean;
 }
 
 /** The browser's profile goes into the check's own folder, which is removed in every case. */
@@ -171,7 +176,7 @@ export class PlaywrightChecker implements BrowserChecker, BrowserExplorer {
 
   async #go(check: CheckRun, signal: AbortSignal, look: boolean): Promise<BrowserVisit> {
     checkRun(check);
-    const { browser, env, stepMs = STEP_MS } = this.#options;
+    const { browser, env, stepMs = STEP_MS, sandbox = true } = this.#options;
     const folder = await mkdtemp(join(tmpdir(), 'xype-check-'));
     try {
       const input = join(folder, 'input.json');
@@ -183,6 +188,7 @@ export class PlaywrightChecker implements BrowserChecker, BrowserExplorer {
         JSON.stringify({
           ...{ browser, origin, steps, stepMs, signedIn, passwordLabel },
           ...(look && { look: page }),
+          ...(!sandbox && { sandbox }),
         }),
       );
       const program = {

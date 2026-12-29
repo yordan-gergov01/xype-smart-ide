@@ -99,8 +99,8 @@ async function worktreeLink(worktree: string, into: Map<string, string>): Promis
  * the shared git folder's hooks, config, `info/` and the main checkout's HEAD; the job
  * worktree's git link; every ref but the job's own branch (other jobs, `master`,
  * remote-tracking refs, tags); every file of every job folder (job files, base copies,
- * approved specs, outputs); and the `extra` files. Plain shell commands of a stage are not
- * confined to the worktree; this is how their reach outside it is noticed. It reads files
+ * approved specs, outputs); and the `extra` files. Commands run in the closed box
+ * (ADR-0058) and file tools in the worktree; this is how a reach outside them is noticed. It reads files
  * directly and runs only `rev-parse` and `for-each-ref`.
  */
 export async function takeSnapshot(scope: IntegrityScope): Promise<IntegritySnapshot> {

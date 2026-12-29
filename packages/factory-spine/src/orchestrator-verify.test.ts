@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { BrowserCheckError } from '#spine/errors.ts';
 import { finishUnverified } from '#spine/owner-decisions.ts';
-import { findBrowser, PlaywrightChecker } from '#spine/playwright-checker.ts';
 import { SAMPLE_CHECKS } from '#spine/testing/fake-agents.ts';
 import { FakeBrowserChecker, type CheckScript } from '#spine/testing/fake-browser-checker.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
@@ -19,6 +18,7 @@ import {
   verifyConfig,
 } from '#spine/testing/orchestrator-harness.ts';
 import { sampleSite, type SampleSite } from '#spine/testing/sample-site.ts';
+import { testChecker } from '#spine/testing/test-browser.ts';
 
 let site: SampleSite;
 beforeAll(async () => {
@@ -46,11 +46,7 @@ function scripted(...scripts: CheckScript[]) {
 // Real git on Windows is slow under a parallel test run.
 describe('the verify stage', { timeout: 120_000 }, () => {
   it('checks the merged change in a real browser and ends the job', async () => {
-    const browser = new PlaywrightChecker({
-      browser: findBrowser(process.env, process.platform) ?? '/no-browser',
-      env: process.env,
-      stepMs: 5000,
-    });
+    const browser = testChecker();
     const { orchestrator, trees, agents, job } = await throughMerge({ browser });
     expect([job.stage, job.status]).toEqual(['verify', 'active']);
     const after = await orchestrator.run(ID, live());

@@ -18,6 +18,9 @@ describe('overlay', () => {
     expect(files.map((f) => f.name)).toEqual([
       'config.json',
       'checks.sh',
+      'install.sh',
+      'box.Dockerfile',
+      'box.json',
       'deep-checks.sh',
       'risk.json',
       'README.md',

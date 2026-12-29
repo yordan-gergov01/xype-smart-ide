@@ -13,6 +13,7 @@ import { Orchestrator } from '#spine/orchestrator.ts';
 import { approveSpec, recordMerge, specToApprove } from '#spine/owner-decisions.ts';
 import { Spine } from '#spine/spine.ts';
 import { fakeAgents, type Answers, type FakeAgentsOptions } from '#spine/testing/fake-agents.ts';
+import { FakeBoxes } from '#spine/testing/fake-boxes.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate, type GateScript } from '#spine/testing/fake-gate.ts';
@@ -59,6 +60,7 @@ export interface Setup {
   readonly host?: MemoryCodeHost;
   readonly browser?: BrowserChecker;
   readonly accounts?: TestAccountStore;
+  readonly boxes?: FakeBoxes;
 }
 
 export async function factory(setup: Setup = {}) {
@@ -69,12 +71,14 @@ export async function factory(setup: Setup = {}) {
   const gate = new FakeGate(() => scripts[Math.min(gateCalls++, scripts.length - 1)] ?? 'pass');
   const host = setup.host ?? new MemoryCodeHost();
   const trees = await Worktrees.open(repo, home);
+  const boxes = setup.boxes ?? new FakeBoxes();
   const withGate = (used: GateRunner): Orchestrator =>
     new Orchestrator({
       spine,
       folder,
       trees,
       runner,
+      boxes,
       gate: used,
       browser: setup.browser ?? new FakeBrowserChecker(),
       accounts: setup.accounts ?? new MemoryAccountStore(),
@@ -82,7 +86,7 @@ export async function factory(setup: Setup = {}) {
       clock: new FakeClock(),
       report: (line) => lines.push(line),
     });
-  return { orchestrator: withGate(gate), withGate, runner, gate, agents, trees, host };
+  return { orchestrator: withGate(gate), withGate, runner, gate, boxes, agents, trees, host };
 }
 
 /** The person approves the spec that waits. */

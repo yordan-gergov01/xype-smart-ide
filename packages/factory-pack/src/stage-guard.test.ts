@@ -6,11 +6,18 @@ import { fileURLToPath } from 'node:url';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { decide, hook, paidHosts, placeFrom } from '#pack/hooks/stage-guard-policy.mjs';
+import {
+  decide,
+  hook,
+  paidHosts,
+  placeFrom,
+  writeRefusal,
+} from '#pack/hooks/stage-guard-policy.mjs';
 import {
   BLANKED_VARIABLES,
   FIXED_DENY,
   PackError,
+  SHELL_TOOLS,
   STAGE_GUARD_HOOK,
   stageGuard,
 } from '#pack/index.ts';
@@ -34,7 +41,6 @@ const PLACE = {
 
 const call = (tool: string, input: Record<string, unknown>): ReturnType<typeof decide> =>
   decide({ tool_name: tool, tool_input: input, cwd: REPO }, PLACE);
-const bash = (command: string): ReturnType<typeof decide> => call('Bash', { command });
 
 const canLink = ((): boolean => {
   try {
@@ -57,10 +63,9 @@ describe('file tools', () => {
     ['.env'],
     ['deploy/env/.env.local'],
   ])('refuses writing %s', (file) => {
-    for (const tool of ['Edit', 'Write', 'MultiEdit']) {
+    for (const tool of ['Edit', 'Write']) {
       expect(call(tool, { file_path: file }).allow).toBe(false);
     }
-    expect(call('NotebookEdit', { notebook_path: file }).allow).toBe(false);
   });
 
   it('keeps writes and reads inside the worktree', () => {
@@ -87,6 +92,18 @@ describe('file tools', () => {
     }
   });
 
+  it('refuses a stream of a file, and protected names in any case on every system', () => {
+    const files = ['zz/.git::$DATA', 'zz/.git::$INDEX_ALLOCATION/config', 'a.ts:x', 'C:.git'];
+    for (const file of [...files, 'zz/.GIT/config', 'zz/.MCP.json', 'x/.Factory/a', 'a/.ENV']) {
+      for (const windows of [true, false]) {
+        const payload = { tool_name: 'Write', tool_input: { file_path: file } };
+        expect(decide(payload, { ...PLACE, windows }).allow, file).toBe(false);
+        expect(writeRefusal(file, { ...PLACE, windows }), file).toBeTypeOf('string');
+      }
+    }
+    expect(call('Write', { file_path: join(REPO, 'src', 'a.ts') }).allow).toBe(true);
+  });
+
   it('refuses names Windows would shorten by dropping a trailing dot or space', () => {
     for (const file of ['.factory./jobs/1/job.json', '.git./hooks/x', '.mcp.json.', 'a /b.ts']) {
       expect(call('Write', { file_path: file }).allow).toBe(false);
@@ -97,7 +114,7 @@ describe('file tools', () => {
 
   it('checks every path field and refuses one it cannot read', () => {
     const both = { file_path: 'ok.ipynb', notebook_path: '.factory/jobs/1/job.json' };
-    expect(call('NotebookEdit', both).allow).toBe(false);
+    expect(call('Write', both).allow).toBe(false);
     expect(call('Edit', {}).allow).toBe(false);
     expect(call('Write', { file_path: '' }).allow).toBe(false);
     expect(call('Write', { file_path: 3 }).allow).toBe(false);
@@ -133,115 +150,36 @@ describe('file tools', () => {
     const payload = { tool_name: 'Write', tool_input: { file_path: 'X/.FACTORY/a' } };
     expect(decide(payload, place).allow).toBe(false);
   });
+});
 
-  it('checks tools it does not know by their fields', () => {
-    expect(call('Monitor', { command: 'gh pr merge 1' }).allow).toBe(false);
-    expect(call('SomeNewTool', { file_path: '.factory/jobs/x' }).allow).toBe(false);
-    expect(call('TodoWrite', { todos: [] }).allow).toBe(true);
+describe('every other tool', () => {
+  it.each([
+    ['Bash', { command: 'npm test' }],
+    ['PowerShell', { command: 'dir' }],
+    ['Monitor', { command: 'npm test' }],
+    ['NotebookEdit', { notebook_path: 'a.ipynb' }],
+    ['Task', { prompt: 'x' }],
+    ['WebFetch', { url: 'https://example.invalid/docs', prompt: 'x' }],
+    ['mcp__claude-artifacts__publish_files', { files: [] }],
+    ['mcp__other__run', { command: 'test' }],
+    ['SomeNewTool', { file_path: 'src/app.ts' }],
+  ])('refuses %s', (tool, input) => {
+    expect(call(tool, input).allow).toBe(false);
+  });
+
+  it('lets an agent name a command of the box', () => {
+    expect(call('mcp__box__run', { name: 'test', words: ['/src/a.test.ts'] }).allow).toBe(true);
   });
 });
 
-describe('shell commands', () => {
-  it.each([
-    'xype-factory approve-spec issue-1',
-    'node x.mjs set-model review=claude-haiku-5-5',
-    'echo {} > ~/.xype/models/p-1.json',
-    'echo {} > D:\\u\\.xype\\models\\p-1.json',
-    'cd ~/.xype && ls',
-    'cd ~/.xype; ls',
-    'cd ~/.xype&&cd models',
-    '(cd ~/.xype)',
-    'rm -rf "$HOME/.xype"',
-    'echo {} > ~/.xype"/models/p.json"',
-    'cd ~/.xype/worktrees/p-1',
-    'rm ~/.xype/worktrees/p-1/issue-5.step.json',
-    'rm ../issue-5.step.json',
-    'cp x ~/.xype/worktrees/p-1/../../models/p-1.json',
-    'node /opt/x*/cli.mjs merge issue-1',
-    'cp e.js ~/app/xype-ai/dist/extension.cjs',
-    'node packages/factory-spine/src/cli.ts mark-merged issue-1',
-    'node cli.ts finish-unverified issue-1',
-    'node cli.ts allow-unattended-explore',
-    'node cli.ts explore-unattended',
-    'node cli.ts check-preview issue-1',
-    'node cli.ts save-test-account',
-    'node cli.ts forget-test-account',
-    'cmdkey /list',
-    'powershell -File credential.ps1',
-    'powershell -c "Add-Type ... CredReadW(target, 1, 0, out p)"',
-    'npx tsx cli.ts request-spec-changes issue-1',
-    'echo x > .factory/jobs/issue-1/job.json',
-    'cat ./.factory/jobs/issue-1/job.json',
-    'gh pr merge 12 --squash',
-    'cd x && gh api repos/o/r/pulls/1/merge -X PUT',
-    'git push origin HEAD:master',
-    'git -C . push --force',
-    'git config core.hooksPath /tmp',
-    'git remote set-url origin https://example.invalid/x.git',
-    'git -c core.hooksPath=/dev/null commit -m x',
-    'git commit --no-verify -m x',
-    'git commit -nm x',
-    'cp evil .git/hooks/pre-commit',
-    'echo hi >> .git/info/attributes',
-    'echo "[core] fsmonitor=evil" >> ~/.gitconfig',
-    'cat ~/.claude/.credentials.json',
-    'cat /c/Users/u/.claude/projects/p/s.jsonl',
-    'cd ~ && cat .claude/projects/p/s.jsonl',
-    'type %USERPROFILE%\\.claude\\settings.json',
-    'cat $HOME/.claude.json',
-    'echo {} > .claude/settings.json',
-    'cat .env',
-    'cp deploy/env/.env.local /tmp',
-    'echo $CLAUDE_CODE_OAUTH_TOKEN',
-    'echo $ANTHROPIC_API_KEY',
-    'env',
-    'printenv | grep X',
-    'set > out.txt',
-    'Get-ChildItem env:',
-    'cat /proc/self/environ',
-    'cat //localhost/c$/x',
-    'cp evil.sh "$(git rev-parse --git-path hooks)/pre-commit"',
-    'echo x > "$(git rev-parse --git-common-dir)/config"',
-    'git branch -f master HEAD',
-    'git update-ref refs/heads/factory/issue-2 HEAD',
-    'git tag v9',
-    'git fetch . HEAD:master',
-    'cat ~/.claude/rules/../history.jsonl',
-    'cat ~/.claude/agents/x.md',
-    'cat /c/Users/u/.claude/rules/x.md',
-  ])('refuses %s', (command) => {
-    expect(bash(command).allow).toBe(false);
-  });
-
-  it('refuses a command that names the pack by path, in either shell', () => {
-    expect(bash(`node ${join(PLACE.packDir, 'src/hooks/stage-guard.mjs')}`).allow).toBe(false);
-    expect(call('PowerShell', { command: 'gh pr merge 1' }).allow).toBe(false);
-  });
-
-  it.each([
-    'npm test',
-    'cd /c/Users/u/.xype/worktrees/p-1/issue-5 && npm test',
-    'node D:\\u\\.xype\\worktrees\\p-1\\issue-5\\x.js',
-    'cat .xype-in/spec.md > .xype-out/build.md',
-    'cat /c/u/.xype//worktrees/p-1/issue-5/app/[...slug].ts',
-    'node -e "require(\'C:\\\\u\\\\.xype\\\\worktrees\\\\p-1\\\\issue-5\\\\x\')"',
-    'git status',
-    'git diff --stat',
-    'git commit -m "fix: x"',
-    'git commit -m "update remote handling"',
-    'git commit -m "fix: tune config loader"',
-    'git log --oneline',
-    'git branch --show-current',
-    'cat ./.claude/rules/00-workflow.md',
-    'cat .env.example',
-    'ls src/app.factory.ts',
-    'cat .envrc.md',
-    'cat .claude/rules/00-workflow.md',
-    'grep -r highlight src',
-    'env NODE_ENV=test npm test',
-    'curl https://example.invalid/x',
-  ])('allows %s', (command) => {
-    expect(bash(command).allow).toBe(true);
+describe('files a command changed in the box', () => {
+  it('may be written only where the agent itself may write', () => {
+    for (const file of ['src/a.ts', '.env.example', 'package-lock.json']) {
+      expect(writeRefusal(file, PLACE)).toBeUndefined();
+    }
+    for (const file of ['.git/config', '.factory/checks.sh', '../x', '.mcp.json', 'a/.env']) {
+      expect(writeRefusal(file, PLACE)).toBeTypeOf('string');
+    }
   });
 });
 
@@ -257,10 +195,12 @@ describe('paid model APIs', () => {
   it('refuses any tool whose input names a paid endpoint, in any case', () => {
     for (const host of hosts(packList)) {
       const upper = host.toUpperCase();
-      expect(bash(`node -e "fetch('https://${upper}/x')"`).allow).toBe(false);
-      expect(call('WebFetch', { url: `https://${host}/v1`, prompt: 'x' }).allow).toBe(false);
+      expect(call('mcp__box__run', { name: 'test', words: [upper] }).allow).toBe(false);
+      expect(call('Write', { file_path: 'a.ts', content: `https://${host}/v1` }).allow).toBe(false);
     }
-    expect(call('WebFetch', { url: 'https://example.invalid/docs', prompt: 'x' }).allow).toBe(true);
+    expect(call('Write', { file_path: 'a.ts', content: 'https://example.invalid' }).allow).toBe(
+      true,
+    );
   });
 
   it('refuses an empty or missing list, so the hook fails closed', () => {
@@ -302,7 +242,7 @@ describe('the hook', () => {
     expect(denied.stderr).toMatch(/XYPE stage guard/);
     expect(denied.stderr).not.toMatch(/issue-77/);
     expect(run('garbage').status).toBe(2);
-    const allowed = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'npm test' } });
+    const allowed = JSON.stringify({ tool_name: 'Read', tool_input: { file_path: 'a.ts' } });
     expect(run(allowed)).toEqual({ status: 0, stderr: '' });
     expect(run(allowed, []).status).toBe(2);
   });
@@ -328,6 +268,7 @@ describe('stageGuard', () => {
     expect(guard.settings).not.toMatch(/CLAUDE_PROJECT_DIR/);
     for (const name of BLANKED_VARIABLES) expect(settings.env[name]).toBe('');
     expect(guard.deny).toEqual(FIXED_DENY);
+    for (const tool of SHELL_TOOLS) expect(FIXED_DENY).toContain(tool);
   });
 
   it('refuses relative paths, a missing hook, or a hook that lets everything through', () => {
@@ -341,6 +282,6 @@ describe('stageGuard', () => {
   });
 
   it('keeps every fixed rule a single argument that is not a flag', () => {
-    for (const rule of FIXED_DENY) expect(rule).toMatch(/^[A-Z][A-Za-z]*\(.+\)$/);
+    for (const rule of FIXED_DENY) expect(rule).toMatch(/^[A-Z][A-Za-z]*(\(.+\))?$/);
   });
 });

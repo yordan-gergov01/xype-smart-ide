@@ -50,14 +50,13 @@ export interface AgentDefinition {
 
 /** Agents that only read the worktree and write their one file; nothing else is allowed. */
 const READ_ONLY = ['Read', 'Grep', 'Glob', 'Write(./.xype-out/**)', 'Edit(./.xype-out/**)'];
-const READ_ONLY_DENY = ['Bash', 'PowerShell', 'WebFetch', 'WebSearch', 'Task', 'NotebookEdit'];
+const NO_WEB = ['WebFetch', 'WebSearch', 'Task', 'NotebookEdit'];
 /**
- * The test writer and the builder edit and run commands; the stage guard confines them to
- * their worktree.
+ * The test writer and the builder edit files, which the stage guard holds to their worktree, and
+ * run commands in a closed box (ADR-0058). They have no shell, no web and no subagents, and
+ * the spine commits what they leave.
  */
-const WRITER = ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash'];
-/** No web, no subagents and no commits for them: the spine commits what they leave. */
-const WRITER_DENY = ['WebFetch', 'WebSearch', 'Task', 'Bash(git commit:*)'];
+const WRITER = ['Read', 'Grep', 'Glob', 'Edit', 'Write'];
 
 function readOnly(name: AgentName, stage: AgentConfigStage, output: string): AgentDefinition {
   return {
@@ -65,7 +64,7 @@ function readOnly(name: AgentName, stage: AgentConfigStage, output: string): Age
     stage,
     permissionMode: 'dontAsk',
     allowedTools: READ_ONLY,
-    disallowedTools: READ_ONLY_DENY,
+    disallowedTools: NO_WEB,
     output,
   };
 }
@@ -76,7 +75,7 @@ function writer(name: AgentName, stage: AgentConfigStage, output: string): Agent
     stage,
     permissionMode: 'acceptEdits',
     allowedTools: WRITER,
-    disallowedTools: WRITER_DENY,
+    disallowedTools: NO_WEB,
     output,
   };
 }

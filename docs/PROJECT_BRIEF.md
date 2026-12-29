@@ -27,13 +27,13 @@ XYPE IDE is a standalone IDE (a Code-OSS fork) that is a **layer over Claude Cod
 | 2.1 | `xype-ai` extension | `clients/xype-ai` | The Factory panel: board, approvals, spec, review and evidence, read from `.factory/jobs/` or the hub |
 | 2.2 | Spine | `packages/factory-spine` (TypeScript, CLI `xype-factory`) | State machine, deterministic orchestrator, runner, gate, risk, evidence, `init` (ADR-0042) |
 | 2.3 | Standards pack | `packages/factory-pack` | Templates, agents, review lenses and severity rubric, risk and merge criteria, conventions, hooks, the `checks.sh` template; versioned on its own (ADR-0043) |
-| 2.4 | Project overlay | `.factory/` in each project | `checks.sh`, risk rules, standards overlay, `config` (limits, models), `jobs/` (git-ignored) |
+| 2.4 | Project overlay | `.factory/` in each project | `checks.sh`, the closed box (`box.Dockerfile`, `install.sh`, `box.json`), risk rules, standards overlay, `config` (limits, models), `jobs/` (git-ignored) |
 | 2.5 | Hub | `server/` (Python) | Metadata-only run store, inbox, webhooks, the dashboard's API, auth, metrics (ADR-0045) |
 | 2.6 | Dashboard | `clients/webview-ui` (React) | Board, Inbox, Productivity, Cycle time, Spending; in an IDE panel and in the browser (ADR-0046) |
 | 2.7 | IDE fork | `fork/` | Branding, simplified UX, `xype-ai` built in (Phase 8) |
 
 - **2.8 Works without the hub.** The spine and the IDE panel read `.factory/jobs/` directly. The hub adds a view across projects, the inbox, webhooks and history.
-- **2.9 Runs on the developer's machine.** The spine spawns the user's unmodified `claude` binary, one process per stage, in a git worktree per job. The hub runs in docker compose.
+- **2.9 Runs on the developer's machine.** The spine spawns the user's unmodified `claude` binary, one process per stage, in a git worktree per job; commands and checks run in a closed Docker box (ADR-0058). The hub runs in docker compose.
 
 ## 3. The factory pipeline
 
@@ -45,7 +45,7 @@ The spine holds the stages and their allowed transitions, and refuses every othe
 | 3.2 | spec | spec-writer | Opus 5.6 | `spec.md` from the template, with acceptance criteria; then **spec approval** (human, always) |
 | 3.2a | tests | test-writer | Opus 5.6 | Tests from the issue and the spec, which the builder cannot change; `tests.md` (ADR-0042) |
 | 3.3 | build | builder | Opus 5.6 | Commits that make them pass on `factory/<id>` in its own worktree; `build.md` |
-| 3.4 | gate | — (script) | — | `checks.sh`; a failure sends its log back to build |
+| 3.4 | gate | — (script) | — | `checks.sh` in a closed box; a failure sends its log back to build |
 | 3.5 | review | reviewer per lens: code, tests, security, UX | Sonnet 5.6 or Opus 5.6 by risk | `round-N/review-<lens>.md`, first line `VERDICT: PASS` or `CHANGES`; each finding names a concrete failure scenario |
 | 3.6 | review | refuter | Sonnet 5.6 | Tries to refute every finding; at most 2 review rounds, then needs-human |
 | 3.7 | risk | risk-assessor | Opus 5.6 | Band with reasons; rules first, the assessor may only raise the band (ADR-0044) |
@@ -80,7 +80,7 @@ A person may choose another model for any step (ADR-0043).
 
 - **5.1 Metadata-only hub.** The hub stores ids, stages, verdicts, risk bands, times, estimated cost and links to issues and PRs. Never code, file names, specs, reviews or transcripts; those stay in `.factory/jobs/` and in the PR.
 - **5.2 External text is data.** Issue bodies and other external text reach agents quoted, as data.
-- **5.3 Least privilege for agents.** The test writer and the builder write only in their worktree; agents never push, the spine pushes `factory/*`. No agent reaches production, deploys, secrets or `.env` files; hooks and `--disallowedTools` enforce it.
+- **5.3 Least privilege for agents.** The test writer and the builder write only in their worktree and run the project's listed commands only in a closed box without a network (ADR-0058); agents never push, the spine pushes `factory/*`. No agent reaches production, deploys, secrets or `.env` files; hooks and `--disallowedTools` enforce it.
 - **5.4 No real Claude in tests or CI.** A fake `claude` runner replays recorded stream-json sessions; a network guard in each test process (Python and Node) refuses every non-local host, and the Node one also refuses to start the real `claude`. Only the owner runs real jobs, by hand.
 - **5.5 Secrets.** Never in the repo, in tracked config or in job files; gitleaks and the paid-config guard check it (ADR-0012).
 - **5.6 Transport.** TLS on every hop of the hub, with a local dev CA (ADR-0036).

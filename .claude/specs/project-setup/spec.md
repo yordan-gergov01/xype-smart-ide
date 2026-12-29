@@ -9,10 +9,10 @@ ADR-0043 (amendment), ADR-0044 (gate). The owner's requirement (2026-12-24): the
 ## Steps
 
 1. The folder must be the top of a git repository with a commit; otherwise it says what to do and writes nothing.
-2. **Checks.** `detectChecks` reads the manifests git knows and proposes `checks.sh`; the person agrees, or types the commands. Without an answer the template stays, which fails. Files a person has filled in are never touched; missing ones and the `.gitignore` line for the jobs are added, also after a setup that was cut off.
-3. **Report.** One line per need, each with its fix: settings valid, committed and the same as in the folder, Claude sign-in, GitHub reached, push access, issues on, the current commit on the default branch, the label `factory`. How many documentation files the project has is reported too, and a project without any gets a note: agents start from the documentation ([orchestrator](../orchestrator/spec.md)). Squash merging that is not allowed is a note only: `mark-merged` works without it.
+2. **Checks.** `detectChecks` reads the manifests git knows and proposes `checks.sh` and the closed box ([isolation](../isolation/spec.md)): `box.Dockerfile` with the toolchain's official image, `install.sh` and the commands in `box.json`. The person agrees, or types the checks and what installs the libraries. For a toolchain it does not know, or a mix other than Node.js with Python, it asks for the name of an image. Without an answer the template stays, which fails. Files a person has filled in are never touched; missing ones and the `.gitignore` line for the jobs are added, also after a setup that was cut off.
+3. **Report.** One line per need, each with its fix: settings valid, committed and the same as in the folder, Claude sign-in, Docker running, GitHub reached, push access, issues on, the current commit on the default branch, the label `factory`. How many documentation files the project has is reported too, and a project without any gets a note: agents start from the documentation ([orchestrator](../orchestrator/spec.md)). Squash merging that is not allowed is a note only: `mark-merged` works without it.
 4. **Label.** Created on GitHub only after a yes to a question that names the repository, and offered only to someone with write access.
-5. **Trial.** After a yes, the checks run once on a clean checkout of the current commit, as the gate runs them, and the checkout is deleted. A failure shows the last 40 lines: a project whose checks fail before any change would pay for builds that can never pass.
+5. **Trial.** After a yes, the checks run once on the current commit in a new box, as the gate runs them, and the box is removed. A failure shows the last 40 lines: a project whose checks fail before any change would pay for builds that can never pass.
 
    The trial runs the project's code, so it has the integrity check of a job's step around it: a change to git's config or hooks, another job, a branch, the pack, user settings or the project's own `.factory/` and `.gitignore` is written to `trial.hold.txt` beside the worktrees, and every command but `cancel` and `finish-unverified`, which end a job, refuses until a person has looked and deleted it. A trial that was cut off is compared by the next command. While it runs, or while it is held, no job starts, not even one of a `watch` that was already open.
 
@@ -44,9 +44,9 @@ Ctrl+C at a question stops the command. Exit code 0 only when nothing is left to
 - The commands for Node.js and Python were run for real; those for the other toolchains are tested as text and `sh -n` only. The trial is what proves them in a project.
 - A project unpacked from an archive brings its own `.git/config`, which git obeys in part; like the panel, use setup only on a folder you trust.
 - The code host is github.com. GitLab, Bitbucket and GitHub Enterprise are not supported yet.
-- The language's own tools must be installed on the machine; the trial shows what is missing. The gate passes on the folders `JAVA_HOME`, `GOPATH`, `GOROOT`, `CARGO_HOME`, `RUSTUP_HOME`, `DOTNET_ROOT`, `ANDROID_HOME` and `GEM_HOME`, and no other new variable.
-- Services the checks need (a database) have to be started by `checks.sh` itself.
+- The languages' tools come with the box's image; the trial shows what is missing. Maven and Gradle builds run offline after the install and can miss a plugin that only the checks use.
+- Services the checks need (a database) have to be in the image and be started by `checks.sh` itself.
 
 ## Tests
 
-`detect-checks.test.ts` (each toolchain, `sh -n` on every script, hostile names), `cli-setup.test.ts` (each step, partial overlays, the trial's integrity check, the spend guard, and a project of an unknown kind from nothing to a pull request with the real shell gate and fakes for the rest), the `CodeHost` and `IssueSource` contracts.
+`detect-checks.test.ts` (each toolchain, `sh -n` on every script, hostile names), `cli-setup.test.ts` (each step, partial overlays, the trial's integrity check, the spend guard), the `CodeHost` and `IssueSource` contracts.

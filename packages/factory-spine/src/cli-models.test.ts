@@ -13,6 +13,7 @@ import { modelsFile } from '#spine/model-choice.ts';
 import { runFailure, type StageResult } from '#spine/runner.ts';
 import { Spine } from '#spine/spine.ts';
 import { fakeAgents } from '#spine/testing/fake-agents.ts';
+import { FakeBoxes } from '#spine/testing/fake-boxes.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
 import { FakeClaudeModels } from '#spine/testing/fake-claude-models.ts';
@@ -59,6 +60,7 @@ function wiring(): FactoryWiring {
       models: new FakeClaudeModels(),
       runner,
     },
+    boxes: new FakeBoxes(),
     gate: new FakeGate('pass'),
     browser: new FakeBrowserChecker(),
     xypeHome: home,

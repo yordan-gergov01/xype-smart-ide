@@ -78,6 +78,8 @@ export function childEnv(env: ClaudeProcessRunnerOptions['env']): Record<string,
       out[name] = value;
     }
   }
+  // Windows looks for a program in the working folder first, where an agent can put one.
+  if (process.platform === 'win32') out.NoDefaultCurrentDirectoryInExePath = '1';
   return out;
 }
 
@@ -119,7 +121,10 @@ export class ClaudeProcessRunner implements ClaudeRunner {
       if (signal.aborted) throw new RunnerAbortedError('the stage run was stopped before it began');
       const { file } = this.#executable;
       const child = await group.start({ file, args, cwd: stage.cwd, env: this.#env });
-      return await new Watch(child, signal, this.#graceMs).result();
+      return await new Watch(child, signal, {
+        graceMs: this.#graceMs,
+        boxed: stage.box !== undefined,
+      }).result();
     } finally {
       await group.end();
     }
@@ -131,7 +136,7 @@ class Watch {
   readonly #child: ChildProcess;
   readonly #signal: AbortSignal;
   readonly #graceMs: number;
-  readonly #reader = new SessionReader();
+  readonly #reader: SessionReader;
   readonly #timers: NodeJS.Timeout[] = [];
   #stderr = '';
   #failure: Error | undefined;
@@ -143,7 +148,12 @@ class Watch {
     }
   });
 
-  constructor(child: ChildProcess, signal: AbortSignal, graceMs: number) {
+  constructor(
+    child: ChildProcess,
+    signal: AbortSignal,
+    { graceMs, boxed }: { readonly graceMs: number; readonly boxed: boolean },
+  ) {
+    this.#reader = new SessionReader({ boxed });
     this.#child = child;
     this.#signal = signal;
     this.#graceMs = graceMs;

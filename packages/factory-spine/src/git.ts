@@ -1,5 +1,6 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { devNull } from 'node:os';
+import type { Readable } from 'node:stream';
 
 import { GitError } from '#spine/errors.ts';
 import { findProgram, pathDirs } from '#spine/find-program.ts';
@@ -100,6 +101,24 @@ export function git(
   });
 }
 
+/**
+ * The objects `revisions` name (lines as `git pack-objects --revs` reads them) as one pack. A
+ * git that fails leaves a pack its reader refuses.
+ */
+export function gitPack(dir: string, revisions: readonly string[]): Readable {
+  const args = [...SAFE_GIT_CONFIG, '-C', dir, 'pack-objects', '--revs', '--stdout', '-q'];
+  const child = spawn(gitProgram(), args, {
+    env: gitEnv(),
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  child.on('error', (error) => child.stdout.destroy(error));
+  child.stdin.on('error', () => undefined);
+  child.stdout.once('close', () => child.kill());
+  child.stdin.end(`${revisions.join('\n')}\n`);
+  return child.stdout;
+}
+
 /** The shared git folder of a repository or worktree, as an absolute path. */
 export function commonGitDir(dir: string): Promise<string> {
   return gitValue(dir, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
@@ -108,4 +127,18 @@ export function commonGitDir(dir: string): Promise<string> {
 /** `git … | trim`, for commands that print one value. */
 export async function gitValue(dir: string, args: readonly string[]): Promise<string> {
   return (await git(dir, args)).stdout.trim();
+}
+
+/**
+ * Refuses a repository whose own settings name filters (`filter.<name>.clean`): git would run
+ * those programs over files an agent wrote, and an agent chooses the files in `.gitattributes`.
+ */
+export async function refuseFilters(dir: string): Promise<void> {
+  const names = ['config', '--name-only', '--get-regexp', '^filter\\..*\\.(clean|smudge|process)$'];
+  const { stdout } = await git(dir, names, { okCodes: [1] });
+  if (stdout.trim() === '') return;
+  throw new GitError(
+    'the git config of this project names filters, which would run programs outside the box; ' +
+      'remove its `filter.*` settings (for Git LFS: `git lfs uninstall --local`)',
+  );
 }

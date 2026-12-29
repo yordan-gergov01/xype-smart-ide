@@ -106,6 +106,10 @@ export async function readiness(
   return [
     { name: 'settings committed', fix: settings === undefined ? undefined : commit },
     { name: 'Claude sign-in', fix: claude },
+    {
+      name: 'Docker, for the closed box',
+      fix: await problem(() => wiring.boxes.ready(wiring.signal)),
+    },
     await docsNeed(trees),
     ...(await repositoryNeeds(root, trees, wiring)),
   ];

@@ -6,6 +6,8 @@ import {
   type RiskRule,
 } from 'factory-pack';
 
+import type { BoxFiles } from '#spine/box/box.ts';
+import { parseBoxSettings } from '#spine/box/settings.ts';
 import { isUnfilled } from '#spine/checks-script.ts';
 import { ConfigInvalidError, FactoryError, GateRefusedError } from '#spine/errors.ts';
 import { parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
@@ -23,6 +25,34 @@ export interface JobBase {
   readonly checksFile: string;
   /** The same for `deep-checks.sh`, when the project has one. */
   readonly deepChecksFile: string | undefined;
+}
+
+/** What describes the box: the image, the install, and the commands an agent may run. */
+export const BOX_FILES = ['box.Dockerfile', 'install.sh', 'box.json'] as const;
+
+/** A script for the box: git on Windows can write it with line ends its shell stumbles over. */
+export const unixText = (text: string): string => text.replaceAll('\r\n', '\n');
+
+/** Whether `box.Dockerfile` says what to start from. */
+export const hasImage = (dockerfile: string): boolean => /^\s*FROM\s/im.test(dockerfile);
+
+/** Where a job keeps its copy: the names in a job's folder are lowercase. */
+const baseCopy = (name: string): string => `base/${name.toLowerCase()}`;
+
+/** The box from its three files; FactoryError while one is missing or not filled in. */
+export async function boxFiles(
+  read: (name: (typeof BOX_FILES)[number]) => Promise<string | undefined>,
+): Promise<BoxFiles> {
+  const [dockerfile, install, settings] = await Promise.all(BOX_FILES.map(read));
+  if (dockerfile === undefined || install === undefined || settings === undefined) {
+    throw new FactoryError(
+      `the project does not say yet how its closed box is made (.factory/${BOX_FILES.join(', ')}); run setup`,
+    );
+  }
+  if (!hasImage(dockerfile)) {
+    throw new FactoryError('.factory/box.Dockerfile does not say yet what to start FROM');
+  }
+  return { dockerfile, install: unixText(install), settings: parseBoxSettings(settings) };
 }
 
 const SHA_FILE = 'base/sha';
@@ -48,13 +78,14 @@ export async function committedOverlay(
       '.factory/checks.sh does not say yet how this project is checked; run setup',
     );
   }
+  await boxFiles((name) => trees.readAtBase(sha, `.factory/${name}`));
   return { config, checks };
 }
 
 /**
  * On a job's first run: records the project's current commit as the base and copies the
- * committed overlay (`config.json`, `risk.json`, `checks.sh`, `deep-checks.sh`, `agents/*.md`) of that commit
- * into `base/` (`chosen` instead of the current commit when given). Later runs keep the
+ * committed overlay (`config.json`, `risk.json`, the scripts, the box's files, `agents/*.md`)
+ * of that commit into `base/` (`chosen` instead of the current commit when given). Later runs keep the
  * first copy. Returns the base commit.
  */
 export async function snapshotBase(
@@ -74,6 +105,7 @@ export async function snapshotBase(
   parseFactoryConfig(config);
   await folder.write(id, 'base/config.json', config);
   await folder.write(id, 'base/checks.sh', checks);
+  for (const name of BOX_FILES) await folder.write(id, baseCopy(name), (await at(name)) ?? '');
   const deep = await at('deep-checks.sh');
   if (deep !== undefined) await folder.write(id, 'base/deep-checks.sh', deep);
   const risk = await at('risk.json');
@@ -111,6 +143,21 @@ export async function loadBase(folder: JobFolder, id: string): Promise<JobBase> 
     checksFile: folder.path(id, 'base/checks.sh'),
     deepChecksFile: deep === undefined ? undefined : folder.path(id, 'base/deep-checks.sh'),
   };
+}
+
+/**
+ * The closed box the job's commands run in, from its base copy. Read only by the stages that
+ * need it: a job from before the box can still be merged, verified and closed.
+ */
+export async function loadBox(folder: JobFolder, id: string): Promise<BoxFiles> {
+  const files = await Promise.all(BOX_FILES.map((name) => folder.read(id, baseCopy(name))));
+  if (files.includes(undefined)) {
+    throw new FactoryError(
+      `${id} began before the project had a closed box and keeps its first settings; ` +
+        'cancel it and start the issue again',
+    );
+  }
+  return boxFiles((name) => Promise.resolve(files[BOX_FILES.indexOf(name)]));
 }
 
 /**

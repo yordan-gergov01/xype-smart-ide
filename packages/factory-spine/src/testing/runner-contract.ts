@@ -17,6 +17,9 @@ export type Recording =
   | 'malformed-result'
   | 'two-results'
   | 'grandchild'
+  | 'shell'
+  | 'no-box'
+  | 'no-tools'
   | 'slow';
 
 export function recordingPath(name: Recording): string {
@@ -28,7 +31,7 @@ export const SAMPLE_STAGE: StageRun = {
   model: 'claude-opus-5-5',
   permissionMode: 'acceptEdits',
   allowedTools: ['Read', 'Write(./out/spec.md)'],
-  disallowedTools: ['Bash', 'WebFetch'],
+  disallowedTools: ['WebFetch'],
   maxTurns: 10,
   maxBudgetUsd: 1,
   cwd: process.cwd(),
@@ -70,6 +73,7 @@ export function runnerContract(name: string, make: (recording: Recording) => Cla
     );
 
     refusals(make);
+    tools(make);
   });
 }
 
@@ -117,5 +121,17 @@ function refusals(make: (recording: Recording) => ClaudeRunner): void {
       );
       expect(Date.now() - started).toBeLessThan(STOPPED_MS);
     });
+  });
+}
+
+function tools(make: (recording: Recording) => ClaudeRunner): void {
+  it('stops a session that has a shell, does not name its tools, or has no box it needs', async () => {
+    for (const recording of ['shell', 'no-tools'] as const) {
+      await expect(make(recording).run(SAMPLE_STAGE, live())).rejects.toThrow(RunnerRefusedError);
+    }
+    const boxed = { ...SAMPLE_STAGE, box: { command: process.execPath, args: ['server'] } };
+    await expect(make('no-box').run(boxed, live())).rejects.toThrow(RunnerRefusedError);
+    expect((await make('no-box').run(SAMPLE_STAGE, live())).subtype).toBe('success');
+    expect((await make('success').run(boxed, live())).subtype).toBe('success');
   });
 }

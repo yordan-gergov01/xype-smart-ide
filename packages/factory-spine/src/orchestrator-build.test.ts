@@ -1,11 +1,9 @@
-import { readdir } from 'node:fs/promises';
-
 import { describe, expect, it } from 'vitest';
 
-import type { GateRun } from '#spine/gate.ts';
 import { requestSpecChanges } from '#spine/owner-decisions.ts';
 import { SAMPLE_SPEC } from '#spine/testing/fake-agents.ts';
 
+import { FakeBoxes } from '#spine/testing/fake-boxes.ts';
 import {
   agentsRun,
   approve,
@@ -21,26 +19,37 @@ useSampleFactory();
 
 // Real git on Windows is slow under a parallel test run.
 describe('a build', { timeout: 120_000 }, () => {
-  it('runs the gate on a clean checkout, without what the builder left ignored', async () => {
-    const found: string[] = [];
-    const parts = await factory({
+  it('gives the gate the committed build only, in a box made from the base', async () => {
+    const { gate, trees } = await throughApproval({
       agents: {
         builderFiles: () => ({ '.gitignore': '.factory/jobs/\nbuilt/\n', 'built/a.js': 'x\n' }),
       },
     });
-    const gate = {
-      run: async (run: GateRun, signal: AbortSignal) => {
-        found.push(...(await readdir(run.cwd)));
-        return parts.gate.run(run, signal);
-      },
-    };
-    const orchestrator = parts.withGate(gate);
+    const { head, base, repository, dockerfile, label } = gate.runs[0]?.order ?? {};
+    expect([repository, dockerfile]).toEqual([trees.root, 'FROM node:24.24.0-bookworm\n']);
+    expect(label).toBe(trees.key);
+    const paths = await trees.pathsAtBase(head ?? '');
+    expect(paths).toContain('README.md');
+    expect(paths).not.toContain('built/a.js');
+    expect(base).toBe(await trees.projectHead());
+  });
+
+  it('gives only the agents that write files a box, and closes each', async () => {
+    const { runner, boxes } = await throughApproval();
+    const boxed = runner.runs.filter(({ box }) => box !== undefined);
+    expect(
+      boxed.map(({ systemPromptFile }) => /([a-z-]+)\.md$/.exec(systemPromptFile ?? '')?.[1]),
+    ).toEqual(['test-writer', 'builder']);
+    expect([boxes.orders.length, boxes.left]).toEqual([2, 0]);
+    expect(boxes.swept.length).toBeGreaterThan(0);
+  });
+
+  it('spends nothing when no box can be made', async () => {
+    const boxes = new FakeBoxes({ missing: 'Docker does not run.' });
+    const { orchestrator, runner } = await factory({ boxes });
     await spine.create(5);
-    await orchestrator.run('issue-5', live());
-    await approve();
-    expect((await orchestrator.run('issue-5', live())).stage).toBe('merge');
-    expect(found).toContain('README.md');
-    expect(found).not.toContain('built');
+    await expect(orchestrator.run('issue-5', live())).rejects.toThrow('Docker does not run.');
+    expect(runner.runs).toEqual([]);
   });
 
   it('goes on to the gate when a repeated build has nothing left to change', async () => {

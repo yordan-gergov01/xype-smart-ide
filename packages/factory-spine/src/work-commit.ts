@@ -219,7 +219,7 @@ export async function freshIndex(dir: string): Promise<void> {
  * config. On Windows it also deletes files named like a device: Git Bash makes one for
  * `> nul`, and git can then add nothing at all.
  */
-async function checkUntracked(dir: string): Promise<void> {
+export async function checkUntracked(dir: string): Promise<void> {
   const files = await git(dir, ['ls-files', '-s', '-z']);
   for (const entry of listed(files.stdout).filter((line) => line.startsWith('160000 '))) {
     const path = join(dir, entry.slice(entry.indexOf('\t') + 1), '.git');

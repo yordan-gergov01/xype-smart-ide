@@ -1,80 +1,75 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
+import type { BoxOrder } from '#spine/box/box.ts';
 import { GateAbortedError, GateRefusedError } from '#spine/errors.ts';
 import { MAX_GATE_LOG_CHARS, type GateRun, type GateRunner } from '#spine/gate.ts';
 import type { GateScript } from '#spine/testing/fake-gate.ts';
 
-/** Node scripts standing in for `checks.sh`; the contract runs them with Node as the shell. */
-const SCRIPTS: Readonly<Record<GateScript, string>> = {
-  pass: "console.log('all good');",
-  fail: "console.log('MARK-FAIL'); process.exitCode = 3;",
-  slow: 'setTimeout(() => {}, 60_000);',
-  noisy: `process.stdout.write('x'.repeat(${String(MAX_GATE_LOG_CHARS + 5000)})); console.log('TAIL-END');`,
+const NOISE = MAX_GATE_LOG_CHARS + 5000;
+
+/** The `checks.sh` each behaviour stands for. */
+export const GATE_SCRIPTS: Readonly<Record<GateScript, string>> = {
+  pass: 'echo all good\n',
+  fail: 'echo MARK-FAIL\nexit 3\n',
+  slow: 'sleep 60\n',
+  noisy: `head -c ${String(NOISE)} /dev/zero | tr '\\0' x\necho TAIL-END\n`,
 };
 
 export const SAMPLE_BASE = 'a'.repeat(40);
 
+/** A box for a project; `repository` has to be real only for real boxes. */
+export const sampleOrder = (repository: string, commit = SAMPLE_BASE): BoxOrder => ({
+  label: 'sample/issue-1',
+  repository,
+  base: commit,
+  head: commit,
+  dockerfile: 'FROM node:24.24.0-bookworm\n',
+  install: 'true\n',
+  settings: { commands: new Map(), hosts: [] },
+});
+
 export interface GateFolder {
   readonly root: string;
-  readonly worktree: string;
-  readonly checks: (script: GateScript) => string;
   readonly run: (script: GateScript, timeoutMs?: number) => GateRun;
 }
 
-/**
- * A project folder with the scripts outside a worktree folder, as the spine lays them
- * out. Removed after the file's tests.
- */
-export function gateFolder(): GateFolder {
+/** A folder with the scripts, removed after the file's tests. */
+export function gateFolder(order: (root: string) => BoxOrder = sampleOrder): GateFolder {
   const root = mkdtempSync(join(tmpdir(), 'xype-gate-'));
   afterAll(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const worktree = join(root, 'worktree');
-  mkdirSync(worktree);
-  for (const [name, body] of Object.entries(SCRIPTS)) {
-    writeFileSync(join(root, `${name}.mjs`), body);
+  for (const [name, body] of Object.entries(GATE_SCRIPTS)) {
+    writeFileSync(join(root, `${name}.sh`), body);
   }
-  // A builder's own copy, which the gate must never run.
-  writeFileSync(join(worktree, 'checks.mjs'), SCRIPTS.pass);
-  const checks = (script: GateScript): string => join(root, `${script}.mjs`);
   return {
     root,
-    worktree,
-    checks,
-    run: (script, timeoutMs = 30_000) => ({
-      checksFile: checks(script),
-      cwd: worktree,
+    run: (script, timeoutMs = 60_000) => ({
+      checksFile: join(root, `${script}.sh`),
+      order: order(root),
       band: 'low',
-      baseSha: SAMPLE_BASE,
       timeoutMs,
+      report: () => undefined,
     }),
   };
 }
 
 const live = (): AbortSignal => new AbortController().signal;
 
-/** A folder link from outside the worktree into it (a junction needs no rights on Windows). */
-function linkIntoWorktree(folder: GateFolder): string | undefined {
-  const link = join(folder.root, 'looks-outside');
-  try {
-    symlinkSync(folder.worktree, link, 'junction');
-    return join(link, 'checks.mjs');
-  } catch {
-    return undefined;
-  }
-}
-
 /** The behaviour every `GateRunner` must have; `make` returns one that runs `script`. */
-export function gateContract(name: string, make: (script: GateScript) => GateRunner): void {
-  const folder = gateFolder();
+export function gateContract(
+  name: string,
+  make: (script: GateScript) => GateRunner,
+  order?: (root: string) => BoxOrder,
+): void {
+  const folder = gateFolder(order);
   const { run } = folder;
 
-  describe(`${name} (GateRunner contract)`, () => {
+  describe(`${name} (GateRunner contract)`, { timeout: 90_000 }, () => {
     it('passes only on exit 0', async () => {
       expect(await make('pass').run(run('pass'), live())).toMatchObject({
         passed: true,
@@ -109,28 +104,37 @@ export function gateContract(name: string, make: (script: GateScript) => GateRun
 }
 
 function refusals(folder: GateFolder, make: (script: GateScript) => GateRunner): void {
-  const { run } = folder;
+  const { root, run } = folder;
+  const other =
+    (patch: Partial<BoxOrder>) =>
+    (gate: GateRun): GateRun => ({ ...gate, order: { ...gate.order, ...patch } });
+  const having =
+    (patch: Partial<GateRun>) =>
+    (gate: GateRun): GateRun => ({ ...gate, ...patch });
   describe('refusals', () => {
-    it.each([
-      ['a relative checks file', { checksFile: 'checks.sh' }],
-      ['a network path', { checksFile: '\\\\localhost\\C$\\checks.sh' }],
-      ['a checks file inside the worktree', { checksFile: join(folder.worktree, 'checks.mjs') }],
-      ['a missing checks file', { checksFile: join(folder.root, 'none.sh') }],
-      ['a missing worktree', { cwd: join(folder.root, 'gone') }],
-      ['a short base', { baseSha: 'abc123' }],
-      ['a zero timeout', { timeoutMs: 0 }],
-      ['a timeout over two hours', { timeoutMs: 3 * 60 * 60 * 1000 }],
+    it.each<[string, (gate: GateRun) => GateRun]>([
+      ['a relative checks file', having({ checksFile: 'checks.sh' })],
+      ['a network path', having({ checksFile: '\\\\localhost\\C$\\checks.sh' })],
+      ['a missing checks file', having({ checksFile: join(root, 'none.sh') })],
+      ['a relative project', other({ repository: 'project' })],
+      ['a short base', other({ base: 'abc123' })],
+      ['a commit that is an option', other({ head: '--output=x' })],
+      ['a zero timeout', having({ timeoutMs: 0 })],
+      ['a timeout over two hours', having({ timeoutMs: 3 * 60 * 60 * 1000 })],
     ])('refuses %s before starting', async (_what, patch) => {
-      await expect(make('pass').run({ ...run('pass'), ...patch }, live())).rejects.toThrow(
-        GateRefusedError,
-      );
+      await expect(make('pass').run(patch(run('pass')), live())).rejects.toThrow(GateRefusedError);
     });
 
-    it('refuses a checks file that a link places inside the worktree', async (context) => {
-      const linked = linkIntoWorktree(folder);
-      if (linked === undefined) context.skip('links need rights this machine does not grant');
-      const gate = { ...run('pass'), checksFile: linked ?? '' };
-      await expect(make('pass').run(gate, live())).rejects.toThrow(GateRefusedError);
+    it('refuses a checks file that is a link', async (context) => {
+      const link = join(root, 'link.sh');
+      try {
+        symlinkSync(join(root, 'pass.sh'), link);
+      } catch {
+        context.skip('links need rights this machine does not grant');
+      }
+      await expect(make('pass').run({ ...run('pass'), checksFile: link }, live())).rejects.toThrow(
+        GateRefusedError,
+      );
     });
   });
 }

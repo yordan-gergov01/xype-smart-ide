@@ -85,7 +85,7 @@ export default tseslint.config(
     files: [
       'clients/*/src/**/*.test.{ts,tsx}',
       'clients/*/src/**/testing/**',
-      'packages/*/src/**/*.test.ts',
+      'packages/*/src/**/*.{test,box-test}.ts',
       'packages/*/src/**/testing/**',
     ],
     rules: {

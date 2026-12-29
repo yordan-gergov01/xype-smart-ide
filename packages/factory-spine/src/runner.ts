@@ -1,7 +1,8 @@
 import { isAbsolute } from 'node:path';
 
-import type { StageGuard } from 'factory-pack';
+import { BOX_SERVER, BOX_TOOL, FILE_TOOLS, type StageGuard } from 'factory-pack';
 
+import type { BoxServer } from '#spine/box/box.ts';
 import { RunnerRefusedError } from '#spine/errors.ts';
 
 export const PERMISSION_MODES = ['default', 'acceptEdits', 'plan', 'dontAsk'] as const;
@@ -18,6 +19,8 @@ export interface StageRun {
   readonly maxTurns: number;
   readonly maxBudgetUsd: number;
   readonly cwd: string;
+  /** Only for agents that run commands; without it an agent has no way to run any. */
+  readonly box?: BoxServer;
 }
 
 /** What a run returns: metadata only, never the agent's text. */
@@ -77,10 +80,14 @@ export function runFailure(agent: string, model: string, result: StageResult): s
   return `${ended} before it did any work; if your Claude plan does not have ${model}, choose another model`;
 }
 
+const mcpConfig = ({ command, args }: BoxServer): string =>
+  JSON.stringify({ mcpServers: { [BOX_SERVER]: { command, args } } });
+
 /**
  * The arguments after the executable. Never `--bare` (hooks must run). The guard is
- * always added: only the user's settings and the pack's apply, no MCP server starts,
- * and the pack's fixed deny rules follow the stage's own (ADR-0041).
+ * always added: only the pack's settings apply, no MCP server starts but the
+ * box server, and the pack's fixed deny rules follow the stage's own (ADR-0041). The built-in
+ * tools are named, so one that a later Claude Code brings is not there (ADR-0058).
  */
 export function claudeArgs(stage: StageRun, guard: StageGuard): string[] {
   checkStageRun(stage);
@@ -98,16 +105,21 @@ export function claudeArgs(stage: StageRun, guard: StageGuard): string[] {
     String(stage.maxTurns),
     '--max-budget-usd',
     stage.maxBudgetUsd.toFixed(2),
-    '--setting-sources',
-    'user',
+    // Neither the person's settings nor the project's: a hook in them would run a program on
+    // this machine over files an agent wrote.
+    '--restricted',
     '--settings',
     guard.settings,
     '--strict-mcp-config',
+    ...(stage.box === undefined ? [] : ['--mcp-config', mcpConfig(stage.box)]),
+    '--tools',
+    FILE_TOOLS.join(','),
     '--disallowedTools',
     ...stage.disallowedTools,
     ...guard.deny,
   ];
-  if (stage.allowedTools.length > 0) args.push('--allowedTools', ...stage.allowedTools);
+  const allowed = [...stage.allowedTools, ...(stage.box === undefined ? [] : [BOX_TOOL])];
+  if (allowed.length > 0) args.push('--allowedTools', ...allowed);
   if (stage.systemPromptFile !== undefined) {
     args.push('--append-system-prompt-file', stage.systemPromptFile);
   }

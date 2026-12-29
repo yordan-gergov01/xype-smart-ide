@@ -4,7 +4,6 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { findShell } from '#spine/cli-wiring.ts';
 import { StageOutputError, UnsafePathError } from '#spine/errors.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
 import { MAX_OUTPUT_BYTES, clearExchange, prepareExchange, readOutput } from '#spine/stage-io.ts';
@@ -73,12 +72,5 @@ describe('stage exchange', () => {
     await rm(join(tree, '.xype-out'), { recursive: true });
     await symlink(target, join(tree, '.xype-out'), 'junction');
     await expect(readOutput(tree, 'risk.md', 'band')).rejects.toBeInstanceOf(StageOutputError);
-  });
-});
-
-describe('findShell', () => {
-  it('uses /bin/sh off Windows and never a relative PATH entry on Windows', () => {
-    expect(findShell({}, 'linux')).toBe('/bin/sh');
-    expect(findShell({ PATH: '.' }, 'win32')).toBeUndefined();
   });
 });

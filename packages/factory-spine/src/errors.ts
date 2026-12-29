@@ -119,6 +119,14 @@ export class RunnerAbortedError extends FactoryError {
   override name = 'RunnerAbortedError';
 }
 
+/**
+ * The closed box could not be had or stopped working (Docker is missing or does not run, the
+ * image cannot be made). Nothing is ever run without it (ADR-0058).
+ */
+export class BoxError extends FactoryError {
+  override name = 'BoxError';
+}
+
 /** The runner refused to start or continue a run that would break a rule (ADR-0041). */
 export class RunnerRefusedError extends FactoryError {
   override name = 'RunnerRefusedError';
