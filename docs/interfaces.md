@@ -196,19 +196,31 @@ function initProject(root: string, files: readonly OverlayFile[]): Promise<strin
 function parseFactoryConfig(text: string): FactoryConfig;   // ConfigInvalidError
 ```
 
-`xype-factory init [--root <dir>]` writes `.factory/config.json`, `checks.sh` (from the project's manifests, or a template that fails until filled in) and `README.md`, and adds `.factory/jobs/` to `.gitignore` when missing. Spec: `.claude/specs/factory-pack/init.md`. `xype-factory setup` does the same with a person, reports what a first job still needs and tries the checks: `.claude/specs/project-setup/spec.md`.
+`xype-factory init [--root <dir>]` writes `.factory/config.json`, `checks.sh` (from the project's manifests, or a template that fails until filled in), `install.sh`, `box.Dockerfile` and `box.json` for the closed box, and `README.md`, and adds `.factory/jobs/` to `.gitignore` when missing. Spec: `.claude/specs/factory-pack/init.md`. `xype-factory setup` does the same with a person, reports what a first job still needs and tries the checks: `.claude/specs/project-setup/spec.md`.
 
 ## gate and risk (ADR-0044)
 
 ```ts
-interface GateRun { checksFile: string; cwd: string; timeoutMs: number }   // absolute; checksFile outside cwd
+interface GateRun { checksFile: string; order: BoxOrder; timeoutMs: number; band: RiskBand; report(line: string): void }
 interface GateResult { passed: boolean; exitCode: number | null; timedOut: boolean; durationMs: number; log: string }
 interface GateRunner { run(gate: GateRun, signal: AbortSignal): Promise<GateResult> }
 function parseRiskRules(text: string): readonly RiskRule[];               // RiskRulesInvalidError
 function ruleBand(paths: readonly string[], rules: readonly RiskRule[]): { band: RiskBand; reasons: readonly string[] };
 ```
 
-`ShellGate({ shell: { file, args }, env })` is the adapter, `FakeGate` the fake; both pass `src/testing/gate-contract.ts`. `log` stays local. `gate.passed` carries `band`; `job.ruleBand` keeps the highest, and `risk.assessed` below it is refused. Spec: `.claude/specs/factory-spine/gate-risk.md`.
+`BoxGate(boxes)` is the adapter: it runs the script in a new box that holds only the commit. `FakeGate` is the fake; both pass `src/testing/gate-contract.ts`. `log` stays local. `gate.passed` carries `band`; `job.ruleBand` keeps the highest, and `risk.assessed` below it is refused. Spec: `.claude/specs/factory-spine/gate-risk.md`.
+
+## the closed box (ADR-0058)
+
+```ts
+interface Boxes {
+  ready(signal: AbortSignal): Promise<void>;                 // BoxError says what is missing
+  open(order: BoxOrder, report: (line: string) => void, signal: AbortSignal): Promise<Box>;
+  sweep(label: string): Promise<void>;                       // boxes an earlier run left
+}
+```
+
+`DockerBoxes` is the adapter, `FakeBoxes` the fake. Spec: `.claude/specs/isolation/spec.md`.
 
 ## jobs (ADR-0042)
 
@@ -327,4 +339,4 @@ interface StageGuardOptions {
 function stageGuard(options: StageGuardOptions): StageGuard;  // PackError when a path is relative or the hook fails its self-test
 ```
 
-Every stage run gets `--setting-sources user --settings <json> --strict-mcp-config` and the fixed deny rules. The hook (`src/hooks/stage-guard.mjs`) reads the PreToolUse JSON on stdin and exits 0 (allow) or 2 (deny, a short reason on stderr that never repeats the call); anything it cannot read is denied. Whether Claude Code loads `--settings` and its hooks this way is pending the owner's check (`docs/runbooks/stage-guard-check.md`). Spec: `.claude/specs/factory-pack/spec.md`.
+Every stage run gets `--restricted --settings <json> --strict-mcp-config` and the fixed deny rules. The hook (`src/hooks/stage-guard.mjs`) reads the PreToolUse JSON on stdin and exits 0 (allow) or 2 (deny, a short reason on stderr that never repeats the call); anything it cannot read is denied. Whether Claude Code loads `--settings` and its hooks this way is pending the owner's check (`docs/runbooks/stage-guard-check.md`). Spec: `.claude/specs/factory-pack/spec.md`.

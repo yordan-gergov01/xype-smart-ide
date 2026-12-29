@@ -1,5 +1,4 @@
-/** A line longer than this is dropped unread (a huge tool result, not a message we need). */
-export const MAX_LINE_CHARS = 1024 * 1024;
+import { CLAUDE } from 'xype-config';
 
 /**
  * Joins text chunks into lines (LF or CRLF) with a cap on line length, so untrusted output
@@ -27,7 +26,7 @@ export class LineSplitter {
       rest = rest.slice(at + 1);
     }
     this.#buffer += rest;
-    if (this.#buffer.length > MAX_LINE_CHARS) {
+    if (this.#buffer.length > CLAUDE.maxLine) {
       this.#buffer = '';
       this.#skipping = true;
     }
@@ -40,7 +39,7 @@ export class LineSplitter {
   }
 
   #emit(raw: string): void {
-    if (this.#skipping || raw.length > MAX_LINE_CHARS) {
+    if (this.#skipping || raw.length > CLAUDE.maxLine) {
       this.#skipping = false;
       this.#dropped += 1;
       return;

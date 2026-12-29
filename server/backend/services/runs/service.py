@@ -25,15 +25,11 @@ from common_lib.runs import (
     Spending,
     Window,
 )
+from common_lib.tuning import CLOCK_AHEAD, CONCURRENT_REPORTS, DEFAULT_WINDOW_DAYS, MAX_WINDOW_DAYS
 
 logger = structlog.get_logger(__name__)
 
 MINUTE = 60
-# A developer's clock may be a little ahead; a day more would put events in future reports.
-CLOCK_AHEAD = timedelta(minutes=10)
-DEFAULT_WINDOW_DAYS = 30
-MAX_WINDOW_DAYS = 366
-CONCURRENT_REPORTS = 2
 
 
 def _latest(event: FactoryEvent) -> datetime:

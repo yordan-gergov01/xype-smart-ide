@@ -2,9 +2,12 @@ import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 
 import { STAGE_GUARD_HOOK } from 'factory-pack';
+import { WATCH } from 'xype-config';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 
+import { BoxGate } from '#spine/box/box-gate.ts';
+import { BOX_PROGRAM, DockerBoxes } from '#spine/box/docker-boxes.ts';
 import { ClaudeCliAuth, findClaude, startLogin } from '#spine/claude-auth.ts';
 import { ClaudeCliModels } from '#spine/claude-models.ts';
 import { ClaudeProcessRunner } from '#spine/claude-process-runner.ts';
@@ -15,13 +18,11 @@ import type { FactoryWiring } from '#spine/cli-run.ts';
 import {
   BrowserCheckError,
   CodeHostError,
-  GateRefusedError,
   GitError,
   IssueSourceError,
   FactoryError,
 } from '#spine/errors.ts';
 import { envValue, findProgram, pathDirs, type Env } from '#spine/find-program.ts';
-import type { GateRunner } from '#spine/gate.ts';
 import type { GhOptions } from '#spine/gh-cli.ts';
 import { GhCodeHost } from '#spine/gh-code-host.ts';
 import { GhIssueSource } from '#spine/gh-issue-source.ts';
@@ -32,27 +33,8 @@ import { githubRepo, type IssueSource } from '#spine/issues.ts';
 import { withoutHub } from '#spine/hub-settings.ts';
 import { BROWSER_PROGRAM, findBrowser, PlaywrightChecker } from '#spine/playwright-checker.ts';
 import { STEP_FILES } from '#spine/process-group.ts';
-import { ShellGate } from '#spine/shell-gate.ts';
 import { noAccountStore } from '#spine/test-account.ts';
 import { CREDENTIAL_SCRIPT, WindowsAccountStore } from '#spine/windows-account-store.ts';
-
-/** `/bin/sh`, or on Windows Git for Windows' `sh.exe` from an absolute `PATH` entry. */
-export function findShell(env: Env, platform: NodeJS.Platform): string | undefined {
-  if (platform !== 'win32') return '/bin/sh';
-  const programs = envValue(env, 'PROGRAMFILES');
-  const git = programs === undefined ? [] : [join(programs, 'Git', 'bin')];
-  return findProgram('sh.exe', [...pathDirs(env), ...git]);
-}
-
-/** A gate that refuses to start when no shell was found, so `run` fails at the gate only. */
-function shellGate(env: Env): GateRunner {
-  const shell = findShell(env, process.platform);
-  if (shell !== undefined) return new ShellGate({ shell: { file: shell, args: [] }, env });
-  return {
-    run: () =>
-      Promise.reject(new GateRefusedError('no sh was found to run checks.sh (install Git)')),
-  };
-}
 
 /** A checker that refuses to start when no browser was found, so only `verify` needs one. */
 function browserChecker(env: Env): BrowserChecker & BrowserExplorer {
@@ -77,6 +59,7 @@ function watchedFiles(env: Env, home: string): ReadonlyMap<string, string> {
     ['pack', pack],
     ['spine/browser', BROWSER_PROGRAM],
     ['spine/credential.ps1', CREDENTIAL_SCRIPT],
+    ['spine/box-server', BOX_PROGRAM],
     ['panel/extension', join(pack, '..', 'extension.cjs')],
     ['panel/node', join(pack, '..', 'node')],
     ...STEP_FILES.map((file): [string, string] => [`spine/${basename(file)}`, file]),
@@ -85,8 +68,6 @@ function watchedFiles(env: Env, home: string): ReadonlyMap<string, string> {
     ['user/git', join(xdg, 'git')],
   ]);
 }
-
-const WATCH_EVERY_MS = 60_000;
 
 /**
  * GitHub through `gh` (by absolute path) for the repository the project's `origin` names
@@ -219,6 +200,9 @@ export function realWiring(all: Env, signal: AbortSignal): FactoryWiring {
   }
   const executable = file === undefined ? undefined : { file, args: [] };
   const named = env.XYPE_HOME;
+  const xypeHome = named !== undefined && isAbsolute(named) ? named : join(home, '.xype');
+  const config = join(xypeHome, 'docker');
+  const boxes = new DockerBoxes({ env, home, platform: process.platform, config });
   return {
     claude:
       executable === undefined
@@ -228,9 +212,10 @@ export function realWiring(all: Env, signal: AbortSignal): FactoryWiring {
             models: new ClaudeCliModels(executable, env),
             runner: new ClaudeProcessRunner({ executable, env }),
           },
-    gate: shellGate(env),
+    boxes,
+    gate: new BoxGate(boxes),
     browser: browserChecker(env),
-    xypeHome: named !== undefined && isAbsolute(named) ? named : join(home, '.xype'),
+    xypeHome,
     login: () => (executable === undefined ? Promise.resolve(1) : startLogin(executable, env)),
     confirm: (question) => askYesNo(terminal, question),
     ask: (question) => askText(terminal, question),
@@ -241,7 +226,7 @@ export function realWiring(all: Env, signal: AbortSignal): FactoryWiring {
     issues: (root) => githubIssues(env, root),
     host: (root) => githubHost(env, root),
     proposals: (root) => githubProposals(env, root),
-    watchEvery: WATCH_EVERY_MS,
+    watchEvery: WATCH.everyMs,
     hub: hubAccess(all),
   };
 }

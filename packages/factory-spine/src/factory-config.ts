@@ -1,14 +1,8 @@
 import type { AgentConfigStage } from 'factory-pack';
+import { DOCUMENTS, EXPLORER, JOBS, RETRO } from 'xype-config';
 
 import { ConfigInvalidError } from '#spine/errors.ts';
 import { isRecord, onlyKeys, type Fields } from '#spine/fields.ts';
-import { MAX_REVIEW_ROUNDS } from '#spine/job.ts';
-
-/**
- * `.factory/config.json` is a few hundred bytes; larger text is refused. The reader (4.x)
- * checks the file's size before reading it.
- */
-export const MAX_CONFIG_BYTES = 64 * 1024;
 
 /** The stages that run an agent, each with its own limits. */
 export const AGENT_STAGES = [
@@ -105,8 +99,11 @@ function integer(value: unknown, min: number, max: number, what: string): number
 
 function budget(value: unknown, what: string): number {
   const cents = typeof value === 'number' ? value * 100 : NaN;
-  if (!(cents >= 1 && cents <= 10_000) || Math.abs(cents - Math.round(cents)) > 1e-9) {
-    fail(`${what} must be from 0.01 to 100 with at most two decimals`);
+  if (
+    !(cents >= 1 && cents <= JOBS.maxBudgetUsd * 100) ||
+    Math.abs(cents - Math.round(cents)) > 1e-9
+  ) {
+    fail(`${what} must be from 0.01 to ${String(JOBS.maxBudgetUsd)} with at most two decimals`);
   }
   return value as number;
 }
@@ -120,7 +117,7 @@ export function modelName(value: unknown, what: string): string {
 function limitsOf(value: Fields, what: string): StageLimits {
   return {
     model: modelName(value.model, `${what}.model`),
-    maxTurns: integer(value.max_turns, 1, 500, `${what}.max_turns`),
+    maxTurns: integer(value.max_turns, 1, JOBS.maxTurns, `${what}.max_turns`),
     maxBudgetUsd: budget(value.max_budget_usd, `${what}.max_budget_usd`),
   };
 }
@@ -245,8 +242,13 @@ function exploreOf(value: unknown, verify: VerifyConfig | undefined): ExploreCon
   if (verify === undefined) fail('explore needs the block "verify", which names the address');
   return {
     ...limitsOf(value, 'explore'),
-    maxMinutes: integer(value.max_minutes, 5, 240, 'explore.max_minutes'),
-    maxProposals: integer(value.max_proposals, 1, 10, 'explore.max_proposals'),
+    maxMinutes: integer(
+      value.max_minutes,
+      EXPLORER.minMinutes,
+      EXPLORER.maxMinutes,
+      'explore.max_minutes',
+    ),
+    maxProposals: integer(value.max_proposals, 1, EXPLORER.maxProposals, 'explore.max_proposals'),
   };
 }
 
@@ -257,13 +259,13 @@ function retroOf(value: unknown): RetroConfig | undefined {
   }
   return {
     ...limitsOf(value, 'retro'),
-    maxProposals: integer(value.max_proposals, 1, 10, 'retro.max_proposals'),
+    maxProposals: integer(value.max_proposals, 1, RETRO.maxProposals, 'retro.max_proposals'),
   };
 }
 
 /** Validates `.factory/config.json`; errors name the problem, never the file's content. */
 export function parseFactoryConfig(text: string): FactoryConfig {
-  if (Buffer.byteLength(text, 'utf8') > MAX_CONFIG_BYTES) fail('the file is too large');
+  if (Buffer.byteLength(text, 'utf8') > DOCUMENTS.maxConfigBytes) fail('the file is too large');
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -278,8 +280,8 @@ export function parseFactoryConfig(text: string): FactoryConfig {
   const verify = verifyOf(value.verify);
   return {
     pack: value.pack,
-    parallelJobs: integer(value.parallel_jobs, 1, 8, 'parallel_jobs'),
-    reviewRounds: integer(value.review_rounds, 1, MAX_REVIEW_ROUNDS, 'review_rounds'),
+    parallelJobs: integer(value.parallel_jobs, 1, JOBS.maxParallel, 'parallel_jobs'),
+    reviewRounds: integer(value.review_rounds, 1, JOBS.maxReviewRounds, 'review_rounds'),
     stages: stagesOf(value.stages),
     verify,
     explore: exploreOf(value.explore, verify),

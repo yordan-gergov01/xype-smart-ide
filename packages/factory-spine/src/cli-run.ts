@@ -1,5 +1,9 @@
+import { CLAUDE } from 'xype-config';
+
 import { assertSubscription, type ClaudeAuth } from '#spine/claude-auth.ts';
 import type { ClaudeModels } from '#spine/claude-models.ts';
+import { needsBox } from '#spine/box-steps.ts';
+import type { Boxes } from '#spine/box/box.ts';
 import { choicesFor, setModel, showModels } from '#spine/cli-models.ts';
 import type { HubAccess } from '#spine/cli-hub.ts';
 import { requirePublishedBase, type CodeHost } from '#spine/code-host.ts';
@@ -27,12 +31,14 @@ import type { Job } from '#spine/job.ts';
 
 /**
  * The adapters the factory commands use. The CLI's entry builds the real ones (the user's
- * `claude`, the shell gate); tests pass fakes. `claude` is undefined when it was not found.
+ * `claude`, Docker); tests pass fakes. `claude` is undefined when it was not found.
  */
 export interface FactoryWiring {
   readonly claude:
     | { readonly auth: ClaudeAuth; readonly runner: ClaudeRunner; readonly models: ClaudeModels }
     | undefined;
+  /** The closed boxes every command of an agent and the checks run in. */
+  readonly boxes: Boxes;
   readonly gate: GateRunner;
   /** Checks and explores deployed work in a browser. */
   readonly browser: BrowserChecker & BrowserExplorer;
@@ -72,7 +78,7 @@ export interface FactoryCommand {
 }
 
 const NOT_FOUND =
-  'claude was not found. Install Claude Code (https://code.claude.com/docs/en/setup), ' +
+  `claude was not found. Install Claude Code (${CLAUDE.installPage}), ` +
   'or set XYPE_CLAUDE_PATH to its absolute path.';
 
 export function claudeOf(wiring: FactoryWiring): NonNullable<FactoryWiring['claude']> {
@@ -111,6 +117,7 @@ export async function orchestratorFor(
     folder: new JobFolder(command.root),
     trees,
     runner,
+    boxes: wiring.boxes,
     gate: wiring.gate,
     browser: wiring.browser,
     accounts: wiring.accounts,
@@ -170,6 +177,7 @@ async function runJob(id: string, command: FactoryCommand): Promise<number> {
   const host = await wiring.host(command.root);
   const orchestrator = await orchestratorFor(command, claude.runner, host);
   const preview = await orchestrator.preview(id);
+  if (needsBox(before)) await wiring.boxes.ready(wiring.signal);
   await showPlan(before, preview, host, command);
   if (!(await wiring.confirm(`Run ${id} until it needs you? [y/N] `))) {
     out('Nothing ran.');

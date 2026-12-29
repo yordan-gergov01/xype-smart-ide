@@ -11,6 +11,7 @@ import { FsJobStore } from '#spine/fs-job-store.ts';
 import { gitValue } from '#spine/git.ts';
 import type { HubEvent } from '#spine/hub-events.ts';
 import { fakeAgents, SAMPLE_SPEC } from '#spine/testing/fake-agents.ts';
+import { FakeBoxes } from '#spine/testing/fake-boxes.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
 import { FakeClaudeModels } from '#spine/testing/fake-claude-models.ts';
@@ -47,6 +48,7 @@ async function setUp(): Promise<void> {
       models: new FakeClaudeModels(),
       runner: new FakeRunner(recordingPath('success'), fakeAgents({}).act),
     },
+    boxes: new FakeBoxes(),
     gate: new FakeGate('pass'),
     browser: new FakeBrowserChecker(),
     xypeHome: home,

@@ -42,7 +42,7 @@ Every agent of a job also gets `project-docs.md`: the documentation files of the
 - Lenses: low → code, tests; medium → adds security, and ux when a screen changed (by file extension); high → all four on the review stage's high-risk model. The band is the job's rule band.
 - The spine counts the refuter's answers (section below). CHANGES sends the job back to build (at most 2 rounds, then needs-human, from the state machine).
 - The risk band sent is the higher of the assessor's band and the rule band: the assessor may only raise (ADR-0044).
-- Gate: the base copy of `checks.sh` with `XYPE_BASE_SHA`, on a clean checkout of the build's commit (`<id>.gate` next to the worktree, deleted after), so nothing uncommitted or ignored helps it pass; the log goes to `gate.log`. A pass sends `gate.passed` with the higher of the job's band and the rule band of `git diff --name-only <base> HEAD` over the pack's rules plus the overlay's, or high when the change opens an escape hatch. After 3 failed gates in a row the stage fails.
+- Gate: the base copy of `checks.sh` with `XYPE_BASE_SHA`, on the build's commit in a new closed box, so nothing uncommitted or ignored helps it pass; the log goes to `gate.log`. A pass sends `gate.passed` with the higher of the job's band and the rule band of `git diff --name-only <base> HEAD` over the pack's rules plus the overlay's, or high when the change opens an escape hatch. After 3 failed gates in a row the stage fails.
 - A build that changes nothing, or whose branch no longer contains the base, fails the stage.
 - After every agent the worktree must be on `factory/<id>` at the same commit, and unchanged unless the agent is the builder. The gate's commit is recorded as `gate-head`; review and risk fail on any other HEAD.
 - `changes.diff` is `git diff <base> HEAD`, cut at 200 KiB.
@@ -90,7 +90,7 @@ Every agent of a job also gets `project-docs.md`: the documentation files of the
 - **Everything a step starts ends with it.** Each `claude` run and gate has a process group: POSIX process groups, on Windows a job object held by a small PowerShell helper, which Windows also closes if the spine dies. The program starts only once it is in the group, and the spine goes on only once the group is gone. Without a group nothing runs, and a step whose group ended early fails.
 - **One job at a time.** `run`, `watch` and every decision refuse while another job runs, checked again once they hold their own job's lock.
 - **A run that was killed.** The next command that runs or changes any job first compares with the snapshot kept in `~/.xype/worktrees/<project>/<id>.step.json` and holds that job and every touched one on a difference.
-- **No sandbox.** On Windows the builder and the checks run with the person's rights (owner's decision, ADR-0041).
+- **The box.** The test writer, the builder and the checks run commands only in a closed Docker box (ADR-0058, [isolation](../isolation/spec.md)).
 
 ## Review and risk (slice 4.4)
 
@@ -101,7 +101,7 @@ Every agent of a job also gets `project-docs.md`: the documentation files of the
 - **After the last round.** Findings that stand after round two make the job need a person. `resume` then gives it another build with those findings and another review; the same commit is never simply reviewed again: a build that leaves it unchanged after a review fails. `request-spec-changes` and `cancel` are the other ways on.
 - **Refused documents.** Every agent that writes only a document (all but the builder) is asked for it once more within the stage, with the reason as `last-problem.md` and its own text as `last-answer.md`, so it corrects the form and does not judge anew; a second refusal fails the stage. Marks around a verdict, a heading or a label (bold, code, brackets) do not matter; a `### ` line inside a code block or a block that never closes is refused, since it could hide a finding.
 - **What reviewers see of the past.** `previous/` holds this round's documents when it is reviewed again, otherwise those of the round before. A new approved spec forgets all reviews, problems and contested findings.
-- **Deep checks.** On the medium and high bands the gate also runs the base copy of `deep-checks.sh`, when the project has one, after `checks.sh` in the same checkout. It is the place for slow tools (static analysis, counterexample search, mutation testing); the checks get the band as `XYPE_RULE_BAND`. The pack brings no such tool itself.
+- **Deep checks.** On the medium and high bands the gate also runs the base copy of `deep-checks.sh`, when the project has one, after `checks.sh`, in a new box. It is the place for slow tools (static analysis, counterexample search, mutation testing); the checks get the band as `XYPE_RULE_BAND`. The pack brings no such tool itself.
 
 ## Pull request (slice 4.5)
 

@@ -1,6 +1,8 @@
 import type { ChildProcess } from 'node:child_process';
 import { basename, isAbsolute } from 'node:path';
 
+import { CLAUDE, PROGRAMS } from 'xype-config';
+
 import { PackError, stageGuard } from 'factory-pack';
 
 import { RunnerAbortedError, RunnerError, RunnerRefusedError } from '#spine/errors.ts';
@@ -67,8 +69,6 @@ export const SIGN_IN_VARIABLES =
 
 const WITHHELD = [...BILLING_VARIABLES, ...CODE_HOST_VARIABLES, HUB_VARIABLES, SIGN_IN_VARIABLES];
 
-const STDERR_TAIL = 4096;
-
 /** `env` without billing variables and without credentials for anything but Claude itself: what every `claude` gets. */
 export function childEnv(env: ClaudeProcessRunnerOptions['env']): Record<string, string> {
   const out: Record<string, string> = {};
@@ -78,6 +78,8 @@ export function childEnv(env: ClaudeProcessRunnerOptions['env']): Record<string,
       out[name] = value;
     }
   }
+  // Windows looks for a program in the working folder first, where an agent can put one.
+  if (process.platform === 'win32') out.NoDefaultCurrentDirectoryInExePath = '1';
   return out;
 }
 
@@ -109,7 +111,7 @@ export class ClaudeProcessRunner implements ClaudeRunner {
     }
     this.#executable = options.executable;
     this.#env = childEnv(options.env);
-    this.#graceMs = options.graceMs ?? 3000;
+    this.#graceMs = options.graceMs ?? CLAUDE.graceMs;
   }
 
   async run(stage: StageRun, signal: AbortSignal): Promise<StageResult> {
@@ -119,7 +121,10 @@ export class ClaudeProcessRunner implements ClaudeRunner {
       if (signal.aborted) throw new RunnerAbortedError('the stage run was stopped before it began');
       const { file } = this.#executable;
       const child = await group.start({ file, args, cwd: stage.cwd, env: this.#env });
-      return await new Watch(child, signal, this.#graceMs).result();
+      return await new Watch(child, signal, {
+        graceMs: this.#graceMs,
+        boxed: stage.box !== undefined,
+      }).result();
     } finally {
       await group.end();
     }
@@ -131,7 +136,7 @@ class Watch {
   readonly #child: ChildProcess;
   readonly #signal: AbortSignal;
   readonly #graceMs: number;
-  readonly #reader = new SessionReader();
+  readonly #reader: SessionReader;
   readonly #timers: NodeJS.Timeout[] = [];
   #stderr = '';
   #failure: Error | undefined;
@@ -143,7 +148,12 @@ class Watch {
     }
   });
 
-  constructor(child: ChildProcess, signal: AbortSignal, graceMs: number) {
+  constructor(
+    child: ChildProcess,
+    signal: AbortSignal,
+    { graceMs, boxed }: { readonly graceMs: number; readonly boxed: boolean },
+  ) {
+    this.#reader = new SessionReader({ boxed });
     this.#child = child;
     this.#signal = signal;
     this.#graceMs = graceMs;
@@ -185,7 +195,7 @@ class Watch {
       this.#lines.end();
     });
     this.#child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
-      this.#stderr = (this.#stderr + chunk).slice(-STDERR_TAIL);
+      this.#stderr = (this.#stderr + chunk).slice(-PROGRAMS.stderrTail);
     });
     for (const stream of [this.#child.stdout, this.#child.stderr]) {
       stream?.on('error', (error) => {

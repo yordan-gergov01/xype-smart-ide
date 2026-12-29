@@ -48,16 +48,31 @@ describe('the shipped command line', () => {
     expect(await node([cli, 'list', '--root', root])).toEqual({ code: 0, out: '' });
   });
 
-  it('brings a stage guard that works and refuses this command line to agents', async () => {
+  it('brings a stage guard that works and gives agents no shell', async () => {
     const hook = join(dist, 'xype-factory', 'hooks', 'stage-guard.mjs');
-    const ask = (command: string): Promise<Ended> =>
-      node(
-        [hook, '--worktree', place],
-        JSON.stringify({ tool_name: 'Bash', tool_input: { command } }),
-      );
-    expect((await ask('npm test')).code).toBe(0);
-    const cli = join(dist, 'xype-factory', 'cli.mjs').replaceAll('\\', '/');
-    expect((await ask(`node ${cli} approve-spec issue-1`)).code).toBe(2);
+    const ask = (tool: string, input: object): Promise<Ended> =>
+      node([hook, '--worktree', place], JSON.stringify({ tool_name: tool, tool_input: input }));
+    expect((await ask('Read', { file_path: 'a.ts' })).code).toBe(0);
+    expect((await ask('mcp__box__run', { name: 'test' })).code).toBe(0);
+    expect((await ask('Bash', { command: 'npm test' })).code).toBe(2);
+  });
+
+  it('brings the box server, which answers with the commands of the project', async () => {
+    const order = {
+      docker: { file: join(place, 'no-docker'), engine: 'unix:///none', config: place },
+      box: { name: 'none', label: 'none' },
+      worktree: place,
+      commands: [['test', { run: 'x', dir: '', args: true, network: false, about: '' }]],
+      hosts: [],
+      installFile: '/x',
+      installed: true,
+      policy: join(dist, 'xype-factory', 'hooks', 'stage-guard-policy.mjs'),
+    };
+    const text = Buffer.from(JSON.stringify(order)).toString('base64');
+    const list = `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })}\n`;
+    const { code, out } = await node([join(dist, 'xype-factory', 'server.ts'), text], list);
+    expect(code).toBe(0);
+    expect(out).toContain('"enum":["list","show","search","remove","move","test","install"]');
   });
 
   it("brings the dashboard's page in the form the tab expects", async () => {

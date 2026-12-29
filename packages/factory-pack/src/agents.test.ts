@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { AGENT_NAMES, FIXED_DENY, agentDefinition, agentPrompt } from '#pack/index.ts';
+import { AGENT_NAMES, FILE_TOOLS, FIXED_DENY, agentDefinition, agentPrompt } from '#pack/index.ts';
 
 describe('agents', () => {
   it('has a prompt for every agent that names its output and the trust boundary', () => {
@@ -16,17 +16,19 @@ describe('agents', () => {
     }
   });
 
-  it('lets only the test writer and the builder edit outside .xype-out/ or run commands', () => {
+  it('lets only the test writer and the builder edit outside .xype-out/, and nobody a shell', () => {
     for (const name of AGENT_NAMES) {
       const { allowedTools, permissionMode } = agentDefinition(name);
+      for (const tool of allowedTools) {
+        expect(FILE_TOOLS).toContain(tool.replace(/\(.*$/, ''));
+      }
       if (name === 'builder' || name === 'test-writer') {
         expect(permissionMode).toBe('acceptEdits');
         continue;
       }
       expect(permissionMode).toBe('dontAsk');
-      expect(allowedTools).not.toContain('Bash');
       expect(agentDefinition(name).disallowedTools).toEqual(
-        expect.arrayContaining(['Bash', 'PowerShell', 'WebFetch', 'Task']),
+        expect.arrayContaining(['WebFetch', 'Task']),
       );
       for (const tool of allowedTools.filter((t) => /^(Edit|Write)/.test(t))) {
         expect(tool).toMatch(/\(\.\/\.xype-out\/\*\*\)$/);

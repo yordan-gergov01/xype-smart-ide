@@ -1,0 +1,67 @@
+{
+  "commands": {
+    "test": {
+      "run": "npx --no-install vitest run",
+      "dir": "packages/factory-spine",
+      "args": true,
+      "about": "FILE...: runs these test files of the spine, such as src/risk.test.ts"
+    },
+    "test-pack": {
+      "run": "npx --no-install vitest run",
+      "dir": "packages/factory-pack",
+      "args": true,
+      "about": "FILE...: runs test files of the pack"
+    },
+    "test-settings": {
+      "run": "npm test -w packages/config",
+      "about": "the tests of the settings in packages/config"
+    },
+    "test-panel": {
+      "run": "npx --no-install vitest run",
+      "dir": "clients/xype-ai",
+      "args": true,
+      "about": "FILE...: runs test files of the Factory panel"
+    },
+    "test-dashboard": {
+      "run": "npx --no-install vitest run",
+      "dir": "clients/webview-ui",
+      "args": true,
+      "about": "FILE...: runs test files of the dashboard"
+    },
+    "test-server": {
+      "run": "python tools/server_tool.py pytest",
+      "args": true,
+      "about": "FILE...: runs unit tests of the hub, such as tests/unit/backend"
+    },
+    "server-tool": {
+      "run": "python tools/server_tool.py",
+      "args": true,
+      "about": "ruff check ., ruff format ., mypy or lint-imports, for the hub"
+    },
+    "types": {
+      "run": "npm run typecheck",
+      "about": "the TypeScript type check"
+    },
+    "lint": {
+      "run": "npx --no-install eslint",
+      "args": true,
+      "about": "FILE...: lints TypeScript; --fix mends what it can"
+    },
+    "format": {
+      "run": "npx --no-install prettier --write",
+      "args": true,
+      "about": "FILE...: formats these files"
+    },
+    "sizes": {
+      "run": "python tools/check_size.py",
+      "about": "the limits on the length of files and functions"
+    },
+    "add-library": {
+      "run": "npm install",
+      "args": true,
+      "network": true,
+      "about": "adds an npm library; only when the spec asks for it"
+    }
+  },
+  "hosts": ["registry.npmjs.org", "pypi.org", "files.pythonhosted.org"]
+}

@@ -1,13 +1,11 @@
 // The documentation a project keeps about itself. The spine looks for it, so no agent can
 // forget to: every agent of every job gets the list and starts from it.
 
+import { PROJECT } from 'xype-config';
+
 /** The input that lists the project's documentation. */
 export const PROJECT_DOCS = 'project-docs.md';
 
-/** Per group; more than an agent could look through anyway. */
-const MAX_LISTED = 200;
-/** The first group is read whole on every run, so it stays small. */
-const MAX_FIRST = 15;
 const DOC = /\.(?:md|mdx|mdc|markdown|rst|adoc|asciidoc|org)$/i;
 /** Never the project's own, wherever it stands. */
 const NEVER = /(?:^|\/)(?:node_modules|\.factory|\.git)\//i;
@@ -79,8 +77,8 @@ function grouped(paths: readonly string[]): readonly (readonly [string, readonly
   });
   const rest = GROUPS.slice(1).map(({ title }, at) => [title, others[at] ?? []] as const);
   return [
-    [FIRST.title, first.slice(0, MAX_FIRST)] as const,
-    ['More rules: read those that bear on your task', first.slice(MAX_FIRST)] as const,
+    [FIRST.title, first.slice(0, PROJECT.maxFirstDocs)] as const,
+    ['More rules: read those that bear on your task', first.slice(PROJECT.maxFirstDocs)] as const,
     ...rest,
   ].filter(([, files]) => files.length > 0);
 }
@@ -100,9 +98,9 @@ export function docsList(paths: readonly string[], changed: readonly string[] = 
     '',
     `## ${title}`,
     '',
-    ...files.slice(0, MAX_LISTED).map((path) => `- \`${path}\`${note(path)}`),
-    ...(files.length > MAX_LISTED
-      ? [`- and ${String(files.length - MAX_LISTED)} more: list or search their folders`]
+    ...files.slice(0, PROJECT.maxDocs).map((path) => `- \`${path}\`${note(path)}`),
+    ...(files.length > PROJECT.maxDocs
+      ? [`- and ${String(files.length - PROJECT.maxDocs)} more: list or search their folders`]
       : []),
   ]);
   const none = ['', 'None. Learn the project from its manifests, its layout and its code.'];

@@ -36,13 +36,21 @@ function argsProblem() {
     flagProblem('--permission-mode', /^(default|acceptEdits|plan|dontAsk)$/),
     flagProblem('--max-turns', /^[1-9][0-9]*$/),
     flagProblem('--max-budget-usd', /^[0-9]+\.[0-9]{2}$/),
-    flagProblem('--setting-sources', /^user$/),
+    flagProblem('--restricted'),
     flagProblem('--settings', /^\{.*"PreToolUse"/),
     flagProblem('--strict-mcp-config'),
+    flagProblem('--tools', /^Read,Grep,Glob,Edit,Write$/),
     flagProblem('--disallowedTools', /^[A-Z]/),
-    args.includes('Edit(./.factory/**)') ? undefined : 'the fixed deny rules are missing',
+    ['Bash', 'PowerShell', 'Monitor', 'Edit(./.factory/**)'].every((rule) => args.includes(rule))
+      ? undefined
+      : 'the fixed deny rules are missing',
   ];
-  const banned = ['--bare', 'bypassPermissions', '--dangerously-skip-permissions'];
+  const banned = [
+    '--bare',
+    '--setting-sources',
+    'bypassPermissions',
+    '--dangerously-skip-permissions',
+  ];
   const leaked = Object.keys(process.env).filter((n) =>
     BILLING.some((r) => r.test(n.toUpperCase())),
   );

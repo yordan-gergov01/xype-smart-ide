@@ -28,6 +28,7 @@ jobs:
     outputs:
       server: ${{ steps.diff.outputs.server }}
       deps: ${{ steps.diff.outputs.deps }}
+      box: ${{ steps.diff.outputs.box }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,14 +40,15 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           if [ "$EVENT" != "pull_request" ]; then
-            printf 'server=true\ndeps=true\n' >> "$GITHUB_OUTPUT"
+            printf 'server=true\ndeps=true\nbox=true\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files="$(git diff --name-only --no-renames "origin/${BASE_REF}...HEAD")"
           hit() { if grep -qE "$1" <<<"$files"; then echo true; else echo false; fi; }
           # The edge image holds the dashboard's build, and an integration test builds it.
           # The hub's tests compare its words and events with these files of the spine and the pack.
-          echo "server=$(hit '^(server/|deploy/|tools/|\.github/workflows/|clients/webview-ui/|packages/design-tokens/|packages/factory-spine/src/((job|transitions)\.ts$|testing/recordings/)|packages/factory-pack/src/agents\.ts$|((clients|packages)/[^/]+/)?package\.json$|package-lock\.json|tsconfig\.base\.json|\.nvmrc)')" >> "$GITHUB_OUTPUT"
+          echo "server=$(hit '^(server/|deploy/|tools/|\.github/workflows/|clients/webview-ui/|packages/(config|design-tokens)/|packages/factory-spine/src/((job|transitions)\.ts$|testing/recordings/)|packages/factory-pack/src/agents\.ts$|((clients|packages)/[^/]+/)?package\.json$|package-lock\.json|tsconfig\.base\.json|\.nvmrc)')" >> "$GITHUB_OUTPUT"
+          echo "box=$(hit '^(packages/(config|factory-spine|factory-pack)/|package-lock\.json|\.nvmrc|\.github/workflows/)')" >> "$GITHUB_OUTPUT"
           echo "deps=$(hit '^(server/requirements/|package-lock\.json|osv-scanner\.toml|\.github/workflows/)')" >> "$GITHUB_OUTPUT"
 
   repo-checks:
@@ -165,6 +167,24 @@ jobs:
         env:
           XYPE_COVERAGE: "1"
 
+  # The closed box of the factory with a real Docker (ADR-0058): what gets out of it, what
+  # comes back from it, and that nothing of it is left.
+  box:
+    needs: changes
+    if: needs.changes.outputs.box == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:box --workspace packages/factory-spine
+
   # Known vulnerabilities in the locked dependencies; accepted ones live in osv-scanner.toml
   # with a reason and an expiry. The action is pinned by SHA, its image by tag.
   dependency-scan:
@@ -251,7 +271,7 @@ jobs:
   # The one required check: fails if any job failed or was cancelled; skipped jobs pass.
   ci-ok:
     if: always()
-    needs: [changes, repo-checks, workflow-lint, python, integration, node, dependency-scan, sbom, secret-scan, factory-evidence]
+    needs: [changes, repo-checks, workflow-lint, python, integration, node, box, dependency-scan, sbom, secret-scan, factory-evidence]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { main } from '#spine/cli.ts';
 import type { FactoryWiring } from '#spine/cli-run.ts';
 import { fakeAgents } from '#spine/testing/fake-agents.ts';
+import { FakeBoxes } from '#spine/testing/fake-boxes.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
 import { FakeClaudeModels } from '#spine/testing/fake-claude-models.ts';
@@ -68,6 +69,7 @@ function cli(args: string[], { yes = true, interactive = true, types = [] }: Per
       models: new FakeClaudeModels(),
       runner,
     },
+    boxes: new FakeBoxes(),
     gate: new FakeGate('pass'),
     browser,
     xypeHome: home,

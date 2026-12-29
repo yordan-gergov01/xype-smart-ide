@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { DOCUMENTS } from 'xype-config';
 
-import { findShell } from '#spine/cli-wiring.ts';
 import { StageOutputError, UnsafePathError } from '#spine/errors.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
-import { MAX_OUTPUT_BYTES, clearExchange, prepareExchange, readOutput } from '#spine/stage-io.ts';
+import { clearExchange, prepareExchange, readOutput } from '#spine/stage-io.ts';
 
 let tree: string;
 const out = (name: string): string => join(tree, '.xype-out', name);
@@ -55,7 +55,7 @@ describe('stage exchange', () => {
     ['missing', undefined],
     ['empty', ''],
     ['wrong first line', 'Verdict: pass\n'],
-    ['too large', `VERDICT: PASS\n${'x'.repeat(MAX_OUTPUT_BYTES)}`],
+    ['too large', `VERDICT: PASS\n${'x'.repeat(DOCUMENTS.maxAgentOutput)}`],
     ['not UTF-8', Buffer.from([0x56, 0xff, 0xfe])],
   ])('refuses an output that is %s', async (_what, content) => {
     if (content !== undefined) await writeFile(out('review-code.md'), content);
@@ -73,12 +73,5 @@ describe('stage exchange', () => {
     await rm(join(tree, '.xype-out'), { recursive: true });
     await symlink(target, join(tree, '.xype-out'), 'junction');
     await expect(readOutput(tree, 'risk.md', 'band')).rejects.toBeInstanceOf(StageOutputError);
-  });
-});
-
-describe('findShell', () => {
-  it('uses /bin/sh off Windows and never a relative PATH entry on Windows', () => {
-    expect(findShell({}, 'linux')).toBe('/bin/sh');
-    expect(findShell({ PATH: '.' }, 'win32')).toBeUndefined();
   });
 });

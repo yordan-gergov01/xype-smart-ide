@@ -3,6 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 
+import { CLAUDE } from 'xype-config';
+
 import { childEnv, type Executable } from '#spine/claude-process-runner.ts';
 import { ClaudeAuthError } from '#spine/errors.ts';
 import { envValue, findProgram, pathDirs, type Env } from '#spine/find-program.ts';
@@ -55,8 +57,6 @@ export function findClaude(options: FindClaudeOptions): string | undefined {
   return findProgram(exe, [join(home, '.local', 'bin'), ...pathDirs(env)], options.isFile);
 }
 
-const STATUS_TIMEOUT_MS = 20_000;
-const MAX_STATUS_BYTES = 64 * 1024;
 const METHOD = /^[a-z0-9._-]{1,40}$/;
 
 /** An address with nothing in it that could hide or pass for other words. */
@@ -111,12 +111,12 @@ export class ClaudeCliAuth implements ClaudeAuth {
         stdio: ['ignore', 'pipe', 'ignore'],
         shell: false,
         windowsHide: true,
-        timeout: STATUS_TIMEOUT_MS,
+        timeout: CLAUDE.statusTimeoutMs,
         signal,
       });
       let stdout = '';
       child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
-        if (stdout.length < MAX_STATUS_BYTES) stdout += chunk;
+        if (stdout.length < CLAUDE.maxStatusBytes) stdout += chunk;
       });
       child.once('error', () => {
         fail(new ClaudeAuthError('claude could not report its sign-in'));

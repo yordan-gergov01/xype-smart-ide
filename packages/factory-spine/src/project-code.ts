@@ -1,3 +1,5 @@
+import { PROJECT } from 'xype-config';
+
 import { git } from '#spine/git.ts';
 import type { ProjectCode } from '#spine/import-graph.ts';
 
@@ -6,9 +8,6 @@ const CODE = [...SCRIPTS, 'py', 'pyi'].map((end) => `:(glob,icase)**/*.${end}`);
 const SETTINGS = ['package.json', 'tsconfig*.json', 'jsconfig.json'].map(
   (name) => `:(glob)**/${name}`,
 );
-/** Longer lines are generated or packed code, not imports a person wrote. */
-const MAX_LINE = 2000;
-const TIMEOUT_MS = 60_000;
 const S = '[[:space:]]';
 const IMPORT =
   `(from|import|require)${S}*\\(?${S}*['"]|` +
@@ -30,11 +29,15 @@ async function lines(
   const shape = ['--no-color', '--no-line-number', '--no-column', '--full-name', '-z'];
   const flags = ['--text', '--no-textconv', ...shape, '-E'];
   const args = ['grep', ...flags, '-e', pattern, sha, '--', ...files];
-  const { stdout } = await git(root, args, { okCodes: [1], timeoutMs: TIMEOUT_MS, signal });
+  const { stdout } = await git(root, args, {
+    okCodes: [1],
+    timeoutMs: PROJECT.importsTimeoutMs,
+    signal,
+  });
   const found = new Map<string, string[]>();
   for (const row of stdout.split('\n')) {
     const end = row.indexOf('\0');
-    if (end === -1 || row.length - end > MAX_LINE) continue;
+    if (end === -1 || row.length - end > PROJECT.maxImportLine) continue;
     const path = row.slice(sha.length + 1, end);
     const text = row.slice(end + 1).replace(/\r$/, '');
     const own = found.get(path);

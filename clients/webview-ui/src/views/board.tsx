@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { DASHBOARD } from 'xype-config';
 
 import type { ViewProps } from './view.ts';
 
@@ -7,7 +8,6 @@ import { useLiveQuery } from '@/live/use-live.ts';
 import { Answer } from '@/ui/answer.tsx';
 import { duration, moment, money, STAGE_NAMES, whole } from '@/ui/format.ts';
 
-const REFRESH_MS = 2000;
 const MINUTE_MS = 60_000;
 
 const STATUS_NAMES: Readonly<Record<Status, string>> = {
@@ -26,7 +26,7 @@ const BAND_NAMES: Readonly<Record<RiskBand, string>> = {
 
 export function BoardView({ hub, changes }: ViewProps) {
   const read = useCallback((signal: AbortSignal) => hub.board(signal), [hub]);
-  const answer = useLiveQuery(read, changes, REFRESH_MS);
+  const answer = useLiveQuery(read, changes, DASHBOARD.boardRefreshMs);
   return (
     <>
       <h1>Board</h1>

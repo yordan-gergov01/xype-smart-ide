@@ -1,5 +1,7 @@
 // Choosing a model: first the step, unless a row was clicked, then the model.
 
+import { PANEL } from 'xype-config';
+
 import * as vscode from 'vscode';
 
 import type { ClaudeModel, ModelSetting, ModelStep } from 'factory-spine';
@@ -95,5 +97,5 @@ export async function chooseModels(
   if (picked === undefined) return;
   await factory.chooseModel(step, picked.model);
   const now = picked.model === undefined ? 'the project’s model' : modelLabel(picked.model);
-  vscode.window.setStatusBarMessage(`${name}: ${now} from the next run`, 5000);
+  vscode.window.setStatusBarMessage(`${name}: ${now} from the next run`, PANEL.messageMs);
 }

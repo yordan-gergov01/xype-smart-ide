@@ -1,3 +1,5 @@
+import { DASHBOARD } from 'xype-config';
+
 import {
   readBoard,
   readCycleTime,
@@ -17,11 +19,6 @@ import {
 import { streamMessages } from './event-stream.ts';
 import type { Board, Credentials, CycleTime, Hub, LiveItem, Period, Spending } from './hub.ts';
 import { TokenSession } from './token-session.ts';
-
-const ANSWER_WITHIN_MS = 15_000;
-// Three of the hub's keep-alives.
-const SILENCE_MS = 45_000;
-const LONGEST_RETRY_AFTER_S = 300;
 
 /** What `HttpHub` needs of `fetch`; the extension brings one that trusts a local hub's CA. */
 export type HubFetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -46,8 +43,8 @@ export class HttpHub implements Hub {
   constructor(baseUrl: string, options: HttpHubOptions = {}) {
     this.#baseUrl = baseUrl;
     this.#fetch = options.fetch ?? ((url, init) => fetch(url, init));
-    this.#silenceMs = options.silenceMs ?? SILENCE_MS;
-    this.#answerWithinMs = options.answerWithinMs ?? ANSWER_WITHIN_MS;
+    this.#silenceMs = options.silenceMs ?? DASHBOARD.silenceMs;
+    this.#answerWithinMs = options.answerWithinMs ?? DASHBOARD.answerMs;
   }
 
   async signIn({ clientId, clientSecret }: Credentials): Promise<void> {
@@ -190,7 +187,7 @@ function refuseErrors(response: Response): void {
     const seconds = Number(response.headers.get('retry-after') ?? 1);
     throw new HubBusyError(
       Number.isFinite(seconds)
-        ? 1000 * Math.min(LONGEST_RETRY_AFTER_S, Math.max(1, seconds))
+        ? 1000 * Math.min(DASHBOARD.maxRetryAfterSeconds, Math.max(1, seconds))
         : 1000,
     );
   }

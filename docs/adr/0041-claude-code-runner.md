@@ -69,6 +69,8 @@ The runner contract suite passes for the fake and, run by hand by the owner, for
 
 ## Amendment: the stage guard (slice 3.5a, accepted by the owner, 2026-12-17)
 
+Since slice 4.10 the hook allows a list of tools and refuses every shell, so what is said below about shell commands is history, the box server is the one MCP server a run may have, and `--restricted` took the place of `--setting-sources user`, so the person's own settings and hooks do not apply either ([ADR-0058](0058-closed-box.md)).
+
 Deviates from brief §4.4 and §5.3 as written; the brief is updated in the same change.
 
 - **What every stage run carries.** The real adapter builds the pack's guard (ADR-0043) for each run itself, so no caller can leave it out:
@@ -102,7 +104,9 @@ Deviates from brief §4.4 and §5.3 as written; the brief is updated in the same
 - **How far a real run goes.** Up to spec approval until slice 4.3, which brought the builder and the gate loop; then up to review; since slice 4.5 up to an open pull request.
 - **Still open.** Shell commands are not confined: the check notices changes after a step rather than preventing them, and a change it does not cover (shell profiles, other folders the user can write, the spine's own sources in the main checkout) is not seen. Since slice 4.3 every process a step starts ends with it (next amendment).
 
-## Amendment: the builder runs without a sandbox (slice 4.3)
+## Amendment: the builder runs without a sandbox (slice 4.3; replaced by ADR-0058)
+
+No longer in force since slice 4.10: agents have no shell on this machine and the checks run in the same closed box ([ADR-0058](0058-closed-box.md)). Kept for the process group and the kept snapshot, which stay.
 
 Decided by the owner on 2026-12-22.
 

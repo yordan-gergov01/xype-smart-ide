@@ -7,15 +7,9 @@ reduced to its family. Never a user, project or job id.
 from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram
 
 from common_lib.factory import AgentRun, FactoryEvent, StageTransition, Status, TransitionName
+from common_lib.tuning import STAGE_BUCKETS
 
 MODEL_FAMILIES = ("fable", "opus", "sonnet", "haiku")
-_MINUTE, _HOUR, _DAY = 60, 3600, 86_400
-# From a gate of seconds to a person who answers next week.
-STAGE_BUCKETS = (
-    *(5, 15, 30),
-    *(_MINUTE, 5 * _MINUTE, 15 * _MINUTE, 30 * _MINUTE),
-    *(_HOUR, 4 * _HOUR, _DAY, 3 * _DAY, 7 * _DAY),
-)
 
 
 def model_family(model: str) -> str:

@@ -55,6 +55,14 @@ await build({
   outdir: factory,
   outExtension: { '.js': '.mjs' },
 });
+// Claude Code starts the box server next to an agent that runs commands.
+await build({
+  ...common,
+  entryPoints: [path.join(spine, 'box', 'server.ts')],
+  target: 'node24',
+  format: 'esm',
+  outfile: path.join(factory, 'server.ts'),
+});
 // The program of the browser checks runs on its own; its driver is too large and too
 // dynamic to bundle, so it goes along as it is, with its licence.
 await build({

@@ -17,8 +17,6 @@ from common_lib.factory import (
     event_type,
 )
 
-# Spending names this many models; a client could invent more than a report should hold.
-TOP_MODELS = 20
 # Within one millisecond a stage's runs and verdicts come before the transition they led to.
 HISTORY_RANK = {
     EventType.JOB_CREATED: 0,

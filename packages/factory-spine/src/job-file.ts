@@ -1,7 +1,8 @@
+import { DOCUMENTS, JOBS } from 'xype-config';
+
 import { JobFileInvalidError } from '#spine/errors.ts';
 import { isRecord, onlyKeys, type Fields } from '#spine/fields.ts';
 import {
-  MAX_REVIEW_ROUNDS,
   RISK_BANDS,
   SCHEMA_VERSION,
   STAGES,
@@ -13,9 +14,6 @@ import {
 import { bandRank } from '#spine/risk.ts';
 import { EVENT_TYPES } from '#spine/transitions.ts';
 
-/** `job.json` holds metadata only; anything larger is refused unread. */
-export const MAX_JOB_FILE_BYTES = 256 * 1024;
-const MAX_HISTORY = 1000;
 const JOB_KEYS = [
   'schemaVersion',
   'id',
@@ -65,7 +63,7 @@ const CHECKS: readonly (readonly [string, (v: Fields) => boolean])[] = [
   ['issue', (v) => isCount(v.issue, 9_999_999_999) && v.id === `issue-${String(v.issue)}`],
   ['stage', (v) => isOneOf(STAGES, v.stage)],
   ['status', (v) => isOneOf(STATUSES, v.status)],
-  ['reviewRound', (v) => isCount(v.reviewRound, MAX_REVIEW_ROUNDS)],
+  ['reviewRound', (v) => isCount(v.reviewRound, JOBS.maxReviewRounds)],
   ['ruleBand', (v) => v.ruleBand === null || isOneOf(RISK_BANDS, v.ruleBand)],
   ['riskBand', (v) => v.riskBand === null || isOneOf(RISK_BANDS, v.riskBand)],
   // The final band is never below the rule band (ADR-0044), even in a hand-edited file.
@@ -77,7 +75,7 @@ const CHECKS: readonly (readonly [string, (v: Fields) => boolean])[] = [
   ],
   ['createdAt', (v) => isTime(v.createdAt)],
   ['updatedAt', (v) => isTime(v.updatedAt)],
-  ['history', (v) => Array.isArray(v.history) && v.history.length <= MAX_HISTORY],
+  ['history', (v) => Array.isArray(v.history) && v.history.length <= DOCUMENTS.maxHistory],
 ];
 
 /** Checks the whole shape of a job; returns the first problem found. */

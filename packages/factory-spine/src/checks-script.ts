@@ -2,39 +2,41 @@ import { overlayFiles } from 'factory-pack';
 
 import type { FolderChecks } from '#spine/detect-checks.ts';
 
-const HEAD = `#!/usr/bin/env sh
-# The factory's gate runs this on a clean checkout of each build (ADR-0044), so it
-# installs what it needs.
+const BY =
+  "# Written by `xype-factory setup` from this project's own files. It is yours to change.";
+
+const CHECKS_HEAD = `#!/usr/bin/env sh
+# The factory's gate runs this on each build, in a closed box without a network, after
+# install.sh (ADR-0044, ADR-0058).
 # Exit 0 passes; anything else sends the log back to the builder.
 #
-# Written by \`xype-factory setup\` from this project's own files. It is yours to change.
+${BY}
 set -eu
 `;
 
-/** Windows' own `python3` can be a stub that only opens the store, so each one is tried. */
-const PYTHON_ENV = `
-# A fresh environment in the checkout, which is thrown away; sets $py.
-python_env() {
-  for python in python3 python none; do
-    "$python" -c 'import venv' >/dev/null 2>&1 && break
-  done
-  [ "$python" != none ] || { echo "Python 3 was not found" >&2; exit 1; }
-  "$python" -m venv .venv
-  py=.venv/bin/python
-  [ -e "$py" ] || py=.venv/Scripts/python.exe
-}
+const INSTALL_HEAD = `#!/usr/bin/env sh
+# Installs the project's libraries in each new box. Only here can the package registries be
+# reached, and nothing else (ADR-0058).
+#
+${BY}
+set -eu
 `;
 
-function block({ toolchain, dir, install, checks }: FolderChecks): string {
+function block({ toolchain, dir }: FolderChecks, commands: readonly string[]): string {
+  if (commands.length === 0) return '';
   const enter = dir === '' ? [] : [`cd '${dir}'`];
-  const lines = [...enter, ...install, ...checks].map((line) => `  ${line}`);
+  const lines = [...enter, ...commands].map((line) => `  ${line}`);
   return ['', `# ${dir === '' ? '' : `${dir}: `}${toolchain}`, '(', ...lines, ')', ''].join('\n');
 }
 
 /** `checks.sh` for what was found. */
 export function checksScript(found: readonly FolderChecks[]): string {
-  const python = found.some(({ install }) => install.includes('python_env'));
-  return `${HEAD}${python ? PYTHON_ENV : ''}${found.map(block).join('')}`;
+  return `${CHECKS_HEAD}${found.map((one) => block(one, one.checks)).join('')}`;
+}
+
+/** `install.sh` for what was found. */
+export function installScript(found: readonly FolderChecks[]): string {
+  return `${INSTALL_HEAD}${found.map((one) => block(one, one.install)).join('')}`;
 }
 
 /** The lines that do something: not blank, a comment, or only the shell's own options. */
@@ -50,9 +52,14 @@ const commandsIn = (text: string): readonly string[] =>
  */
 export function typedScript(text: string): string | undefined {
   const commands = commandsIn(text);
-  if (commands.length === 0) return undefined;
-  return `${HEAD}${commands.map((line) => `\n(\n  ${line}\n)\n`).join('')}`;
+  return commands.length === 0 ? undefined : `${CHECKS_HEAD}${typed(commands)}`;
 }
+
+/** `install.sh` from what a person typed; nothing to install is an answer too. */
+export const typedInstall = (text: string): string => `${INSTALL_HEAD}${typed(commandsIn(text))}`;
+
+const typed = (commands: readonly string[]): string =>
+  commands.map((line) => `\n(\n  ${line}\n)\n`).join('');
 
 /** Nobody has said yet how the project is checked, so no build could ever pass the gate. */
 export function isUnfilled(checks: string): boolean {

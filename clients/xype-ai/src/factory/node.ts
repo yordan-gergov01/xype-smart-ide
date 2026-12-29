@@ -5,6 +5,8 @@ import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { PROGRAMS } from 'xype-config';
+
 import { findProgram, pathDirs, withoutHub, type Env } from 'factory-spine';
 
 const NEEDS = [24, 2] as const;
@@ -23,9 +25,14 @@ function versionOf(file: string): Promise<string> {
   return new Promise((done) => {
     // The one on PATH may be a version manager's script, which needs the rest.
     const env = { ...withoutHub(process.env) };
-    execFile(file, ['--version'], { timeout: 10_000, windowsHide: true, env }, (error, stdout) => {
-      done(error === null ? stdout : '');
-    });
+    execFile(
+      file,
+      ['--version'],
+      { timeout: PROGRAMS.helloTimeoutMs, windowsHide: true, env },
+      (error, stdout) => {
+        done(error === null ? stdout : '');
+      },
+    );
   });
 }
 

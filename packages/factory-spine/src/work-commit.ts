@@ -1,6 +1,8 @@
 import { rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
+import { DOCUMENTS, PROGRAMS } from 'xype-config';
+
 import { DocumentRefusedError, GitError, UnsafePathError } from '#spine/errors.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
 import { git, gitValue } from '#spine/git.ts';
@@ -83,16 +85,13 @@ const GONE = '000000';
 export const filesOf = (root: string, from: string, to: string): Promise<KeptFile[]> =>
   rawDiff(root, [from, to]);
 
-/** Windows limits the length of a command line. */
-const PER_CALL = 50;
-
 async function inParts(
   dir: string,
   command: readonly string[],
   args: readonly (readonly string[])[],
 ): Promise<void> {
-  for (let i = 0; i < args.length; i += PER_CALL)
-    await git(dir, [...command, ...args.slice(i, i + PER_CALL).flat()]);
+  for (let i = 0; i < args.length; i += PROGRAMS.pathsPerCall)
+    await git(dir, [...command, ...args.slice(i, i + PROGRAMS.pathsPerCall).flat()]);
 }
 
 const here = (files: readonly KeptFile[]): string[][] =>
@@ -140,8 +139,6 @@ async function restoreKept(dir: string, files: readonly KeptFile[]): Promise<voi
   await inParts(dir, ['checkout-index', '-f', '-u', '--'], here(files));
 }
 
-const MAX_NAMED = 5;
-
 /** Links and nested repositories are no files a stage with rules may add. */
 const PLAIN_FILE = new Set(['100644', '100755', GONE]);
 
@@ -152,8 +149,11 @@ async function refuseOthers(
   only: (path: string) => boolean,
 ): Promise<void> {
   const name = (paths: readonly string[]): string => {
-    const more = paths.length > MAX_NAMED ? ` and ${String(paths.length - MAX_NAMED)} more` : '';
-    return `${paths.slice(0, MAX_NAMED).map(oneLine).join(', ')}${more}`;
+    const more =
+      paths.length > DOCUMENTS.maxRefusedNamed
+        ? ` and ${String(paths.length - DOCUMENTS.maxRefusedNamed)} more`
+        : '';
+    return `${paths.slice(0, DOCUMENTS.maxRefusedNamed).map(oneLine).join(', ')}${more}`;
   };
   const others = staged.filter(({ path, mode }) => !only(path) || !PLAIN_FILE.has(mode));
   if (others.length > 0) {
@@ -219,7 +219,7 @@ export async function freshIndex(dir: string): Promise<void> {
  * config. On Windows it also deletes files named like a device: Git Bash makes one for
  * `> nul`, and git can then add nothing at all.
  */
-async function checkUntracked(dir: string): Promise<void> {
+export async function checkUntracked(dir: string): Promise<void> {
   const files = await git(dir, ['ls-files', '-s', '-z']);
   for (const entry of listed(files.stdout).filter((line) => line.startsWith('160000 '))) {
     const path = join(dir, entry.slice(entry.indexOf('\t') + 1), '.git');

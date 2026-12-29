@@ -1,10 +1,11 @@
 import { REVIEW_LENSES } from 'factory-pack';
+import { JOBS } from 'xype-config';
 
 import { parsePull, PULL_FILE, type OpenedPull } from '#spine/code-host.ts';
 import { HOLD_FILE } from '#spine/cut-off-steps.ts';
 import { FactoryError } from '#spine/errors.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
-import { MAX_REVIEW_ROUNDS, type Job } from '#spine/job.ts';
+import { type Job } from '#spine/job.ts';
 import { RUNS_FILE } from '#spine/orchestrator.ts';
 import { needsAnswers, OWNER_NOTES } from '#spine/owner-decisions.ts';
 import { PREVIEW_REPORT, previewNote } from '#spine/preview-check.ts';
@@ -70,7 +71,7 @@ export async function jobSummary(folder: JobFolder, job: Job): Promise<JobSummar
 
 /** What a person reads to decide, the most telling first. */
 function documentNames(): readonly (readonly [string, string])[] {
-  const rounds = Array.from({ length: MAX_REVIEW_ROUNDS }, (_, at) => MAX_REVIEW_ROUNDS - at);
+  const rounds = Array.from({ length: JOBS.maxReviewRounds }, (_, at) => JOBS.maxReviewRounds - at);
   return [
     [LAST_PROBLEM, 'Last problem'],
     ['spec.md', 'Spec'],

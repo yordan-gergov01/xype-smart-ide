@@ -1,3 +1,5 @@
+import { BOX_TOOL, FILE_TOOLS } from 'factory-pack';
+
 import { RunnerError, RunnerRefusedError } from '#spine/errors.ts';
 import { isRecord, type Fields } from '#spine/fields.ts';
 import type { StageResult } from '#spine/runner.ts';
@@ -54,15 +56,24 @@ function mayMatter(line: string): boolean {
  * Reads one `claude -p --output-format stream-json` session line by line. It keeps the
  * Claude Code version and the result; every other message is only counted, so no agent
  * text is held. The `system`/`init` line must come first and report the user's own
- * sign-in.
+ * sign-in and no shell.
  */
 export class SessionReader {
+  readonly #boxed: boolean;
   #initialised = false;
   #version: string | null = null;
   #result: StageResult | undefined;
   #lines = 0;
 
-  /** Throws `RunnerRefusedError` when the session is not on the user's own sign-in. */
+  /** `boxed` sessions must have the box's tool. */
+  constructor({ boxed }: { readonly boxed: boolean }) {
+    this.#boxed = boxed;
+  }
+
+  /**
+   * Throws `RunnerRefusedError` when the session is not on the user's own sign-in, or has other
+   * ways to run commands than it may.
+   */
   accept(line: string): void {
     if (line.trim() === '') return;
     this.#lines += 1;
@@ -96,7 +107,23 @@ export class SessionReader {
     }
   }
 
+  /** What Claude Code really gave the agent, whatever the arguments asked for (ADR-0058). */
+  #checkTools(tools: unknown): void {
+    if (!Array.isArray(tools))
+      throw new RunnerRefusedError('claude did not say which tools it has');
+    const known: readonly unknown[] = [...FILE_TOOLS, BOX_TOOL];
+    if (!tools.every((tool) => known.includes(tool))) {
+      throw new RunnerRefusedError(
+        'claude gave the agent more tools than it may have; it was stopped',
+      );
+    }
+    if (this.#boxed && !tools.includes(BOX_TOOL)) {
+      throw new RunnerRefusedError('claude did not start the box server; the agent was stopped');
+    }
+  }
+
   #init(message: Fields): void {
+    this.#checkTools(message.tools);
     if (message.apiKeySource !== SIGN_IN_SOURCE) {
       throw new RunnerRefusedError(
         'claude did not report your own sign-in (apiKeySource is not "none"); XYPE does not run on API keys until API-key mode is approved',

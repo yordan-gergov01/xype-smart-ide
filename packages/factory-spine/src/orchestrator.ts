@@ -1,7 +1,10 @@
 import { homedir, tmpdir } from 'node:os';
 
 import { agentDefinition, type AgentName } from 'factory-pack';
+import { DOCUMENTS, GATE } from 'xype-config';
 
+import { needsBox, readyBoxes, runChecks, runInBox, type BoxAt } from '#spine/box-steps.ts';
+import type { Boxes } from '#spine/box/box.ts';
 import type { BrowserChecker } from '#spine/browser-checker.ts';
 import type { CodeHost } from '#spine/code-host.ts';
 import { refuseAfterTrial } from '#spine/checks-trial.ts';
@@ -14,6 +17,7 @@ import {
   type IntegrityDeps,
 } from '#spine/cut-off-steps.ts';
 import {
+  BoxError,
   DocumentRefusedError,
   FactoryError,
   GateAbortedError,
@@ -24,7 +28,8 @@ import {
   UnsafePathError,
 } from '#spine/errors.ts';
 import { limitsFor, parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
-import { DEFAULT_GATE_TIMEOUT_MS, type GateResult, type GateRunner } from '#spine/gate.ts';
+import type { GateResult, GateRunner } from '#spine/gate.ts';
+import { refuseFilters } from '#spine/git.ts';
 import {
   changedNames,
   gitConfigDigest,
@@ -35,6 +40,7 @@ import {
 import {
   committedOverlay,
   loadBase,
+  loadBox,
   promptText,
   snapshotBase,
   type JobBase,
@@ -67,6 +73,8 @@ import type { Worktree } from '#spine/worktrees.ts';
 export interface OrchestratorDeps extends IntegrityDeps {
   readonly spine: Spine;
   readonly runner: ClaudeRunner;
+  /** Where agents run their commands, and the checks. */
+  readonly boxes: Boxes;
   readonly gate: GateRunner;
   readonly browser: BrowserChecker;
   readonly accounts: TestAccountStore;
@@ -80,8 +88,6 @@ export interface OrchestratorDeps extends IntegrityDeps {
 
 /** One metadata line per agent run. */
 export const RUNS_FILE = 'runs.jsonl';
-/** Kept under the stage output limit, so a reviewer's input is never larger than its output may be. */
-const MAX_DIFF_CHARS = 200 * 1024;
 
 const NOT_COMMITTED =
   'the work could not be committed: a nested repository, a link in the place of a test, or a ' +
@@ -142,9 +148,10 @@ export class Orchestrator {
    * to `run`, so the job starts from what the person saw.
    */
   async preview(id?: string): Promise<{ readonly sha: string; readonly config: FactoryConfig }> {
-    const { folder, trees } = this.#deps;
+    const { folder, spine, trees } = this.#deps;
     if (id !== undefined && (await folder.read(id, 'base/sha')) !== undefined) {
       const base = await loadBase(folder, id);
+      if (needsBox(await spine.get(id))) await loadBox(folder, id);
       return { sha: base.sha, config: this.#withModels(base.config) };
     }
     const sha = await trees.projectHead();
@@ -206,10 +213,12 @@ export class Orchestrator {
     await refuseAfterTrial(trees, watch ?? new Map<string, string>());
     await checkCutOffSteps(this.#deps);
     await refuseHeld(folder, id, await spine.list());
+    await refuseFilters(trees.root);
     await snapshotBase(folder, trees, id, baseSha);
     const loaded = await loadBase(folder, id);
     const base = { ...loaded, config: this.#withModels(loaded.config) };
     const tree = await trees.ensure(id, base.sha);
+    await readyBoxes(this.#deps, await spine.get(id), signal);
     this.#lastAfter = undefined;
     this.#runs = (await folder.read(id, RUNS_FILE)) ?? '';
     return { base, tree, signal };
@@ -287,7 +296,11 @@ export class Orchestrator {
     } catch (error) {
       if (signal.aborted) throw new RunnerAbortedError('the run was stopped');
       if (error instanceof RunnerAbortedError || error instanceof GateAbortedError) throw error;
-      if (error instanceof StageOutputError || error instanceof RunnerError) {
+      if (
+        error instanceof StageOutputError ||
+        error instanceof RunnerError ||
+        error instanceof BoxError
+      ) {
         this.#deps.report(`${job.id} ${job.stage}: failed: ${error.message}`);
         return undefined;
       }
@@ -323,6 +336,7 @@ export class Orchestrator {
   #context(at: At): StageContext {
     const { job, base, tree, signal } = at;
     const { folder, trees } = this.#deps;
+    const { maxDiff } = DOCUMENTS;
     return {
       job,
       base,
@@ -342,7 +356,7 @@ export class Orchestrator {
       head: () => trees.head(tree),
       state: () => trees.state(tree),
       diff: () =>
-        trees.diff(tree, base.sha, MAX_DIFF_CHARS).catch(failStage('the diff could not be made')),
+        trees.diff(tree, base.sha, maxDiff).catch(failStage('the diff could not be made')),
       additions: () =>
         trees.additions(tree, base.sha).catch(failStage('the change could not be scanned')),
       squash: (head, message) => trees.squash(head, base.sha, message),
@@ -364,30 +378,20 @@ export class Orchestrator {
     };
   }
 
-  /** The checks, then from the medium band on the deep checks, on one clean checkout. */
-  async #runGate(at: At, band: RiskBand): Promise<GateResult> {
-    const { job, base, tree, signal } = at;
-    const { trees, gate } = this.#deps;
-    const cwd = await trees.checkout(job.id, await trees.head(tree));
-    const run = async (checksFile: string): Promise<GateResult> => {
-      const timeoutMs = this.#deps.gateTimeoutMs ?? DEFAULT_GATE_TIMEOUT_MS;
-      const result = await gate.run(
-        { checksFile, cwd, baseSha: base.sha, timeoutMs, band },
-        signal,
-      );
-      await this.#assertGitConfig(tree);
-      return result;
+  /** What the steps in a box need of one step. */
+  #boxAt(at: At): BoxAt {
+    const { job } = at;
+    const report = (line: string): void => {
+      this.#deps.report(`${job.id} ${job.stage}: ${line}`);
     };
-    try {
-      const checks = await run(base.checksFile);
-      if (!checks.passed || band === 'low' || base.deepChecksFile === undefined) return checks;
-      const deep = await run(base.deepChecksFile);
-      const log = `${checks.log}\n--- deep checks ---\n${deep.log}`;
-      return { ...deep, durationMs: checks.durationMs + deep.durationMs, log };
-    } finally {
-      // A file still held open must not hide the gate's result; the next one retries.
-      await trees.dropCheckout(job.id).catch(() => undefined);
-    }
+    return { ...at, report };
+  }
+
+  async #runGate(at: At, band: RiskBand): Promise<GateResult> {
+    const run = { band, timeoutMs: this.#deps.gateTimeoutMs ?? GATE.timeoutMs };
+    const result = await runChecks(this.#deps, this.#boxAt(at), run);
+    await this.#assertGitConfig(at.tree);
+    return result;
   }
 
   async #agent(
@@ -406,7 +410,9 @@ export class Orchestrator {
       `${job.id} ${job.stage}: ${name} (${stage.model}, at most ${String(stage.maxTurns)} turns, $${stage.maxBudgetUsd.toFixed(2)})`,
     );
     const before = await this.#deps.trees.state(tree);
-    const result = await this.#deps.runner.run(stage, signal);
+    const result = await (WRITES_FILES.has(name)
+      ? runInBox(this.#deps, this.#boxAt(at), stage)
+      : this.#deps.runner.run(stage, signal));
     await this.#assertGitConfig(tree);
     await this.#noteRun(job, name, stage, result);
     this.#deps.report(

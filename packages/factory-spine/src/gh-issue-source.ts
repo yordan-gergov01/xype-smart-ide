@@ -1,6 +1,8 @@
+import { GITHUB } from 'xype-config';
+
 import { IssueSourceError } from '#spine/errors.ts';
 import { isRecord } from '#spine/fields.ts';
-import { GhCli, GITHUB, type GhOptions } from '#spine/gh-cli.ts';
+import { GhCli, type GhOptions } from '#spine/gh-cli.ts';
 import type { IssueRecord, IssueSource } from '#spine/issues.ts';
 
 const LOGIN = /^[A-Za-z0-9-]{1,39}$/;
@@ -33,9 +35,9 @@ export class GhIssueSource implements IssueSource {
   }
 
   async labelled(label: string, signal: AbortSignal): Promise<readonly number[]> {
-    const args = ['issue', 'list', '--repo', `${GITHUB}/${this.#gh.repo}`, '--label', label];
+    const args = ['issue', 'list', '--repo', `${GITHUB.host}/${this.#gh.repo}`, '--label', label];
     const list = await this.#gh.json(
-      [...args, '--state', 'open', '--limit', '100', '--json', 'number'],
+      [...args, '--state', 'open', '--limit', String(GITHUB.maxWaitingIssues), '--json', 'number'],
       signal,
     );
     if (!Array.isArray(list)) throw new IssueSourceError('gh issue list printed no list');
@@ -68,17 +70,17 @@ export class GhIssueSource implements IssueSource {
   }
 
   #labels(rest: string): readonly string[] {
-    return ['api', '--hostname', GITHUB, `repos/${this.#gh.repo}/labels${rest}`];
+    return ['api', '--hostname', GITHUB.host, `repos/${this.#gh.repo}/labels${rest}`];
   }
 
   async get(issue: number, signal: AbortSignal): Promise<IssueRecord> {
     const fields = 'number,title,body,url,state,labels,author';
-    const repo = `${GITHUB}/${this.#gh.repo}`;
+    const repo = `${GITHUB.host}/${this.#gh.repo}`;
     const args = ['issue', 'view', String(issue), '--repo', repo, '--json', fields];
     const found = record(await this.#gh.json(args, signal));
     // Also refuses a pull request, whose link has `/pull/`.
     // GitHub names owners and repositories without regard to case.
-    const prefix = `https://${GITHUB}/${this.#gh.repo}/issues/`.toLowerCase();
+    const prefix = `https://${GITHUB.host}/${this.#gh.repo}/issues/`.toLowerCase();
     if (!found.url.toLowerCase().startsWith(prefix)) {
       throw new IssueSourceError('gh issue view answered for another repository or a pull request');
     }
@@ -89,7 +91,7 @@ export class GhIssueSource implements IssueSource {
     // A bot's login (`app/…`) or anything else unusual is never a writer.
     if (!LOGIN.test(login)) return false;
     const path = `repos/${this.#gh.repo}/collaborators/${login}/permission`;
-    const args = ['api', '--hostname', GITHUB, path];
+    const args = ['api', '--hostname', GITHUB.host, path];
     const what = 'gh api (the permission check)';
     const answer = await this.#gh.json(args, signal, { what });
     const permission = isRecord(answer) ? answer.permission : undefined;

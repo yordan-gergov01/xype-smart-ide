@@ -24,10 +24,12 @@ export default defineConfig({
       exclude: [
         'src/testing/**',
         'src/**/*.test.ts',
+        'src/**/*.box-test.ts',
         // Programs of their own: their tests start them as the spine does, out of its sight.
         'src/browser/check.ts',
         'src/browser/steps.ts',
         'src/launch.ts',
+        'src/box/server.ts',
       ],
       reporter: ['text-summary'],
       thresholds: { lines: 85, statements: 85, functions: 85, branches: 85 },

@@ -1,3 +1,5 @@
+import { RETRO } from 'xype-config';
+
 import { FactoryError, StageOutputError } from '#spine/errors.ts';
 import type { RetroConfig } from '#spine/factory-config.ts';
 import { LoneAgent, type LoneAgentDeps } from '#spine/lone-agent.ts';
@@ -9,9 +11,6 @@ import {
   type RetroProposal,
 } from '#spine/retro-docs.ts';
 import { SIGNALS, type SignalJobs } from '#spine/signals.ts';
-
-/** A document of the wrong form gets one more try, within the same limits. */
-const TRIES = 2;
 
 /** What one look back is made from. */
 export interface Look {
@@ -78,7 +77,7 @@ export async function retro(
 ): Promise<Retro> {
   const agent = new LoneAgent('retro', deps, limits);
   const inputs = inputsOf(look);
-  for (let attempt = 1; attempt <= TRIES && agent.hasRoom; attempt += 1) {
+  for (let attempt = 1; attempt <= RETRO.tries && agent.hasRoom; attempt += 1) {
     if (!(await agent.run(inputs, `try ${String(attempt)}`, signal))) {
       throw new FactoryError('the retro used up its limits before it answered');
     }

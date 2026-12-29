@@ -1,77 +1,63 @@
-import { existsSync, writeFileSync } from 'node:fs';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { GateRefusedError } from '#spine/errors.ts';
-import { GATE_VARIABLES, ShellGate } from '#spine/shell-gate.ts';
-import { FakeGate } from '#spine/testing/fake-gate.ts';
-import { SAMPLE_BASE, gateContract, gateFolder } from '#spine/testing/gate-contract.ts';
+import { BoxGate } from '#spine/box/box-gate.ts';
+import { BoxError } from '#spine/errors.ts';
+import { FakeBoxes, type FakeBoxesOptions } from '#spine/testing/fake-boxes.ts';
+import { FakeGate, type GateScript } from '#spine/testing/fake-gate.ts';
+import {
+  GATE_SCRIPTS,
+  gateContract,
+  gateFolder,
+  SAMPLE_BASE,
+} from '#spine/testing/gate-contract.ts';
 
-const nodeShell = (env: Record<string, string | undefined> = process.env): ShellGate =>
-  new ShellGate({ shell: { file: process.execPath, args: [] }, env, graceMs: 300 });
+const ENDINGS: Readonly<Record<GateScript, ReturnType<NonNullable<FakeBoxesOptions['play']>>>> = {
+  pass: { log: 'all good\n' },
+  fail: { exitCode: 3, log: 'MARK-FAIL\n' },
+  slow: 'slow',
+  noisy: { log: `${'x'.repeat(100_000)}TAIL-END\n` },
+};
+const scripted = (): FakeBoxes =>
+  new FakeBoxes({
+    play: ({ text }) => {
+      const known = Object.entries(GATE_SCRIPTS).find(([, body]) => body === text);
+      return ENDINGS[(known?.[0] ?? 'fail') as GateScript];
+    },
+  });
 
 gateContract('FakeGate', (script) => new FakeGate(script));
-gateContract('ShellGate with Node as the shell', () => nodeShell());
+gateContract('BoxGate with fake boxes', () => new BoxGate(scripted()));
 
 const live = (): AbortSignal => new AbortController().signal;
 const folder = gateFolder();
 
-describe('ShellGate', () => {
-  it('hands the checks only allowed variables, the base commit and CI', async () => {
-    const probe = join(folder.root, 'env.mjs');
-    writeFileSync(probe, 'console.log(JSON.stringify(process.env));');
-    const env = {
-      ...process.env,
-      XYPE_CANARY: 'x',
-      CLAUDE_CODE_OAUTH_TOKEN: 'not-a-real-value',
-      GH_TOKEN: 'not-a-real-value',
-      ANTHROPIC_BASE_URL: 'not-a-real-value',
-      HTTPS_PROXY: 'http://user:pw@proxy.invalid',
-    };
-    const result = await nodeShell(env).run({ ...folder.run('pass'), checksFile: probe }, live());
-    const seen = JSON.parse(result.log) as Record<string, string>;
-    const names = Object.keys(seen).map((n) => n.toUpperCase());
-    expect(seen).toMatchObject({ CI: 'true', XYPE_BASE_SHA: SAMPLE_BASE, XYPE_RULE_BAND: 'low' });
-    // Windows adds a few system variables of its own (LOGONSERVER, USERNAME, ...).
-    for (const name of [
-      'XYPE_CANARY',
-      'CLAUDE_CODE_OAUTH_TOKEN',
-      'GH_TOKEN',
-      'ANTHROPIC_BASE_URL',
-      'HTTPS_PROXY',
-    ]) {
-      expect(names).not.toContain(name);
-    }
-    expect(GATE_VARIABLES).not.toContain('GH_TOKEN');
+describe('BoxGate', () => {
+  it('hands the checks the base commit and the band, and always closes the box', async () => {
+    const boxes = scripted();
+    await new BoxGate(boxes).run(folder.run('pass'), live());
+    const env = { XYPE_BASE_SHA: SAMPLE_BASE, XYPE_RULE_BAND: 'low' };
+    expect(boxes.scripts.map((script) => script.env)).toEqual([env]);
+    const windows = join(folder.root, 'windows.sh');
+    await writeFile(windows, GATE_SCRIPTS.fail.replaceAll('\n', '\r\n'));
+    await new BoxGate(boxes).run({ ...folder.run('pass'), checksFile: windows }, live());
+    expect(boxes.scripts[1]?.text).toBe(GATE_SCRIPTS.fail);
+    await new BoxGate(boxes).run(folder.run('slow', 1000), live());
+    expect(boxes.left).toBe(0);
   });
 
-  it('fails the gate, without throwing, when the shell cannot start', async () => {
-    const gate = new ShellGate({ shell: { file: '/xype-no-such-folder/sh', args: [] }, env: {} });
-    const result = await gate.run(folder.run('pass', 5000), live());
-    expect(result).toMatchObject({ passed: false, exitCode: null });
-    expect(result.log).not.toMatch(/xype-no-such-folder/);
+  it('fails without running the checks when the libraries cannot be installed', async () => {
+    const boxes = new FakeBoxes({ installed: { exitCode: 1, log: 'no such package' } });
+    const result = await new BoxGate(boxes).run(folder.run('pass'), live());
+    expect(result).toMatchObject({ passed: false, exitCode: 1 });
+    expect(result.log).toMatch(/install\.sh failed.*\nno such package/);
+    expect([boxes.scripts, boxes.left]).toEqual([[], 0]);
   });
 
-  it('ends what the checks left running', async () => {
-    const marker = join(folder.root, 'leftover.txt');
-    const script = join(folder.root, 'leaves-a-child.mjs');
-    const child = `setTimeout(() => require('fs').writeFileSync(${JSON.stringify(marker)}, 'x'), 1500)`;
-    writeFileSync(
-      script,
-      `import { spawn } from 'node:child_process';\n` +
-        `spawn(process.execPath, ['-e', ${JSON.stringify(child)}], { stdio: 'ignore' }).unref();\n`,
-    );
-    const result = await nodeShell().run({ ...folder.run('pass'), checksFile: script }, live());
-    expect(result.passed).toBe(true);
-    await sleep(2500);
-    expect(existsSync(marker)).toBe(false);
-  });
-
-  it('refuses a shell given by a relative path', () => {
-    expect(() => new ShellGate({ shell: { file: 'sh', args: [] }, env: {} })).toThrow(
-      GateRefusedError,
-    );
+  it('has no way to run without a box', async () => {
+    const boxes = new FakeBoxes({ missing: 'Docker does not run.' });
+    await expect(new BoxGate(boxes).run(folder.run('pass'), live())).rejects.toThrow(BoxError);
   });
 });

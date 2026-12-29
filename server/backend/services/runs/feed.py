@@ -18,18 +18,21 @@ from common_lib.auth import AccessClaims, RateLimitedError
 from common_lib.clock import Clock
 from common_lib.errors import DependencyUnavailableError
 from common_lib.runs import FeedEntry, JobNotFoundError
+from common_lib.tuning import (
+    FEED_KEEPALIVE_SECONDS,
+    FEED_PAGE,
+    FEED_POLL_SECONDS,
+    FEED_STREAMS_PER_USER,
+)
 
 logger = structlog.get_logger(__name__)
-
-PAGE = 100
 
 
 @dataclass(frozen=True, slots=True)
 class FeedPolicy:
-    poll_seconds: float = 1.0
-    # Shorter than the edge proxy's read timeout (60 s).
-    keepalive_seconds: float = 15.0
-    streams_per_user: int = 10
+    poll_seconds: float = FEED_POLL_SECONDS
+    keepalive_seconds: float = FEED_KEEPALIVE_SECONDS
+    streams_per_user: int = FEED_STREAMS_PER_USER
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,7 +108,9 @@ class JobFeed:
         keepalive = timedelta(seconds=self._policy.keepalive_seconds)
         quiet_since = self._clock.now()
         while (now := self._clock.now()) < claims.expires_at:
-            entries = await self._queries.feed(team_id, after=position, job_id=job_id, limit=PAGE)
+            entries = await self._queries.feed(
+                team_id, after=position, job_id=job_id, limit=FEED_PAGE
+            )
             for entry in entries:
                 # A slow reader may still be on this page when the token expires.
                 if self._clock.now() >= claims.expires_at:
@@ -118,7 +123,7 @@ class JobFeed:
                 quiet_since = now
                 yield KeepAlive()
             # A long catch-up goes faster than a poll, but never without a pause.
-            caught_up = len(entries) < PAGE
+            caught_up = len(entries) < FEED_PAGE
             await asyncio.sleep(self._policy.poll_seconds * (1 if caught_up else 0.1))
 
     def _count(self, user_id: uuid.UUID, change: int) -> None:

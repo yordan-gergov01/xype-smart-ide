@@ -6,7 +6,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parsePull } from '#spine/code-host.ts';
 import { parseFactoryConfig } from '#spine/factory-config.ts';
 import { requestSpecChanges, recordMerge } from '#spine/owner-decisions.ts';
-import { findBrowser, PlaywrightChecker } from '#spine/playwright-checker.ts';
 import { previewNote, previewText } from '#spine/preview-check.ts';
 import { purposeOf } from '#spine/test-account.ts';
 import { SAMPLE_CHECKS } from '#spine/testing/fake-agents.ts';
@@ -30,6 +29,7 @@ import {
   sampleSite,
   type SampleSite,
 } from '#spine/testing/sample-site.ts';
+import { testChecker } from '#spine/testing/test-browser.ts';
 
 let site: SampleSite;
 beforeAll(async () => {
@@ -81,11 +81,7 @@ async function waiting(setup: Setup = {}) {
 
 describe('the checks before the merge', { timeout: 120_000 }, () => {
   it('signs in and checks the deployed commit in a real browser, and moves no job', async () => {
-    const browser = new PlaywrightChecker({
-      browser: findBrowser(process.env, process.platform) ?? '/no-browser',
-      env: process.env,
-      stepMs: 5000,
-    });
+    const browser = testChecker();
     const steps = [
       { do: 'open', path: '/private' },
       { do: 'see', target: { role: 'button', name: 'Log out' } },

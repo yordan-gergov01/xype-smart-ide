@@ -49,6 +49,8 @@ Tests for the band rules (only up, never down), the evidence check against compl
 
 ## Amendment: a clean gate and no leftovers (slice 4.3)
 
+Since slice 4.10 the gate runs in a closed Docker box made from the job's commit ([ADR-0058](0058-closed-box.md)): there is no checkout and no shell of this machine, `install.sh` installs the libraries, and the checks have no network. What the amendment above says the checks could read or leave behind no longer holds.
+
 This replaces two statements above. The gate runs in a fresh detached checkout of the job's commit, not in the worktree, so nothing uncommitted or ignored can help it pass. On Windows the checks run in a job object that ends with the gate, so no background process outlives it (ADR-0041). `checks.sh` is the job's base copy, whose digest the integrity check compares. Added escape hatches (skipped tests, silenced checkers) put the change in the high band; test cases removed from a file that stays, and lowered thresholds, are for the reviewers.
 
 ## Amendment: reviews the spine can check (slice 4.4)

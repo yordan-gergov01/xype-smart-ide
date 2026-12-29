@@ -2,16 +2,12 @@ import { readFile } from 'node:fs/promises';
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 
+import { HUB } from 'xype-config';
+
 import type { EventSink, SinkResult, SinkTrouble } from '#spine/event-sink.ts';
 import { isRecord } from '#spine/fields.ts';
 import type { HubEvent } from '#spine/hub-events.ts';
 import type { HubSettings } from '#spine/hub-settings.ts';
-
-const TIMEOUT_MS = 10_000;
-const MAX_ANSWER_BYTES = 64 * 1024;
-/** A token this close to its end is replaced before it is used. */
-const TOKEN_MARGIN_MS = 30_000;
-const MAX_WAIT_SECONDS = 3600;
 
 interface Answer {
   readonly status: number;
@@ -27,7 +23,7 @@ async function bodyOf(message: IncomingMessage): Promise<unknown> {
   let size = 0;
   for await (const chunk of message as AsyncIterable<Buffer>) {
     size += chunk.length;
-    if (size > MAX_ANSWER_BYTES) throw new Error('the answer is too long');
+    if (size > HUB.maxAnswerBytes) throw new Error('the answer is too long');
     chunks.push(chunk);
   }
   try {
@@ -49,7 +45,7 @@ function tokenOf({ status, body }: Answer): Token | undefined {
     return undefined;
   }
   const lifetime = typeof seconds === 'number' ? seconds * 1000 : 0;
-  return { value, until: performance.now() + lifetime - TOKEN_MARGIN_MS };
+  return { value, until: performance.now() + lifetime - HUB.tokenMarginMs };
 }
 
 /**
@@ -63,7 +59,7 @@ export class HubEventSink implements EventSink {
   readonly #timeoutMs: number;
   #token: Token | undefined;
 
-  constructor(settings: HubSettings, { timeoutMs = TIMEOUT_MS } = {}) {
+  constructor(settings: HubSettings, { timeoutMs = HUB.timeoutMs } = {}) {
     this.#settings = settings;
     this.#timeoutMs = timeoutMs;
   }
@@ -109,7 +105,7 @@ export class HubEventSink implements EventSink {
     return {
       outcome: 'later',
       trouble: 'busy',
-      afterMs: Math.min(seconds, MAX_WAIT_SECONDS) * 1000,
+      afterMs: Math.min(seconds, HUB.maxWaitSeconds) * 1000,
     };
   }
 

@@ -3,13 +3,13 @@
 // which never hides or loads anything; the text as it is stays one click away.
 
 import { STAGES, type JobDetails, type JobDocument } from 'factory-spine';
+import { PANEL } from 'xype-config';
 
 import { ACTIONS, actionsOf, offeredActions, WITH_TEXT, type ActionId } from './actions.ts';
 import { STAGE_NAMES, stateOf } from './board.ts';
 import { documentHtml, grouped, originalHtml, standingOf } from './documents.ts';
 import { guideOf } from './guide.ts';
 import { escapeHtml, shown } from './html.ts';
-import { MAX_TEXT } from './request.ts';
 import { PAGE_SCRIPT, PAGE_STYLE } from './page-assets.ts';
 
 export interface PageOptions {
@@ -101,7 +101,7 @@ const button = (action: ActionId, main: boolean): string =>
 /** Answers are asked for, so their field is open; sending back is the exception. */
 function wordsField(action: ActionId, main: boolean): string {
   const field = (label: string): string =>
-    `<label for="text">${label}</label><textarea id="text" rows="4" maxlength="${String(MAX_TEXT)}"></textarea>${button(action, main)}`;
+    `<label for="text">${label}</label><textarea id="text" rows="4" maxlength="${String(PANEL.maxText)}"></textarea>${button(action, main)}`;
   if (action === 'answer') return `<div class="words">${field('Your answers')}</div>`;
   return `<details class="back"><summary>Something should change</summary><div class="words">${field('What should change in the spec?')}</div></details>`;
 }

@@ -60,6 +60,8 @@ Measurement (Phase 9):
 |---|---|---|---|
 | [0055](0055-deep-checks.md) | Deep checks of this repository: mutation testing, counterexamples, static analysis | Accepted (the owner, 2026-12-25) | §3.4, §7.7 |
 | [0057](0057-retro.md) | The retro: changes to the factory proposed from its own jobs | Accepted (the owner, 2026-12-27) | §1.3, §1.5, §3.11, §5.1, §5.2 |
+| [0058](0058-closed-box.md) | Agents run commands only in a closed Docker box | Proposed | §2.9, §4.4, §5.3 |
+| [0059](0059-settings-in-one-place.md) | The values of the code in one place | Proposed | §7.1, §7.3 |
 
 Planned (written in the phase that makes the decision):
 

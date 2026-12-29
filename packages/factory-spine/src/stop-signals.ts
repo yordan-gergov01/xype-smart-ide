@@ -1,5 +1,4 @@
-/** How long the clean-up after a stop may take before another Ctrl+C ends the process. */
-export const PATIENCE_MS = 60_000;
+import { PROGRAMS } from 'xype-config';
 
 const FORCED = 130;
 
@@ -16,7 +15,7 @@ export interface StopActions {
  * What to do on each Ctrl+C or SIGTERM. The first one stops the running stage. After it the
  * spine still compares the project and gives the job free, which takes seconds: ending the
  * process there would leave the job marked as running, so an impatient second Ctrl+C only
- * says that the stop is under way. One after `PATIENCE_MS` ends a clean-up that hangs.
+ * says that the stop is under way. One after `PROGRAMS.patienceMs` ends a clean-up that hangs.
  */
 export function stopHandler({ abort, say, end, now }: StopActions): () => void {
   let since: number | undefined;
@@ -27,7 +26,7 @@ export function stopHandler({ abort, say, end, now }: StopActions): () => void {
       abort();
       return;
     }
-    const left = PATIENCE_MS - (now() - since);
+    const left = PROGRAMS.patienceMs - (now() - since);
     if (left > 0) {
       const seconds = String(Math.ceil(left / 1000));
       say(`Still stopping; please wait. If it still hangs in ${seconds} s, press Ctrl+C again.`);

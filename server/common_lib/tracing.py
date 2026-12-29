@@ -10,8 +10,9 @@ from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
+from common_lib.tuning import EXPORT_TIMEOUT_SECONDS
+
 OTLP_TRACES_PATH = "/v1/traces"
-EXPORT_TIMEOUT_SECONDS = 5
 
 
 def configure_tracing(*, service: str, otlp_endpoint: str | None) -> TracerProvider:

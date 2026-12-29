@@ -1,3 +1,5 @@
+import { GITHUB } from 'xype-config';
+
 import {
   BRANCH,
   EVIDENCE_CHECK,
@@ -12,7 +14,7 @@ import {
 import { CodeHostError } from '#spine/errors.ts';
 import { isRecord, type Fields } from '#spine/fields.ts';
 import { envValue } from '#spine/find-program.ts';
-import { GhCli, GITHUB, type GhOptions } from '#spine/gh-cli.ts';
+import { GhCli, type GhOptions } from '#spine/gh-cli.ts';
 import { ghCredentials, pushCommit, type PushTarget } from '#spine/push.ts';
 
 /** How GitHub answers a merge its rules, or the state of the branch, do not allow. */
@@ -48,7 +50,7 @@ export class GhCodeHost implements CodeHost {
 
   constructor(options: GhCodeHostOptions) {
     this.#gh = new GhCli(options, (message) => new CodeHostError(message));
-    this.name = `${GITHUB}/${options.repo}`;
+    this.name = `${GITHUB.host}/${options.repo}`;
     const env: Record<string, string> = { GH_PROMPT_DISABLED: '1' };
     for (const name of SIGN_IN) {
       const value = envValue(options.env, name);
@@ -163,7 +165,7 @@ export class GhCodeHost implements CodeHost {
     signal: AbortSignal,
     call: { readonly input?: unknown; readonly okCodes?: readonly number[] } = {},
   ): Promise<unknown> {
-    const args = ['api', '--hostname', GITHUB, '--method', method];
+    const args = ['api', '--hostname', GITHUB.host, '--method', method];
     const what = `gh api (${method} ${path.split(/[/?]/)[1] ?? 'repository'})`;
     return this.#gh.json([...args, `repos/${this.#gh.repo}${path}`], signal, { ...call, what });
   }

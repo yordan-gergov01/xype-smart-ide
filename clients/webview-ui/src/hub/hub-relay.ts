@@ -1,10 +1,8 @@
+import { DASHBOARD } from 'xype-config';
+
 import { HubBusyError, HubError } from './errors.ts';
 import type { Hub } from './hub.ts';
 import { parsePageMessage, type HubMessage, type PageCall, type Port } from './port.ts';
-
-// The dashboard needs three at once; a page that asks for more must not use up the person's
-// requests or this process's connections.
-const MOST_CALLS = 16;
 
 /** The extension's half: does on a `Hub` what the page asks for, and nothing else. */
 export class HubRelay {
@@ -59,7 +57,7 @@ export class HubRelay {
   }
 
   #start(id: number, call: PageCall): void {
-    if (this.#running.size >= MOST_CALLS || (call.kind === 'sign-in' && this.#signingIn)) {
+    if (this.#running.size >= DASHBOARD.maxCalls || (call.kind === 'sign-in' && this.#signingIn)) {
       const message: HubMessage = { kind: 'failed', id, error: sent(new HubBusyError(1000)) };
       this.#port.post(message);
       return;

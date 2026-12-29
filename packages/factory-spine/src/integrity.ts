@@ -2,6 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readdir, readFile, readlink } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
+import { DOCUMENTS } from 'xype-config';
+
 import { lstatIfAny } from '#spine/fs-paths.ts';
 import { commonGitDir, gitValue } from '#spine/git.ts';
 
@@ -10,7 +12,6 @@ export type IntegritySnapshot = ReadonlyMap<string, string>;
 
 /** Job-folder files the spine itself rewrites during any step, and the run's own lock. */
 const ALWAYS_WRITTEN = new Set(['runs.jsonl', 'run.lock']);
-const MAX_FILES = 5000;
 /**
  * What of the shared git folder is watched: what makes git run code or changes what it
  * reads. Not `info/refs` or `objects/info/packs`, which `git gc` rewrites on its own.
@@ -44,7 +45,7 @@ async function treeDigests(dir: string, label: string, into: Map<string, string>
     return;
   }
   const names = await readdir(dir, { recursive: true });
-  if (names.length > MAX_FILES) {
+  if (names.length > DOCUMENTS.maxWatchedFiles) {
     // Too many to watch: a value that never matches, so the step fails rather than going blind.
     into.set(label, `too-many:${randomUUID()}`);
     return;
@@ -99,8 +100,8 @@ async function worktreeLink(worktree: string, into: Map<string, string>): Promis
  * the shared git folder's hooks, config, `info/` and the main checkout's HEAD; the job
  * worktree's git link; every ref but the job's own branch (other jobs, `master`,
  * remote-tracking refs, tags); every file of every job folder (job files, base copies,
- * approved specs, outputs); and the `extra` files. Plain shell commands of a stage are not
- * confined to the worktree; this is how their reach outside it is noticed. It reads files
+ * approved specs, outputs); and the `extra` files. Commands run in the closed box
+ * (ADR-0058) and file tools in the worktree; this is how a reach outside them is noticed. It reads files
  * directly and runs only `rev-parse` and `for-each-ref`.
  */
 export async function takeSnapshot(scope: IntegrityScope): Promise<IntegritySnapshot> {

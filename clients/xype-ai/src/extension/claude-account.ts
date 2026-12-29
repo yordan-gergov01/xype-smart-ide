@@ -4,12 +4,11 @@
 import * as vscode from 'vscode';
 
 import type { ClaudeAuth, ClaudeModel, ClaudeModels } from 'factory-spine';
+import { CLAUDE } from 'xype-config';
 
 import { accountText, claudeSignIn, type SignIn } from '@/factory/account';
 
 import { showInformation } from './dialogs.ts';
-
-const INSTALL_PAGE = 'https://code.claude.com/docs/en/setup';
 
 /** The person's Claude Code, as the extension's entry found it. */
 export interface ClaudeAccess {
@@ -19,7 +18,7 @@ export interface ClaudeAccess {
 }
 
 async function openInstallPage(): Promise<void> {
-  await vscode.env.openExternal(vscode.Uri.parse(INSTALL_PAGE));
+  await vscode.env.openExternal(vscode.Uri.parse(CLAUDE.installPage));
 }
 
 /** Another sign-in takes the place of the one there is, in every program that uses it. */

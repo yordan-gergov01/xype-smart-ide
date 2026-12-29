@@ -1,12 +1,9 @@
 // The jobs of a project, read from its files; nothing is changed or started.
 
 import { FsJobStore, JobFolder, jobSummary, printable, type JobSummary } from 'factory-spine';
+import { PANEL } from 'xype-config';
 
 import { board, groupOf, stateOf, type Group } from './board.ts';
-
-/** The jobs of one project that the home page lists; the rest it only counts. */
-const SHOWN = 10;
-const MAX_TITLE = 200;
 
 export async function projectJobs(root: string): Promise<readonly JobSummary[]> {
   const folder = new JobFolder(root);
@@ -57,12 +54,15 @@ export async function unfinishedJobs(
     const jobs = board(summaries).flatMap(({ name, jobs }) =>
       jobs.map((summary) => ({
         id: summary.job.id,
-        title: printable((summary.title ?? '').slice(0, MAX_TITLE)),
+        title: printable((summary.title ?? '').slice(0, PANEL.maxTitle)),
         group: name,
         state: stateOf(summary),
       })),
     );
-    return { jobs: jobs.slice(0, SHOWN), more: Math.max(0, jobs.length - SHOWN) };
+    return {
+      jobs: jobs.slice(0, PANEL.jobsShown),
+      more: Math.max(0, jobs.length - PANEL.jobsShown),
+    };
   } catch {
     return { broken: true };
   }

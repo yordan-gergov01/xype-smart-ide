@@ -8,8 +8,8 @@ import { promisify } from 'node:util';
 
 import { describe, expect, it } from 'vitest';
 
-import { findShell } from '#spine/cli-wiring.ts';
 import { openProcessGroup, type ProcessGroup } from '#spine/process-group.ts';
+import { localShell } from '#spine/testing/local-shell.ts';
 
 const windows = process.platform === 'win32';
 const env = Object.fromEntries(
@@ -42,9 +42,9 @@ describe('a process group', { timeout: 60_000 }, () => {
     expect(existsSync(marker)).toBe(false);
   });
 
-  it('covers the shell the gate uses, which may start another shell', async () => {
+  it('covers a shell, which may start another shell', async () => {
     const { marker, script } = lateWrite();
-    const shells = [findShell(process.env, process.platform)];
+    const shells = [localShell()];
     // The launcher Git for Windows puts next to its real shell.
     if (windows) shells.push(join(process.env.ProgramFiles ?? '', 'Git', 'bin', 'sh.exe'));
     for (const file of shells.filter((f): f is string => f !== undefined && existsSync(f))) {

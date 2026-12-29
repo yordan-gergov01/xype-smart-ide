@@ -12,6 +12,7 @@ import { FsJobStore } from '#spine/fs-job-store.ts';
 import { gitValue } from '#spine/git.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
 import { Spine } from '#spine/spine.ts';
+import { FakeBoxes } from '#spine/testing/fake-boxes.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
@@ -88,6 +89,7 @@ function wiring(options: Options): FactoryWiring {
       status === 'missing'
         ? undefined
         : { auth: new FakeClaudeAuth(status), models: new FakeClaudeModels(), runner },
+    boxes: new FakeBoxes(),
     gate: new FakeGate('pass'),
     browser: new FakeBrowserChecker(),
     xypeHome: home,

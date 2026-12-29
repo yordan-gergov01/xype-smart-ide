@@ -1,8 +1,8 @@
 import { REVIEW_LENSES } from 'factory-pack';
+import { JOBS, RETRO } from 'xype-config';
 
 import { UnsafePathError } from '#spine/errors.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
-import { MAX_REVIEW_ROUNDS } from '#spine/job.ts';
 import { leaksInJson } from '#spine/leaks.ts';
 import { marked } from '#spine/lone-agent.ts';
 import { OWNER_NOTES } from '#spine/owner-decisions.ts';
@@ -13,9 +13,7 @@ import type { SignalJobs } from '#spine/signals.ts';
 import { FAILED_CHECKS } from '#spine/stage-steps.ts';
 import { REPORT_FILE } from '#spine/verify-report.ts';
 
-const MAX_FILE_CHARS = 8000;
-
-const ROUNDS = Array.from({ length: MAX_REVIEW_ROUNDS }, (_, i) => `round-${String(i + 1)}`);
+const ROUNDS = Array.from({ length: JOBS.maxReviewRounds }, (_, i) => `round-${String(i + 1)}`);
 /** The reason a check failed and the newest note stand at the end. */
 const END_COUNTS: ReadonlySet<string> = new Set([FAILED_CHECKS, OWNER_NOTES]);
 /** What says why a job had trouble; never its diff, spec or issue as such. */
@@ -33,11 +31,11 @@ export function readable(text: string, end = false): string {
   const leaks = leaksInJson(text);
   if (leaks.length > 0) return `Withheld: it holds ${leaks.join(', ')}.`;
   const shown = printable(text);
-  if (shown.length <= MAX_FILE_CHARS) return shown;
-  const cut = `(cut here: ${String(shown.length - MAX_FILE_CHARS)} more characters are not shown)`;
+  if (shown.length <= RETRO.maxFileChars) return shown;
+  const cut = `(cut here: ${String(shown.length - RETRO.maxFileChars)} more characters are not shown)`;
   return end
-    ? `${cut}\n${shown.slice(-MAX_FILE_CHARS)}`
-    : `${shown.slice(0, MAX_FILE_CHARS)}\n${cut}`;
+    ? `${cut}\n${shown.slice(-RETRO.maxFileChars)}`
+    : `${shown.slice(0, RETRO.maxFileChars)}\n${cut}`;
 }
 
 async function fileText(folder: JobFolder, id: string, name: string): Promise<string> {

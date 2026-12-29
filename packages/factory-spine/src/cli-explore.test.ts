@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { main } from '#spine/cli.ts';
 import type { FactoryWiring } from '#spine/cli-run.ts';
 import { answer, fakeExplorer, ORDERS_FINDING } from '#spine/testing/explorer-harness.ts';
+import { FakeBoxes } from '#spine/testing/fake-boxes.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
@@ -51,6 +52,7 @@ function commandLine(host = new MemoryProposalHost()) {
         models: new FakeClaudeModels(),
         runner,
       },
+      boxes: new FakeBoxes(),
       gate: new FakeGate('pass'),
       browser: new FakeBrowserChecker(({ steps }) =>
         JSON.stringify(steps.at(-1)) === JSON.stringify(ORDERS_FINDING.expected)

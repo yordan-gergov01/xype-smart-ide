@@ -2,16 +2,11 @@ import { readFileSync } from 'node:fs';
 
 import { defaultRiskRules, overlayFiles } from 'factory-pack';
 import { describe, expect, it } from 'vitest';
+import { DOCUMENTS } from 'xype-config';
 
 import { RiskRulesInvalidError } from '#spine/errors.ts';
 import type { RiskBand } from '#spine/job.ts';
-import {
-  bandRank,
-  higherBand,
-  MAX_RISK_RULES_BYTES,
-  parseRiskRules,
-  ruleBand,
-} from '#spine/risk.ts';
+import { bandRank, higherBand, parseRiskRules, ruleBand } from '#spine/risk.ts';
 
 const PACK = defaultRiskRules();
 const band = (...paths: string[]): string => ruleBand(paths, PACK).band;
@@ -162,7 +157,7 @@ describe('overlay risk rules', () => {
     const paths = Array.from({ length: 100 }, () => 'a'.repeat(200));
     const name = 'n'.repeat(40);
     const text = JSON.stringify({ rules: [{ ...rule, name, paths }] });
-    expect(parseRiskRules(text.padEnd(MAX_RISK_RULES_BYTES))).toEqual([{ ...rule, name, paths }]);
+    expect(parseRiskRules(text.padEnd(DOCUMENTS.maxRiskBytes))).toEqual([{ ...rule, name, paths }]);
     const many = JSON.stringify({ rules: Array.from({ length: 200 }, () => rule) });
     expect(parseRiskRules(many)).toHaveLength(200);
   });
@@ -182,7 +177,7 @@ describe('overlay risk rules', () => {
       'too many globs',
       JSON.stringify({ rules: [{ ...rule, paths: Array.from({ length: 101 }, () => 'a') }] }),
     ],
-    ['a file that is too large', `{ "rules": [] }${' '.repeat(MAX_RISK_RULES_BYTES)}`],
+    ['a file that is too large', `{ "rules": [] }${' '.repeat(DOCUMENTS.maxRiskBytes)}`],
     ['a bad name', JSON.stringify({ rules: [{ ...rule, name: 'Has Spaces' }] })],
     ['a bad band', JSON.stringify({ rules: [{ ...rule, band: 'extreme' }] })],
     ['no globs', JSON.stringify({ rules: [{ ...rule, paths: [] }] })],

@@ -2,12 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { GATE } from 'xype-config';
+
 import type { FactoryCommand } from '#spine/cli-run.ts';
 import { FactoryError, IntegrityHoldError } from '#spine/errors.ts';
 import { watchedBy } from '#spine/explore-state.ts';
 import { codeOf, lstatIfAny, readIfAny, renameOver, writeNew } from '#spine/fs-paths.ts';
-import { DEFAULT_GATE_TIMEOUT_MS, type GateResult } from '#spine/gate.ts';
+import { type GateResult } from '#spine/gate.ts';
+import { refuseFilters } from '#spine/git.ts';
 import { changedNames, takeSnapshot, type IntegritySnapshot } from '#spine/integrity.ts';
+import { boxFiles } from '#spine/job-base.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { assertNothingRuns } from '#spine/owner-decisions.ts';
 import { printable } from '#spine/printable.ts';
@@ -102,19 +106,28 @@ async function locked<T>(lock: string, work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The gate on the checkout, with the integrity check a job's step has around it. */
+/** The gate, with the integrity check a job's step has around it. */
 async function watched(
-  { root, wiring }: FactoryCommand,
+  { root, wiring, out }: FactoryCommand,
   trees: Worktrees,
-  run: { readonly cwd: string; readonly baseSha: string },
+  sha: string,
 ): Promise<GateResult> {
   const record = new StepRecord(trees.trial.record);
   const watch = watchedBy(wiring, trees);
   const before = await snapshot(trees, watch);
   await record.save(before, new Map());
   try {
-    const checksFile = join(root, '.factory', 'checks.sh');
-    const gate = { ...run, checksFile, timeoutMs: DEFAULT_GATE_TIMEOUT_MS, band: 'low' } as const;
+    const own = (name: string): string => join(root, '.factory', name);
+    const box = await boxFiles((name) => readIfAny(own(name)));
+    const order = {
+      ...box,
+      label: trees.key,
+      repository: root,
+      base: sha,
+      head: sha,
+    };
+    const limits = { timeoutMs: GATE.timeoutMs, band: 'low' } as const;
+    const gate = { checksFile: own('checks.sh'), order, ...limits, report: out };
     return await wiring.gate.run(gate, wiring.signal);
   } finally {
     // Checks that leave nothing to compare with are held too.
@@ -126,23 +139,20 @@ async function watched(
 }
 
 /**
- * The checks on a clean checkout of the current commit, as the gate runs them on a build.
- * IntegrityHoldError when they changed something outside it.
+ * The checks on the current commit in a new box, as the gate runs them on a build, with the
+ * settings as they are now. IntegrityHoldError when something outside the box changed.
  */
 export async function tryChecks(command: FactoryCommand): Promise<GateResult> {
-  const { spine, root, wiring, out } = command;
+  const { spine, root, wiring } = command;
   const trees = await Worktrees.open(root, wiring.xypeHome);
-  const baseSha = await trees.projectHead();
+  const sha = await trees.projectHead();
   await trees.prepareTrial();
   const result = await locked(trees.trial.lock, async () => {
     await assertNothingRuns(spine, new JobFolder(root));
-    try {
-      return await watched(command, trees, { cwd: await trees.trialCheckout(baseSha), baseSha });
-    } finally {
-      await trees.dropTrial().catch(() => {
-        out(`could not delete ${trees.trial.path}; the next setup tries again`);
-      });
-    }
+    await wiring.boxes.ready(wiring.signal);
+    await wiring.boxes.sweep(trees.key);
+    await refuseFilters(root);
+    return watched(command, trees, sha);
   });
   await refuseAfterTrial(trees, watchedBy(wiring, trees));
   return result;

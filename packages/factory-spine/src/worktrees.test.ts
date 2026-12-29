@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GitError, InvalidJobIdError, UnsafePathError } from '#spine/errors.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
-import { commonGitDir, git, gitValue } from '#spine/git.ts';
+import { commonGitDir, git, gitValue, refuseFilters } from '#spine/git.ts';
 import { commitFiles, removeTestDir, sampleRepo, writeFiles } from '#spine/testing/git-repo.ts';
 import type { FileRange } from '#spine/work-commit.ts';
 import { Worktrees, type Worktree } from '#spine/worktrees.ts';
@@ -275,19 +275,20 @@ describe('Worktrees', { timeout: 30_000 }, () => {
     expect(code?.paths).toContain('src/b.ts');
   });
 
-  it('checks out a commit cleanly, and deletes a checkout without entering its links', async () => {
+  it('removes a worktree without entering the links in it', async () => {
     const tree = await trees.ensure('issue-7', await trees.projectHead());
     const kept = join(home, 'kept');
-    await mkdir(kept);
-    await writeFile(join(kept, 'a.txt'), 'x\n');
-    const sha = await trees.head(tree);
-    const path = await trees.checkout('issue-7', sha);
-    expect(await gitValue(path, ['rev-parse', 'HEAD'])).toBe(sha);
-    await symlink(kept, join(path, 'link'), 'junction');
-    expect(await lstatIfAny(join(await trees.checkout('issue-7', sha), 'link'))).toBeUndefined();
+    await writeFiles(kept, { 'a.txt': 'x\n' });
+    await symlink(kept, join(tree.path, 'link'), 'junction');
     await trees.remove('issue-7');
-    expect(await lstatIfAny(path)).toBeUndefined();
+    expect(await lstatIfAny(tree.path)).toBeUndefined();
     expect(await readFile(join(kept, 'a.txt'), 'utf8')).toBe('x\n');
+  });
+
+  it('refuses a project whose git config runs filters', async () => {
+    await refuseFilters(repo);
+    await git(repo, ['config', 'filter.x.smudge', 'node tools/x.js']);
+    await expect(refuseFilters(repo)).rejects.toThrow('filter');
   });
 
   it('reads committed overlay files from the base only', async () => {

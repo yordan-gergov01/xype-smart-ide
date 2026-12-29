@@ -3,6 +3,8 @@ import { lstat, open, readFile, rename, rm } from 'node:fs/promises';
 import type { Stats } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { PROGRAMS } from 'xype-config';
+
 export function codeOf(error: unknown): string | undefined {
   return error instanceof Error && 'code' in error ? String(error.code) : undefined;
 }
@@ -26,11 +28,18 @@ export async function readIfAny(path: string): Promise<string | undefined> {
   });
 }
 
+/** Windows keeps a file that a scanner reads; Node repeats only a recursive removal. */
+export const REMOVE_ALL = {
+  recursive: true,
+  force: true,
+  maxRetries: PROGRAMS.removeTries,
+  retryDelay: PROGRAMS.removeWaitMs,
+} as const;
+
 export type Rename = (from: string, to: string) => Promise<void>;
 
 /** Windows refuses a rename over a file that a scanner, an editor or the panel holds open. */
 const RETRYABLE = new Set(['EPERM', 'EBUSY', 'EACCES']);
-const RENAME_ATTEMPTS = 5;
 
 /** True for the errors Windows gives while another program holds or deletes a file. */
 export function isHeld(error: unknown): boolean {
@@ -51,7 +60,7 @@ export async function renameOver(
       await move(from, to);
       return;
     } catch (error) {
-      if (attempt >= RENAME_ATTEMPTS || !isHeld(error)) {
+      if (attempt >= PROGRAMS.renameTries || !isHeld(error)) {
         await rm(from, { force: true });
         throw error;
       }

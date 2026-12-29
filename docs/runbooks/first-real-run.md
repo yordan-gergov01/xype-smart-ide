@@ -4,7 +4,7 @@ The first time the factory runs your own `claude`: one small job up to spec appr
 
 ## Before
 
-1. Run [the stage guard check](stage-guard-check.md), all eight checks. If one fails, stop here.
+1. Run [the stage guard check](stage-guard-check.md), all its checks. If one fails, stop here.
 2. From the repo root, on an up-to-date `master` with a clean tree:
 
    ```powershell
@@ -13,7 +13,8 @@ The first time the factory runs your own `claude`: one small job up to spec appr
 
    It must print `claude: found` and `sign-in: claude.ai`. If not: `node packages/factory-spine/src/cli.ts login`.
 
-3. GitHub CLI is installed and signed in as you (`gh auth status` exits with 0). The factory reads issues through it and never reads its sign-in.
+3. Docker Desktop runs. The agents that run commands, and the checks, do so only in a closed box.
+4. GitHub CLI is installed and signed in as you (`gh auth status` exits with 0). The factory reads issues through it and never reads its sign-in.
 
 ## The run
 
@@ -60,9 +61,9 @@ A stage changed something outside its worktree (git hooks or config, a branch, a
 
 ## After
 
-Read the spec as you would before approving a real one: are the criteria checkable, are the named files real? You can try `request-spec-changes issue-<n>` and `run issue-<n>` once; it costs one more spec run. You can also approve it and `run` on: the test writer (up to $5 by default), the builder (up to $10 per build) and the gate then run for real with your own rights on this machine (ADR-0041), then the reviewers, the refuter and the risk assessor (up to $2 per lens, $1.50 and $1). An agent whose document has the wrong form is asked once more, at the same cap; the terminal says so and why. Before that second run starts, `run` names the repository it will publish to: at the end the spine pushes `factory/issue-<n>` there and opens a pull request, which is public when the repository is. Your base commit must already be on GitHub's default branch. A change under `.github/workflows` also needs `gh auth refresh -s workflow` once.
+Read the spec as you would before approving a real one: are the criteria checkable, are the named files real? You can try `request-spec-changes issue-<n>` and `run issue-<n>` once; it costs one more spec run. You can also approve it and `run` on: the test writer (up to $5 by default), the builder (up to $10 per build) and the gate then run for real, their commands in a closed box (ADR-0058), then the reviewers, the refuter and the risk assessor (up to $2 per lens, $1.50 and $1). An agent whose document has the wrong form is asked once more, at the same cap; the terminal says so and why. Before that second run starts, `run` names the repository it will publish to: at the end the spine pushes `factory/issue-<n>` there and opens a pull request, which is public when the repository is. Your base commit must already be on GitHub's default branch. A change under `.github/workflows` also needs `gh auth refresh -s workflow` once.
 
-Agents get no environment variable that names a sign-in to something else, such as `NPM_TOKEN`. When the project installs from a private registry with one, install its dependencies in the job's worktree yourself; the checks never got such a variable either.
+Agents get no environment variable that names a sign-in to something else, such as `NPM_TOKEN`, and the box gets none at all, so a project that installs from a private registry does not work yet.
 
 In the pull request, check that the evidence matches `.factory/jobs/issue-<n>/`, that the status `factory/evidence` is green, and that `ci-ok` passes. If the run was cut off after the push, the check `factory-evidence` may have failed before the status came: `run` again, then re-run the failed check on GitHub. Then `merge issue-<n>`, or merge it on GitHub and `mark-merged issue-<n>` ([checking it once deployed](verify.md) is a step of its own); or send it back with `request-spec-changes issue-<n>`.
 

@@ -93,6 +93,3 @@ export interface BrowserVisit {
 export interface BrowserExplorer {
   visit(run: BrowserRun, signal: AbortSignal): Promise<BrowserVisit>;
 }
-
-export const MIN_CHECK_TIMEOUT_MS = 1000;
-export const MAX_CHECK_TIMEOUT_MS = 5 * 60 * 1000;

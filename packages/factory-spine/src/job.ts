@@ -23,7 +23,6 @@ export type RiskBand = (typeof RISK_BANDS)[number];
 
 export type Actor = 'spine' | 'human';
 
-export const MAX_REVIEW_ROUNDS = 2;
 /** 2 adds `ruleBand`; no real jobs existed before it, so version 1 files are refused. */
 export const SCHEMA_VERSION = 2;
 

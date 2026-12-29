@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
+import { DASHBOARD } from 'xype-config';
 
-import { REPORT_REFRESH_MS, type ReportProps } from './view.ts';
+import { type ReportProps } from './view.ts';
 
 import type { Spend, Spending } from '@/hub/hub.ts';
 import { useLiveQuery } from '@/live/use-live.ts';
@@ -15,7 +16,7 @@ export function SpendingView({ hub, changes, days, onDays }: ReportProps) {
     (signal: AbortSignal) => hub.spending(lastDays(days, new Date()), signal),
     [hub, days],
   );
-  const answer = useLiveQuery(read, changes, REPORT_REFRESH_MS);
+  const answer = useLiveQuery(read, changes, DASHBOARD.reportRefreshMs);
   return (
     <>
       <header className="report">

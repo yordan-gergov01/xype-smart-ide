@@ -1,4 +1,4 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { AGENT_NAMES } from 'factory-pack';
@@ -13,6 +13,7 @@ import { commonGitDir } from '#spine/git.ts';
 import { Orchestrator } from '#spine/orchestrator.ts';
 import { Spine } from '#spine/spine.ts';
 import { fakeAgents, SAMPLE_REJECT } from '#spine/testing/fake-agents.ts';
+import { FakeBoxes } from '#spine/testing/fake-boxes.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
@@ -131,6 +132,7 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
       folder,
       trees: await Worktrees.open(repo, home),
       runner,
+      boxes: new FakeBoxes(),
       gate: new FakeGate('pass'),
       browser: new FakeBrowserChecker(),
       accounts: new MemoryAccountStore(),
@@ -288,6 +290,7 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
         folder: new JobFolder(bare),
         trees: await Worktrees.open(bare, home),
         runner: new FakeRunner(recordingPath('success')),
+        boxes: new FakeBoxes(),
         gate: new FakeGate('pass'),
         browser: new FakeBrowserChecker(),
         accounts: new MemoryAccountStore(),
@@ -299,6 +302,18 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
     } finally {
       await removeTestDir(bare);
     }
+  });
+
+  it('pays for no agent when the job began before the project had a box', async () => {
+    const { orchestrator, runner } = await factory();
+    await spine.create(5);
+    await orchestrator.run('issue-5', live());
+    const before = runner.runs.length;
+    await spine.decide('issue-5', { type: 'spec.approved' });
+    await rm(folder.path('issue-5', 'base/box.json'));
+    await expect(orchestrator.preview('issue-5')).rejects.toThrow('closed box');
+    await expect(orchestrator.run('issue-5', live())).rejects.toThrow('closed box');
+    expect(runner.runs).toHaveLength(before);
   });
 
   it('runs nothing for a job that waits for a person', async () => {

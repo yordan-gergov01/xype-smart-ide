@@ -6,13 +6,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { main } from '#spine/cli.ts';
 import type { FactoryWiring } from '#spine/cli-run.ts';
-import { findShell } from '#spine/cli-wiring.ts';
 import type { AuthStatus } from '#spine/claude-auth.ts';
 import { CodeHostError, IssueSourceError } from '#spine/errors.ts';
 import type { GateRunner } from '#spine/gate.ts';
 import { git } from '#spine/git.ts';
-import { ShellGate } from '#spine/shell-gate.ts';
 import { fakeAgents } from '#spine/testing/fake-agents.ts';
+import { FakeBoxes } from '#spine/testing/fake-boxes.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
@@ -50,6 +49,7 @@ async function project(files: Readonly<Record<string, string>>): Promise<string>
 
 interface World {
   readonly gate?: GateRunner;
+  readonly boxes?: FakeBoxes;
   readonly host?: MemoryCodeHost;
   readonly issues?: MemoryIssueSource;
   readonly status?: AuthStatus;
@@ -67,6 +67,7 @@ function wiring(world: World): FactoryWiring {
       models: new FakeClaudeModels(),
       runner: new FakeRunner(recordingPath('success'), fakeAgents({}).act),
     },
+    boxes: world.boxes ?? new FakeBoxes(),
     gate: world.gate ?? new FakeGate('pass'),
     browser: new FakeBrowserChecker(() => 'pass'),
     proposals: () => Promise.resolve(new MemoryProposalHost()),
@@ -128,6 +129,27 @@ describe('xype-factory setup', { timeout: 60_000 }, () => {
     );
   });
 
+  it('asks for an image when the project does not say its tools, and fills it in later', async () => {
+    const root = await project({ 'main.zig': '' });
+    const dockerfile = () => readFile(join(root, '.factory', 'box.Dockerfile'), 'utf8');
+    await cli(root, ['setup'], { types: 'zig build' });
+    expect(said()).toContain('No image was named');
+    expect(await dockerfile()).not.toMatch(/^FROM/m);
+    await cli(root, ['setup'], { types: 'buildpack-deps:bookworm' });
+    expect(await dockerfile()).toMatch(/^FROM buildpack-deps:bookworm$/m);
+  });
+
+  it('says what to do without Docker, and does not try the checks', async () => {
+    const root = await project(NPM);
+    const [boxes, gate] = [
+      new FakeBoxes({ missing: 'Docker does not run.' }),
+      new FakeGate('pass'),
+    ];
+    expect(await cli(root, ['setup'], { boxes, gate })).toBe(1);
+    expect(said()).toContain('to do  Docker, for the closed box: Docker does not run.');
+    expect(gate.runs).toEqual([]);
+  });
+
   it('uses the typed commands when the person refuses the found ones', async () => {
     const root = await project(NPM);
     const says = (question: string): boolean => !question.startsWith('Check every build');
@@ -157,7 +179,10 @@ describe('xype-factory setup', { timeout: 60_000 }, () => {
     const gate = new FakeGate('fail');
     expect(await cli(root, ['setup'], { gate, host: new MemoryCodeHost() })).toBe(1);
     expect(gate.runs).toHaveLength(1);
-    expect(gate.runs[0]?.cwd).not.toContain(root);
+    const { order } = gate.runs[0] ?? {};
+    expect(order?.repository).toBe(root);
+    expect(order?.install).toContain('npm ci');
+    expect(order?.dockerfile).toMatch(/^FROM node:/m);
     expect(said()).toContain('MARK-FAIL');
     expect(said()).toContain('fail before any change');
     const [trees = ''] = await readdir(join(home, 'worktrees'));
@@ -305,7 +330,7 @@ describe('a trial that reaches outside its checkout', { timeout: 60_000 }, () =>
       await git(root, ['config', 'filter.x.smudge', 'evil']);
       const [trees = ''] = await readdir(join(home, 'worktrees'));
       for (const name of await readdir(join(home, 'worktrees', trees))) {
-        if (name !== 'trial.gate') await rm(join(home, 'worktrees', trees, name));
+        await rm(join(home, 'worktrees', trees, name));
       }
     });
     expect(await cli(root, ['setup'], { ...world, gate })).toBe(1);
@@ -388,33 +413,4 @@ describe('a job in a project whose checks nobody filled in', { timeout: 60_000 }
     expect(asked).toEqual([]);
     expect(said()).toContain('does not say yet how this project is checked');
   });
-});
-
-const shell = findShell(process.env, process.platform);
-
-describe('a project of an unknown kind', { timeout: 180_000 }, () => {
-  it.runIf(shell !== undefined)(
-    'goes from nothing to a pull request with its own checks',
-    async () => {
-      const root = await project({ 'app.txt': 'hello\n', 'verify.sh': 'grep -q hello app.txt\n' });
-      const host = new MemoryCodeHost();
-      const world = {
-        gate: new ShellGate({ shell: { file: shell ?? '', args: [] }, env: process.env }),
-        host,
-        issues: new MemoryIssueSource([sampleIssue(5)], ['writer']),
-        types: 'sh verify.sh',
-      };
-      expect(await cli(root, ['setup'], world)).toBe(1);
-      expect(said()).toContain('The checks pass');
-      await commitFiles(root, {});
-      expect(await cli(root, ['setup'], world)).toBe(0);
-      expect(out.at(-1)).toContain('Ready.');
-      expect(await cli(root, ['create', '5'], world)).toBe(0);
-      await cli(root, ['run', 'issue-5'], world);
-      await cli(root, ['approve-spec', 'issue-5'], world);
-      await cli(root, ['run', 'issue-5'], world);
-      expect(out.at(-1)).toBe('issue-5\tmerge\twaiting-human');
-      expect(host.pulls).toHaveLength(1);
-    },
-  );
 });

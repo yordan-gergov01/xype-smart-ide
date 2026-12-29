@@ -1,9 +1,8 @@
+import { HUB } from 'xype-config';
+
 import type { EventOutbox, WaitingEvent } from '#spine/event-outbox.ts';
 import { MAX_BATCH, type EventSink, type SinkTrouble } from '#spine/event-sink.ts';
 import type { HubEvent } from '#spine/hub-events.ts';
-
-/** How long sending rests after the hub did not answer. */
-const REST_MS = 30_000;
 
 export interface HubSenderDeps {
   readonly outbox: EventOutbox;
@@ -87,7 +86,7 @@ export class HubSender {
       }
     } catch {
       // The outbox could not be read; its files stay for a later command.
-      this.#restUntil = this.#ticks() + REST_MS;
+      this.#restUntil = this.#ticks() + HUB.restMs;
     } finally {
       this.#sending = undefined;
     }
@@ -111,7 +110,7 @@ export class HubSender {
     const result = await this.#sink.send(events, signal);
     if (result.outcome === 'later') {
       // Wrong credentials stay wrong while this command runs, and failed sign-ins are counted.
-      const rest = result.trouble === 'sign-in' ? Infinity : (result.afterMs ?? REST_MS);
+      const rest = result.trouble === 'sign-in' ? Infinity : (result.afterMs ?? HUB.restMs);
       this.#restUntil = this.#ticks() + rest;
       return result.trouble;
     }

@@ -3,6 +3,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 
+import { CLAUDE } from 'xype-config';
+
+import { REMOVE_ALL } from '#spine/fs-paths.ts';
 import { childEnv, type Executable } from '#spine/claude-process-runner.ts';
 import { ClaudeAuthError } from '#spine/errors.ts';
 import { modelName } from '#spine/factory-config.ts';
@@ -23,11 +26,6 @@ export interface ClaudeModels {
   list(signal: AbortSignal): Promise<readonly ClaudeModel[]>;
 }
 
-const TIMEOUT_MS = 30_000;
-/** How long output that was written before the end may still come. */
-const LAST_WORDS_MS = 500;
-const MAX_MODELS = 50;
-const MAX_ABOUT = 200;
 const REQUEST_ID = 'xype-models';
 const REQUEST = {
   type: 'control_request',
@@ -57,7 +55,7 @@ function modelOf(row: unknown): ClaudeModel | undefined {
     // An alias such as `opus` moves to a newer model by itself; the full name does not.
     const name = modelName(row.resolvedModel ?? row.value, 'the model');
     const about = typeof row.description === 'string' ? row.description : '';
-    return { name, about: about.slice(0, MAX_ABOUT) };
+    return { name, about: about.slice(0, CLAUDE.maxModelAbout) };
   } catch {
     return undefined;
   }
@@ -92,7 +90,7 @@ export function modelsIn(line: string): readonly ClaudeModel[] | undefined {
     const model = modelOf(row);
     if (model !== undefined && !models.has(model.name)) models.set(model.name, model);
   }
-  return [...models.values()].slice(0, MAX_MODELS);
+  return [...models.values()].slice(0, CLAUDE.maxModels);
 }
 
 /** The real adapter: opens a session without a prompt, reads its greeting and ends it. */
@@ -104,7 +102,7 @@ export class ClaudeCliModels implements ClaudeModels {
   constructor(
     executable: Executable,
     env: Readonly<Record<string, string | undefined>>,
-    timeoutMs = TIMEOUT_MS,
+    timeoutMs = CLAUDE.modelsTimeoutMs,
   ) {
     if (!isAbsolute(executable.file)) {
       throw new ClaudeAuthError('the claude executable must be given as an absolute path');
@@ -121,9 +119,7 @@ export class ClaudeCliModels implements ClaudeModels {
       return await this.#ask(dir, signal);
     } finally {
       // Windows keeps the folder of a program that is just ending; the list is what counts.
-      await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(
-        () => undefined,
-      );
+      await rm(dir, REMOVE_ALL).catch(() => undefined);
     }
   }
 
@@ -164,7 +160,7 @@ export class ClaudeCliModels implements ClaudeModels {
       child.once('error', stop);
       // `close` waits for every program that holds the output; one left behind may never end.
       child.once('close', stop);
-      child.once('exit', () => timers.push(setTimeout(stop, LAST_WORDS_MS)));
+      child.once('exit', () => timers.push(setTimeout(stop, CLAUDE.lastWordsMs)));
       // A claude that has already ended cannot be written to; its end says so.
       child.stdin.on('error', () => undefined);
       child.stdin.write(`${JSON.stringify(REQUEST)}\n`);

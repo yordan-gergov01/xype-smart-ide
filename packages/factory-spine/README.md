@@ -60,7 +60,7 @@ After the merge `run` checks the spec's acceptance criteria in an installed brow
 
 `explore` looks for problems at the same address and proposes the reproduced ones as issues without the label `factory`; it asks before it spends and before it creates any. `explore-unattended` does it without questions once a person allowed it with `allow-unattended-explore` ([runbook](../../docs/runbooks/explore.md), [spec](../../.claude/specs/explorer/spec.md)).
 
-`setup` gets any project on github.com ready for its first job and says what is missing ([runbook](../../docs/runbooks/new-project.md)): it proposes `checks.sh` from the project's manifests or takes the commands a person types, and tries them on a clean checkout. `run` and `watch` refuse a project whose `checks.sh` is still the template.
+`setup` gets any project on github.com ready for its first job and says what is missing ([runbook](../../docs/runbooks/new-project.md)): it proposes `checks.sh` and the closed box from the project's manifests or takes what a person types, and tries them in that box. `run` and `watch` refuse a project whose `checks.sh` is still the template.
 
 `models` shows the model each step uses and the models your Claude Code has. `set-model <step>=<model>`, or `all=<model>`, chooses another for this person and project, from the next run on; `=default` goes back to the project's. The choices are in `<XYPE_HOME>/models/` ([ADR-0043](../../docs/adr/0043-standards-pack.md)).
 
@@ -68,11 +68,11 @@ After the merge `run` checks the spec's acceptance criteria in an installed brow
 
 `retro` lets an agent read the jobs behind repeated trouble and proposes changes to `.factory/` as issues; it needs the config's `retro` block, asks before it spends and before each issue, and spends nothing when no trouble repeats ([runbook](../../docs/runbooks/retro.md)).
 
-`init` writes the project's `.factory/` overlay from the pack (`config.json`, `checks.sh`, `deep-checks.sh`, `risk.json`, `README.md`) and adds `.factory/jobs/` to `.gitignore`; it refuses, writing nothing, when an overlay file exists or a path is a link. `parseFactoryConfig` validates `config.json`.
+`init` writes the project's `.factory/` overlay from the pack (`config.json`, `checks.sh`, `install.sh`, `box.Dockerfile`, `box.json`, `deep-checks.sh`, `risk.json`, `README.md`) and adds `.factory/jobs/` to `.gitignore`; it refuses, writing nothing, when an overlay file exists or a path is a link. `parseFactoryConfig` validates `config.json`.
 
 `approve-spec` shows the spec (invisible characters as codes) and asks; `request-spec-changes` asks what should change; `resume` after intake's questions asks for the answers. The words, finished with a line that holds only a dot, go to `owner-notes.md` in the job folder.
 
-`approve-spec`, `request-spec-changes`, `merge`, `mark-merged`, `finish-unverified`, `check-preview`, `save-test-account`, `forget-test-account`, `set-model`, `resume` and `cancel` are human decisions and run only at an interactive terminal. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Every stage run carries the pack's stage guard, which refuses these commands and writes to `.factory/`; its shell matching is best effort (see the pack's spec).
+`approve-spec`, `request-spec-changes`, `merge`, `mark-merged`, `finish-unverified`, `check-preview`, `save-test-account`, `forget-test-account`, `set-model`, `resume` and `cancel` are human decisions and run only at an interactive terminal. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Every stage run carries the pack's stage guard, which refuses writes to `.factory/` and every shell; what agents run, runs in the box.
 
 `hub` shows whether jobs are reported to the hub and sends the events that wait. Reporting is off until `XYPE_HUB_URL`, `XYPE_HUB_CLIENT_ID` and `XYPE_HUB_CLIENT_SECRET` are set, and no job waits for it, fails or changes because of it ([runbook](../../docs/runbooks/hub-events.md)).
 
@@ -82,13 +82,21 @@ The `bin` entry points at TypeScript, which Node runs only outside `node_modules
 
 ## Runner
 
-`ClaudeProcessRunner` needs an explicit executable: `{ file, args }` with an absolute `file`. A `.cmd` or `.bat` launcher is refused (it needs a shell); point it at a native `claude` or at `node` plus the package's entry script. It drops every `ANTHROPIC_*`, `CLAUDE_CODE_USE_*` and `AWS_BEARER_TOKEN_BEDROCK` variable, and the code-host credentials `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN`, from the child's environment and stops a session unless its init message reports `apiKeySource: "none"`. Output lines over 1 MiB are dropped unread. Stage runs never pass `--bare`, and always carry the pack's stage guard (`--setting-sources user`, the pack's `--settings`, `--strict-mcp-config` and the fixed deny rules), so a worktree's own Claude Code settings should not apply (pending the owner's check, [runbook](../../docs/runbooks/stage-guard-check.md)). `cwd` must be absolute; the guard confines file tools to it. Spec: [.claude/specs/factory-spine/runner.md](../../.claude/specs/factory-spine/runner.md).
+`ClaudeProcessRunner` needs an explicit executable: `{ file, args }` with an absolute `file`. A `.cmd` or `.bat` launcher is refused (it needs a shell); point it at a native `claude` or at `node` plus the package's entry script. It drops every `ANTHROPIC_*`, `CLAUDE_CODE_USE_*` and `AWS_BEARER_TOKEN_BEDROCK` variable, and the code-host credentials `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN`, from the child's environment and stops a session unless its init message reports `apiKeySource: "none"`. Output lines over 1 MiB are dropped unread. Stage runs never pass `--bare`, and always carry the pack's stage guard (`--restricted`, the pack's `--settings`, `--strict-mcp-config` and the fixed deny rules), so a worktree's own Claude Code settings should not apply (pending the owner's check, [runbook](../../docs/runbooks/stage-guard-check.md)). `cwd` must be absolute; the guard confines file tools to it. Spec: [.claude/specs/factory-spine/runner.md](../../.claude/specs/factory-spine/runner.md).
 
 Aborting a run ends the whole process tree (`taskkill /T` on Windows, the process group elsewhere, then `SIGKILL` after a grace period). A run also ends a few seconds after `claude` exits even if a leftover child holds its output open; everything it started is then ended (`process-group.ts`: the process group on POSIX, a job object on Windows).
 
+## The box
+
+Agents' commands and the checks run only in closed Docker containers ([ADR-0058](../../docs/adr/0058-closed-box.md), [spec](../../.claude/specs/isolation/spec.md)). `Boxes` is the seam: `DockerBoxes`, or `FakeBoxes` in tests. `box/server.ts` is a program of its own that Claude Code starts next to an agent. The tests with a real Docker are apart from `npm test`:
+
+```bash
+npm run test:box -w packages/factory-spine
+```
+
 ## Gate and risk
 
-`ShellGate` runs `<shell> <checks.sh>` in a clean checkout of the job's commit: the shell by absolute path, the checks file from outside the worktree with links resolved (the base commit's copy), an allowlisted environment plus `CI=true` and `XYPE_BASE_SHA`, a timeout that ends the process tree, and the end of everything it started after every run. Only exit 0 passes; the last 64 KiB of output is the log, which stays local. `FakeGate` is the fake; both pass `src/testing/gate-contract.ts`.
+`BoxGate` runs the base commit's `checks.sh` on the job's commit in a new box, after `install.sh`, with `XYPE_BASE_SHA` and `XYPE_RULE_BAND`; only exit 0 within the timeout passes, and a failed install fails the gate with its log. `GateRunner` is the seam; `FakeGate` passes the same contract.
 
 `parseRiskRules` validates `.factory/risk.json`; `ruleBand(paths, rules)` gives the highest band of any matching rule and the rule names that set it. `gate.passed` carries that band and the job keeps the highest as `ruleBand`; `risk.assessed` cannot go below it. Spec: [.claude/specs/factory-spine/gate-risk.md](../../.claude/specs/factory-spine/gate-risk.md).
 

@@ -1,9 +1,10 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { GITHUB, JOBS } from 'xype-config';
+
 import { CodeHostError } from '#spine/errors.ts';
 import { isRecord, type Fields } from '#spine/fields.ts';
-import { GhCli, GITHUB, type GhOptions } from '#spine/gh-cli.ts';
-import { FACTORY_LABEL } from '#spine/issues.ts';
+import { GhCli, type GhOptions } from '#spine/gh-cli.ts';
 import {
   markIn,
   MARKS,
@@ -12,8 +13,6 @@ import {
   type ProposalHost,
 } from '#spine/proposal-host.ts';
 
-const PAGE = 100;
-const MAX_PAGES = 30;
 const LOGIN = /^[A-Za-z0-9_-]{1,64}$/;
 /** Only what is read below; an account's pull requests can have very long texts. */
 const FIELDS =
@@ -22,8 +21,6 @@ const FIELDS =
     .map((mark) => `startswith("${mark}")`)
     .join(' or ')})) | last // ""), ` +
   'pull: (.pull_request != null)}]';
-/** Workflows and bots add their labels after the issue was created. */
-const LABEL_WAIT_MS = 5000;
 const LIST = 'gh api (the issue list)';
 const CREATE = 'gh api (the new issue)';
 
@@ -54,24 +51,24 @@ export class GhProposalHost implements ProposalHost {
   readonly #labelWaitMs: number;
 
   constructor(options: GhOptions & { readonly labelWaitMs?: number }) {
-    this.#labelWaitMs = options.labelWaitMs ?? LABEL_WAIT_MS;
+    this.#labelWaitMs = options.labelWaitMs ?? GITHUB.labelWaitMs;
     this.#gh = new GhCli(options, (message) => new CodeHostError(message));
   }
 
   get name(): string {
-    return `${GITHUB}/${this.#gh.repo}`;
+    return `${GITHUB.host}/${this.#gh.repo}`;
   }
 
   async known(signal: AbortSignal): Promise<readonly KnownProposal[]> {
     const login = await this.#login(signal);
     const found: KnownProposal[] = [];
-    for (let page = 1; page <= MAX_PAGES; page += 1) {
-      const query = `creator=${login}&state=all&per_page=${String(PAGE)}&page=${String(page)}`;
+    for (let page = 1; page <= GITHUB.maxIssuePages; page += 1) {
+      const query = `creator=${login}&state=all&per_page=${String(GITHUB.issuesPerPage)}&page=${String(page)}`;
       const path = `repos/${this.#gh.repo}/issues?${query}`;
       const list = await this.#api('GET', path, LIST, signal, { more: ['--jq', FIELDS] });
       if (!Array.isArray(list)) return unknownShape(LIST);
       for (const item of list) found.push(...proposalIn(item, login));
-      if (list.length < PAGE) return found;
+      if (list.length < GITHUB.issuesPerPage) return found;
     }
     // Not knowing them all could open one a second time.
     throw new CodeHostError('the account opened too many issues to look for earlier proposals');
@@ -94,16 +91,16 @@ export class GhProposalHost implements ProposalHost {
    */
   async #refuseLabel(url: string, signal: AbortSignal): Promise<void> {
     await sleep(this.#labelWaitMs, undefined, { signal }).catch(() => {
-      throw new CodeHostError(`stopped before ${url} was checked for the label ${FACTORY_LABEL}`);
+      throw new CodeHostError(`stopped before ${url} was checked for the label ${JOBS.label}`);
     });
     const path = `repos/${this.#gh.repo}/issues/${url.split('/').at(-1) ?? ''}`;
     const now = await this.#api('GET', path, CREATE, signal).catch(() => {
-      throw new CodeHostError(`${url} was created, but not checked for the label ${FACTORY_LABEL}`);
+      throw new CodeHostError(`${url} was created, but not checked for the label ${JOBS.label}`);
     });
     if (!isRecord(now)) return unknownShape(CREATE);
     const names = labelsOf(now).map((name) => String(name).toLowerCase());
-    if (!names.includes(FACTORY_LABEL)) return;
-    const labelled = `${url} got the label ${FACTORY_LABEL} by itself`;
+    if (!names.includes(JOBS.label)) return;
+    const labelled = `${url} got the label ${JOBS.label} by itself`;
     await this.#api('PATCH', path, CREATE, signal, { input: { state: 'closed' } }).catch(() => {
       throw new CodeHostError(`${labelled} and could NOT be closed: take the label off now`);
     });
@@ -124,7 +121,7 @@ export class GhProposalHost implements ProposalHost {
     signal: AbortSignal,
     { input, more = [] }: { readonly input?: unknown; readonly more?: readonly string[] } = {},
   ): Promise<unknown> {
-    const args = ['api', '--hostname', GITHUB, '--method', method, path, ...more];
+    const args = ['api', '--hostname', GITHUB.host, '--method', method, path, ...more];
     return this.#gh.json(args, signal, { what, ...(input !== undefined && { input }) });
   }
 }

@@ -26,6 +26,8 @@ export interface CheckInput {
   readonly passwordLabel?: string;
   /** Where to write what the page showed; without it the program tells nothing of the page. */
   readonly look?: string;
+  /** False only in tests that run in a closed box. */
+  readonly sandbox?: boolean;
 }
 
 const ARGS = [
@@ -35,11 +37,11 @@ const ARGS = [
   '--disable-quic',
 ];
 
-function launch(browser: string, server: string): Promise<Browser> {
+function launch(browser: string, server: string, sandbox: boolean): Promise<Browser> {
   return chromium.launch({
     executablePath: browser,
     headless: true,
-    chromiumSandbox: true,
+    chromiumSandbox: sandbox,
     // Browsers go around a proxy for this machine's own addresses unless told otherwise.
     proxy: { server, bypass: '<-loopback>' },
     args: ARGS,
@@ -47,7 +49,7 @@ function launch(browser: string, server: string): Promise<Browser> {
 }
 
 async function check(input: CheckInput, signIn?: SignIn): Promise<number> {
-  const { browser: path, origin, steps, stepMs, look, passwordLabel } = input;
+  const { browser: path, origin, steps, stepMs, look, passwordLabel, sandbox = true } = input;
   let [blocked, at] = [0, 0];
   const end = (problem: Problem | null): number => {
     const step = problem === null || problem === 'browser' || at === 0 ? null : at;
@@ -58,7 +60,7 @@ async function check(input: CheckInput, signIn?: SignIn): Promise<number> {
   const proxy = await openOnlyOriginProxy(origin);
   let browser: Browser | undefined;
   try {
-    browser = await launch(path, proxy.server);
+    browser = await launch(path, proxy.server, sandbox);
     const context = await browser.newContext({ acceptDownloads: false });
     context.setDefaultTimeout(stepMs);
     context.on('request', (request) => {

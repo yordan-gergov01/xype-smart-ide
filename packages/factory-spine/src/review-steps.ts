@@ -1,7 +1,8 @@
 import { REVIEW_LENSES, type ReviewLens } from 'factory-pack';
+import { JOBS } from 'xype-config';
 
 import type { ReviewWord } from '#spine/job-observer.ts';
-import { MAX_REVIEW_ROUNDS, type RiskBand } from '#spine/job.ts';
+import { type RiskBand } from '#spine/job.ts';
 import { approvedSpec } from '#spine/owner-decisions.ts';
 import { NO_READ_FIRST, oneLine } from '#spine/reach.ts';
 import { blocks, checkAnswers, checkReview, type Finding } from '#spine/review-docs.ts';
@@ -59,7 +60,7 @@ const roundFiles = (round: number): string[] =>
 
 /** Forgets the reviews of an earlier spec. */
 export async function clearReviews(ctx: StageContext): Promise<void> {
-  const rounds = Array.from({ length: MAX_REVIEW_ROUNDS }, (_, i) => roundFiles(i + 1)).flat();
+  const rounds = Array.from({ length: JOBS.maxReviewRounds }, (_, i) => roundFiles(i + 1)).flat();
   for (const name of [...rounds, CONTESTED]) await empty(ctx, name);
   await forgetProblems(ctx);
 }

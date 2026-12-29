@@ -1,3 +1,5 @@
+import { HUB } from 'xype-config';
+
 import type { FactoryCommand, FactoryWiring } from '#spine/cli-run.ts';
 import { FactoryError, GitError } from '#spine/errors.ts';
 import { EventOutbox } from '#spine/event-outbox.ts';
@@ -21,9 +23,6 @@ export type HubAccess =
       readonly address: string;
     }
   | { readonly problem: string };
-
-/** The longest a command waits at its end for the hub. */
-const FINISH_MS = 3000;
 
 /** Undefined when no hub is configured. Bad settings never break a command that runs jobs. */
 export function hubAccess(env: Env): HubAccess | undefined {
@@ -72,7 +71,7 @@ export async function hubReporting(
   const sender = new HubSender({ outbox, sink: hub.sink });
   return {
     observer: new HubReporter({ repository, folder: new JobFolder(root), sender }),
-    finish: () => sender.finish(FINISH_MS),
+    finish: () => sender.finish(HUB.finishMs),
   };
 }
 

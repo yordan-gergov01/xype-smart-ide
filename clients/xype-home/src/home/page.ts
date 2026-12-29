@@ -2,6 +2,7 @@
 // allows only this page's own style, script and the mark.
 
 import { cssVariables } from '@xype/design-tokens';
+import { PANEL } from 'xype-config';
 
 import { ACTIONS } from './actions.ts';
 import { escapeHtml } from './html.ts';
@@ -50,11 +51,6 @@ function projectList(projects: readonly RecentProject[]): string {
   return `<ul class="rows">\n${items.join('\n')}\n</ul>`;
 }
 
-/** A hidden page is unloaded, so nothing is read while nobody looks. */
-const REFRESH_MS = 10_000;
-/** `xype-ai` answers from memory; the person who has just signed in should see it. */
-const SIGN_IN_MS = 2000;
-
 const SCRIPT = `
 const api = acquireVsCodeApi();
 document.addEventListener('click', (event) => {
@@ -90,8 +86,8 @@ const keepAsking = (ask, every) => {
   api.postMessage({ ask });
   setInterval(() => api.postMessage({ ask }), every);
 };
-keepAsking('sign-in', ${String(SIGN_IN_MS)});
-keepAsking('jobs', ${String(REFRESH_MS)});
+keepAsking('sign-in', ${String(PANEL.signInRefreshMs)});
+keepAsking('jobs', ${String(PANEL.homeRefreshMs)});
 document.querySelector('button').focus();
 `;
 

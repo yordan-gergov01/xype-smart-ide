@@ -13,6 +13,3 @@ export interface ReportProps extends ViewProps {
   readonly days: PeriodDays;
   readonly onDays: (days: PeriodDays) => void;
 }
-
-/** The hub runs two reports at a time for everyone, so a busy factory must not flood it. */
-export const REPORT_REFRESH_MS = 10_000;

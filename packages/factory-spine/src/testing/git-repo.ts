@@ -59,6 +59,7 @@ export async function sampleFactoryRepo(
   return sampleRepo({
     ...overlay,
     '.factory/checks.sh': 'echo checked\n',
+    '.factory/box.Dockerfile': 'FROM node:24.24.0-bookworm\n',
     '.gitignore': '.factory/jobs/\n',
     'README.md': 'sample\n',
     ...extra,

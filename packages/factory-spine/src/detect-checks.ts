@@ -1,3 +1,5 @@
+import { PROJECT } from 'xype-config';
+
 import type { ProjectFiles } from '#spine/project-files.ts';
 import { MAKE, TOOLCHAINS, type Commands, type Folder, type Toolchain } from '#spine/toolchains.ts';
 
@@ -8,10 +10,6 @@ export interface FolderChecks extends Commands {
   readonly dir: string;
 }
 
-const MAX_DEPTH = 3;
-const MAX_FOLDERS = 20;
-/** Folders read per toolchain, so a huge tree costs little. */
-const MAX_READ = 50;
 /** Written into a shell script, so only plain names; the script quotes them for spaces. */
 const PLAIN = /^[A-Za-z0-9_][A-Za-z0-9_. -]*$/;
 /** Folders whose manifests are samples, other people's code or an app's generated shells. */
@@ -26,7 +24,7 @@ const isIn = (path: string, dir: string): boolean => dir === '' || path.startsWi
 function ownFolder(dir: string, inTestFolders: boolean): boolean {
   const parts = dir === '' ? [] : dir.split('/');
   return (
-    parts.length <= MAX_DEPTH &&
+    parts.length <= PROJECT.maxDepth &&
     parts.every(
       (part) =>
         PLAIN.test(part) &&
@@ -80,10 +78,10 @@ async function checksOf(toolchain: Toolchain, files: ProjectFiles): Promise<Dete
     .filter((dir) => ownFolder(dir, toolchain.inTestFolders === true))
     .sort((a, b) => a.length - b.length);
   const all = new Set(own);
-  const leftOut = own.slice(MAX_READ);
+  const leftOut = own.slice(PROJECT.maxFoldersRead);
   const covered: string[] = [];
   const found: FolderChecks[] = [];
-  for (const dir of own.slice(0, MAX_READ)) {
+  for (const dir of own.slice(0, PROJECT.maxFoldersRead)) {
     if (covered.some((above) => isIn(dir, above))) continue;
     const part = { reads: toolchain.reads, nested: all };
     const alone = await folderOf(files, dir, part);
@@ -110,6 +108,6 @@ export async function detectChecks(files: ProjectFiles): Promise<Detected> {
   const leftOut = all.flatMap((one) => one.leftOut);
   if (found.length === 0)
     return { found: (await checksOf(MAKE, files)).found.slice(0, 1), leftOut };
-  const over = found.slice(MAX_FOLDERS).map(({ toolchain, dir }) => placeOf(toolchain, dir));
-  return { found: found.slice(0, MAX_FOLDERS), leftOut: [...leftOut, ...over] };
+  const over = found.slice(PROJECT.maxFolders).map(({ toolchain, dir }) => placeOf(toolchain, dir));
+  return { found: found.slice(0, PROJECT.maxFolders), leftOut: [...leftOut, ...over] };
 }

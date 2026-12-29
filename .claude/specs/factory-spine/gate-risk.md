@@ -21,7 +21,7 @@ interface GateResult {           // `log` stays on this machine (job folder), ne
 interface GateRunner { run(gate: GateRun, signal: AbortSignal): Promise<GateResult> }
 ```
 
-- `ShellGate({ shell: { file, args }, env })`: `file` absolute (Git Bash's `sh.exe` on Windows), named only by a composition root; spawns `file ...args checksFile` with no shell option, `cwd` = the worktree.
+- `BoxGate(boxes)` (slice 4.10): runs `checks.sh` on the job's commit in a new closed box, after `install.sh` ([isolation](../isolation/spec.md)). It took the place of a shell on this machine.
 - The child gets an **allowlist** of variables only (`GATE_VARIABLES`: path, home, temp and system folders, `PATHEXT`, `COMSPEC`, `APPDATA`, `LOCALAPPDATA`, locale, CA bundle paths) and, when they name absolute folders, where a language's tools live (`JAVA_HOME`, `GOPATH`, `GOROOT`, `CARGO_HOME`, `RUSTUP_HOME`, `DOTNET_ROOT`, `ANDROID_HOME`, `GEM_HOME`), plus `CI=true` and `XYPE_BASE_SHA`. Sign-in, GitHub, provider and proxy variables never reach it; files the user can read stay reachable (ADR-0044 amendment).
 - Refused before start (`GateRefusedError`): a relative or network path, a missing worktree, a missing `checksFile` or one inside `cwd` once links are resolved, a base that is not a full commit id, a timeout outside the range.
 - A timeout or an abort ends the whole process tree (shared with the claude runner) and fails the gate; an abort throws `GateAbortedError`. A start failure fails the gate with `exitCode: null`. After every run everything the checks started is ended (process group, or a job object on Windows).

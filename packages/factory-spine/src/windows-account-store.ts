@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import { PROGRAMS } from 'xype-config';
+
 import { AccountStoreError } from '#spine/errors.ts';
 import { windowsPowerShell } from '#spine/process-group.ts';
 import {
@@ -13,7 +15,6 @@ import {
 
 /** Read from disk for every call, so the integrity check watches it. */
 export const CREDENTIAL_SCRIPT = fileURLToPath(new URL('./credential.ps1', import.meta.url));
-const TIMEOUT_MS = 30_000;
 /** The script's exit code when there is no such entry. */
 const NONE = 3;
 
@@ -34,7 +35,7 @@ function ask(request: Request): Promise<string | undefined> {
       stdio: ['pipe', 'pipe', 'ignore'],
       shell: false,
       windowsHide: true,
-      timeout: TIMEOUT_MS,
+      timeout: PROGRAMS.accountTimeoutMs,
     });
     let out = '';
     child.stdout.setEncoding('ascii').on('data', (chunk: string) => {

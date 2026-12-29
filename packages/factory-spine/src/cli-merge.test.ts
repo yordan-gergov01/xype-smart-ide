@@ -3,6 +3,7 @@ import { rm } from 'node:fs/promises';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { main } from '#spine/cli.ts';
+import { FakeBoxes } from '#spine/testing/fake-boxes.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
@@ -36,6 +37,7 @@ const cli = (command: string, answer = true, interactive = true): Promise<number
     clock: new FakeClock(),
     wiring: {
       claude: undefined,
+      boxes: new FakeBoxes(),
       gate: new FakeGate('pass'),
       browser: new FakeBrowserChecker(),
       proposals: () => Promise.resolve(new MemoryProposalHost()),

@@ -1,3 +1,5 @@
+import { DASHBOARD } from 'xype-config';
+
 import type { TokenPair } from './answers.ts';
 import { SignedOutError } from './errors.ts';
 
@@ -8,9 +10,6 @@ interface Held extends TokenPair {
   readonly renewAt: number;
   readonly expiresAt: number;
 }
-
-// Early enough that a request or a stream started now does not meet the expiry.
-const RENEW_AFTER = 0.8;
 
 /**
  * The tokens of one sign-in, in memory only: a reload or a closed tab forgets them
@@ -96,7 +95,11 @@ export class TokenSession {
     const lifetime = pair.expiresInSeconds * 1000;
     const now = Date.now();
     this.#renewal = undefined;
-    this.#hold({ ...pair, renewAt: now + lifetime * RENEW_AFTER, expiresAt: now + lifetime });
+    this.#hold({
+      ...pair,
+      renewAt: now + lifetime * DASHBOARD.renewAfter,
+      expiresAt: now + lifetime,
+    });
   }
 
   #hold(next: Held | undefined): void {

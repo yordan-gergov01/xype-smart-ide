@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { DOCUMENTS } from 'xype-config';
+
 import {
   JobExistsError,
   JobFileInvalidError,
@@ -18,7 +20,7 @@ import {
   writeNew,
   type Rename,
 } from '#spine/fs-paths.ts';
-import { MAX_JOB_FILE_BYTES, assertValidJob, parseJob, serializeJob } from '#spine/job-file.ts';
+import { assertValidJob, parseJob, serializeJob } from '#spine/job-file.ts';
 import { assertJobId, byAge, isJobId, type Job } from '#spine/job.ts';
 import type { JobStore } from '#spine/job-store.ts';
 
@@ -113,7 +115,7 @@ export class FsJobStore implements JobStore {
     const info = await lstatIfAny(path);
     if (info === undefined) return undefined;
     if (info.isSymbolicLink() || !info.isFile()) throw new UnsafePathError(path);
-    if (info.size > MAX_JOB_FILE_BYTES) throw new JobFileInvalidError(path, 'too large');
+    if (info.size > DOCUMENTS.maxJobFile) throw new JobFileInvalidError(path, 'too large');
     const text = await readIfAny(path);
     if (text === undefined) return undefined;
     const job = parseJob(text, path);

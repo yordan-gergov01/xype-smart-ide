@@ -197,6 +197,7 @@ def test_the_edge_build_gets_only_the_dashboard() -> None:
         "!clients/webview-ui/tsconfig.json",
         "!clients/webview-ui/vite.config.ts",
         "!clients/webview-ui/src/",
+        "!packages/config/src/",
         "!packages/design-tokens/assets/",
         "!packages/design-tokens/src/",
     }

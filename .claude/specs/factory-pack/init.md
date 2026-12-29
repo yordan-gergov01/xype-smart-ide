@@ -31,7 +31,7 @@ Rules:
 
 - object with exactly `pack`, `parallel_jobs`, `review_rounds`, `stages`; unknown keys refused;
 - `pack` is `MAJOR.MINOR.PATCH`;
-- `parallel_jobs` an integer 1–8; `review_rounds` an integer from 1 to `MAX_REVIEW_ROUNDS` (2);
+- `parallel_jobs` an integer 1–8; `review_rounds` an integer from 1 to `JOBS.maxReviewRounds` (2, `packages/config`);
 - `stages` has exactly `intake`, `spec`, `build`, `review`, `refute`, `risk`; each has a `model` (lowercase letters, digits, `.` and `-`, not starting with `-`), `max_turns` an integer 1–500, `max_budget_usd` a number 0.01–100 with at most two decimals; only `review` may add `model_high_risk`;
 - larger than 64 KiB (UTF-8 bytes) or not JSON: refused; the reader (4.x) checks the size before reading. `ConfigInvalidError` names the problem, never the file's content.
 

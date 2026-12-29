@@ -149,7 +149,7 @@ async function run(spine: Spine, parsed: Parsed, io: CliIo, root: string): Promi
   const { command, arg } = parsed;
   if (command === 'init') {
     const detected = await overlayFor(root);
-    const written = await initProject(root, overlayWith(detected.script));
+    const written = await initProject(root, overlayWith(detected.files));
     [...written, ...describeChecks(detected)].forEach((line) => {
       io.out(line);
     });

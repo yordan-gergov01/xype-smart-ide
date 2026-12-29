@@ -9,6 +9,7 @@ import { FakeBrowserChecker, type CheckScript } from '#spine/testing/fake-browse
 import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
 import { FakeClaudeModels } from '#spine/testing/fake-claude-models.ts';
+import { FakeBoxes } from '#spine/testing/fake-boxes.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
@@ -46,6 +47,7 @@ async function merged(script: CheckScript = 'pass') {
           runner,
         }
       : undefined,
+    boxes: new FakeBoxes(),
     gate: new FakeGate('pass'),
     browser: new FakeBrowserChecker(({ steps }) => (steps.length === 1 ? 'pass' : script)),
     xypeHome: home,

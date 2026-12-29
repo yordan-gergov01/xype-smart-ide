@@ -1,3 +1,5 @@
+import { DOCUMENTS } from 'xype-config';
+
 import { DocumentRefusedError } from '#spine/errors.ts';
 import { RISK_BANDS, type RiskBand } from '#spine/job.ts';
 
@@ -18,10 +20,6 @@ export const SPEC_SECTIONS = [
   'Interfaces',
   'Open questions',
 ] as const;
-
-/** What a person can read before a decision; more could scroll the real text out of sight. */
-export const MAX_DOC_LINES = 400;
-export const MAX_DOC_CHARS = 32_768;
 
 /** A list marker or emphasis agents put before a number; `.`, `)` or `:` may follow it. */
 const NUMBERED = /^[ \t]{0,3}(?:[-*+][ \t]+)?(?:\*\*|__)?\d{1,4}[.):]/m;
@@ -106,10 +104,10 @@ export function required(
   text: string,
   names: readonly string[],
 ): (name: string) => string {
-  if (text.length > MAX_DOC_CHARS || text.split('\n').length > MAX_DOC_LINES) {
+  if (text.length > DOCUMENTS.maxChars || text.split('\n').length > DOCUMENTS.maxLines) {
     fail(
       file,
-      `is longer than ${String(MAX_DOC_LINES)} lines or ${String(MAX_DOC_CHARS)} characters`,
+      `is longer than ${String(DOCUMENTS.maxLines)} lines or ${String(DOCUMENTS.maxChars)} characters`,
     );
   }
   const found = sections(file, text);

@@ -1,3 +1,5 @@
+import { DOCUMENTS } from 'xype-config';
+
 import { DocumentRefusedError } from '#spine/errors.ts';
 import { printable } from '#spine/printable.ts';
 
@@ -55,7 +57,6 @@ export function quoted(text: string, max: number, where: string): string {
   return `${fence}text\n${shown}\n${fence}${note}`;
 }
 
-const MAX_TITLE = 72;
 const TITLE =
   /^# ((?:feat|fix|chore|test|docs|refactor|perf|build|ci|style|revert)(?:\([a-z0-9,-]+\))?!?: [^\s\p{Lu}](?:.*[^\s.])?)$/u;
 /**
@@ -75,10 +76,10 @@ export const actsOnHost = (text: string): boolean => ACTS.test(text) || printabl
 export function pullTitle(spec: string): string {
   const line = spec.split(/\r?\n/, 1)[0] ?? '';
   const title = TITLE.exec(line)?.[1];
-  if (title === undefined || title.length > MAX_TITLE) {
+  if (title === undefined || title.length > DOCUMENTS.maxPullTitle) {
     throw new DocumentRefusedError(
       "the agent's spec.md needs a title like `# fix(scope): lower-case summary`: a Conventional " +
-        `Commit header of at most ${String(MAX_TITLE)} characters without a period at the end`,
+        `Commit header of at most ${String(DOCUMENTS.maxPullTitle)} characters without a period at the end`,
     );
   }
   if (actsOnHost(title)) {

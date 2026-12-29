@@ -1,3 +1,5 @@
+import { BROWSER } from 'xype-config';
+
 import type { SignIn, TestAccount } from '#spine/browser-checker.ts';
 import { AccountStoreError } from '#spine/errors.ts';
 import type { VerifyConfig } from '#spine/factory-config.ts';
@@ -28,8 +30,6 @@ export function noAccountStore(): TestAccountStore {
   return { read: refuse, write: refuse, remove: refuse };
 }
 
-const MAX_NAME = 200;
-const MAX_PASSWORD = 400;
 const PROJECT = /^[A-Za-z0-9._-]{1,200}$/;
 const PURPOSE = /^[0-9a-f]{64}$/;
 
@@ -43,8 +43,9 @@ const isLine = (value: unknown, max: number): value is string =>
 
 /** Refuses what cannot be typed into a field; the message never holds it. */
 export function checkedAccount({ name, password, purpose }: SavedAccount): SavedAccount {
-  if (!isLine(name, MAX_NAME)) throw new AccountStoreError('the name is empty or too long');
-  if (!isLine(password, MAX_PASSWORD)) {
+  if (!isLine(name, BROWSER.maxAccountName))
+    throw new AccountStoreError('the name is empty or too long');
+  if (!isLine(password, BROWSER.maxAccountPassword)) {
     throw new AccountStoreError('the password is empty or too long');
   }
   if (!PURPOSE.test(purpose)) throw new AccountStoreError('the account has no purpose');
@@ -61,7 +62,8 @@ export function parseSaved(text: string): SavedAccount | undefined {
   }
   if (!isRecord(value) || !onlyKeys(value, ['name', 'password', 'purpose'])) return undefined;
   const { name, password, purpose } = value;
-  if (!isLine(name, MAX_NAME) || !isLine(password, MAX_PASSWORD)) return undefined;
+  if (!isLine(name, BROWSER.maxAccountName) || !isLine(password, BROWSER.maxAccountPassword))
+    return undefined;
   return typeof purpose === 'string' ? { name, password, purpose } : undefined;
 }
 

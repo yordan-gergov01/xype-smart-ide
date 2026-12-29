@@ -16,10 +16,10 @@ from common_lib.auth import ROLES, AccessClaims, InvalidTokenError, Principal
 from common_lib.clock import Clock
 from common_lib.errors import InvalidValueError
 from common_lib.secret_bytes import SecretBytes
+from common_lib.tuning import CLOCK_SKEW_SECONDS
 
 ALGORITHM = "EdDSA"
 AUDIENCE = "xype-gateway"
-CLOCK_SKEW_SECONDS = 30
 REQUIRED_CLAIMS = ("iss", "aud", "sub", "team", "role", "fam", "iat", "exp", "jti")
 
 
