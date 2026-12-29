@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { createInterface, type Interface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
+import { PROGRAMS } from 'xype-config';
+
 import { RunnerError } from '#spine/errors.ts';
 import { endLeftovers } from '#spine/process-tree.ts';
 
@@ -33,9 +35,6 @@ const LAUNCHER = fileURLToPath(new URL('./launch.ts', import.meta.url));
 /** Read from disk for every step, so the integrity check watches them. */
 export const STEP_FILES: readonly string[] = [HELPER, LAUNCHER];
 
-const ANSWER_MS = 60_000;
-/** The helper waits up to 10 s for the ended processes to be gone. */
-const HELPER_END_MS = 15_000;
 /** The helper's exit code after it ended the job as asked (job-object.ps1). */
 const ENDED_AS_ASKED = 42;
 
@@ -176,7 +175,7 @@ class WindowsJob implements ProcessGroup {
     this.#lines.close();
     if (!early) {
       const gone = once(helper, 'exit');
-      const stuck = setTimeout(() => helper.kill(), HELPER_END_MS);
+      const stuck = setTimeout(() => helper.kill(), PROGRAMS.helperEndMs);
       await gone;
       clearTimeout(stuck);
     }
@@ -187,7 +186,7 @@ class WindowsJob implements ProcessGroup {
 
   async #expect(word: string): Promise<void> {
     const stop = new AbortController();
-    const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(ANSWER_MS)]);
+    const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(PROGRAMS.helperAnswerMs)]);
     const closed = (): void => {
       stop.abort();
     };

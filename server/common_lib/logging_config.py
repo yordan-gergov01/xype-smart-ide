@@ -19,11 +19,12 @@ from typing import Any, Literal, TextIO
 import structlog
 from structlog.typing import EventDict, Processor, WrappedLogger
 
+from common_lib.tuning import MAX_FRAMES
+
 LogFormat = Literal["json", "console"]
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
 REDACTED = "[REDACTED]"
-MAX_FRAMES = 15
 
 # A safety net, not a licence: matching is case-insensitive at any nesting depth,
 # inside mappings, lists and tuples. Keys that name content are matched exactly

@@ -33,6 +33,7 @@
         "packages/factory-spine/src/claude-process-runner.ts",
         "packages/factory-spine/src/runner.ts",
         "packages/factory-spine/src/stream-json.ts",
+        "packages/config/**",
         "packages/factory-spine/src/box/**",
         "packages/factory-spine/src/box-*.ts",
         "packages/factory-spine/src/job-base.ts",
@@ -124,6 +125,7 @@
       "paths": [
         "server/backend/api/middleware.py",
         "server/common_lib/logging_config.py",
+        "server/common_lib/tuning.py",
         "server/common_lib/tracing.py",
         "server/common_lib/models/**",
         "server/tests/unit/common_lib/test_models_privacy.py",

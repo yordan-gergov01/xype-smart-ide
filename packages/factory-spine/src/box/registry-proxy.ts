@@ -78,10 +78,6 @@ createServer((_, answer) => { answer.writeHead(403).end(); })
   .listen(3128, () => console.log('ready'));
 `;
 
-/** Runs the proxy; pinned, and never the project's own image. */
-export const PROXY_IMAGE =
-  'node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f';
-
 const AT = 'http://xype-proxy:3128';
 const [PROXY_HOST, PROXY_PORT] = ['xype-proxy', '3128'];
 

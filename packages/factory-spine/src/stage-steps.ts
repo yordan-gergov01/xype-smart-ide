@@ -1,3 +1,5 @@
+import { JOBS } from 'xype-config';
+
 import { DocumentRefusedError, StageOutputError } from '#spine/errors.ts';
 import { escapeHatches } from '#spine/escape-hatches.ts';
 import type { RiskBand, Stage } from '#spine/job.ts';
@@ -34,9 +36,6 @@ import { startOver, tests } from '#spine/tests-step.ts';
 import { isTestPath } from '#spine/test-paths.ts';
 import { verify } from '#spine/verify-step.ts';
 import type { FileRange } from '#spine/work-commit.ts';
-
-/** Failed gates in a row before the job needs a person. */
-export const MAX_GATE_FAILURES = 3;
 
 /** The last failed run of the checks; `gate.log` holds the last run, which mostly passed. */
 export const FAILED_CHECKS = 'gate-failed.log';
@@ -186,8 +185,8 @@ const gate: Step = async (ctx) => {
   if (!result.passed) {
     await ctx.write(FAILED_CHECKS, result.log);
     const failures = sinceBuildStart(ctx.job).filter((event) => event === 'gate.failed').length;
-    if (failures + 1 >= MAX_GATE_FAILURES) {
-      throw new StageOutputError(`the gate failed ${String(MAX_GATE_FAILURES)} times in a row`);
+    if (failures + 1 >= JOBS.maxGateFailures) {
+      throw new StageOutputError(`the gate failed ${String(JOBS.maxGateFailures)} times in a row`);
     }
     return { type: 'gate.failed' };
   }

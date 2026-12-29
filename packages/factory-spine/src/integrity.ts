@@ -2,6 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readdir, readFile, readlink } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
+import { DOCUMENTS } from 'xype-config';
+
 import { lstatIfAny } from '#spine/fs-paths.ts';
 import { commonGitDir, gitValue } from '#spine/git.ts';
 
@@ -10,7 +12,6 @@ export type IntegritySnapshot = ReadonlyMap<string, string>;
 
 /** Job-folder files the spine itself rewrites during any step, and the run's own lock. */
 const ALWAYS_WRITTEN = new Set(['runs.jsonl', 'run.lock']);
-const MAX_FILES = 5000;
 /**
  * What of the shared git folder is watched: what makes git run code or changes what it
  * reads. Not `info/refs` or `objects/info/packs`, which `git gc` rewrites on its own.
@@ -44,7 +45,7 @@ async function treeDigests(dir: string, label: string, into: Map<string, string>
     return;
   }
   const names = await readdir(dir, { recursive: true });
-  if (names.length > MAX_FILES) {
+  if (names.length > DOCUMENTS.maxWatchedFiles) {
     // Too many to watch: a value that never matches, so the step fails rather than going blind.
     into.set(label, `too-many:${randomUUID()}`);
     return;

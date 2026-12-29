@@ -23,7 +23,8 @@
     "@types/vscode": "1.110.0",
     "@xype/design-tokens": "0.1.0",
     "esbuild": "0.28.2",
-    "vitest": "5.1.0"
+    "vitest": "5.1.0",
+    "xype-config": "0.1.0"
   },
   "activationEvents": [
     "onStartupFinished"

@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { BOX } from 'xype-config';
+
 import type { BoxEnding } from '#spine/box/box.ts';
 import type { AskOptions, Docker } from '#spine/box/docker.ts';
-import { PROXY_ENV, PROXY_IMAGE, REGISTRY_PROXY } from '#spine/box/registry-proxy.ts';
+import { PROXY_ENV, REGISTRY_PROXY } from '#spine/box/registry-proxy.ts';
 import { BoxError } from '#spine/errors.ts';
 
 /** Every image has this folder, writable for all; a volume of the box's own stands there. */
@@ -29,10 +31,6 @@ export const CLOSED: readonly string[] = [
   '--init',
 ];
 
-const PROXY_READY_TRIES = 100;
-const END_MS = 30_000;
-/** The proxy ends by itself this long after the command it is for has to have ended. */
-const PROXY_SPARE_MS = 5 * 60_000;
 /** What the box's own process looks like in a list of processes. */
 const KEEPS = 'sleep ';
 
@@ -117,13 +115,13 @@ export class Container {
    * the next command, or a network.
    */
   async #endAll(): Promise<void> {
-    const until = Date.now() + END_MS;
+    const until = Date.now() + BOX.endMs;
     while (Date.now() < until) {
       // `kill` ends itself too, so its exit code says nothing.
       const kill = ['exec', '-u', WORKER, this.name, 'sh', '-c', 'kill -9 -1'];
-      await this.#docker.ask(kill, { timeoutMs: END_MS });
+      await this.#docker.ask(kill, { timeoutMs: BOX.endMs });
       if ((await this.#onlyKeeper()) === true) return;
-      await sleep(100);
+      await sleep(BOX.pollMs);
     }
     await this.remove();
     throw new BoxError('the box failed: a command could not be ended');
@@ -136,7 +134,7 @@ export class Container {
    */
   async #onlyKeeper(): Promise<boolean | undefined> {
     const list = ['top', this.name, '-eo', 'uid,pid,stat,args'];
-    const { code, stdout } = await this.#docker.ask(list, { timeoutMs: END_MS });
+    const { code, stdout } = await this.#docker.ask(list, { timeoutMs: BOX.endMs });
     const rows = stdout.toString('utf8').split('\n').slice(1).filter(Boolean);
     const [keeper] = rows.filter((row) => row.includes(KEEPS)).map(uidOf);
     if (code !== 0 || keeper === undefined) return undefined;
@@ -154,8 +152,8 @@ export class Container {
     const docker = this.#docker;
     const labels = [`--label=${LABEL}=${this.label}`, `--label=${OF_BOX}=${this.name}`];
     const run = ['run', '-d', '--rm', `--name=${proxy}`, ...labels, '--user=1000:1000', ...CLOSED];
-    const life = String(timeoutMs + PROXY_SPARE_MS);
-    const program = [PROXY_IMAGE, 'node', '-e', REGISTRY_PROXY, life, ...hosts];
+    const life = String(timeoutMs + BOX.proxySpareMs);
+    const program = [BOX.proxyImage, 'node', '-e', REGISTRY_PROXY, life, ...hosts];
     try {
       await docker.do('its network could not be made', [
         'network',
@@ -165,9 +163,9 @@ export class Container {
         ...labels,
         net,
       ]);
-      const limits = ['--memory=256m', '--pids-limit=64'];
+      const limits = [`--memory=${BOX.proxyMemory}`, `--pids-limit=${String(BOX.proxyProcesses)}`];
       await docker.do('its proxy could not start', [...run, ...limits, ...program], {
-        timeoutMs: 5 * 60_000,
+        timeoutMs: BOX.pullTimeoutMs,
       });
       await docker.do('its proxy could not be reached', [
         'network',
@@ -190,10 +188,10 @@ export class Container {
   }
 
   async #untilReady(proxy: string): Promise<void> {
-    for (let i = 0; i < PROXY_READY_TRIES; i += 1) {
+    for (let i = 0; i < BOX.proxyTries; i += 1) {
       const { stdout } = await this.#docker.ask(['logs', proxy]);
       if (stdout.includes('ready')) return;
-      await sleep(100);
+      await sleep(BOX.pollMs);
     }
     throw new BoxError('the box failed: its proxy did not start');
   }

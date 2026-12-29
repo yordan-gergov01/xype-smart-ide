@@ -1,13 +1,9 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { GATE } from 'xype-config';
+
 import { GateAbortedError } from '#spine/errors.ts';
-import {
-  checkGateRun,
-  MAX_GATE_LOG_CHARS,
-  type GateResult,
-  type GateRun,
-  type GateRunner,
-} from '#spine/gate.ts';
+import { checkGateRun, type GateResult, type GateRun, type GateRunner } from '#spine/gate.ts';
 
 /** What a scripted gate does: the same behaviours the contract's real scripts have. */
 export type GateScript = 'pass' | 'fail' | 'slow' | 'noisy';
@@ -16,7 +12,7 @@ const LOGS: Readonly<Record<GateScript, string>> = {
   pass: 'all good\n',
   fail: 'MARK-FAIL\n',
   slow: '',
-  noisy: `${'x'.repeat(MAX_GATE_LOG_CHARS)}TAIL-END\n`,
+  noisy: `${'x'.repeat(GATE.maxLog)}TAIL-END\n`,
 };
 
 /**
@@ -36,7 +32,7 @@ export class FakeGate implements GateRunner {
     if (signal.aborted) throw new GateAbortedError('the gate was stopped before it began');
     this.runs.push(gate);
     const script = this.#scriptFor(gate);
-    const log = LOGS[script].slice(-MAX_GATE_LOG_CHARS);
+    const log = LOGS[script].slice(-GATE.maxLog);
     if (script !== 'slow') {
       const exitCode = script === 'fail' ? 3 : 0;
       return { passed: exitCode === 0, exitCode, timedOut: false, durationMs: 1, log };

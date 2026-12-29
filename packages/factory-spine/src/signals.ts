@@ -1,3 +1,5 @@
+import { RETRO } from 'xype-config';
+
 import { firstLeft, has, hitLimit, stopsOf, type JobRecord } from '#spine/scores.ts';
 import { REVIEW_EVENTS } from '#spine/transitions.ts';
 
@@ -14,9 +16,6 @@ export const SIGNALS = {
 } as const;
 export type Signal = keyof typeof SIGNALS;
 export const SIGNAL_NAMES = Object.keys(SIGNALS) as readonly Signal[];
-
-/** Fewer jobs than this may be one odd issue, not a habit of the factory. */
-export const MIN_JOBS = 2;
 
 /**
  * Asked of the same record as the scores, but only for what the words above say: a stage that
@@ -35,10 +34,10 @@ const SHOWS: Readonly<Record<Signal, (record: JobRecord) => boolean>> = {
 
 export type SignalJobs = ReadonlyMap<Signal, readonly string[]>;
 
-/** The signals that at least `MIN_JOBS` jobs show, each with those jobs. */
+/** The signals that at least `RETRO.minJobs` jobs show, each with those jobs. */
 export function signalsOf(records: readonly JobRecord[]): SignalJobs {
   const all = SIGNAL_NAMES.map(
     (signal) => [signal, records.filter(SHOWS[signal]).map(({ job }) => job.id)] as const,
   );
-  return new Map(all.filter(([, jobs]) => jobs.length >= MIN_JOBS));
+  return new Map(all.filter(([, jobs]) => jobs.length >= RETRO.minJobs));
 }

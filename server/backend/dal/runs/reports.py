@@ -23,7 +23,8 @@ from sqlalchemy.orm import InstrumentedAttribute
 
 from common_lib.factory import HUMAN_STATUSES, Stage, TransitionName
 from common_lib.models import AgentRun, Job, JobEvent, StageTransition
-from common_lib.runs import TOP_MODELS, CycleTime, Spend, Spending, Spread, StageTime, Window
+from common_lib.runs import CycleTime, Spend, Spending, Spread, StageTime, Window
+from common_lib.tuning import TOP_MODELS
 
 _ZERO: ColumnElement[int] = literal_column("0", Integer)
 

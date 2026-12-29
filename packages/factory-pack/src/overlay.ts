@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 
+import { PROJECT_DEFAULTS } from 'xype-config';
+
 /** The pack's own version; an overlay records the version it was made from. */
 export const PACK_VERSION = '0.1.0';
 
@@ -21,25 +23,7 @@ export interface OverlayConfig {
 
 /** Defaults from brief §3 and §3.14. */
 export function defaultConfig(): OverlayConfig {
-  return {
-    pack: PACK_VERSION,
-    parallel_jobs: 3,
-    review_rounds: 2,
-    stages: {
-      intake: { model: 'claude-sonnet-5-6', max_turns: 30, max_budget_usd: 1 },
-      spec: { model: 'claude-opus-5-6', max_turns: 40, max_budget_usd: 3 },
-      tests: { model: 'claude-opus-5-6', max_turns: 80, max_budget_usd: 5 },
-      build: { model: 'claude-opus-5-6', max_turns: 120, max_budget_usd: 10 },
-      review: {
-        model: 'claude-sonnet-5-6',
-        model_high_risk: 'claude-opus-5-6',
-        max_turns: 40,
-        max_budget_usd: 2,
-      },
-      refute: { model: 'claude-sonnet-5-6', max_turns: 30, max_budget_usd: 1.5 },
-      risk: { model: 'claude-opus-5-6', max_turns: 30, max_budget_usd: 1 },
-    },
-  };
+  return { pack: PACK_VERSION, ...PROJECT_DEFAULTS };
 }
 
 /** One file `init` writes, relative to `.factory/`. */

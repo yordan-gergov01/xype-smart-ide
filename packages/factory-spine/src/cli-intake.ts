@@ -1,5 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { JOBS, WATCH } from 'xype-config';
+
 import { assertSubscription } from '#spine/claude-auth.ts';
 import { requirePublishedBase } from '#spine/code-host.ts';
 import {
@@ -10,18 +12,11 @@ import {
   type FactoryCommand,
 } from '#spine/cli-run.ts';
 import { FactoryError, IssueRefusedError, IssueSourceError } from '#spine/errors.ts';
-import { admitIssue, FACTORY_LABEL, issueFile, type IssueSource } from '#spine/issues.ts';
+import { admitIssue, issueFile, type IssueSource } from '#spine/issues.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import type { Job } from '#spine/job.ts';
 import { assertNothingRuns } from '#spine/owner-decisions.ts';
 import type { Orchestrator } from '#spine/orchestrator.ts';
-
-/** New jobs one `watch` starts before it stops and a person starts it again. */
-export const WATCH_MAX_JOBS = 5;
-/** Failed polls in a row (offline, `gh` signed out) before a watch gives up. */
-export const WATCH_MAX_FAILED_POLLS = 10;
-/** Failed reads of one issue before a watch skips it. */
-export const WATCH_MAX_FAILED_READS = 3;
 
 /**
  * A job for an issue the source admits: open, labelled `factory`, opened by a writer. Its
@@ -54,7 +49,7 @@ interface Watch {
 
 /**
  * A new job for the issue, or undefined: a refused issue is skipped for this watch, one
- * that could not be read is tried again at the next poll, up to WATCH_MAX_FAILED_READS.
+ * that could not be read is tried again at the next poll, up to WATCH.maxFailedReads.
  */
 async function newJob(watch: Watch, issue: number): Promise<Job | undefined> {
   const { command } = watch;
@@ -70,8 +65,8 @@ async function newJob(watch: Watch, issue: number): Promise<Job | undefined> {
     if (!(error instanceof IssueSourceError)) throw error;
     const failed = (watch.unread.get(issue) ?? 0) + 1;
     watch.unread.set(issue, failed);
-    if (failed >= WATCH_MAX_FAILED_READS) watch.skipped.add(issue);
-    const next = failed >= WATCH_MAX_FAILED_READS ? 'skipped' : 'trying again later';
+    if (failed >= WATCH.maxFailedReads) watch.skipped.add(issue);
+    const next = failed >= WATCH.maxFailedReads ? 'skipped' : 'trying again later';
     command.out(`issue-${String(issue)} not read: ${error.message}; ${next}`);
     return undefined;
   }
@@ -81,7 +76,7 @@ async function newJob(watch: Watch, issue: number): Promise<Job | undefined> {
 async function poll(watch: Watch, room: number): Promise<number> {
   const { command, source, skipped } = watch;
   const { signal } = command.wiring;
-  const labelled = await source.labelled(FACTORY_LABEL, signal);
+  const labelled = await source.labelled(JOBS.label, signal);
   const known = new Set((await command.spine.list()).map((job) => job.issue));
   const fresh = [...labelled].filter((n) => !known.has(n) && !skipped.has(n));
   let started = 0;
@@ -113,22 +108,22 @@ async function loop(watch: Watch): Promise<number> {
   const { out, wiring } = watch.command;
   let started = 0;
   let failed = 0;
-  while (started < WATCH_MAX_JOBS) {
+  while (started < WATCH.maxJobs) {
     try {
-      started += await poll(watch, WATCH_MAX_JOBS - started);
+      started += await poll(watch, WATCH.maxJobs - started);
       failed = 0;
     } catch (error) {
       if (!(error instanceof IssueSourceError)) throw error;
       if (wiring.signal.aborted) break;
       failed += 1;
       out(`watch: ${error.message}; trying again`);
-      if (failed >= WATCH_MAX_FAILED_POLLS) {
+      if (failed >= WATCH.maxFailedPolls) {
         out(`watch: ${String(failed)} polls in a row failed; stopped.`);
         return 1;
       }
     }
-    if (started >= WATCH_MAX_JOBS) {
-      out(`watch started ${String(WATCH_MAX_JOBS)} jobs; run watch again to go on.`);
+    if (started >= WATCH.maxJobs) {
+      out(`watch started ${String(WATCH.maxJobs)} jobs; run watch again to go on.`);
       return 0;
     }
     if (!(await pause(wiring.watchEvery, wiring.signal))) break;
@@ -139,7 +134,7 @@ async function loop(watch: Watch): Promise<number> {
 
 /**
  * `watch`: after one yes, polls for new `factory` issues and runs each new job up to spec
- * approval, at most WATCH_MAX_JOBS of them, one at a time.
+ * approval, at most WATCH.maxJobs of them, one at a time.
  */
 export async function watchIssues(command: FactoryCommand): Promise<number> {
   const { wiring, out } = command;
@@ -155,8 +150,8 @@ export async function watchIssues(command: FactoryCommand): Promise<number> {
   await requirePublishedBase(host, sha, wiring.signal);
   const every = Math.round(wiring.watchEvery / 1000);
   out(
-    `watch looks for new open issues labelled ${FACTORY_LABEL} every ${String(every)} s and ` +
-      `runs at most ${String(WATCH_MAX_JOBS)} new jobs from base ${sha.slice(0, 12)}, each ` +
+    `watch looks for new open issues labelled ${JOBS.label} every ${String(every)} s and ` +
+      `runs at most ${String(WATCH.maxJobs)} new jobs from base ${sha.slice(0, 12)}, each ` +
       'until it needs you. Stages use your Claude plan:',
   );
   runPlan(config).forEach((line) => {

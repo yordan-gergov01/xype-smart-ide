@@ -64,8 +64,3 @@ export interface Boxes {
   /** Removes what a run that was cut off left under this label. */
   sweep(label: string): Promise<void>;
 }
-
-/** What a box's log keeps. */
-export const MAX_BOX_LOG = 64 * 1024;
-/** Installing takes minutes on a slow line, never longer than this. */
-export const INSTALL_TIMEOUT_MS = 20 * 60 * 1000;

@@ -1,3 +1,5 @@
+import { BOX, PROGRAMS } from 'xype-config';
+
 import type { Container } from '#spine/box/container.ts';
 import {
   applyChanges,
@@ -5,18 +7,12 @@ import {
   ChangeRefusedError,
   changesIn,
   checkChanges,
-  MAX_BYTES,
 } from '#spine/box/changes.ts';
 import { BoxError } from '#spine/errors.ts';
 import { git, gitPack, gitValue } from '#spine/git.ts';
 import { checkUntracked } from '#spine/work-commit.ts';
 
 const SHA = /^[0-9a-f]{40}$/;
-const TREE_MS = 5 * 60_000;
-/** The box's list of changes; 2000 names are far smaller. */
-/** Windows limits the length of a command line. */
-const PER_CALL = 50;
-const MAX_LIST = 2 * 1024 * 1024;
 const IN_BOX = ['env', 'GIT_INDEX_FILE=/var/tmp/sync.index', 'git'];
 
 /**
@@ -81,7 +77,7 @@ export class WorktreeSync {
     const tree = await this.#boxTree();
     if (tree === this.#at) return [];
     const list = ['diff-tree', '-r', '-z', '--raw', '--no-abbrev', '--no-renames', this.#at, tree];
-    const raw = await this.#answer(list, { maxBytes: MAX_LIST });
+    const raw = await this.#answer(list, { maxBytes: BOX.maxList });
     const changes = changesIn(raw);
     const known = await this.#names(this.#at);
     checkChanges(changes, this.#refusal, known);
@@ -93,7 +89,7 @@ export class WorktreeSync {
     const batch =
       ids.length === 0
         ? Buffer.alloc(0)
-        : await this.#answer(['cat-file', '--batch'], { input, maxBytes: MAX_BYTES });
+        : await this.#answer(['cat-file', '--batch'], { input, maxBytes: BOX.maxBytes });
     const blobs = blobsIn(batch, ids);
     await this.#expectNoOtherChange(changes.map(({ path }) => path));
     await applyChanges(this.#dir, changes, blobs);
@@ -119,8 +115,8 @@ export class WorktreeSync {
 
   /** A file git ignores here would be in no diff and no commit, and nobody would see it. */
   async #refuseIgnored(paths: readonly string[]): Promise<void> {
-    for (let i = 0; i < paths.length; i += PER_CALL) {
-      const args = ['check-ignore', '--', ...paths.slice(i, i + PER_CALL)];
+    for (let i = 0; i < paths.length; i += PROGRAMS.pathsPerCall) {
+      const args = ['check-ignore', '--', ...paths.slice(i, i + PROGRAMS.pathsPerCall)];
       const [ignored = ''] = (await git(this.#dir, args, { okCodes: [1] })).stdout.split('\n');
       if (ignored !== '') throw new ChangeRefusedError(`${ignored} is a file the project ignores`);
     }
@@ -180,6 +176,6 @@ export class WorktreeSync {
     options: { input?: string | ReturnType<typeof gitPack>; maxBytes?: number } = {},
   ): Promise<Buffer> {
     const what = 'the files could not be brought in step';
-    return this.#box.tell(what, [...IN_BOX, ...args], { ...options, timeoutMs: TREE_MS });
+    return this.#box.tell(what, [...IN_BOX, ...args], { ...options, timeoutMs: BOX.syncTimeoutMs });
   }
 }

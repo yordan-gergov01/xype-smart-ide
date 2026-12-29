@@ -2,8 +2,10 @@ import { createHash } from 'node:crypto';
 import { appendFile, mkdir, readdir, readFile, realpath, rm } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 
+import { PROGRAMS } from 'xype-config';
+
 import { GitError, UnsafePathError } from '#spine/errors.ts';
-import { lstatIfAny } from '#spine/fs-paths.ts';
+import { lstatIfAny, REMOVE_ALL } from '#spine/fs-paths.ts';
 import { commonGitDir, git, gitValue } from '#spine/git.ts';
 import { addedLines, type ChangedLines } from '#spine/escape-hatches.ts';
 import type { ProjectCode } from '#spine/import-graph.ts';
@@ -273,7 +275,7 @@ export class Worktrees {
 
   /** Deletes a worktree folder without entering links, then forgets it. */
   async #delete(path: string): Promise<void> {
-    await rm(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    await rm(path, { ...REMOVE_ALL, maxRetries: PROGRAMS.removeWorktreeTries });
     await git(this.#root, ['worktree', 'prune']);
   }
 

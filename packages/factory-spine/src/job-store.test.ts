@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { DOCUMENTS } from 'xype-config';
 
 import { JobFileInvalidError, JobLockedError, UnsafePathError } from '#spine/errors.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
 import type { Rename } from '#spine/fs-paths.ts';
-import { MAX_JOB_FILE_BYTES } from '#spine/job-file.ts';
 import { newJob } from '#spine/job.ts';
 import { jobStoreContract } from '#spine/testing/job-store-contract.ts';
 import { MemoryJobStore } from '#spine/testing/memory-job-store.ts';
@@ -95,7 +95,7 @@ describe('FsJobStore files', () => {
     const root = await tempRoot();
     const store = new FsJobStore(root);
     await store.create(newJob(1, T0));
-    await writeFile(join(jobDir(root), 'job.json'), ' '.repeat(MAX_JOB_FILE_BYTES + 1));
+    await writeFile(join(jobDir(root), 'job.json'), ' '.repeat(DOCUMENTS.maxJobFile + 1));
     await expect(store.get('issue-1')).rejects.toThrow(/too large/);
   });
 });

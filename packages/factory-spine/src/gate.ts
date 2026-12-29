@@ -1,6 +1,8 @@
 import { lstat } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 
+import { GATE } from 'xype-config';
+
 import type { BoxOrder } from '#spine/box/box.ts';
 import { GateRefusedError } from '#spine/errors.ts';
 import { RISK_BANDS, type RiskBand } from '#spine/job.ts';
@@ -28,7 +30,7 @@ export interface GateResult {
   readonly exitCode: number | null;
   readonly timedOut: boolean;
   readonly durationMs: number;
-  /** The last `MAX_GATE_LOG_CHARS` characters of stdout and stderr together. */
+  /** The last `GATE.maxLog` characters of stdout and stderr together. */
   readonly log: string;
 }
 
@@ -37,17 +39,11 @@ export interface GateRunner {
   run(gate: GateRun, signal: AbortSignal): Promise<GateResult>;
 }
 
-export const MAX_GATE_LOG_CHARS = 64 * 1024;
-/** For a whole test suite on a small, busy machine; it only has to end checks that hang. */
-export const DEFAULT_GATE_TIMEOUT_MS = 60 * 60 * 1000;
-export const MIN_GATE_TIMEOUT_MS = 1000;
-export const MAX_GATE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
-
 function refuse(why: string): never {
   throw new GateRefusedError(`gate run refused: ${why}`);
 }
 
-/** A network or device path (`\\\\host\\…`, `//host/…`, `\\\\?\\…`) is never accepted. */
+/** A network or device path (`\\host\…`, `//host/…`, `\\?\…`) is never accepted. */
 const DEVICE = /^[\\/]{2}/;
 const SHA = /^[0-9a-f]{40}$/;
 
@@ -62,10 +58,12 @@ function checkShape({ checksFile, order, band }: GateRun): void {
 function checkTimeout(timeoutMs: number): void {
   if (
     !Number.isInteger(timeoutMs) ||
-    timeoutMs < MIN_GATE_TIMEOUT_MS ||
-    timeoutMs > MAX_GATE_TIMEOUT_MS
+    timeoutMs < GATE.minTimeoutMs ||
+    timeoutMs > GATE.maxTimeoutMs
   ) {
-    refuse('the timeout must be from 1 second to 2 hours');
+    refuse(
+      `the timeout must be from ${String(GATE.minTimeoutMs)} to ${String(GATE.maxTimeoutMs)} ms`,
+    );
   }
 }
 

@@ -1,10 +1,11 @@
+import { JOBS } from 'xype-config';
+
 import { assertSubscription } from '#spine/claude-auth.ts';
 import { claudeOf, type FactoryWiring } from '#spine/cli-run.ts';
 import { requirePublishedBase, type CodeHost, type HostFacts } from '#spine/code-host.ts';
 import { FactoryError } from '#spine/errors.ts';
 import { parseFactoryConfig } from '#spine/factory-config.ts';
 import { git } from '#spine/git.ts';
-import { FACTORY_LABEL } from '#spine/issues.ts';
 import { committedOverlay } from '#spine/job-base.ts';
 import { projectDocs } from '#spine/project-docs.ts';
 import type { Worktrees } from '#spine/worktrees.ts';
@@ -49,10 +50,10 @@ async function docsNeed(trees: Worktrees): Promise<Need> {
 }
 
 async function labelNeed(root: string, wiring: FactoryWiring): Promise<Need> {
-  const name = `label ${FACTORY_LABEL}`;
+  const name = `label ${JOBS.label}`;
   const known: boolean[] = [];
   const fix = await problem(async () => {
-    known.push(await (await wiring.issues(root)).hasLabel(FACTORY_LABEL, wiring.signal));
+    known.push(await (await wiring.issues(root)).hasLabel(JOBS.label, wiring.signal));
   });
   if (fix !== undefined || known.includes(true)) return { name, fix };
   return { name, fix: 'create it on GitHub, or let setup do it', label: true };

@@ -16,6 +16,9 @@
   "scripts": {
     "test": "vitest run"
   },
+  "dependencies": {
+    "xype-config": "0.1.0"
+  },
   "devDependencies": {
     "@types/node": "24.19.2",
     "vitest": "5.1.0"

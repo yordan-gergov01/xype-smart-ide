@@ -1,6 +1,6 @@
-import { HubBusyError, HubError, HubUnavailableError } from '@/hub/errors.ts';
+import { DASHBOARD } from 'xype-config';
 
-const LONGEST_WAIT_MS = 30_000;
+import { HubBusyError, HubError, HubUnavailableError } from '@/hub/errors.ts';
 
 export interface QueryState<T> {
   /** The last good answer; it stays while a newer one is loading or failed. */
@@ -98,7 +98,7 @@ export class LiveQuery<T> {
       return;
     }
     this.#failures += 1;
-    const wait = Math.min(LONGEST_WAIT_MS, 1000 * 2 ** this.#failures);
+    const wait = Math.min(DASHBOARD.maxWaitMs, DASHBOARD.askRetryMs * 2 ** this.#failures);
     this.#plan(Math.max(this.#notBefore, Date.now() + wait));
   }
 

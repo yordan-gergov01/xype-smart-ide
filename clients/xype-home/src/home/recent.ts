@@ -1,6 +1,8 @@
 // The recent projects, from `_workbench.getRecentlyOpened`: an internal command, so its
 // answer is read defensively and anything unknown is left out.
 
+import { PANEL } from 'xype-config';
+
 export interface RecentProject {
   readonly kind: 'folder' | 'workspace';
   /** What `vscode.Uri.from` takes. */
@@ -15,12 +17,10 @@ export interface UriParts {
   readonly path: string;
 }
 
-const SHOWN = 8;
-
 export function recentProjects(answer: unknown): readonly RecentProject[] {
   const list = isRecord(answer) ? answer['workspaces'] : undefined;
   if (!Array.isArray(list)) return [];
-  return list.flatMap(toProject).slice(0, SHOWN);
+  return list.flatMap(toProject).slice(0, PANEL.recentProjects);
 }
 
 function toProject(entry: unknown): RecentProject[] {

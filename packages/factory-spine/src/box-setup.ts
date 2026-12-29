@@ -1,18 +1,8 @@
+import { BOX } from 'xype-config';
+
 import type { FolderChecks } from '#spine/detect-checks.ts';
 
-/** The official image with each toolchain's tools; all have `sh` and `git`. */
-const IMAGES: Readonly<Record<string, string>> = {
-  'Node.js': 'node:24-bookworm',
-  Python: 'python:3.12-bookworm',
-  Go: 'golang:1-bookworm',
-  Rust: 'rust:1-bookworm',
-  '.NET': 'mcr.microsoft.com/dotnet/sdk:9.0',
-  Maven: 'maven:3-eclipse-temurin-21',
-  Gradle: 'gradle:8-jdk21',
-  PHP: 'composer:2',
-  Ruby: 'ruby:3-bookworm',
-  Make: 'buildpack-deps:bookworm',
-};
+const IMAGES: Readonly<Record<string, string>> = BOX.images;
 
 const HEAD = `# The closed box in which the factory runs this project's commands (ADR-0058). It is built
 # from this text alone. The image needs sh and git, and the tools of the project; the
@@ -107,24 +97,7 @@ function extras({ toolchain, install }: FolderChecks): readonly Named[] {
   return [];
 }
 
-/** Where each toolchain fetches from. Only a project's own can be reached during its install. */
-const HOSTS: Readonly<Record<string, readonly string[]>> = {
-  'Node.js': ['registry.npmjs.org', 'registry.yarnpkg.com'],
-  Python: ['pypi.org', 'files.pythonhosted.org'],
-  Go: ['proxy.golang.org', 'sum.golang.org'],
-  Rust: ['index.crates.io', 'static.crates.io'],
-  '.NET': ['api.nuget.org'],
-  Maven: ['repo.maven.apache.org', 'repo1.maven.org'],
-  Gradle: [
-    'repo.maven.apache.org',
-    'repo1.maven.org',
-    'plugins.gradle.org',
-    'plugins-artifacts.gradle.org',
-    'services.gradle.org',
-  ],
-  PHP: ['repo.packagist.org'],
-  Ruby: ['rubygems.org', 'index.rubygems.org'],
-};
+const HOSTS: Readonly<Record<string, readonly string[]>> = BOX.registries;
 
 /** `box.json` for what was found. */
 export function boxJson(found: readonly FolderChecks[]): string {

@@ -1,4 +1,5 @@
 import { REVIEW_LENSES, type ReviewLens } from 'factory-pack';
+import { DOCUMENTS } from 'xype-config';
 
 import type { Job, RiskBand } from '#spine/job.ts';
 import { quoted } from '#spine/public-text.ts';
@@ -40,11 +41,6 @@ export interface Evidence {
   /** The reviewers saw only the first part of the diff. */
   readonly diffCut: boolean;
 }
-
-/** GitHub refuses a longer body; the rest leaves room for how it counts characters. */
-const MAX_BODY = 60_000;
-const MAX_CONTESTED = 20_000;
-const MAX_PART = 6_000;
 
 const WHO_DECIDES: Readonly<Record<RiskBand, string>> = {
   low: 'Read this evidence, then merge.',
@@ -114,7 +110,7 @@ function findingLines({ findings, job }: Evidence): string {
     const answer = blocks(finding) ? 'refuted' : 'not required';
     return `${finding.lens} ${finding.id} (${finding.severity}, ${answer}): ${finding.title}`;
   });
-  return quoted(lines.join('\n'), MAX_PART, `round-${String(job.reviewRound)}/`);
+  return quoted(lines.join('\n'), DOCUMENTS.maxPullPart, `round-${String(job.reviewRound)}/`);
 }
 
 /** What only a person can settle about security. */
@@ -122,7 +118,7 @@ function toDecide({ contested, lenses }: Evidence): string {
   if (contested !== '') {
     return (
       'A security reviewer raised these findings and another agent rejected them. Judge them ' +
-      `yourself:\n\n${quoted(contested, MAX_CONTESTED, 'contested.md')}`
+      `yourself:\n\n${quoted(contested, DOCUMENTS.maxPullContested, 'contested.md')}`
     );
   }
   return lenses.includes('security')
@@ -138,7 +134,7 @@ function risk({ job, assessed, contested, ruleReasons, riskReasons }: Evidence):
   const note = raised ? ` The final band is ${job.riskBand} because ${why}.` : '';
   return (
     `Rules: ${job.ruleBand}. Assessor: ${assessed}.${note}\n\n` +
-    `${quoted(ruleReasons, MAX_PART, 'rule-band.md')}\n\n${quoted(riskReasons, MAX_PART, 'risk.md')}`
+    `${quoted(ruleReasons, DOCUMENTS.maxPullPart, 'rule-band.md')}\n\n${quoted(riskReasons, DOCUMENTS.maxPullPart, 'risk.md')}`
   );
 }
 
@@ -147,12 +143,12 @@ function checkedParts({ coverage, testFiles, noTests, job }: Evidence): string {
   const named =
     coverage === ''
       ? 'The spec numbers no criterion or property, so no list of what covers them was asked for.'
-      : `What covers each criterion (C) and property (P), as the tests reviewer names it:\n\n${quoted(coverage, MAX_PART, file)}`;
+      : `What covers each criterion (C) and property (P), as the tests reviewer names it:\n\n${quoted(coverage, DOCUMENTS.maxPullPart, file)}`;
   if (testFiles.length === 0) {
     if (noTests === '') return named;
-    return `${named}\n\nThe test writer wrote no test because:\n\n${quoted(noTests, MAX_PART, TESTS_DOC)}`;
+    return `${named}\n\nThe test writer wrote no test because:\n\n${quoted(noTests, DOCUMENTS.maxPullPart, TESTS_DOC)}`;
   }
-  const files = quoted(testFiles.map(oneLine).join('\n'), MAX_PART, TESTS_DOC);
+  const files = quoted(testFiles.map(oneLine).join('\n'), DOCUMENTS.maxPullPart, TESTS_DOC);
   return (
     `${named}\n\nWritten, changed or removed by a separate agent from the issue and the spec. It was ` +
     `not given the new code, and the builder could not change these files:\n\n${files}`
@@ -168,7 +164,7 @@ export function evidenceBody(evidence: Evidence): string {
     `## Before you merge\n\n${WHO_DECIDES[job.riskBand]}\n\n${toDecide(evidence)}`,
     `## Read first\n\nThe spine lists the changed files with a risk rule of their own and those ` +
       'other files use most, from the imports before this change. A file that is not listed ' +
-      `is not safe for that reason.\n\n${quoted(evidence.readFirst, MAX_PART, READ_FIRST)}`,
+      `is not safe for that reason.\n\n${quoted(evidence.readFirst, DOCUMENTS.maxPullPart, READ_FIRST)}`,
     `This text is about commit \`${published}\` only: that build's files as one commit on ` +
       `\`${baseSha.slice(0, 12)}\`. Nothing was checked for any later commit on this branch.`,
     `## Stages\n\n${stageTable(evidence)}`,
@@ -178,6 +174,6 @@ export function evidenceBody(evidence: Evidence): string {
     `## Findings left open or refuted\n\n${findingLines(evidence)}`,
   ];
   const body = parts.join('\n\n');
-  const room = Math.max(0, MAX_BODY - body.length);
+  const room = Math.max(0, DOCUMENTS.maxPullBody - body.length);
   return `${body}\n\n${details('The approved spec', quoted(evidence.spec, room, 'spec.md'))}\n`;
 }

@@ -1,6 +1,8 @@
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { RETRO } from 'xype-config';
+
 import {
   agentText,
   draftText,
@@ -15,18 +17,15 @@ import { ConfigInvalidError, FactoryError } from '#spine/errors.ts';
 import { choicesFor } from '#spine/cli-models.ts';
 import { withChoices } from '#spine/model-choice.ts';
 import { parseFactoryConfig, type RetroConfig } from '#spine/factory-config.ts';
-import { lstatIfAny } from '#spine/fs-paths.ts';
+import { lstatIfAny, REMOVE_ALL } from '#spine/fs-paths.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { ofKind, type ProposalDraft, type ProposalHost } from '#spine/proposal-host.ts';
 import { OVERLAY_FILES, retroDraft } from '#spine/retro-docs.ts';
 import { jobInputs, readable } from '#spine/retro-records.ts';
 import { retro, type Retro } from '#spine/retro.ts';
 import { scoresOf } from '#spine/scores.ts';
-import { MIN_JOBS, signalsOf, SIGNALS, type SignalJobs } from '#spine/signals.ts';
+import { signalsOf, SIGNALS, type SignalJobs } from '#spine/signals.ts';
 import { Worktrees } from '#spine/worktrees.ts';
-
-/** The newest jobs only: what an old setting did says nothing about the one of today. */
-const LAST_JOBS = 20;
 
 /** What the retro would do; a person agrees to exactly this. */
 interface RetroPlan {
@@ -62,7 +61,7 @@ async function planOf({ root, spine, wiring }: FactoryCommand): Promise<RetroPla
   const { retro: limits, verify } = withChoices(parseFactoryConfig(text), choices);
   if (limits === undefined) throw new ConfigInvalidError('retro needs the block "retro"');
   const folder = new JobFolder(root);
-  const jobs = (await spine.list()).slice(-LAST_JOBS);
+  const jobs = (await spine.list()).slice(-RETRO.lastJobs);
   const { records, left } = await jobRecords(folder, jobs);
   const signals = signalsOf(records);
   return {
@@ -97,7 +96,6 @@ function showPlan(
   );
 }
 
-const RETRIED = { recursive: true, force: true, maxRetries: 5, retryDelay: 200 } as const;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What a retro that was cut off left behind: job texts nobody would ever remove. */
@@ -107,7 +105,7 @@ async function removeOldLooks(parent: string, out: FactoryCommand['out']): Promi
     // A younger one may belong to a retro that still runs.
     const info = await lstatIfAny(path);
     if (info === undefined || Date.now() - info.mtimeMs < DAY_MS) continue;
-    await rm(path, RETRIED).catch(() => {
+    await rm(path, REMOVE_ALL).catch(() => {
       out(`an earlier retro left ${path}, which cannot be removed; delete it by hand`);
     });
   }
@@ -134,7 +132,7 @@ async function look(
     const deps = { runner: claudeOf(wiring).runner, work, systemPromptFile, report: out };
     return await retro(deps, plan.limits, { ...plan, known }, wiring.signal);
   } finally {
-    await rm(place, RETRIED);
+    await rm(place, REMOVE_ALL);
   }
 }
 
@@ -172,7 +170,7 @@ export async function retroCommand(command: FactoryCommand): Promise<number> {
     out(line);
   });
   if (plan.signals.size === 0) {
-    out(`Nothing to learn yet: no kind of trouble shows in ${String(MIN_JOBS)} jobs or more.`);
+    out(`Nothing to learn yet: no kind of trouble shows in ${String(RETRO.minJobs)} jobs or more.`);
     return 0;
   }
   await readyForAgent(command);

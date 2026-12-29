@@ -1,3 +1,5 @@
+import { BOX } from 'xype-config';
+
 import { FactoryError } from '#spine/errors.ts';
 import { isRecord, onlyKeys, type Fields } from '#spine/fields.ts';
 
@@ -31,9 +33,6 @@ export class BoxSettingsError extends FactoryError {
   }
 }
 
-const MAX_BYTES = 64 * 1024;
-const MAX_COMMANDS = 40;
-const MAX_HOSTS = 20;
 const NAME = /^[a-z][a-z0-9-]{0,39}$/;
 const HOST = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const DIR = /^(?!.*(?:^|\/)\.{1,2}(?:\/|$))[^\\/\p{C}:][^\\\p{C}:]{0,199}$/u;
@@ -46,12 +45,12 @@ export const BUILT_IN: ReadonlyMap<string, BoxCommand> = new Map(
       ['list', 'ls -la --', 'lists folders; installed libraries are only here'],
       [
         'show',
-        `f() { sed -n "\${2:-1},\${3:-1500}p" -- "$1"; }; f`,
+        `f() { sed -n "\${2:-1},\${3:-${String(BOX.showLines)}}p" -- "$1"; }; f`,
         'FILE [FROM TO]: prints lines',
       ],
       [
         'search',
-        `f() { grep -rnIE --exclude-dir=.git -m 50 -e "$1" -- "\${2:-.}" | head -n 500; }; f`,
+        `f() { grep -rnIE --exclude-dir=.git -m ${String(BOX.foundPerFile)} -e "$1" -- "\${2:-.}" | head -n ${String(BOX.foundLines)}; }; f`,
         'PATTERN [FOLDER]: finds text, also in installed libraries',
       ],
       ['remove', 'rm -r --', 'removes files or folders of the project'],
@@ -92,15 +91,15 @@ function commandOf(name: string, value: unknown): BoxCommand {
 }
 
 function commandsOf(value: unknown): Map<string, BoxCommand> {
-  if (!isRecord(value) || Object.keys(value).length > MAX_COMMANDS) {
-    fail(`commands must be an object with at most ${String(MAX_COMMANDS)} commands`);
+  if (!isRecord(value) || Object.keys(value).length > BOX.maxCommands) {
+    fail(`commands must be an object with at most ${String(BOX.maxCommands)} commands`);
   }
   return new Map(Object.entries(value).map(([name, one]) => [name, commandOf(name, one)]));
 }
 
 function hostsOf(value: unknown): string[] {
-  if (!Array.isArray(value) || value.length > MAX_HOSTS) {
-    fail(`hosts must be a list of at most ${String(MAX_HOSTS)} names`);
+  if (!Array.isArray(value) || value.length > BOX.maxHosts) {
+    fail(`hosts must be a list of at most ${String(BOX.maxHosts)} names`);
   }
   const named = (host: unknown): host is string => typeof host === 'string' && HOST.test(host);
   return (value as unknown[]).every(named)
@@ -110,7 +109,7 @@ function hostsOf(value: unknown): string[] {
 
 /** Validates `.factory/box.json`; errors name the problem, never the file's content. */
 export function parseBoxSettings(text: string): BoxSettings {
-  if (Buffer.byteLength(text, 'utf8') > MAX_BYTES) fail('the file is too large');
+  if (Buffer.byteLength(text, 'utf8') > BOX.maxSettingsBytes) fail('the file is too large');
   let value: unknown;
   try {
     value = JSON.parse(text);

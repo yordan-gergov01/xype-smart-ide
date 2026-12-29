@@ -1,9 +1,9 @@
 import { join } from 'node:path';
 
+import { PROJECT } from 'xype-config';
+
 import { lstatIfAny, readIfAny } from '#spine/fs-paths.ts';
 import { git } from '#spine/git.ts';
-
-const MAX_MANIFEST = 512 * 1024;
 
 /** The project as git knows it: its files, with `/`, and the text of the small ones. */
 export interface ProjectFiles {
@@ -21,7 +21,7 @@ export async function projectFiles(root: string): Promise<ProjectFiles> {
     text: async (path) => {
       const file = join(root, ...path.split('/'));
       const info = await lstatIfAny(file);
-      if (info?.isFile() !== true || info.size > MAX_MANIFEST) return '';
+      if (info?.isFile() !== true || info.size > PROJECT.maxManifest) return '';
       return (await readIfAny(file)) ?? '';
     },
   };

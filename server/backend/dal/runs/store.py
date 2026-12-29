@@ -14,8 +14,7 @@ from common_lib.auth import Principal
 from common_lib.factory import FactoryEvent, JobRef, JobState, event_seq, event_type
 from common_lib.models import Job, JobEvent, Project, Team
 from common_lib.runs import Appended
-
-LOCK_TIMEOUT_MS = 5000
+from common_lib.tuning import LOCK_TIMEOUT_MS
 
 type _Jobs = dict[JobRef, tuple[uuid.UUID, JobState]]
 

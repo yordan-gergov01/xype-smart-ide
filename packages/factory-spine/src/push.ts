@@ -2,13 +2,13 @@ import { copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { PROGRAMS } from 'xype-config';
+
 import type { Executable } from '#spine/claude-process-runner.ts';
 import type { PushRequest } from '#spine/code-host.ts';
 import { CodeHostError, GitError } from '#spine/errors.ts';
-import { lstatIfAny } from '#spine/fs-paths.ts';
+import { lstatIfAny, REMOVE_ALL } from '#spine/fs-paths.ts';
 import { commonGitDir, git, type GitOptions } from '#spine/git.ts';
-
-const TIMEOUT_MS = 5 * 60_000;
 
 const quoted = (word: string): string => `'${word.replaceAll("'", `'\\''`)}'`;
 
@@ -58,7 +58,7 @@ export async function pushCommit(
   signal: AbortSignal,
 ): Promise<void> {
   const ref = `refs/heads/${branch}`;
-  const options: GitOptions = { env, signal, timeoutMs: TIMEOUT_MS };
+  const options: GitOptions = { env, signal, timeoutMs: PROGRAMS.pushTimeoutMs };
   const dir = await mkdtemp(join(tmpdir(), 'xype-push-'));
   try {
     await step(borrow(dir, repository), `${branch} could not be prepared for the push`);
@@ -81,6 +81,6 @@ export async function pushCommit(
         '`gh auth refresh -s workflow`)',
     );
   } finally {
-    await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    await rm(dir, REMOVE_ALL);
   }
 }

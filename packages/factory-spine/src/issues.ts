@@ -1,9 +1,8 @@
 import { randomBytes } from 'node:crypto';
 
-import { IssueRefusedError } from '#spine/errors.ts';
+import { JOBS } from 'xype-config';
 
-/** Only issues with this label enter the factory (brief §3.11). */
-export const FACTORY_LABEL = 'factory';
+import { IssueRefusedError } from '#spine/errors.ts';
 
 /** GitHub's own limits: a title of 256 characters, a body of 65,536. */
 const MAX_TITLE = 256;
@@ -61,7 +60,7 @@ export async function admitIssue(
   const record = await source.get(issue, signal);
   if (record.number !== issue) refuse(issue, 'came back as another issue');
   if (!record.open) refuse(issue, 'is closed');
-  if (!record.labels.includes(FACTORY_LABEL)) refuse(issue, `has no ${FACTORY_LABEL} label`);
+  if (!record.labels.includes(JOBS.label)) refuse(issue, `has no ${JOBS.label} label`);
   if (record.title.length > MAX_TITLE || record.body.length > MAX_BODY) {
     refuse(issue, 'is longer than GitHub allows');
   }

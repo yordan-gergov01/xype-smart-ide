@@ -1,6 +1,7 @@
 import { homedir, tmpdir } from 'node:os';
 
 import { agentDefinition, type AgentName } from 'factory-pack';
+import { DOCUMENTS, GATE } from 'xype-config';
 
 import { needsBox, readyBoxes, runChecks, runInBox, type BoxAt } from '#spine/box-steps.ts';
 import type { Boxes } from '#spine/box/box.ts';
@@ -27,7 +28,7 @@ import {
   UnsafePathError,
 } from '#spine/errors.ts';
 import { limitsFor, parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
-import { DEFAULT_GATE_TIMEOUT_MS, type GateResult, type GateRunner } from '#spine/gate.ts';
+import type { GateResult, GateRunner } from '#spine/gate.ts';
 import { refuseFilters } from '#spine/git.ts';
 import {
   changedNames,
@@ -87,8 +88,6 @@ export interface OrchestratorDeps extends IntegrityDeps {
 
 /** One metadata line per agent run. */
 export const RUNS_FILE = 'runs.jsonl';
-/** Kept under the stage output limit, so a reviewer's input is never larger than its output may be. */
-const MAX_DIFF_CHARS = 200 * 1024;
 
 const NOT_COMMITTED =
   'the work could not be committed: a nested repository, a link in the place of a test, or a ' +
@@ -337,6 +336,7 @@ export class Orchestrator {
   #context(at: At): StageContext {
     const { job, base, tree, signal } = at;
     const { folder, trees } = this.#deps;
+    const { maxDiff } = DOCUMENTS;
     return {
       job,
       base,
@@ -356,7 +356,7 @@ export class Orchestrator {
       head: () => trees.head(tree),
       state: () => trees.state(tree),
       diff: () =>
-        trees.diff(tree, base.sha, MAX_DIFF_CHARS).catch(failStage('the diff could not be made')),
+        trees.diff(tree, base.sha, maxDiff).catch(failStage('the diff could not be made')),
       additions: () =>
         trees.additions(tree, base.sha).catch(failStage('the change could not be scanned')),
       squash: (head, message) => trees.squash(head, base.sha, message),
@@ -388,8 +388,8 @@ export class Orchestrator {
   }
 
   async #runGate(at: At, band: RiskBand): Promise<GateResult> {
-    const timeoutMs = this.#deps.gateTimeoutMs ?? DEFAULT_GATE_TIMEOUT_MS;
-    const result = await runChecks(this.#deps, this.#boxAt(at), { band, timeoutMs });
+    const run = { band, timeoutMs: this.#deps.gateTimeoutMs ?? GATE.timeoutMs };
+    const result = await runChecks(this.#deps, this.#boxAt(at), run);
     await this.#assertGitConfig(at.tree);
     return result;
   }

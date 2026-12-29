@@ -23,7 +23,8 @@ from common_lib.factory import (
     Status,
     TransitionName,
 )
-from common_lib.runs import TOP_MODELS, CycleTime, JobCard, JobFilter, Spend, Spread, Window
+from common_lib.runs import CycleTime, JobCard, JobFilter, Spend, Spread, Window
+from common_lib.tuning import TOP_MODELS
 from support.contracts.auth import new_user
 from support.runs import OPUS, SONNET, JobScript, whole_job
 

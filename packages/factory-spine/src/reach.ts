@@ -1,17 +1,11 @@
 import type { RiskRule } from 'factory-pack';
+import { JOBS } from 'xype-config';
 
 import type { AddedLines } from '#spine/escape-hatches.ts';
 import { ImportGraph, isTest, PYTHON, SCRIPT, type ProjectCode } from '#spine/import-graph.ts';
 import type { RiskBand } from '#spine/job.ts';
 import { printable } from '#spine/printable.ts';
 import { bandRank, ruleBand } from '#spine/risk.ts';
-
-/**
- * From this many files that use a changed one themselves, a mistake in it is seen in many
- * places: medium at least. Measured on this repository, 14 of its 272 code files have as many.
- * Files that use it through others are shown but do not count: most code uses most code so.
- */
-export const WIDE_USE = 10;
 
 /** One changed file, for a person to choose what to read first. */
 export interface FileReach {
@@ -88,7 +82,8 @@ export function reachOf(change: Change, code: ProjectCode | undefined): Reach {
 const widest = ({ files }: Reach): number => Math.max(0, ...files.map(({ users }) => users));
 
 /** The band the reach asks for. It only ever raises: a small one says nothing about the risk. */
-export const reachBand = (reach: Reach): RiskBand => (widest(reach) >= WIDE_USE ? 'medium' : 'low');
+export const reachBand = (reach: Reach): RiskBand =>
+  widest(reach) >= JOBS.wideUse ? 'medium' : 'low';
 
 const NOT_COUNTED = 'unknown, the imports of the project could not be read';
 /** For a job whose checks ran before the spine counted this. */
@@ -106,8 +101,6 @@ export function reachLine(reach: Reach): string {
       : `; unknown for ${String(reach.unknown.length)} of ${String(reach.files.length)} changed files`;
   return `${most}${unknown}`;
 }
-
-const MAX_LISTED = 10;
 
 /** A path as one line, so a file name cannot add a line of its own. */
 export const oneLine = (path: string): string => printable(path).replace(/[\n\t]/g, '?');
@@ -132,12 +125,12 @@ export function readFirst(reach: Reach): string {
         bandRank(b.band) - bandRank(a.band) || b.users - a.users || b.dependents - a.dependents,
     );
   const listed = telling
-    .slice(0, MAX_LISTED)
+    .slice(0, JOBS.readFirst)
     .map((file) => `- ${oneLine(file.path)}: ${whyFirst(file)}`);
-  const unknown = reach.unknown.slice(0, MAX_LISTED).map((path) => `- ${oneLine(path)}`);
+  const unknown = reach.unknown.slice(0, JOBS.readFirst).map((path) => `- ${oneLine(path)}`);
   return [
     ...(listed.length > 0
-      ? [...listed, ...more(telling.length - MAX_LISTED)]
+      ? [...listed, ...more(telling.length - JOBS.readFirst)]
       : [
           reach.counted
             ? 'No changed file has a rule of its own or is imported by another file.'
@@ -149,7 +142,7 @@ export function readFirst(reach: Reach): string {
           '',
           'Who uses these files does not show in imports:',
           ...unknown,
-          ...more(reach.unknown.length - MAX_LISTED),
+          ...more(reach.unknown.length - JOBS.readFirst),
         ]
       : []),
     ...(reach.partial

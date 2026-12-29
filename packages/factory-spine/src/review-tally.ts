@@ -1,7 +1,7 @@
 import { REVIEW_LENSES, type ReviewLens } from 'factory-pack';
+import { JOBS } from 'xype-config';
 
 import { DocumentRefusedError } from '#spine/errors.ts';
-import { MAX_REVIEW_ROUNDS } from '#spine/job.ts';
 import { blocks, checkAnswers, checkReview, type Finding } from '#spine/review-docs.ts';
 import { REFUTE } from '#spine/review-steps.ts';
 import { firstWord, type StageOutput } from '#spine/stage-io.ts';
@@ -65,7 +65,7 @@ export async function reviewTally(
 ): Promise<ReviewTally> {
   const lenses: LensTally[] = [];
   let unread = 0;
-  for (let round = 1; round <= MAX_REVIEW_ROUNDS; round += 1) {
+  for (let round = 1; round <= JOBS.maxReviewRounds; round += 1) {
     try {
       const folder = `round-${String(round)}`;
       lenses.push(...(await roundOf(async (name) => (await read(`${folder}/${name}`)) ?? '')));

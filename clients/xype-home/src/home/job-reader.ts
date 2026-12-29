@@ -1,11 +1,10 @@
 // Asks for the jobs of the recent projects. A slow project, such as one on a disk that is
 // asleep, holds back neither the others nor the page.
 
+import { PANEL } from 'xype-config';
+
 import { homeJobs, type HomeJobs } from './jobs.ts';
 import type { RecentProject } from './recent.ts';
-
-/** How long the page waits before it shows what is there. */
-const WAIT_MS = 1000;
 
 export class JobReader {
   readonly #projects: readonly RecentProject[];
@@ -18,7 +17,7 @@ export class JobReader {
   constructor(
     projects: readonly RecentProject[],
     read: (project: RecentProject) => Promise<unknown>,
-    waitMs = WAIT_MS,
+    waitMs = PANEL.jobsWaitMs,
   ) {
     this.#projects = projects;
     this.#read = read;

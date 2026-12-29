@@ -22,13 +22,11 @@ import {
   type ModelSetting,
   type ModelStep,
 } from 'factory-spine';
+import { PANEL } from 'xype-config';
 
 import { decide, type Decision, type Outcome } from '@/factory/decisions';
 import { chooseModel } from '@/factory/models';
 import { projectJobs } from '@/factory/project-jobs';
-
-/** One stage writes several files; the views read them once. */
-const QUIET_MS = 300;
 
 export class Factory implements vscode.Disposable {
   readonly root: string;
@@ -69,7 +67,7 @@ export class Factory implements vscode.Disposable {
     this.#timer ??= setTimeout(() => {
       this.#timer = undefined;
       this.#changed.fire();
-    }, QUIET_MS);
+    }, PANEL.quietMs);
   }
 
   isSetUp(): boolean {

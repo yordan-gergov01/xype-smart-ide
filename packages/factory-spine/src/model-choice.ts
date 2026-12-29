@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
+import { DOCUMENTS } from 'xype-config';
+
 import { ConfigInvalidError, ModelChoiceError } from '#spine/errors.ts';
 import { AGENT_STAGES, modelName, type FactoryConfig } from '#spine/factory-config.ts';
 import { isRecord, onlyKeys } from '#spine/fields.ts';
@@ -30,7 +32,6 @@ export type ModelChoices = Readonly<Partial<Record<ModelStep, string>>>;
 export const modelsFile = (xypeHome: string, project: string): string =>
   join(xypeHome, 'models', `${project}.json`);
 
-const MAX_BYTES = 4096;
 const BROKEN =
   "your model choices cannot be read; go back to the project's models for all steps, " +
   'then choose again';
@@ -43,7 +44,7 @@ export async function readChoices(file: string): Promise<ModelChoices> {
   const info = await lstatIfAny(file);
   if (info === undefined) return {};
   // Behind a link the integrity check would not see a change.
-  if (!info.isFile() || info.size > MAX_BYTES) throw new ModelChoiceError(BROKEN);
+  if (!info.isFile() || info.size > DOCUMENTS.maxModelChoices) throw new ModelChoiceError(BROKEN);
   try {
     const value: unknown = JSON.parse(await readFile(file, 'utf8'));
     if (!isRecord(value) || !onlyKeys(value, MODEL_STEPS)) throw new ModelChoiceError(BROKEN);

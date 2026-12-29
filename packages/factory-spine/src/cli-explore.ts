@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { REMOVE_ALL } from '#spine/fs-paths.ts';
 import {
   agentText,
   draftText,
@@ -75,7 +76,7 @@ async function night(plan: NightPlan, command: FactoryCommand): Promise<Result> 
   const { address, limits, state } = plan;
   const { runner } = claudeOf(wiring);
   const work = join(state.folder, 'work');
-  await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  await rm(work, REMOVE_ALL);
   await mkdir(work, { recursive: true });
   const systemPromptFile = join(state.folder, 'explorer.md');
   await writeFile(systemPromptFile, plan.prompt);
@@ -90,7 +91,7 @@ async function night(plan: NightPlan, command: FactoryCommand): Promise<Result> 
     return { found, drafts: draftsOf(found, plan, command) };
   } finally {
     // It holds what pages showed.
-    await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    await rm(work, REMOVE_ALL);
   }
 }
 

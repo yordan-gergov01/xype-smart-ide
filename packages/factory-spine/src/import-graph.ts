@@ -1,6 +1,8 @@
 import { isBuiltin } from 'node:module';
 import { posix } from 'node:path';
 
+import { PROJECT } from 'xype-config';
+
 import { TEST_FILE } from '#spine/test-paths.ts';
 import { isRecord, type Fields } from '#spine/fields.ts';
 
@@ -47,15 +49,12 @@ function textsIn(value: unknown, depth = 0): readonly string[] {
   return isRecord(value) ? Object.values(value).flatMap(inner) : [];
 }
 
-/** A real settings file is far smaller; a huge one is not read. */
-const MAX_SETTINGS = 256 * 1024;
-
 /**
  * JSON as TypeScript's settings have it: with comments and commas at the end. A string or a
  * comment that never closes is taken to the end at once, so no file can stall the spine.
  */
 function looseJson(text: string): Fields {
-  if (text.length > MAX_SETTINGS) return {};
+  if (text.length > PROJECT.maxImportSettings) return {};
   const keep = (_: string, string?: string): string => string ?? '';
   const plain = text
     .replace(/("(?:[^"\\\n]|\\.)*"?)|\/\/[^\n]*|\/\*(?:[^]*?\*\/|[^]*$)/g, keep)

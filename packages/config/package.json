@@ -1,0 +1,20 @@
+{
+  "name": "xype-config",
+  "private": true,
+  "version": "0.1.0",
+  "description": "The one place for every limit, time, size and address of XYPE's TypeScript code.",
+  "type": "module",
+  "engines": {
+    "node": ">=24.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "vitest": "5.1.0"
+  }
+}

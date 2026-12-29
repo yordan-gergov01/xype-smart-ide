@@ -47,8 +47,8 @@ jobs:
           hit() { if grep -qE "$1" <<<"$files"; then echo true; else echo false; fi; }
           # The edge image holds the dashboard's build, and an integration test builds it.
           # The hub's tests compare its words and events with these files of the spine and the pack.
-          echo "server=$(hit '^(server/|deploy/|tools/|\.github/workflows/|clients/webview-ui/|packages/design-tokens/|packages/factory-spine/src/((job|transitions)\.ts$|testing/recordings/)|packages/factory-pack/src/agents\.ts$|((clients|packages)/[^/]+/)?package\.json$|package-lock\.json|tsconfig\.base\.json|\.nvmrc)')" >> "$GITHUB_OUTPUT"
-          echo "box=$(hit '^(packages/factory-(spine|pack)/|package-lock\.json|\.nvmrc|\.github/workflows/)')" >> "$GITHUB_OUTPUT"
+          echo "server=$(hit '^(server/|deploy/|tools/|\.github/workflows/|clients/webview-ui/|packages/(config|design-tokens)/|packages/factory-spine/src/((job|transitions)\.ts$|testing/recordings/)|packages/factory-pack/src/agents\.ts$|((clients|packages)/[^/]+/)?package\.json$|package-lock\.json|tsconfig\.base\.json|\.nvmrc)')" >> "$GITHUB_OUTPUT"
+          echo "box=$(hit '^(packages/(config|factory-spine|factory-pack)/|package-lock\.json|\.nvmrc|\.github/workflows/)')" >> "$GITHUB_OUTPUT"
           echo "deps=$(hit '^(server/requirements/|package-lock\.json|osv-scanner\.toml|\.github/workflows/)')" >> "$GITHUB_OUTPUT"
 
   repo-checks:

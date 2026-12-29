@@ -1,10 +1,9 @@
 import type { ChildProcess } from 'node:child_process';
 
+import { PROGRAMS } from 'xype-config';
+
 import { openProcessGroup, type Program } from '#spine/process-group.ts';
 import { killTree } from '#spine/process-tree.ts';
-
-/** What is kept of a program's output. */
-const MAX_LOG_CHARS = 64 * 1024;
 
 /**
  * The only variables a program the spine starts for its checks gets: no sign-in, no token, and
@@ -89,7 +88,7 @@ class ProgramWatch {
     this.#graceMs = graceMs;
     for (const stream of [child.stdout, child.stderr]) {
       stream?.setEncoding('utf8').on('data', (chunk: string) => {
-        this.#log = (this.#log + chunk).slice(-MAX_LOG_CHARS);
+        this.#log = (this.#log + chunk).slice(-PROGRAMS.maxLog);
       });
     }
   }
@@ -133,7 +132,7 @@ class ProgramWatch {
       const child = this.#child;
       child.once('error', (error) => {
         this.#log = `${this.#log}\nthe program could not start (${error.name})`.slice(
-          -MAX_LOG_CHARS,
+          -PROGRAMS.maxLog,
         );
         done(null);
       });

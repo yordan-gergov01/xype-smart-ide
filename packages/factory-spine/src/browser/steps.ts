@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { Locator, Page, Response } from 'playwright-core';
+import { BROWSER } from 'xype-config';
 
 import type { Problem, SignIn } from '#spine/browser-checker.ts';
 import type { BrowserStep, ProgramStep, Target } from '#spine/browser-checks.ts';
@@ -16,9 +17,6 @@ export class StepProblem extends Error {
   }
 }
 
-const POLL_MS = 100;
-/** For a field that can be used now; waiting longer would give the page time to change. */
-const TYPE_MS = 500;
 const HOLDS_VALUE = 'input, textarea, select';
 const FIELD = 'input, textarea, [contenteditable]';
 /** Where the test account's password may go: only what hides it. */
@@ -101,7 +99,7 @@ export class StepDriver {
       // One element from here on: a page that changes meanwhile gets no second one to fill.
       const field = await password.elementHandle();
       this.#expectAt(at.path);
-      await field.fill(at.account.password, { timeout: TYPE_MS });
+      await field.fill(at.account.password, { timeout: BROWSER.typeMs });
       await page.getByRole('button', { name: at.button, ...exact }).click();
       await done.waitFor();
       // A step that opens the same page at another `#` would otherwise find the form filled in.
@@ -266,7 +264,7 @@ export class StepDriver {
       });
     while (!(await held())) {
       if (Date.now() >= end) throw new StepProblem(otherwise);
-      await sleep(POLL_MS);
+      await sleep(BROWSER.pollMs);
     }
   }
 }

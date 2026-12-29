@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { JOBS } from 'xype-config';
 
 import type { ProjectCode } from '#spine/import-graph.ts';
-import { reachBand, reachLine, reachOf, readFirst, WIDE_USE } from '#spine/reach.ts';
+import { reachBand, reachLine, reachOf, readFirst } from '#spine/reach.ts';
 
 const RULES = [
   { name: 'auth', band: 'high', paths: ['src/auth/**'] },
@@ -35,8 +36,8 @@ const reach = (
 
 describe('reachBand', () => {
   it('asks for medium from the count on, and never for high', () => {
-    expect(reachBand(reach(['src/shared.ts'], code(WIDE_USE - 1)))).toBe('low');
-    expect(reachBand(reach(['src/shared.ts'], code(WIDE_USE)))).toBe('medium');
+    expect(reachBand(reach(['src/shared.ts'], code(JOBS.wideUse - 1)))).toBe('low');
+    expect(reachBand(reach(['src/shared.ts'], code(JOBS.wideUse)))).toBe('medium');
     expect(reachBand(reach(['src/alone.ts', 'src/shared.ts'], code(90)))).toBe('medium');
     // The rules of a path are counted elsewhere.
     expect(reachBand(reach(['src/auth/login.ts'], code(1)))).toBe('low');

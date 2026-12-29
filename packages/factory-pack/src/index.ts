@@ -3,6 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { PROGRAMS } from 'xype-config';
+
 export {
   PACK_VERSION,
   defaultConfig,
@@ -115,7 +117,7 @@ function selfTest(node: string, hookFile: string, worktree: string): void {
   const exitOf = (tool: string, input: object): number | null =>
     spawnSync(node, [hookFile, '--worktree', worktree], {
       input: JSON.stringify({ tool_name: tool, tool_input: input }),
-      timeout: 10_000,
+      timeout: PROGRAMS.helloTimeoutMs,
       windowsHide: true,
     }).status;
   const denied = exitOf('Bash', { command: 'npm test' }) === 2;

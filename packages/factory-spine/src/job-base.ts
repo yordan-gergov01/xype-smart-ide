@@ -5,6 +5,7 @@ import {
   type AgentName,
   type RiskRule,
 } from 'factory-pack';
+import { DOCUMENTS } from 'xype-config';
 
 import type { BoxFiles } from '#spine/box/box.ts';
 import { parseBoxSettings } from '#spine/box/settings.ts';
@@ -56,7 +57,6 @@ export async function boxFiles(
 }
 
 const SHA_FILE = 'base/sha';
-const MAX_AGENT_TEXT = 64 * 1024;
 
 /**
  * The committed settings a job needs. Refused while nobody has said how the project is
@@ -116,7 +116,7 @@ export async function snapshotBase(
   const names = new Set(await trees.listAtBase(sha, '.factory/agents'));
   for (const agent of AGENT_NAMES.filter((name) => names.has(`${name}.md`))) {
     const text = (await at(`agents/${agent}.md`)) ?? '';
-    if (text.length > MAX_AGENT_TEXT)
+    if (text.length > DOCUMENTS.maxAgentNotes)
       throw new ConfigInvalidError(`agents/${agent}.md is too large`);
     await folder.write(id, `base/agents/${agent}.md`, text);
   }

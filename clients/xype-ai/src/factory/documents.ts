@@ -3,6 +3,7 @@
 // person approves.
 
 import { printable, type JobDetails, type JobDocument } from 'factory-spine';
+import { PANEL } from 'xype-config';
 
 import { shown } from './html.ts';
 import { codeHtml, markdownHtml, type MarkdownOptions } from './markdown.ts';
@@ -126,8 +127,6 @@ function issueHtml(text: string): string {
   return `<h3>${shown(title)}</h3>${from}${words}`;
 }
 
-const TAIL = 40;
-const MAX_TROUBLE = 20;
 /** What the usual test runners, compilers and linters print where something is wrong. */
 const TROUBLE =
   /\b(?:FAIL|FAILED|FAILURES?|AssertionError|TypeError|panicked)\b|\b[Ee]rror(?: ?[A-Z]+\d+)?:|[✖✗✘×]|\bnot ok\b/;
@@ -141,15 +140,15 @@ function logHtml(text: string, failed: boolean): string {
   const lines = plain.split('\n');
   const log = (part: readonly string[]): string => codeHtml(part.join('\n'));
   const trouble = failed ? lines.filter((line) => TROUBLE.test(line)) : [];
-  const more = trouble.length - MAX_TROUBLE;
+  const more = trouble.length - PANEL.maxTrouble;
   const rest = more > 0 ? `<p class="about">and ${String(more)} more in the log</p>` : '';
   const first =
     trouble.length === 0
       ? ''
-      : `<h3>What looks wrong</h3>${log(trouble.slice(0, MAX_TROUBLE))}${rest}`;
-  if (lines.length <= TAIL) return `${first}<h3>The log</h3>${log(lines)}`;
+      : `<h3>What looks wrong</h3>${log(trouble.slice(0, PANEL.maxTrouble))}${rest}`;
+  if (lines.length <= PANEL.logTail) return `${first}<h3>The log</h3>${log(lines)}`;
   const all = `<details><summary>All ${String(lines.length)} lines</summary>${log(lines)}</details>`;
-  return `${first}<h3>The end of the log</h3>${log(lines.slice(-TAIL))}${all}`;
+  return `${first}<h3>The end of the log</h3>${log(lines.slice(-PANEL.logTail))}${all}`;
 }
 
 const FOLD = '\n<details>\n<summary>The approved spec</summary>\n';

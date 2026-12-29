@@ -1,11 +1,7 @@
 import type { Page } from 'playwright-core';
+import { BROWSER } from 'xype-config';
 
 import type { PageView } from '#spine/browser-checker.ts';
-
-const SETTLE_MS = 3000;
-/** Far beyond what an agent gets, which is cut only after the check for sign-in values. */
-const MAX_RAW = 200_000;
-const MAX_PATH = 300;
 
 /**
  * Empties every field in the page before anyone looks at it, since a deployment may fill in
@@ -107,7 +103,9 @@ export class PageWatch {
   /** Undefined when the page is not one of the configured address; it empties the fields. */
   async view(): Promise<PageView | undefined> {
     const page = this.#page;
-    await page.waitForLoadState('networkidle', { timeout: SETTLE_MS }).catch(() => undefined);
+    await page
+      .waitForLoadState('networkidle', { timeout: BROWSER.settleMs })
+      .catch(() => undefined);
     // Throws when it fails, and then there is no view at all.
     await page.evaluate(EMPTY_FIELDS);
     const outline = await page.locator('body').ariaSnapshot();
@@ -118,9 +116,9 @@ export class PageWatch {
     const { origin, pathname } = new URL(url);
     if (origin !== this.#origin) return undefined;
     return {
-      path: pathname.slice(0, MAX_PATH),
+      path: pathname.slice(0, BROWSER.maxPath),
       title: title.slice(0, 200),
-      outline: cleanOutline(outline, url).slice(0, MAX_RAW),
+      outline: cleanOutline(outline, url).slice(0, BROWSER.maxPage),
       scriptErrors: this.#scriptErrors,
       serverErrors: this.#serverErrors,
     };

@@ -3,19 +3,17 @@ import { mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { HUB } from 'xype-config';
+
 import { FactoryError, UnsafePathError } from '#spine/errors.ts';
 import { isRecord } from '#spine/fields.ts';
 import { codeOf, isHeld, lstatIfAny, readIfAny, renameOver, writeNew } from '#spine/fs-paths.ts';
 import type { HubEvent } from '#spine/hub-events.ts';
 
-/** Months of work without the hub; beyond it new events are dropped, never old ones. */
-const MAX_WAITING = 10_000;
 const MAX_EVENT_BYTES = 4096;
 const NAME = /^\d{15}-\d{6}-[0-9a-f-]{36}\.json$/;
 /** Added to the name of an event the hub refused, which waits for a newer hub. */
 const REFUSED = '.refused';
-
-const HELD_ATTEMPTS = 6;
 
 /**
  * Does `work`, again after a moment while Windows says the file is held: another command
@@ -27,7 +25,7 @@ async function patiently<T>(work: () => Promise<T>): Promise<T> {
       return await work();
     } catch (error) {
       if (!isHeld(error)) throw error;
-      if (attempt >= HELD_ATTEMPTS) throw new FactoryError('an event file is held open');
+      if (attempt >= HUB.heldTries) throw new FactoryError('an event file is held open');
       await sleep(20 * attempt);
     }
   }
@@ -51,7 +49,7 @@ export class EventOutbox {
   #count = 0;
 
   /** `account` keeps apart the events of different hubs and clients. */
-  constructor(xypeHome: string, account: string, { max = MAX_WAITING } = {}) {
+  constructor(xypeHome: string, account: string, { max = HUB.maxWaiting } = {}) {
     this.#home = join(xypeHome, 'hub-outbox');
     this.#dir = join(this.#home, createHash('sha256').update(account).digest('hex').slice(0, 16));
     this.#max = max;

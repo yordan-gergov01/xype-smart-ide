@@ -1,6 +1,7 @@
 import { isAbsolute } from 'node:path';
 
 import { BOX_SERVER, BOX_TOOL, FILE_TOOLS, type StageGuard } from 'factory-pack';
+import { CLAUDE } from 'xype-config';
 
 import type { BoxServer } from '#spine/box/box.ts';
 import { RunnerRefusedError } from '#spine/errors.ts';
@@ -39,8 +40,6 @@ export interface ClaudeRunner {
   run(stage: StageRun, signal: AbortSignal): Promise<StageResult>;
 }
 
-const MAX_PROMPT_CHARS = 4000;
-
 function refuse(why: string): never {
   throw new RunnerRefusedError(`stage run refused: ${why}`);
 }
@@ -56,7 +55,7 @@ function word(value: string, what: string): string {
 /** Checks a stage run before anything starts. */
 export function checkStageRun(stage: StageRun): void {
   word(stage.prompt, 'the prompt');
-  if (stage.prompt.length > MAX_PROMPT_CHARS) refuse('the prompt is too long; put text in a file');
+  if (stage.prompt.length > CLAUDE.maxPrompt) refuse('the prompt is too long; put text in a file');
   word(stage.model, 'the model');
   word(stage.cwd, 'the working folder');
   if (!isAbsolute(stage.cwd)) refuse('the working folder must be an absolute path');

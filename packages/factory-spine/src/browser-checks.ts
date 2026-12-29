@@ -1,6 +1,7 @@
+import { BROWSER, DOCUMENTS } from 'xype-config';
+
 import { DocumentRefusedError } from '#spine/errors.ts';
 import { isRecord, onlyKeys, type Fields } from '#spine/fields.ts';
-import { MAX_DOC_CHARS } from '#spine/stage-docs.ts';
 
 /** How a step finds an element: the way a person or a screen reader names it, never a selector. */
 export type Target =
@@ -73,10 +74,6 @@ const ROLES: ReadonlySet<string> = new Set(
   ).split(' '),
 );
 
-export const MAX_CHECKS = 40;
-export const MAX_STEPS = 30;
-const MAX_TEXT = 300;
-
 const EXPECTS: ReadonlySet<string> = new Set(['see', 'gone', 'read', 'value', 'state', 'at']);
 /** These need the page to show something: an empty page passes `gone`, and `at` only names it. */
 const SHOWS: ReadonlySet<string> = new Set(['see', 'read', 'value', 'state']);
@@ -90,7 +87,7 @@ export function record(value: unknown, keys: readonly string[], what: string): F
   return value;
 }
 
-export function text(value: unknown, what: string, max = MAX_TEXT): string {
+export function text(value: unknown, what: string, max = BROWSER.maxText): string {
   if (typeof value !== 'string' || value.trim() === '' || value.length > max) {
     fail(`needs a text of at most ${String(max)} characters in ${what}`);
   }
@@ -161,7 +158,11 @@ function stepOf(value: unknown, what: string): BrowserStep {
 }
 
 /** Steps that begin by opening a page. */
-export function stepsOf(steps: unknown, what: string, max = MAX_STEPS): readonly BrowserStep[] {
+export function stepsOf(
+  steps: unknown,
+  what: string,
+  max = BROWSER.maxSteps,
+): readonly BrowserStep[] {
   if (!Array.isArray(steps) || steps.length === 0 || steps.length > max) {
     fail(`needs 1 to ${String(max)} steps in ${what}`);
   }
@@ -203,8 +204,8 @@ function checkOf(value: unknown, index: number, canSignIn: boolean): BrowserChec
 
 /** The agent's JSON with exactly these lists. */
 export function parsed(document: string, keys: readonly string[]): Fields {
-  if (document.length > MAX_DOC_CHARS) {
-    fail(`is longer than ${String(MAX_DOC_CHARS)} characters`);
+  if (document.length > DOCUMENTS.maxChars) {
+    fail(`is longer than ${String(DOCUMENTS.maxChars)} characters`);
   }
   let value: unknown;
   try {
@@ -229,7 +230,7 @@ export function parseCheckPlan(
   if (!Array.isArray(checks) || !Array.isArray(unchecked)) {
     fail('needs the lists "checks" and "unchecked"');
   }
-  if (checks.length > MAX_CHECKS) fail(`has more than ${String(MAX_CHECKS)} checks`);
+  if (checks.length > BROWSER.maxChecks) fail(`has more than ${String(BROWSER.maxChecks)} checks`);
   const plan: CheckPlan = {
     checks: checks.map((check, i) => checkOf(check, i, canSignIn)),
     unchecked: unchecked.map((item, i) => {

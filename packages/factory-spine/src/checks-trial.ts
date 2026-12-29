@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { GATE } from 'xype-config';
+
 import type { FactoryCommand } from '#spine/cli-run.ts';
 import { FactoryError, IntegrityHoldError } from '#spine/errors.ts';
 import { watchedBy } from '#spine/explore-state.ts';
 import { codeOf, lstatIfAny, readIfAny, renameOver, writeNew } from '#spine/fs-paths.ts';
-import { DEFAULT_GATE_TIMEOUT_MS, type GateResult } from '#spine/gate.ts';
+import { type GateResult } from '#spine/gate.ts';
 import { refuseFilters } from '#spine/git.ts';
 import { changedNames, takeSnapshot, type IntegritySnapshot } from '#spine/integrity.ts';
 import { boxFiles } from '#spine/job-base.ts';
@@ -124,7 +126,7 @@ async function watched(
       base: sha,
       head: sha,
     };
-    const limits = { timeoutMs: DEFAULT_GATE_TIMEOUT_MS, band: 'low' } as const;
+    const limits = { timeoutMs: GATE.timeoutMs, band: 'low' } as const;
     const gate = { checksFile: own('checks.sh'), order, ...limits, report: out };
     return await wiring.gate.run(gate, wiring.signal);
   } finally {

@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { appendFile, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { DOCUMENTS } from 'xype-config';
+
 import { JobLockedError, UnsafePathError } from '#spine/errors.ts';
 import { codeOf, lstatIfAny, readIfAny, renameOver, writeNew } from '#spine/fs-paths.ts';
 import { assertJobId } from '#spine/job.ts';
 
 /** Lowercase names in lowercase folders: no `..`, no absolute paths, no drive letters. */
 const NAME = /^[a-z0-9][a-z0-9.-]*(\/[a-z0-9][a-z0-9.-]*)*$/;
-const MAX_READ_BYTES = 1024 * 1024;
 
 /**
  * The files of one job next to `job.json`: stage outputs, the base copy of the overlay,
@@ -52,7 +53,7 @@ export class JobFolder {
     await this.#folders(id, name, false);
     const info = await lstatIfAny(path);
     if (info === undefined) return undefined;
-    if (info.isSymbolicLink() || !info.isFile() || info.size > MAX_READ_BYTES) {
+    if (info.isSymbolicLink() || !info.isFile() || info.size > DOCUMENTS.maxJobRead) {
       throw new UnsafePathError(path);
     }
     return readIfAny(path);

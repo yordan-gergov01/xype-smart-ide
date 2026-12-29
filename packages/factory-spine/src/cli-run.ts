@@ -1,3 +1,5 @@
+import { CLAUDE } from 'xype-config';
+
 import { assertSubscription, type ClaudeAuth } from '#spine/claude-auth.ts';
 import type { ClaudeModels } from '#spine/claude-models.ts';
 import { needsBox } from '#spine/box-steps.ts';
@@ -76,7 +78,7 @@ export interface FactoryCommand {
 }
 
 const NOT_FOUND =
-  'claude was not found. Install Claude Code (https://code.claude.com/docs/en/setup), ' +
+  `claude was not found. Install Claude Code (${CLAUDE.installPage}), ` +
   'or set XYPE_CLAUDE_PATH to its absolute path.';
 
 export function claudeOf(wiring: FactoryWiring): NonNullable<FactoryWiring['claude']> {

@@ -1,3 +1,5 @@
+import { DASHBOARD } from 'xype-config';
+
 import { HubBusyError, SignedOutError } from '@/hub/errors.ts';
 import type { Hub, LiveItem } from '@/hub/hub.ts';
 
@@ -6,9 +8,6 @@ export interface Follower {
   /** False while the stream is broken; the hub's regular endings do not count. */
   onLive(live: boolean): void;
 }
-
-const LONGEST_WAIT_MS = 30_000;
-const STEADY_MS = 20_000;
 
 /**
  * Follows the hub until the signal aborts or the session ends, reopening the stream each
@@ -33,7 +32,7 @@ export async function followHub(hub: Hub, follower: Follower, signal: AbortSigna
       if (left() || error instanceof SignedOutError) return;
       if (error instanceof HubBusyError) atLeast = error.retryAfterMs;
     }
-    failures = Date.now() - readyAt >= STEADY_MS ? 0 : failures + 1;
+    failures = Date.now() - readyAt >= DASHBOARD.steadyMs ? 0 : failures + 1;
     if (failures > 0) follower.onLive(false);
     await pause(Math.max(atLeast, waitAfter(failures)), signal);
   }
@@ -41,7 +40,7 @@ export async function followHub(hub: Hub, follower: Follower, signal: AbortSigna
 
 /** Up to a third is random, so tabs do not return together after an outage. */
 function waitAfter(failures: number): number {
-  const wait = Math.min(LONGEST_WAIT_MS, 500 * 2 ** failures);
+  const wait = Math.min(DASHBOARD.maxWaitMs, DASHBOARD.followRetryMs * 2 ** failures);
   return wait * (1 - Math.random() / 3);
 }
 

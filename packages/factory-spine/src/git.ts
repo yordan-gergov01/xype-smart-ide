@@ -2,10 +2,10 @@ import { execFile, spawn } from 'node:child_process';
 import { devNull } from 'node:os';
 import type { Readable } from 'node:stream';
 
+import { PROGRAMS } from 'xype-config';
+
 import { GitError } from '#spine/errors.ts';
 import { findProgram, pathDirs } from '#spine/find-program.ts';
-
-const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 
 let gitFile: string | undefined;
 
@@ -86,7 +86,7 @@ export function git(
   const program = gitProgram();
   const { signal, timeoutMs: timeout = 0 } = options;
   const env = { ...gitEnv(), ...options.env };
-  const limits = { maxBuffer: MAX_OUTPUT_BYTES, timeout, ...(signal && { signal }) };
+  const limits = { maxBuffer: PROGRAMS.gitMaxOutput, timeout, ...(signal && { signal }) };
   return new Promise((done, fail) => {
     execFile(
       program,

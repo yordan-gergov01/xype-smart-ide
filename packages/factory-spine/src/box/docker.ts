@@ -2,8 +2,9 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { join } from 'node:path';
 import type { Readable } from 'node:stream';
 
+import { BOX, PROGRAMS } from 'xype-config';
+
 import type { BoxEnding } from '#spine/box/box.ts';
-import { MAX_BOX_LOG } from '#spine/box/box.ts';
 import { BoxError } from '#spine/errors.ts';
 import { envValue, findProgram, pathDirs, type Env } from '#spine/find-program.ts';
 
@@ -26,10 +27,6 @@ export interface DockerAnswer {
   /** For diagnosis on this machine. */
   readonly stderr: string;
 }
-
-const SHORT_MS = 60_000;
-const MAX_ANSWER = 64 * 1024 * 1024;
-const TAIL = 4096;
 
 /** `docker` on `PATH`, or where Docker Desktop puts it. */
 export function findDocker(env: Env, platform: NodeJS.Platform): string | undefined {
@@ -78,9 +75,6 @@ export interface FollowOptions {
   readonly stop: () => Promise<void>;
 }
 
-/** How long a stopped command may take to end before `docker` itself is ended. */
-const STOP_MS = 15_000;
-
 /** Runs the `docker` program. Errors name the step only, never output or paths. */
 export class Docker {
   readonly #at: DockerAt;
@@ -101,7 +95,7 @@ export class Docker {
 
   /** Runs one short command to its end and returns what it said. */
   async ask(args: readonly string[], options: AskOptions = {}): Promise<DockerAnswer> {
-    const { input, timeoutMs = SHORT_MS, signal, maxBytes = MAX_ANSWER } = options;
+    const { input, timeoutMs = BOX.askTimeoutMs, signal, maxBytes = BOX.maxDockerAnswer } = options;
     const child = this.#start(args, input === undefined ? 'ignore' : 'pipe');
     const limits = [AbortSignal.timeout(timeoutMs), ...(signal === undefined ? [] : [signal])];
     const limit = AbortSignal.any(limits);
@@ -134,14 +128,14 @@ export class Docker {
     let [timedOut, aborted, stopping] = [false, false, false];
     for (const stream of [child.stdout, child.stderr]) {
       stream?.setEncoding('utf8').on('data', (chunk: string) => {
-        log = (log + chunk).slice(-MAX_BOX_LOG);
+        log = (log + chunk).slice(-BOX.maxLog);
       });
     }
     const timers: NodeJS.Timeout[] = [];
     const halt = (): void => {
       if (stopping) return;
       stopping = true;
-      timers.push(setTimeout(() => child.kill('SIGKILL'), STOP_MS).unref());
+      timers.push(setTimeout(() => child.kill('SIGKILL'), BOX.stopMs).unref());
       stop().catch(() => child.kill('SIGKILL'));
     };
     const onAbort = (): void => {
@@ -203,7 +197,7 @@ async function answerOf(child: ChildProcess, maxBytes: number): Promise<DockerAn
     else chunks.push(chunk);
   });
   child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
-    stderr = (stderr + chunk).slice(-TAIL);
+    stderr = (stderr + chunk).slice(-PROGRAMS.stderrTail);
   });
   const code = await ended(child);
   return { code: size > maxBytes ? -1 : code, stdout: Buffer.concat(chunks), stderr };

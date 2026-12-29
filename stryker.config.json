@@ -16,6 +16,7 @@
     "!tsconfig.base.json",
     "!.factory/risk.json",
     "!tools/vitest-network-guard.mjs",
+    "!packages/config/**",
     "!packages/factory-spine/**",
     "!packages/factory-pack/**"
   ],

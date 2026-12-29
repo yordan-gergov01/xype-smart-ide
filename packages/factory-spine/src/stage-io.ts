@@ -1,10 +1,10 @@
 import { mkdir, open, realpath, rm, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
+import { DOCUMENTS } from 'xype-config';
+
 import { DocumentRefusedError, UnsafePathError } from '#spine/errors.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
-
-export const MAX_OUTPUT_BYTES = 256 * 1024;
 
 /** What an output's first line must be; the captured word is what the spine acts on. */
 export const FIRST_LINE = {
@@ -97,7 +97,8 @@ async function checkedText(worktree: string, file: string): Promise<string> {
     if (real !== join(inside, OUT, file) || !stats.isFile() || stats.nlink > 1) {
       fail(file, 'is not a regular file');
     }
-    if (stats.size === 0 || stats.size > MAX_OUTPUT_BYTES) fail(file, 'is empty or too large');
+    if (stats.size === 0 || stats.size > DOCUMENTS.maxAgentOutput)
+      fail(file, 'is empty or too large');
     return decode(file, await handle.readFile());
   } finally {
     await handle.close();
@@ -127,7 +128,7 @@ function decode(file: string, bytes: Buffer): string {
 
 /**
  * Reads `.xype-out/<file>` and checks it: a real file in a real folder, not empty, at most
- * `MAX_OUTPUT_BYTES`, UTF-8, with the first line `expect` requires.
+ * `DOCUMENTS.maxAgentOutput`, UTF-8, with the first line `expect` requires.
  */
 export async function readOutput(
   worktree: string,

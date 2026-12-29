@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { PROGRAMS } from 'xype-config';
 
-import { PATIENCE_MS, stopHandler } from '#spine/stop-signals.ts';
+import { stopHandler } from '#spine/stop-signals.ts';
 
 function pressed() {
   const seen = { aborts: 0, said: [] as string[], ended: [] as number[], time: 5 };
@@ -25,7 +26,7 @@ describe('stopHandler', () => {
     const { seen, press } = pressed();
     press();
     press();
-    seen.time += PATIENCE_MS - 1;
+    seen.time += PROGRAMS.patienceMs - 1;
     press();
     expect(seen).toMatchObject({ aborts: 1, ended: [] });
     expect(seen.said.slice(1)).toEqual([
@@ -37,7 +38,7 @@ describe('stopHandler', () => {
   it('ends a clean-up that hangs', () => {
     const { seen, press } = pressed();
     press();
-    seen.time += PATIENCE_MS;
+    seen.time += PROGRAMS.patienceMs;
     press();
     expect(seen).toMatchObject({ aborts: 1, ended: [130] });
   });

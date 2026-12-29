@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 
 import { STAGE_GUARD_HOOK } from 'factory-pack';
+import { WATCH } from 'xype-config';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 
@@ -67,8 +68,6 @@ function watchedFiles(env: Env, home: string): ReadonlyMap<string, string> {
     ['user/git', join(xdg, 'git')],
   ]);
 }
-
-const WATCH_EVERY_MS = 60_000;
 
 /**
  * GitHub through `gh` (by absolute path) for the repository the project's `origin` names
@@ -227,7 +226,7 @@ export function realWiring(all: Env, signal: AbortSignal): FactoryWiring {
     issues: (root) => githubIssues(env, root),
     host: (root) => githubHost(env, root),
     proposals: (root) => githubProposals(env, root),
-    watchEvery: WATCH_EVERY_MS,
+    watchEvery: WATCH.everyMs,
     hub: hubAccess(all),
   };
 }

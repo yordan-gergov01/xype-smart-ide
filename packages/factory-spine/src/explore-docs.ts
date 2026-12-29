@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 
+import { BROWSER, EXPLORER } from 'xype-config';
+
 import {
   expectationOf,
   fail,
-  MAX_STEPS,
   parsed,
   record,
   stepsOf,
@@ -34,12 +35,8 @@ export interface ExploreDoc {
   readonly findings: readonly Finding[];
 }
 
-export const MAX_VISITS = 6;
-const MAX_FINDINGS = 5;
-const MAX_TITLE = 100;
-
 function titleOf(value: unknown, what: string): string {
-  const title = text(value, what, MAX_TITLE);
+  const title = text(value, what, EXPLORER.maxTitle);
   // It becomes a public title, outside any code block.
   if (actsOnHost(title)) {
     fail(`has a mention, an issue number, a link, a whole path or a mark in the title of ${what}`);
@@ -57,8 +54,8 @@ function findingOf(value: unknown, index: number): Finding {
   }
   return {
     title: titleOf(title, what),
-    summary: text(summary, what, 1000),
-    steps: stepsOf(steps, what, MAX_STEPS - 1),
+    summary: text(summary, what, EXPLORER.maxSummary),
+    steps: stepsOf(steps, what, BROWSER.maxSteps - 1),
     actual: shown,
     expected: expectationOf(expected, `"expected" of ${what}`, false),
   };
@@ -76,8 +73,10 @@ export function parseExploreDoc(document: string): ExploreDoc {
   if (!Array.isArray(visits) || !Array.isArray(findings)) {
     fail('needs the lists "visits" and "findings"');
   }
-  if (visits.length > MAX_VISITS) fail(`has more than ${String(MAX_VISITS)} visits`);
-  if (findings.length > MAX_FINDINGS) fail(`has more than ${String(MAX_FINDINGS)} findings`);
+  if (visits.length > EXPLORER.maxVisits)
+    fail(`has more than ${String(EXPLORER.maxVisits)} visits`);
+  if (findings.length > EXPLORER.maxFindings)
+    fail(`has more than ${String(EXPLORER.maxFindings)} findings`);
   return { visits: visits.map(visitOf), findings: findings.map(findingOf) };
 }
 

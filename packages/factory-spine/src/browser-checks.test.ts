@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { BROWSER } from 'xype-config';
 
-import { MAX_CHECKS, MAX_STEPS, parseCheckPlan } from '#spine/browser-checks.ts';
+import { parseCheckPlan } from '#spine/browser-checks.ts';
 import { DocumentRefusedError } from '#spine/errors.ts';
 
 const open = { do: 'open', path: '/' };
@@ -89,9 +90,9 @@ describe('the checks an agent wrote', () => {
   });
 
   it('refuses too much, and text that is not the document', () => {
-    const many = Array.from({ length: MAX_CHECKS + 1 }, () => check([open, see]));
+    const many = Array.from({ length: BROWSER.maxChecks + 1 }, () => check([open, see]));
     expect(() => parse(plan(many))).toThrow(/more than/);
-    const long = [open, ...Array.from({ length: MAX_STEPS }, () => see)];
+    const long = [open, ...Array.from({ length: BROWSER.maxSteps }, () => see)];
     expect(() => parse(plan([check(long)]))).toThrow(/steps in check 1/);
     for (const text of ['', 'no', '[]', '{"checks":[]}', '{"checks":[],"unchecked":[],"x":1}']) {
       expect(() => parse(text)).toThrow(DocumentRefusedError);

@@ -1,5 +1,6 @@
+import { BOX } from 'xype-config';
+
 import type { BoxEnding } from '#spine/box/box.ts';
-import { INSTALL_TIMEOUT_MS } from '#spine/box/box.ts';
 import { ChangeRefusedError } from '#spine/box/changes.ts';
 import type { RunOptions } from '#spine/box/container.ts';
 import { BUILT_IN, commandWords, INSTALL, type BoxCommand } from '#spine/box/settings.ts';
@@ -31,14 +32,6 @@ export interface Answer {
   readonly text: string;
   readonly isError: boolean;
 }
-
-/** Under the half hour after which Claude Code gives up on a silent tool. */
-const COMMAND_TIMEOUT_MS = 20 * 60_000;
-/** Claude Code puts a longer answer into a file the agent may not read. */
-const MAX_OUTPUT = 30_000;
-const MAX_WORDS = 200;
-const MAX_WORD = 4000;
-const MAX_NAMED = 30;
 
 const NOT_INSTALLED =
   `Note: install.sh failed when this box was made, so libraries may be missing. Run "${INSTALL}" ` +
@@ -80,8 +73,8 @@ export class BoxSession {
     const known = this.#find(name);
     if (known === undefined && name !== INSTALL) return `there is no command "${name}"`;
     if (words.length > 0 && known?.args !== true) return `"${name}" takes no words`;
-    const odd = words.some((word) => word.length > MAX_WORD || word.includes('\0'));
-    return odd || words.length > MAX_WORDS ? 'too many or too long words' : undefined;
+    const odd = words.some((word) => word.length > BOX.maxWordChars || word.includes('\0'));
+    return odd || words.length > BOX.maxWords ? 'too many or too long words' : undefined;
   }
 
   #find(name: string): BoxCommand | undefined {
@@ -110,12 +103,12 @@ export class BoxSession {
       command === undefined
         ? await box.run(
             ['sh', installFile],
-            { timeoutMs: INSTALL_TIMEOUT_MS, network: hosts },
+            { timeoutMs: BOX.installTimeoutMs, network: hosts },
             signal,
           )
         : await box.run(
             commandWords(command, words),
-            { timeoutMs: COMMAND_TIMEOUT_MS, ...(command.network && { network: hosts }) },
+            { timeoutMs: BOX.commandTimeoutMs, ...(command.network && { network: hosts }) },
             signal,
           );
     return this.#answer(ending, await this.#take());
@@ -126,8 +119,9 @@ export class BoxSession {
     try {
       const paths = await this.#options.sync.pull();
       if (paths.length === 0) return { text: '', refused: false };
-      const more = paths.length > MAX_NAMED ? ` and ${String(paths.length - MAX_NAMED)} more` : '';
-      const named = paths.slice(0, MAX_NAMED).map((path) => JSON.stringify(path));
+      const more =
+        paths.length > BOX.maxNamed ? ` and ${String(paths.length - BOX.maxNamed)} more` : '';
+      const named = paths.slice(0, BOX.maxNamed).map((path) => JSON.stringify(path));
       return { text: `It changed ${named.join(', ')}${more}.\n`, refused: false };
     } catch (error) {
       if (!(error instanceof ChangeRefusedError)) throw error;
@@ -146,10 +140,11 @@ export class BoxSession {
       exitCode === null || timedOut
         ? `It ${stopped}`
         : `It ended with exit code ${String(exitCode)}`;
-    const cut = log.length > MAX_OUTPUT ? 'The end of its output (the start was cut):' : 'Output:';
+    const cut =
+      log.length > BOX.maxAnswer ? 'The end of its output (the start was cut):' : 'Output:';
     const note = this.#options.installed || this.#noted ? '' : NOT_INSTALLED;
     this.#noted = true;
-    const text = `${note}${how} after ${seconds} s.\n${files.text}${cut}\n${log.slice(-MAX_OUTPUT)}`;
+    const text = `${note}${how} after ${seconds} s.\n${files.text}${cut}\n${log.slice(-BOX.maxAnswer)}`;
     return { text, isError: exitCode !== 0 || files.refused };
   }
 }

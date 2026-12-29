@@ -3,16 +3,15 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 
+import { GITHUB } from 'xype-config';
+
+import { REMOVE_ALL } from '#spine/fs-paths.ts';
 import type { Executable } from '#spine/claude-process-runner.ts';
 import type { FactoryError } from '#spine/errors.ts';
 import type { Env } from '#spine/find-program.ts';
 
-const TIMEOUT_MS = 60_000;
-const MAX_OUTPUT = 4 * 1024 * 1024;
 const REPO = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
 const INPUT = 'input.json';
-/** Named on every call, so a `gh` signed in only to another host never answers instead. */
-export const GITHUB = 'github.com';
 
 /**
  * Withheld: what would point `gh` at another host or repository than the one named, and the
@@ -84,7 +83,7 @@ export class GhCli {
       if (input.length > 0) await writeFile(join(dir, INPUT), JSON.stringify(call.input));
       text = await this.#spawn([...args, ...input], dir, signal, { ...call, what });
     } finally {
-      await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      await rm(dir, REMOVE_ALL);
     }
     try {
       return JSON.parse(text) as unknown;
@@ -106,14 +105,14 @@ export class GhCli {
         stdio: ['ignore', 'pipe', 'ignore'],
         shell: false,
         windowsHide: true,
-        timeout: TIMEOUT_MS,
+        timeout: GITHUB.timeoutMs,
         signal,
       });
       const chunks: Buffer[] = [];
       let size = 0;
       child.stdout.on('data', (chunk: Buffer) => {
         size += chunk.length;
-        if (size <= MAX_OUTPUT) chunks.push(chunk);
+        if (size <= GITHUB.maxOutput) chunks.push(chunk);
       });
       child.once('error', () => {
         fail(this.#fail(`${what} could not run`));
@@ -121,7 +120,7 @@ export class GhCli {
       child.once('close', (code) => {
         if (code === null || (code !== 0 && !okCodes.includes(code))) {
           fail(this.#fail(`${what} failed (is gh signed in?)`));
-        } else if (size > MAX_OUTPUT) fail(this.#fail(`${what} printed too much`));
+        } else if (size > GITHUB.maxOutput) fail(this.#fail(`${what} printed too much`));
         else done(Buffer.concat(chunks).toString('utf8'));
       });
     });

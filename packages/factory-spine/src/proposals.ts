@@ -1,11 +1,10 @@
+import { RETRO } from 'xype-config';
+
 import type { BrowserStep } from '#spine/browser-checks.ts';
 import { fingerprintOf, type Finding } from '#spine/explore-docs.ts';
 import { leaksInJson } from '#spine/leaks.ts';
 import { markOf, type ProposalDraft } from '#spine/proposal-host.ts';
 import { escaped, hideFolders, quoted, type PrivateFolder } from '#spine/public-text.ts';
-
-/** More than the longest list of steps, and three blocks still fit in an issue. */
-const MAX_BLOCK = 24_000;
 
 /** The text without the deployment's address, which the public has no use for. */
 export function hideAddress(text: string, address: string): string {
@@ -48,7 +47,7 @@ export function publishable(source: unknown, draft: ProposalDraft): Publishable 
  * published. The agent's text stands in code blocks, so the host acts on none of it.
  */
 export function proposalOf(finding: Finding, hide: Hidden): Publishable {
-  const block = (text: string): string => quoted(hidden(text, hide), MAX_BLOCK, 'steps');
+  const block = (text: string): string => quoted(hidden(text, hide), RETRO.maxBlock, 'steps');
   const steps = finding.steps.map((step, i) => `${String(i + 1)}. ${line(step)}`).join('\n');
   const title = `Explorer: ${hidden(finding.title, hide)}`;
   const body = [

@@ -4,9 +4,9 @@ import { basename, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { STAGE_GUARD_POLICY } from 'factory-pack';
+import { BOX } from 'xype-config';
 
 import {
-  INSTALL_TIMEOUT_MS,
   type Box,
   type BoxEnding,
   type Boxes,
@@ -29,15 +29,9 @@ import { BoxError } from '#spine/errors.ts';
 import type { Env } from '#spine/find-program.ts';
 import { gitPack } from '#spine/git.ts';
 
-/** A box ends by itself after this, also when nothing is left to remove it. */
-const LIFE_SECONDS = 6 * 60 * 60;
-const BUILD_TIMEOUT_MS = 30 * 60_000;
-const ASK_MS = 20_000;
-const PROCESSES = 2048;
-
 const NOT_FOUND =
   'Docker was not found. Agents only run commands in a closed Docker box: install Docker ' +
-  'Desktop (https://docs.docker.com/desktop/), start it, then try again.';
+  `Desktop (${BOX.dockerPage}), start it, then try again.`;
 const NOT_RUNNING =
   'Docker does not run. Agents only run commands in a closed Docker box: start Docker Desktop, ' +
   'wait until it says that it is running, then try again.';
@@ -45,10 +39,7 @@ const NOT_LINUX =
   'Docker runs Windows containers. Switch it to Linux containers (in the menu of its icon in ' +
   'the taskbar), then try again.';
 
-/** The first engine whose internal networks do not reach the machine they are on. */
-const OLDEST = 28;
-const TOO_OLD =
-  'Docker is too old for a closed box: update Docker Desktop (Docker 28 or newer), then try again.';
+const TOO_OLD = `Docker is too old for a closed box: update Docker Desktop (Docker ${String(BOX.oldestDocker)} or newer), then try again.`;
 
 export interface DockerBoxesOptions {
   readonly env: Env;
@@ -62,7 +53,7 @@ export interface DockerBoxesOptions {
 interface Engine {
   readonly at: DockerAt;
   readonly docker: Docker;
-  /** Three quarters of what Docker has, so its own machine goes on working. */
+  /** `BOX.memoryShare` of what Docker has. */
   readonly memory: string;
 }
 
@@ -94,7 +85,7 @@ export class DockerBoxes implements Boxes {
       report('installing the project\u2019s libraries in the box');
       const path = await box.place('install.sh', order.install);
       const { hosts } = order.settings;
-      const options = { timeoutMs: INSTALL_TIMEOUT_MS, network: hosts };
+      const options = { timeoutMs: BOX.installTimeoutMs, network: hosts };
       const installed = await box.run(['sh', path], options, signal);
       if (installed.aborted) throw new BoxError('the box was stopped while it was made');
       await box.tell('the project could not be prepared', ['sh', '-c', HIDE_LEFTOVERS]);
@@ -119,12 +110,12 @@ export class DockerBoxes implements Boxes {
       const at = { file, engine, config };
       const docker = new Docker(at);
       const args = ['info', '--format', '{{.OSType}} {{.MemTotal}} {{.ServerVersion}}'];
-      const { code, stdout } = await docker.ask(args, { timeoutMs: ASK_MS, signal });
+      const { code, stdout } = await docker.ask(args, { timeoutMs: BOX.readyTimeoutMs, signal });
       const [system, bytes, version = ''] = stdout.toString('utf8').trim().split(' ');
       if (code !== 0 || !(Number(bytes) > 0)) continue;
       if (system !== 'linux') throw new BoxError(NOT_LINUX);
-      if (Number.parseInt(version, 10) < OLDEST) throw new BoxError(TOO_OLD);
-      const memory = `${String(Math.floor((Number(bytes) * 0.75) / 1024 ** 2))}m`;
+      if (Number.parseInt(version, 10) < BOX.oldestDocker) throw new BoxError(TOO_OLD);
+      const memory = `${String(Math.floor((Number(bytes) * BOX.memoryShare) / 1024 ** 2))}m`;
       return { at, docker, memory };
     }
     throw new BoxError(NOT_RUNNING);
@@ -144,7 +135,7 @@ async function imageOf(
   report('making the image of the box from .factory/box.Dockerfile; the first time takes minutes');
   const built = await docker.ask(['build', '-q', '-t', tag, '-'], {
     input: dockerfile,
-    timeoutMs: BUILD_TIMEOUT_MS,
+    timeoutMs: BOX.buildTimeoutMs,
     signal,
   });
   if (built.code !== 0) {
@@ -161,8 +152,8 @@ async function start({ docker, memory }: Engine, image: string, label: string): 
   const limits = [
     `--memory=${memory}`,
     `--memory-swap=${memory}`,
-    `--pids-limit=${String(PROCESSES)}`,
-    '--shm-size=512m',
+    `--pids-limit=${String(BOX.maxProcesses)}`,
+    `--shm-size=${BOX.sharedMemory}`,
   ];
   const own = ['-v', '/tmp', '-v', '/var/tmp', '-e', `HOME=${HOME}`, '-e', 'CI=true'];
   // Settings of the engine could name a proxy for containers; these win over them.
@@ -183,7 +174,7 @@ async function start({ docker, memory }: Engine, image: string, label: string): 
     ...noProxy.flatMap((variable) => ['-e', `${variable}=`]),
     '--entrypoint=sleep',
     image,
-    String(LIFE_SECONDS),
+    String(BOX.lifeSeconds),
   ]);
   return new Container(docker, name, label);
 }
@@ -197,11 +188,11 @@ async function fill(box: Container, { repository, base, head }: BoxOrder): Promi
   const wanted = [...commits.map((sha) => `--shallow ${sha}`), ...commits];
   await box.tell(what, ['git', 'index-pack', '--stdin'], {
     input: gitPack(repository, wanted),
-    timeoutMs: 10 * 60_000,
+    timeoutMs: BOX.fillTimeoutMs,
   });
   const checkout = `cat > .git/shallow && git update-ref --no-deref HEAD ${head} && git reset -q --hard`;
   const input = `${commits.join('\n')}\n`;
-  await box.tell(what, ['sh', '-c', checkout], { input, timeoutMs: 10 * 60_000 });
+  await box.tell(what, ['sh', '-c', checkout], { input, timeoutMs: BOX.fillTimeoutMs });
 }
 
 const BOX_SERVER_FILE = fileURLToPath(new URL('./server.ts', import.meta.url));

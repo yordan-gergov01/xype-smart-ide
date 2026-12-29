@@ -34,7 +34,6 @@ from common_lib.factory import (
     event_type,
 )
 from common_lib.runs import (
-    TOP_MODELS,
     Appended,
     Board,
     BoardColumn,
@@ -50,6 +49,7 @@ from common_lib.runs import (
     Window,
     history_order,
 )
+from common_lib.tuning import TOP_MODELS
 
 
 @dataclass(frozen=True)

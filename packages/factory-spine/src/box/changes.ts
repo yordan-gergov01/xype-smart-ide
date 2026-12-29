@@ -2,6 +2,8 @@ import { mkdir, readdir, rm, rmdir, writeFile } from 'node:fs/promises';
 import type { Dirent } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
+import { BOX } from 'xype-config';
+
 import { FactoryError } from '#spine/errors.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
 import { linkedFolders } from '#spine/work-commit.ts';
@@ -19,9 +21,6 @@ export interface Change {
 export class ChangeRefusedError extends FactoryError {
   override name = 'ChangeRefusedError';
 }
-
-export const MAX_FILES = 2000;
-export const MAX_BYTES = 20 * 1024 * 1024;
 
 const GONE = '000000';
 const PLAIN = new Set(['100644', '100755']);
@@ -75,8 +74,8 @@ export function checkChanges(
   refusal: (path: string) => string | undefined,
   known: readonly string[],
 ): void {
-  if (changes.length > MAX_FILES) {
-    refuse(`it changed ${String(changes.length)} files, more than ${String(MAX_FILES)}`);
+  if (changes.length > BOX.maxFiles) {
+    refuse(`it changed ${String(changes.length)} files, more than ${String(BOX.maxFiles)}`);
   }
   const removed = new Set(changes.filter(({ blob }) => blob === undefined).map(({ path }) => path));
   const names = new Map<string, string>();

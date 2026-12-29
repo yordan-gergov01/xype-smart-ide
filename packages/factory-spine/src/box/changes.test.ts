@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { BOX } from 'xype-config';
 
 import {
   applyChanges,
@@ -10,7 +11,6 @@ import {
   ChangeRefusedError,
   changesIn,
   checkChanges,
-  MAX_FILES,
   type Change,
 } from '#spine/box/changes.ts';
 import { writeFiles } from '#spine/testing/git-repo.ts';
@@ -73,7 +73,7 @@ describe('what the box says a command changed', () => {
     expect(check([put('a', '160000')])).toThrow('another repository');
     expect(check([put('no.ts')])).toThrow('not for agents');
     expect(check([gone('no.ts')])).toThrow('not for agents');
-    const many = Array.from({ length: MAX_FILES + 1 }, (_, i) => put(`f${String(i)}`));
+    const many = Array.from({ length: BOX.maxFiles + 1 }, (_, i) => put(`f${String(i)}`));
     expect(check(many)).toThrow('more than');
     expect(check([put('A.ts')], ['a.ts'])).toThrow('upper and lower case');
     expect(check([put('A.ts'), put('a.ts')])).toThrow('upper and lower case');

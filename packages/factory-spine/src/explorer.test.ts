@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { EXPLORER } from 'xype-config';
 
 import type { BrowserRun } from '#spine/browser-checker.ts';
 import {
@@ -12,9 +13,8 @@ import {
   RunnerError,
 } from '#spine/errors.ts';
 import { fingerprintOf, parseExploreDoc, type Finding } from '#spine/explore-docs.ts';
-import { explore, MAX_ROUNDS, type ExplorerDeps } from '#spine/explorer.ts';
+import { explore, type ExplorerDeps } from '#spine/explorer.ts';
 import type { ExploreConfig } from '#spine/factory-config.ts';
-import { findBrowser, PlaywrightChecker } from '#spine/playwright-checker.ts';
 import { markIn, type KnownProposal } from '#spine/proposal-host.ts';
 import { proposalOf } from '#spine/proposals.ts';
 import {
@@ -31,6 +31,7 @@ import {
 } from '#spine/testing/fake-browser-checker.ts';
 import { removeTestDir } from '#spine/testing/git-repo.ts';
 import { sampleSite, type SampleSite } from '#spine/testing/sample-site.ts';
+import { testChecker } from '#spine/testing/test-browser.ts';
 
 const LIMITS: ExploreConfig = {
   model: 'claude-sonnet-5-5',
@@ -184,8 +185,8 @@ describe('a night', () => {
   it('gives each run what is left of its turns and budget, and ends with them', async () => {
     const { runner } = fakeExplorer(Array.from({ length: 20 }, () => answer([VISIT_ORDERS])));
     const all = await explore(deps(runner, pass()), LIMITS, [], live());
-    expect(runner.runs).toHaveLength(MAX_ROUNDS);
-    const perRun = all.turns / MAX_ROUNDS;
+    expect(runner.runs).toHaveLength(EXPLORER.maxRounds);
+    const perRun = all.turns / EXPLORER.maxRounds;
     expect(runner.runs[1]?.maxTurns).toBe(LIMITS.maxTurns - perRun);
     expect(runner.runs[1]?.maxBudgetUsd).toBeLessThan(LIMITS.maxBudgetUsd);
     const small = fakeExplorer(Array.from({ length: 20 }, () => answer([VISIT_ORDERS])));
@@ -321,11 +322,7 @@ describe('a night in a real browser', { timeout: 120_000 }, () => {
     };
     const visits = [VISIT_ORDERS, { title: 'keys', steps: [{ do: 'open', path: '/token' }] }];
     const { runner, read } = fakeExplorer([answer(visits), answer([], [wrong, ORDERS_FINDING])]);
-    const browser = new PlaywrightChecker({
-      browser: findBrowser(process.env, process.platform) ?? '/no-browser',
-      env: process.env,
-      stepMs: 5000,
-    });
+    const browser = testChecker();
     const found = await explore(deps(runner, browser, site.origin), LIMITS, [], live());
     expect(found.confirmed.map(({ title }) => title)).toEqual([ORDERS_FINDING.title]);
     expect(read[0]).toContain('heading "Projects"');

@@ -1,9 +1,10 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { JOBS } from 'xype-config';
 
 import { TransitionRefusedError } from '#spine/errors.ts';
 import { assertValidJob } from '#spine/job-file.ts';
-import { MAX_REVIEW_ROUNDS, newJob, RISK_BANDS, type Job } from '#spine/job.ts';
+import { newJob, RISK_BANDS, type Job } from '#spine/job.ts';
 import { bandRank } from '#spine/risk.ts';
 import { T0 } from '#spine/testing/apply.ts';
 import { actorOf, applyEvent, EVENT_TYPES, type FactoryEvent } from '#spine/transitions.ts';
@@ -91,7 +92,7 @@ describe('any sequence of events', { timeout: 120_000 }, () => {
   it('keeps to the review rounds and never moves a finished job', async () => {
     await holds((states) => {
       for (const [i, job] of states.entries()) {
-        expect(job.reviewRound).toBeLessThanOrEqual(MAX_REVIEW_ROUNDS);
+        expect(job.reviewRound).toBeLessThanOrEqual(JOBS.maxReviewRounds);
         if (job.status === 'done' || job.status === 'rejected') expect(i).toBe(states.length - 1);
       }
     });

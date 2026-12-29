@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { BROWSER } from 'xype-config';
+
+import { REMOVE_ALL } from '#spine/fs-paths.ts';
 import {
-  MAX_CHECK_TIMEOUT_MS,
-  MIN_CHECK_TIMEOUT_MS,
   PROBLEMS,
   type BrowserChecker,
   type BrowserExplorer,
@@ -25,9 +26,6 @@ import { allowedEnv, runToEnd, type Ending } from '#spine/run-to-end.ts';
 /** The folder of the program that drives the browser; the integrity check watches it. */
 export const BROWSER_PROGRAM = fileURLToPath(new URL('./browser/', import.meta.url));
 const CHECK = join(BROWSER_PROGRAM, 'check.ts');
-
-const STEP_MS = 10_000;
-const GRACE_MS = 3000;
 
 const LINUX = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
 const MAC = [
@@ -82,8 +80,9 @@ function checkEnv(env: Env, folder: string): Record<string, string> {
 function checkRun({ timeoutMs, origin }: BrowserRun): void {
   checkedOrigin(origin);
   const whole = Number.isInteger(timeoutMs);
-  if (!whole || timeoutMs < MIN_CHECK_TIMEOUT_MS || timeoutMs > MAX_CHECK_TIMEOUT_MS) {
-    throw new BrowserCheckError('the timeout of a browser check must be from 1 s to 5 minutes');
+  if (!whole || timeoutMs < BROWSER.minCheckMs || timeoutMs > BROWSER.maxCheckMs) {
+    const range = `${String(BROWSER.minCheckMs)} to ${String(BROWSER.maxCheckMs)} ms`;
+    throw new BrowserCheckError(`the timeout of a browser check must be from ${range}`);
   }
 }
 
@@ -176,7 +175,7 @@ export class PlaywrightChecker implements BrowserChecker, BrowserExplorer {
 
   async #go(check: CheckRun, signal: AbortSignal, look: boolean): Promise<BrowserVisit> {
     checkRun(check);
-    const { browser, env, stepMs = STEP_MS, sandbox = true } = this.#options;
+    const { browser, env, stepMs = BROWSER.stepMs, sandbox = true } = this.#options;
     const folder = await mkdtemp(join(tmpdir(), 'xype-check-'));
     try {
       const input = join(folder, 'input.json');
@@ -198,11 +197,11 @@ export class PlaywrightChecker implements BrowserChecker, BrowserExplorer {
         env: checkEnv(env, folder),
         ...(signedIn && { input: JSON.stringify(signIn) }),
       };
-      const ending = await runToEnd(program, { timeoutMs, graceMs: GRACE_MS }, signal);
+      const ending = await runToEnd(program, { timeoutMs, graceMs: BROWSER.graceMs }, signal);
       if (ending.aborted) throw new RunnerAbortedError('the browser check was stopped');
       return { result: resultOf(ending), view: look ? await viewOf(page) : undefined };
     } finally {
-      await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      await rm(folder, REMOVE_ALL);
     }
   }
 }

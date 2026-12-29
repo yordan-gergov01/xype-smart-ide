@@ -3,13 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
+import { GATE } from 'xype-config';
 
 import type { BoxOrder } from '#spine/box/box.ts';
 import { GateAbortedError, GateRefusedError } from '#spine/errors.ts';
-import { MAX_GATE_LOG_CHARS, type GateRun, type GateRunner } from '#spine/gate.ts';
+import { type GateRun, type GateRunner } from '#spine/gate.ts';
 import type { GateScript } from '#spine/testing/fake-gate.ts';
 
-const NOISE = MAX_GATE_LOG_CHARS + 5000;
+const NOISE = GATE.maxLog + 5000;
 
 /** The `checks.sh` each behaviour stands for. */
 export const GATE_SCRIPTS: Readonly<Record<GateScript, string>> = {
@@ -82,7 +83,7 @@ export function gateContract(
 
     it('keeps only the end of a long log', async () => {
       const result = await make('noisy').run(run('noisy'), live());
-      expect(result.log.length).toBeLessThanOrEqual(MAX_GATE_LOG_CHARS);
+      expect(result.log.length).toBeLessThanOrEqual(GATE.maxLog);
       expect(result.log).toMatch(/TAIL-END/);
     });
 

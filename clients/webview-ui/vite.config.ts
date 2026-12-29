@@ -52,7 +52,14 @@ export default defineConfig({
   server: {
     proxy,
     // Not the whole repository: it holds the jobs' specs and reviews.
-    fs: { allow: ['.', '../../packages/design-tokens', '../../node_modules'].map(folder) },
+    fs: {
+      allow: [
+        '.',
+        '../../packages/config',
+        '../../packages/design-tokens',
+        '../../node_modules',
+      ].map(folder),
+    },
   },
   preview: { proxy },
   build: {

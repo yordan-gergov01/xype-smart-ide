@@ -2,8 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-/** Looks at most this often, 10 ms apart, whether a killed group is gone. */
-const GONE_CHECKS = 100;
+import { PROGRAMS } from 'xype-config';
 
 /** Ends the process and everything it started (tools, hooks, test runners, servers). */
 export function killTree(child: ChildProcess, force: boolean): void {
@@ -41,7 +40,7 @@ export async function endLeftovers(child: ChildProcess): Promise<void> {
   try {
     process.kill(-child.pid, 'SIGKILL');
     // Signal 0 only asks whether the group still exists; the error ends the wait.
-    for (let i = 0; i < GONE_CHECKS; i += 1) {
+    for (let i = 0; i < PROGRAMS.goneChecks; i += 1) {
       await sleep(10);
       process.kill(-child.pid, 0);
     }

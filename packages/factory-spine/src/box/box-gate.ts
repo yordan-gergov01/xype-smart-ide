@@ -1,15 +1,11 @@
 import { readFile } from 'node:fs/promises';
 
+import { GATE } from 'xype-config';
+
 import type { Box, BoxEnding, Boxes } from '#spine/box/box.ts';
 import { BoxError, GateAbortedError } from '#spine/errors.ts';
 import { unixText } from '#spine/job-base.ts';
-import {
-  checkGateRun,
-  MAX_GATE_LOG_CHARS,
-  type GateResult,
-  type GateRun,
-  type GateRunner,
-} from '#spine/gate.ts';
+import { checkGateRun, type GateResult, type GateRun, type GateRunner } from '#spine/gate.ts';
 
 /** The real gate: the project's checks in a new box that holds only the commit. */
 export class BoxGate implements GateRunner {
@@ -54,7 +50,7 @@ const isStopped = ({ aborted }: AbortSignal): boolean => aborted;
 
 function resultOf({ exitCode, timedOut, durationMs, log }: BoxEnding): GateResult {
   const passed = exitCode === 0 && !timedOut;
-  return { passed, exitCode, timedOut, durationMs, log: log.slice(-MAX_GATE_LOG_CHARS) };
+  return { passed, exitCode, timedOut, durationMs, log: log.slice(-GATE.maxLog) };
 }
 
 function failed(installed: BoxEnding): GateResult {

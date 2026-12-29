@@ -2,6 +2,7 @@ import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { overlayFiles, type OverlayFile } from 'factory-pack';
+import { JOBS, PROJECT } from 'xype-config';
 
 import { boxJson, dockerfileFor, dockerfileFrom, isImage } from '#spine/box-setup.ts';
 import {
@@ -19,7 +20,6 @@ import { FactoryError, GitError, UnsafePathError } from '#spine/errors.ts';
 import { lstatIfAny, readIfAny } from '#spine/fs-paths.ts';
 import { git, gitValue } from '#spine/git.ts';
 import { initProject } from '#spine/init.ts';
-import { FACTORY_LABEL } from '#spine/issues.ts';
 import { printable } from '#spine/printable.ts';
 import { projectFiles } from '#spine/project-files.ts';
 import { readiness, type Need } from '#spine/readiness.ts';
@@ -28,7 +28,6 @@ import { Worktrees } from '#spine/worktrees.ts';
 const CHECKS = 'checks.sh';
 const DOCKERFILE = 'box.Dockerfile';
 const INSTALL_FILE = 'install.sh';
-const LOG_LINES = 40;
 
 /** Jobs read `.factory/` from the top of a commit, so it has to be the top of the project. */
 async function assertUsable(root: string): Promise<void> {
@@ -198,7 +197,7 @@ async function trial(command: FactoryCommand): Promise<boolean> {
     out(`The checks pass (${String(Math.round(result.durationMs / 1000))} s).`);
     return true;
   }
-  out(printable(result.log.trimEnd().split('\n').slice(-LOG_LINES).join('\n')));
+  out(printable(result.log.trimEnd().split('\n').slice(-PROJECT.trialLogLines).join('\n')));
   out(
     `The checks ${result.timedOut ? 'took too long' : 'fail'} before any change. Fix the ` +
       'project or .factory/checks.sh, commit it, then run setup again: no build could pass them. ' +
@@ -210,17 +209,17 @@ async function trial(command: FactoryCommand): Promise<boolean> {
 /** Creates the label after a yes; true when it is there now. */
 async function offerLabel({ root, out, wiring }: FactoryCommand): Promise<boolean> {
   const { name } = await wiring.host(root);
-  const question = `Create the label ${FACTORY_LABEL} in ${name}? [y/N] `;
+  const question = `Create the label ${JOBS.label} in ${name}? [y/N] `;
   if (!(await wiring.confirm(question))) return false;
   try {
     const source = await wiring.issues(root);
-    await source.addLabel(FACTORY_LABEL, 'The XYPE factory works on this issue.', wiring.signal);
+    await source.addLabel(JOBS.label, 'The XYPE factory works on this issue.', wiring.signal);
   } catch (error) {
     if (!(error instanceof FactoryError)) throw error;
     out(`The label was not created: ${error.message}`);
     return false;
   }
-  out(`Created the label ${FACTORY_LABEL}.`);
+  out(`Created the label ${JOBS.label}.`);
   return true;
 }
 
@@ -250,6 +249,6 @@ export async function setUpProject(command: FactoryCommand): Promise<number> {
     out('Not ready yet. Do what is listed above, then run setup again.');
     return 1;
   }
-  out(`Ready. Give a GitHub issue the label ${FACTORY_LABEL} and start a job from it.`);
+  out(`Ready. Give a GitHub issue the label ${JOBS.label} and start a job from it.`);
   return 0;
 }

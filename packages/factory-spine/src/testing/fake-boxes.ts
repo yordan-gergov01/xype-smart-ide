@@ -1,7 +1,8 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { BOX } from 'xype-config';
+
 import {
-  MAX_BOX_LOG,
   type Box,
   type BoxEnding,
   type Boxes,
@@ -53,7 +54,7 @@ export class FakeBoxes implements Boxes {
         const played = play?.(script) ?? {};
         if (played === 'slow') return endless(script.timeoutMs, signal);
         const ending = { ...DONE, ...played };
-        return { ...ending, log: ending.log.slice(-MAX_BOX_LOG) };
+        return { ...ending, log: ending.log.slice(-BOX.maxLog) };
       },
       close: (): Promise<void> => {
         this.left -= 1;

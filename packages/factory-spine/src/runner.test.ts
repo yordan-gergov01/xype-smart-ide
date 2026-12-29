@@ -3,10 +3,11 @@ import { fileURLToPath } from 'node:url';
 
 import { BOX_TOOL, FIXED_DENY, stageGuard } from 'factory-pack';
 import { describe, expect, it } from 'vitest';
+import { CLAUDE } from 'xype-config';
 
 import { BILLING_VARIABLES, childEnv, ClaudeProcessRunner } from '#spine/claude-process-runner.ts';
 import { RunnerError, RunnerRefusedError } from '#spine/errors.ts';
-import { LineSplitter, MAX_LINE_CHARS } from '#spine/line-splitter.ts';
+import { LineSplitter } from '#spine/line-splitter.ts';
 import { claudeArgs, type StageRun } from '#spine/runner.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import {
@@ -193,7 +194,7 @@ describe('LineSplitter', () => {
   it('drops a line longer than the cap without holding it', () => {
     const lines: string[] = [];
     const splitter = new LineSplitter((line) => lines.push(line));
-    splitter.push('x'.repeat(MAX_LINE_CHARS + 10));
+    splitter.push('x'.repeat(CLAUDE.maxLine + 10));
     splitter.push('y\nok\n');
     expect(lines).toEqual(['ok']);
     expect(splitter.dropped).toBe(1);

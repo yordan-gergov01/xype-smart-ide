@@ -1,13 +1,8 @@
+import { JOBS } from 'xype-config';
+
 import { TransitionRefusedError } from '#spine/errors.ts';
 import { bandRank, higherBand } from '#spine/risk.ts';
-import {
-  MAX_REVIEW_ROUNDS,
-  type Actor,
-  type Job,
-  type RiskBand,
-  type Stage,
-  type Status,
-} from '#spine/job.ts';
+import { type Actor, type Job, type RiskBand, type Stage, type Status } from '#spine/job.ts';
 
 export type FactoryEvent =
   | { readonly type: 'intake.accepted' }
@@ -100,7 +95,7 @@ function sentBack(to: Stage): Rule {
     actor: 'spine',
     refuse: at('review', 'active'),
     to: (job) =>
-      job.reviewRound < MAX_REVIEW_ROUNDS
+      job.reviewRound < JOBS.maxReviewRounds
         ? { stage: to, status: 'active' }
         : { stage: 'review', status: 'needs-human' },
   };
@@ -157,7 +152,7 @@ const RULES: Readonly<Record<EventType, Rule>> = {
       stage: 'review',
       status: 'active',
       // A round a person granted after the last one stays the last one.
-      reviewRound: Math.min(job.reviewRound + 1, MAX_REVIEW_ROUNDS),
+      reviewRound: Math.min(job.reviewRound + 1, JOBS.maxReviewRounds),
       // A later build may touch more risky paths; the rule band only ever rises.
       ruleBand: higherBand(job.ruleBand, bandOf(event)),
       // Only a job sent back from its pull request has a final band here; it rises along.

@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 
 import { AGENT_NAMES } from 'factory-pack';
+import { RETRO } from 'xype-config';
 
 import { fail, parsed, record, text } from '#spine/browser-checks.ts';
 import { markOf } from '#spine/proposal-host.ts';
 import { hidden, publishable, type Hidden, type Publishable } from '#spine/proposals.ts';
 import { actsOnHost, quoted } from '#spine/public-text.ts';
-import { MIN_JOBS, SIGNAL_NAMES, SIGNALS, type Signal, type SignalJobs } from '#spine/signals.ts';
+import { SIGNAL_NAMES, SIGNALS, type Signal, type SignalJobs } from '#spine/signals.ts';
 
 /** The project's own settings of the factory; the pack is the same for every project. */
 export const OVERLAY_FILES: readonly string[] = [
@@ -28,11 +29,6 @@ export interface RetroProposal {
   readonly change: string;
 }
 
-const MAX_PROPOSALS = 10;
-const MAX_TITLE = 100;
-const MAX_PROBLEM = 800;
-const MAX_CHANGE = 1500;
-
 function named<T extends string>(values: readonly T[], value: unknown, what: string): T {
   return values.find((known) => known === value) ?? fail(`needs a known ${what}`);
 }
@@ -41,7 +37,7 @@ function proposalFrom(value: unknown, index: number): RetroProposal {
   const what = `proposal ${String(index + 1)}`;
   const keys = ['title', 'signal', 'jobs', 'file', 'problem', 'change'];
   const { title, signal, jobs, file, problem, change } = record(value, keys, what);
-  const name = text(title, `the title of ${what}`, MAX_TITLE);
+  const name = text(title, `the title of ${what}`, RETRO.maxTitle);
   // It becomes a public title, outside any code block.
   if (actsOnHost(name)) {
     fail(`has a mention, an issue number, a link, a whole path or a mark in the title of ${what}`);
@@ -52,8 +48,8 @@ function proposalFrom(value: unknown, index: number): RetroProposal {
     signal: named(SIGNAL_NAMES, signal, `signal in ${what}`),
     jobs: [...new Set(jobs.map((job) => text(job, `"jobs" of ${what}`, 20)))],
     file: named(OVERLAY_FILES, file, `file below .factory/ in ${what}`),
-    problem: text(problem, `"problem" of ${what}`, MAX_PROBLEM),
-    change: text(change, `"change" of ${what}`, MAX_CHANGE),
+    problem: text(problem, `"problem" of ${what}`, RETRO.maxProblem),
+    change: text(change, `"change" of ${what}`, RETRO.maxChange),
   };
 }
 
@@ -61,7 +57,8 @@ function proposalFrom(value: unknown, index: number): RetroProposal {
 export function parseRetroDoc(document: string): readonly RetroProposal[] {
   const { proposals } = parsed(document, ['proposals']);
   if (!Array.isArray(proposals)) fail('needs the list "proposals"');
-  if (proposals.length > MAX_PROPOSALS) fail(`has more than ${String(MAX_PROPOSALS)} proposals`);
+  if (proposals.length > RETRO.maxProposals)
+    fail(`has more than ${String(RETRO.maxProposals)} proposals`);
   return proposals.map(proposalFrom);
 }
 
@@ -91,7 +88,7 @@ export function unsupported(
   signals: SignalJobs,
 ): string | undefined {
   const shown = signals.get(signal) ?? [];
-  if (jobs.length < MIN_JOBS) return `it names fewer than ${String(MIN_JOBS)} jobs`;
+  if (jobs.length < RETRO.minJobs) return `it names fewer than ${String(RETRO.minJobs)} jobs`;
   if (!jobs.every((job) => shown.includes(job))) return 'a job it names does not show the signal';
   return undefined;
 }
@@ -106,7 +103,8 @@ export function retroDraft(
   hide: Hidden,
 ): Publishable {
   const { signal, jobs, file, problem, change } = proposal;
-  const block = (words: string): string => quoted(hidden(words, hide), MAX_CHANGE * 2, 'retro');
+  const block = (words: string): string =>
+    quoted(hidden(words, hide), RETRO.maxChange * 2, 'retro');
   const shown = String((counts.signals.get(signal) ?? []).length);
   const body = [
     "The XYPE retro proposes a change to this project's factory, from the records of its own jobs.",

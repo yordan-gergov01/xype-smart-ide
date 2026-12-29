@@ -17,12 +17,14 @@ COPY package.json package-lock.json tsconfig.base.json ./
 COPY clients/webview-ui/package.json ./clients/webview-ui/
 COPY clients/xype-ai/package.json ./clients/xype-ai/
 COPY clients/xype-home/package.json ./clients/xype-home/
+COPY packages/config/package.json ./packages/config/
 COPY packages/design-tokens/package.json ./packages/design-tokens/
 COPY packages/factory-pack/package.json ./packages/factory-pack/
 COPY packages/factory-spine/package.json ./packages/factory-spine/
 # No install scripts: the build needs none.
 RUN --mount=type=cache,target=/root/.npm \
     npm ci --workspace webview-ui --ignore-scripts --no-audit --no-fund
+COPY packages/config ./packages/config
 COPY packages/design-tokens ./packages/design-tokens
 COPY clients/webview-ui ./clients/webview-ui
 RUN npm run build --workspace webview-ui

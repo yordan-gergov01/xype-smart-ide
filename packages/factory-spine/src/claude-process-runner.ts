@@ -1,6 +1,8 @@
 import type { ChildProcess } from 'node:child_process';
 import { basename, isAbsolute } from 'node:path';
 
+import { CLAUDE, PROGRAMS } from 'xype-config';
+
 import { PackError, stageGuard } from 'factory-pack';
 
 import { RunnerAbortedError, RunnerError, RunnerRefusedError } from '#spine/errors.ts';
@@ -67,8 +69,6 @@ export const SIGN_IN_VARIABLES =
 
 const WITHHELD = [...BILLING_VARIABLES, ...CODE_HOST_VARIABLES, HUB_VARIABLES, SIGN_IN_VARIABLES];
 
-const STDERR_TAIL = 4096;
-
 /** `env` without billing variables and without credentials for anything but Claude itself: what every `claude` gets. */
 export function childEnv(env: ClaudeProcessRunnerOptions['env']): Record<string, string> {
   const out: Record<string, string> = {};
@@ -111,7 +111,7 @@ export class ClaudeProcessRunner implements ClaudeRunner {
     }
     this.#executable = options.executable;
     this.#env = childEnv(options.env);
-    this.#graceMs = options.graceMs ?? 3000;
+    this.#graceMs = options.graceMs ?? CLAUDE.graceMs;
   }
 
   async run(stage: StageRun, signal: AbortSignal): Promise<StageResult> {
@@ -195,7 +195,7 @@ class Watch {
       this.#lines.end();
     });
     this.#child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
-      this.#stderr = (this.#stderr + chunk).slice(-STDERR_TAIL);
+      this.#stderr = (this.#stderr + chunk).slice(-PROGRAMS.stderrTail);
     });
     for (const stream of [this.#child.stdout, this.#child.stderr]) {
       stream?.on('error', (error) => {
