@@ -10,20 +10,24 @@ export interface Changes {
   readonly board: number;
   readonly spending: number;
   readonly cycleTime: number;
+  readonly evaluation: number;
 }
 
-const NOTHING: Changes = { board: 0, spending: 0, cycleTime: 0 };
+const NOTHING: Changes = { board: 0, spending: 0, cycleTime: 0, evaluation: 0 };
 
 const AFFECTED: Readonly<Record<LiveItem, readonly (keyof Changes)[]>> = {
   // A new stream starts from now: whatever happened before it opened is read again.
-  ready: ['board', 'spending', 'cycleTime'],
+  ready: ['board', 'spending', 'cycleTime', 'evaluation'],
   'job.created': ['board'],
-  'job.transition': ['board', 'cycleTime'],
+  // A job is evaluated once it ended, and what it did is told before that.
+  'job.transition': ['board', 'cycleTime', 'evaluation'],
   'agent.finished': ['board', 'spending'],
   // Events arrive in any order, and any of them can be the first the hub hears of a job.
   'verdict.recorded': ['board'],
   'checks.finished': ['board'],
   'trouble.recorded': ['board'],
+  'findings.settled': ['board'],
+  'answer.checked': ['board'],
 };
 
 function countChange(changes: Changes, item: LiveItem): Changes {

@@ -136,8 +136,9 @@ describe('jobs reported to the hub', { timeout: 120_000 }, () => {
     wiring = { ...wiring, browser };
     await wholeJob();
     expect(await cli('finish-unverified', 'issue-5')).toBe(0);
-    expect(sink.stored.at(-3)).toMatchObject({ type: 'agent.finished', agent: 'verifier' });
-    expect(sink.stored.slice(-2)).toMatchObject([
+    expect(sink.stored.slice(-4)).toMatchObject([
+      { type: 'agent.finished', agent: 'verifier' },
+      { type: 'answer.checked', agent: 'verifier', accepted: true },
       { name: 'verify.failed', actor: 'spine', entered: { status: 'needs-human' } },
       { name: 'verify.waived', actor: 'human', entered: { stage: 'verify', status: 'done' } },
     ]);

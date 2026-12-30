@@ -10,10 +10,17 @@ export interface Port {
   onMessage(listener: (message: unknown) => void): () => void;
 }
 
+/** The calls that ask about a period. */
+const REPORTS = ['spending', 'cycle-time', 'evaluation'] as const;
+
 /** `id` names one call; the page counts them up. */
 export type PageCall =
   | { readonly kind: 'sign-in'; readonly clientId: string; readonly clientSecret: string }
-  | { readonly kind: 'spending' | 'cycle-time'; readonly first: string; readonly last: string }
+  | {
+      readonly kind: (typeof REPORTS)[number];
+      readonly first: string;
+      readonly last: string;
+    }
   | { readonly kind: 'board' | 'follow' };
 
 export type PageMessage =
@@ -60,11 +67,6 @@ function parseCall(kind: unknown, parts: Record<string, unknown>): PageCall | un
     case 'board':
     case 'follow':
       return { kind };
-    case 'spending':
-    case 'cycle-time': {
-      const { first, last } = parts;
-      return isDay(first) && isDay(last) ? { kind, first, last } : undefined;
-    }
     case 'sign-in': {
       const { clientId, clientSecret } = parts;
       return isText(clientId) && isText(clientSecret)
@@ -72,6 +74,16 @@ function parseCall(kind: unknown, parts: Record<string, unknown>): PageCall | un
         : undefined;
     }
     default:
-      return undefined;
+      return parseReport(kind, parts);
   }
+}
+
+function parseReport(
+  kind: unknown,
+  { first, last }: Record<string, unknown>,
+): PageCall | undefined {
+  const report = REPORTS.find((known) => known === kind);
+  return report !== undefined && isDay(first) && isDay(last)
+    ? { kind: report, first, last }
+    : undefined;
 }

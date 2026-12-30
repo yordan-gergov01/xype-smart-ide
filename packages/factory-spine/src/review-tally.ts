@@ -2,19 +2,16 @@ import { REVIEW_LENSES, type ReviewLens } from 'factory-pack';
 import { JOBS } from 'xype-config';
 
 import { DocumentRefusedError } from '#spine/errors.ts';
-import { blocks, checkAnswers, checkReview, type Finding } from '#spine/review-docs.ts';
+import {
+  blocks,
+  checkAnswers,
+  checkReview,
+  tallies,
+  type Finding,
+  type LensTally,
+} from '#spine/review-docs.ts';
 import { REFUTE } from '#spine/review-steps.ts';
 import { firstWord, type StageOutput } from '#spine/stage-io.ts';
-
-/** What became of one lens's findings in one round. */
-export interface LensTally {
-  readonly lens: ReviewLens;
-  /** Blockers and majors. */
-  readonly raised: number;
-  /** Those of them that the refuter rejected. */
-  readonly refuted: number;
-  readonly minors: number;
-}
 
 /** The rounds of a job that are still on disk. */
 export interface ReviewTally {
@@ -44,16 +41,7 @@ async function roundOf(read: Reader): Promise<readonly LensTally[]> {
   }
   const answered = findings.some(blocks);
   const refuted = answered ? checkAnswers(verdict(await read(REFUTE)), findings) : [];
-  return lenses.map((lens) => {
-    const own = findings.filter((finding) => finding.lens === lens);
-    const raised = own.filter(blocks).length;
-    return {
-      lens,
-      raised,
-      refuted: refuted.filter((finding) => finding.lens === lens).length,
-      minors: own.length - raised,
-    };
-  });
+  return tallies(lenses, findings, refuted);
 }
 
 /**

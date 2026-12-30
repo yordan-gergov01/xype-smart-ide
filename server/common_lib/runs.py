@@ -21,10 +21,12 @@ from common_lib.factory import (
 HISTORY_RANK = {
     EventType.JOB_CREATED: 0,
     EventType.AGENT_FINISHED: 1,
-    EventType.VERDICT_RECORDED: 2,
-    EventType.CHECKS_FINISHED: 3,
-    EventType.TROUBLE_RECORDED: 4,
-    EventType.JOB_TRANSITION: 5,
+    EventType.ANSWER_CHECKED: 2,
+    EventType.VERDICT_RECORDED: 3,
+    EventType.CHECKS_FINISHED: 4,
+    EventType.TROUBLE_RECORDED: 5,
+    EventType.FINDINGS_SETTLED: 6,
+    EventType.JOB_TRANSITION: 7,
 }
 
 

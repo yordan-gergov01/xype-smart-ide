@@ -33,6 +33,16 @@ export function counted(count: number, one: string): string {
   return `${whole(count)} ${one}${count === 1 ? '' : 's'}`;
 }
 
+/** `of` must not be 0: a share of nothing is no number. */
+export function percent(hits: number, of: number): string {
+  return `${String(Math.round((hits / of) * 100))}%`;
+}
+
+/** `reviewer-code` as `Reviewer code`. */
+export function named(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1).replaceAll('-', ' ');
+}
+
 /** The two largest units: `3 d 4 h`, `1 h 40 min`, `45 s`. */
 export function duration(seconds: number): string {
   if (seconds < 59.5) return `${String(Math.round(seconds))} s`;

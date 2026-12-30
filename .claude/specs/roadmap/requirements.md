@@ -17,10 +17,10 @@ The stages are in [docs/plan.md](../../../docs/plan.md), their slices in [slices
 | 3.2 | Start, follow, stop, repeat checks and recover a job in the program; no terminal in ordinary use | 11 | 1 | there since 1.3; real use in 2.6 |
 | 3.3 | XYPE Factory as the only name, in the program, its installer, folders, extensions, docs, workflows and messages; old installations and data go on working | 28 | 2 | since 2.1 (ADR-0063); missing: the repository on GitHub, a real upgrade in 2.6 |
 | 3.4 | The dashboard says what happened, where, why and what to improve; views by project, agent and job, trends, filters, the evidence behind a number; measured and judged apart; every score defined; speed is not the goal | 2 | 2 | partly there: Spending, Cycle time, `scores`, `retro` |
-| 3.4e | Jobs by how they ended, time per stage, retries, turns, tool calls, use and cost | 12 | 2 | recorded since 2.2 (ADR-0064); shown in 2.3 |
-| 3.4a | Right the first time, rework, escalations, time and cost per success, refused reviews, failed checks, escaped defects, runs without progress, complete outputs | 11 | 2 | partly there |
-| 3.4q | Tests, coverage, mutation, static analysis, security, architecture, regressions, defects after the merge, reopened tickets | 9 | 2, and 7 for defects after the merge | partly there |
-| 3.4r | Findings by reviewer and severity, accepted, refused and refuted; problems of the architecture that come back | 6 | 2 | partly there |
+| 3.4e | Jobs by how they ended, time per stage, retries, turns, tool calls, use and cost | 12 | 2 | recorded since 2.2 (ADR-0064); jobs, turns, time and cost shown since 2.3, the rest in 2.4 |
+| 3.4a | Right the first time, rework, escalations, time and cost per success, refused reviews, failed checks, escaped defects, runs without progress, complete outputs | 11 | 2, and 7 for defects reported after the merge | shown since 2.3 |
+| 3.4q | Tests, coverage, mutation, static analysis, security, architecture, regressions, defects after the merge, reopened tickets | 9 | 2, 5 for numbers from inside the checks, 7 for defects after the merge | checks and security shown since 2.3 |
+| 3.4r | Findings by reviewer and severity, accepted, refused and refuted; problems of the architecture that come back | 6 | 2, and 5 for problems that come back | shown since 2.3 |
 | 3.4s | Slow stages, failed connections, queue, Docker, recovered locks, failed installs, limits, providers | 20 | 2 | recorded since 2.2 (1 to 8); shown in 2.4 |
 | 3.5 | A README for senior engineers about what is really there: structure, engine, agents, states, security, checks, dashboard, setup, build, tests, platforms, limits, ADRs | 40 | 2; the parts on macOS in 9 | not started |
 | 3.6 | An installer under the new name, tried fresh, as an upgrade and at removal; then one real task from issue to checked result, with its evidence and every step a person had to help with | 17 | 2 | installer there, the test is not |

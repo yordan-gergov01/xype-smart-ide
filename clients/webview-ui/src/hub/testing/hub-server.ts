@@ -116,6 +116,7 @@ export class HubServer implements HubWorld {
     if (!this.#allowed(request)) return [401, { error: 'invalid_token' }];
     if (path === 'board') return [200, ANSWERS.board];
     if (path === 'spending') return [200, ANSWERS.spending];
+    if (path === 'evaluation') return [200, ANSWERS.evaluation];
     return path === 'cycle-time' ? [200, ANSWERS.cycle_time] : [404, { error: 'not_found' }];
   }
 

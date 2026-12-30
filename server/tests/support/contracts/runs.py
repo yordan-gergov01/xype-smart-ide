@@ -11,6 +11,7 @@ from decimal import Decimal
 from backend.services.auth import UserStore
 from backend.services.runs import RunQueries, RunStore
 from common_lib.auth import Principal
+from common_lib.evaluation import Share
 from common_lib.factory import (
     Actor,
     AgentName,
@@ -26,6 +27,8 @@ from common_lib.factory import (
 from common_lib.runs import CycleTime, JobCard, JobFilter, Spend, Spread, Window
 from common_lib.tuning import TOP_MODELS
 from support.contracts.auth import new_user
+from support.evaluated_jobs import COUNTED_BY_HAND, evaluated_jobs
+from support.evaluation import NOTHING_COUNTED
 from support.runs import OPUS, SONNET, JobScript, whole_job
 
 START = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
@@ -337,6 +340,34 @@ async def assert_recreated_jobs_stay_apart(world: World) -> None:
     assert second.ref == JobRef("acme/shop", 7, START + timedelta(days=1))
 
 
+async def assert_the_evaluation_matches_a_count_by_hand(world: World) -> None:
+    who = await world.member()
+    # Backwards: a job is what its events say, not the order in which they came.
+    await world.store.append(who, list(reversed(evaluated_jobs(START))))
+    report = await world.queries.evaluation(who.team_id, DAY)
+    assert report == COUNTED_BY_HAND
+    stranger = await world.member()
+    assert await world.queries.evaluation(stranger.team_id, DAY) == NOTHING_COUNTED
+
+
+async def assert_every_help_of_a_person_counts(world: World) -> None:
+    """Each word that says a person helped is enough by itself."""
+    words = (
+        TransitionName.RESUME,
+        TransitionName.SPEC_CHANGES_REQUESTED,
+        TransitionName.LIMIT_RAISED,
+        TransitionName.CHECKS_AGAIN,
+    )
+    for word in words:
+        who, job = await world.member(), JobScript(START)
+        helped = job.move(word, Stage.BUILD, actor=Actor.HUMAN)
+        merged = job.move(TransitionName.MERGE_DONE, Stage.VERIFY, actor=Actor.HUMAN)
+        await world.store.append(who, [helped, merged])
+        report = await world.queries.evaluation(who.team_id, DAY)
+        assert report.jobs.untouched == Share(0, 1), word
+        assert (report.merged_work, report.rejected_cost_usd) == (None, None)
+
+
 CONTRACT: tuple[Callable[[World], Awaitable[None]], ...] = (
     assert_a_whole_job_is_stored,
     assert_the_verify_stage_is_stored,
@@ -354,4 +385,6 @@ CONTRACT: tuple[Callable[[World], Awaitable[None]], ...] = (
     assert_cycle_time_separates_work_from_waiting,
     assert_a_cycle_ends_with_the_merge,
     assert_recreated_jobs_stay_apart,
+    assert_the_evaluation_matches_a_count_by_hand,
+    assert_every_help_of_a_person_counts,
 )

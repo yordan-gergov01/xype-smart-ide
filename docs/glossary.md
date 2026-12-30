@@ -140,6 +140,10 @@ _Avoid_: quota
 
 **Finding**: one problem a reviewer reports, with a severity (blocker, major, minor) and a concrete failure scenario; blockers and majors send the change back.
 
+**Settled findings**: how many findings of each severity a lens raised in a round and how many the refuter rejected, counted once the round has its outcome.
+
+**Evaluation report**: the hub's counts of how agents, checks and reviews did in the jobs that ended in a period; no total score.
+
 **Refuter**: the agent that tries to refute each finding before it counts.
 
 **Contested finding**: a security finding the refuter rejected on the medium or high band; it makes the change high risk and stays for the person who merges.
@@ -227,7 +231,7 @@ _Avoid_: server (when the hub is meant), backend (that is the hub's API process)
 **Run store**: the hub's tables of job metadata across projects: jobs, stage transitions, verdicts, risk bands, times and estimated cost.
 _Avoid_: job store (that is the spine's local `JobStore`)
 
-**Factory event**: one message a spine sends the hub about a job: created, a transition, a finished agent run or a review verdict; metadata only (ADR-0047).
+**Factory event**: one message a spine sends the hub about a job: created, a transition, a finished agent run or run of the checks, a trouble, a review verdict, settled findings or a checked document; metadata only (ADR-0047).
 
 **Ledger**: the hub's `job_events` table, one row per accepted factory event; it makes repeats harmless and orders the live stream.
 

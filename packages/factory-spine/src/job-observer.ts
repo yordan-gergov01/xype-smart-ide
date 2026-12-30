@@ -1,6 +1,7 @@
 import type { AgentName, ReviewLens } from 'factory-pack';
 
 import type { Job } from '#spine/job.ts';
+import type { LensTally } from '#spine/review-docs.ts';
 import type { BoxFacts, Tokens, ToolCounts, Trouble } from '#spine/run-facts.ts';
 import type { Halt } from '#spine/run-guard.ts';
 import type { Busy, StageResult } from '#spine/runner.ts';
@@ -42,6 +43,12 @@ export interface ChecksRun {
   readonly box?: BoxFacts;
 }
 
+/** Whether the form of an agent's document was right. */
+export interface Answer {
+  readonly agent: AgentName;
+  readonly accepted: boolean;
+}
+
 export type ReviewWord = 'PASS' | 'CHANGES';
 
 /**
@@ -55,6 +62,9 @@ export interface JobObserver {
   checksRan(job: Job, run: ChecksRun): Promise<void>;
   troubled(job: Job, trouble: Trouble, at: Date): Promise<void>;
   reviewed(job: Job, lens: ReviewLens, verdict: ReviewWord, at: Date): Promise<void>;
+  /** After the refuter: `reviewed` says what the reviewer said, this what is left of it. */
+  settled(job: Job, tally: LensTally, at: Date): Promise<void>;
+  answered(job: Job, answer: Answer, at: Date): Promise<void>;
 }
 
 const nothing = (): Promise<void> => Promise.resolve();
@@ -67,4 +77,6 @@ export const NO_OBSERVER: JobObserver = {
   checksRan: nothing,
   troubled: nothing,
   reviewed: nothing,
+  settled: nothing,
+  answered: nothing,
 };

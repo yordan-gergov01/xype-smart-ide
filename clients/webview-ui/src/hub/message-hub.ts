@@ -6,7 +6,16 @@ import {
   SignInRefusedError,
   type HubError,
 } from './errors.ts';
-import type { Board, Credentials, CycleTime, Hub, LiveItem, Period, Spending } from './hub.ts';
+import type {
+  Board,
+  Credentials,
+  CycleTime,
+  Evaluation,
+  Hub,
+  LiveItem,
+  Period,
+  Spending,
+} from './hub.ts';
 import {
   LONGEST_TEXT,
   type HubMessage,
@@ -96,6 +105,10 @@ export class MessageHub implements Hub {
 
   async cycleTime({ first, last }: Period, signal: AbortSignal): Promise<CycleTime> {
     return (await this.#call({ kind: 'cycle-time', first, last }, signal)) as CycleTime;
+  }
+
+  async evaluation({ first, last }: Period, signal: AbortSignal): Promise<Evaluation> {
+    return (await this.#call({ kind: 'evaluation', first, last }, signal)) as Evaluation;
   }
 
   async *follow(signal: AbortSignal): AsyncGenerator<LiveItem> {

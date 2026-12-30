@@ -39,8 +39,8 @@ async def test_a_batch_is_stored_once(hub: Harness) -> None:
         first = await http.post(URL, json=body, headers=headers)
         again = await http.post(URL, json=body, headers=headers)
         listed = (await http.get("/api/v1/jobs", headers=headers)).json()["jobs"]
-    assert (first.status_code, first.json()) == (200, {"accepted": 19, "ignored": 0})
-    assert again.json() == {"accepted": 0, "ignored": 19}
+    assert (first.status_code, first.json()) == (200, {"accepted": 21, "ignored": 0})
+    assert again.json() == {"accepted": 0, "ignored": 21}
     assert [(job["issue"], job["status"]) for job in listed] == [(7, "done")]
 
 
@@ -64,6 +64,8 @@ def _samples() -> dict[str, dict[str, Any]]:  # reason: JSON built by hand
         "measured": wire(measured(job.ran(AgentName.BUILDER, "opus", "1"))),
         "checks": wire(job.checked(ChecksOutcome.FAILED, BOX)),
         "trouble": wire(job.troubled(Trouble.DOCKER)),
+        "findings": wire(job.settled(Lens.CODE, majors=1)),
+        "answer": wire(job.answered(AgentName.INTAKE)),
     }
 
 
@@ -93,6 +95,16 @@ FUTURE = (NOW + timedelta(hours=1)).isoformat()
         ("created", "job.repository", "acme/.."),
         ("created", "job.repository", "acme/shop/src/billing.py"),
         ("verdict", "lens", "speed"),
+        ("findings", "title", SECRET),
+        ("findings", "lens", SECRET),
+        ("findings", "majors", "1"),
+        ("findings", "minors", -1),
+        ("findings", "blockers", MISSING),
+        # More refuted than raised.
+        ("findings", "refuted", 2),
+        ("answer", "agent", "planner"),
+        ("answer", "accepted", 1),
+        ("answer", "problem", SECRET),
         # Shapes: no coercion of numbers, booleans or times.
         ("run", "turns", "12"),
         ("run", "turns", -1),
@@ -225,8 +237,8 @@ async def test_accepted_events_are_counted_once(hub: Harness) -> None:
             await http.post(URL, json=body, headers=headers)
         metrics = (await http.get("/metrics")).text
     for line in (
-        'xype_factory_events_total{outcome="accepted"} 19.0',
-        'xype_factory_events_total{outcome="ignored"} 19.0',
+        'xype_factory_events_total{outcome="accepted"} 21.0',
+        'xype_factory_events_total{outcome="ignored"} 21.0',
         'xype_factory_transitions_total{outcome="waiting-human",stage="spec"} 1.0',
         'xype_factory_transitions_total{outcome="active",stage="merge"} 1.0',
         'xype_factory_stage_duration_seconds_sum{stage="spec-approval",status="waiting-human"} '

@@ -5,8 +5,10 @@ this package."""
 from common_lib.models.base import Base
 from common_lib.models.runs import (
     AgentRun,
+    AnswerChecked,
     BoxUse,
     ChecksRun,
+    FindingsSettled,
     Job,
     JobEvent,
     Project,
@@ -18,9 +20,11 @@ from common_lib.models.tenancy import RefreshToken, Team, User
 
 __all__ = [
     "AgentRun",
+    "AnswerChecked",
     "Base",
     "BoxUse",
     "ChecksRun",
+    "FindingsSettled",
     "Job",
     "JobEvent",
     "Project",

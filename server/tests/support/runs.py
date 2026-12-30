@@ -4,24 +4,27 @@ contract in support/contracts/runs.py holds the fake to the Postgres adapter's b
 import itertools
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Hashable, Iterable, Sequence
+from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from common_lib.auth import Principal
 from common_lib.errors import DependencyUnavailableError
+from common_lib.evaluation import Evaluation
 from common_lib.factory import (
     HUMAN_STATUSES,
     OPEN_STATUSES,
     Actor,
     AgentName,
     AgentRun,
+    AnswerChecked,
     BoxUse,
     BusyCalls,
     ChecksOutcome,
     ChecksRun,
     FactoryEvent,
+    FindingsSettled,
     JobCreated,
     JobRef,
     JobState,
@@ -58,6 +61,7 @@ from common_lib.runs import (
     history_order,
 )
 from common_lib.tuning import TOP_MODELS
+from support.evaluation import evaluate, percentile
 
 
 @dataclass(frozen=True)
@@ -68,17 +72,8 @@ class _Stored:
     event: FactoryEvent
 
 
-def _percentile(values: Iterable[float], fraction: float) -> float:
-    """Linear interpolation, as Postgres' `percentile_cont`."""
-    ordered = sorted(values)
-    place = fraction * (len(ordered) - 1)
-    low = int(place)
-    high = min(low + 1, len(ordered) - 1)
-    return ordered[low] + (ordered[high] - ordered[low]) * (place - low)
-
-
 def _spread(values: Sequence[float]) -> Spread:
-    return Spread(_percentile(values, 0.5), _percentile(values, 0.9))
+    return Spread(percentile(values, 0.5), percentile(values, 0.9))
 
 
 def _spend(runs: Sequence[AgentRun]) -> Spend:
@@ -239,6 +234,14 @@ class FakeRunStore:
         ]
         return CycleTime(len(merges), _spread(totals), _spread(waits), stages)
 
+    async def evaluation(self, team_id: uuid.UUID, window: Window) -> Evaluation:
+        self._check()
+        jobs: dict[uuid.UUID, list[FactoryEvent]] = defaultdict(list)
+        for stored in self._events:
+            if stored.team_id == team_id:
+                jobs[stored.job_id].append(stored.event)
+        return evaluate(jobs.values(), lambda at: _within(at, window))
+
 
 def _within(at: datetime, window: Window) -> bool:
     return window.first <= at.astimezone(UTC).date() <= window.last
@@ -317,6 +320,24 @@ class JobScript:
     def verdict(self, lens: Lens, verdict: Verdict) -> ReviewVerdict:
         return ReviewVerdict(uuid.uuid4(), self.ref, self.now, lens, self._round, verdict)
 
+    def settled(
+        self, lens: Lens, *, blockers: int = 0, majors: int = 0, minors: int = 0, refuted: int = 0
+    ) -> FindingsSettled:
+        return FindingsSettled(
+            event_id=uuid.uuid4(),
+            job=self.ref,
+            at=self.now,
+            lens=lens,
+            review_round=self._round,
+            blockers=blockers,
+            majors=majors,
+            minors=minors,
+            refuted=refuted,
+        )
+
+    def answered(self, agent: AgentName, *, accepted: bool = True) -> AnswerChecked:
+        return AnswerChecked(uuid.uuid4(), self.ref, self.now, self._at[0], agent, accepted)
+
 
 BOX = BoxUse(install_ms=30_000, installed=True, peak_mb=812, cpu_ms=64_000, out_of_memory=False)
 
@@ -356,7 +377,9 @@ def whole_job(created_at: datetime, *, issue: int = 7) -> list[FactoryEvent]:
         job.troubled(Trouble.DOCKER),
         job.move(name.GATE_PASSED, Stage.REVIEW, band=RiskBand.MEDIUM),
         job.wait(4).ran(AgentName.REVIEWER_CODE, SONNET, "0.50"),
+        job.answered(AgentName.REVIEWER_CODE),
         job.verdict(Lens.CODE, Verdict.PASS),
+        job.settled(Lens.CODE, minors=2),
         job.move(name.REVIEW_PASSED, Stage.RISK),
         job.wait(3).move(name.RISK_ASSESSED, Stage.PR, band=RiskBand.HIGH),
         job.wait(3).move(name.PR_OPENED, Stage.MERGE, Status.WAITING_HUMAN, pr=52),

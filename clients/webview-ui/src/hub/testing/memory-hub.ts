@@ -3,6 +3,7 @@ import type {
   Board,
   Credentials,
   CycleTime,
+  Evaluation,
   EventType,
   Hub,
   LiveItem,
@@ -10,7 +11,13 @@ import type {
   Spending,
 } from '@/hub/hub.ts';
 import type { HubWorld } from './hub-contract.ts';
-import { SAMPLE_BOARD, SAMPLE_CREDENTIALS, SAMPLE_CYCLE_TIME, SAMPLE_SPENDING } from './samples.ts';
+import {
+  SAMPLE_BOARD,
+  SAMPLE_CREDENTIALS,
+  SAMPLE_CYCLE_TIME,
+  SAMPLE_EVALUATION,
+  SAMPLE_SPENDING,
+} from './samples.ts';
 
 /** The hub in memory, and the world behind it: what it answers and when it breaks. */
 export class MemoryHub implements Hub, HubWorld {
@@ -18,6 +25,7 @@ export class MemoryHub implements Hub, HubWorld {
   boardAnswer: Board = SAMPLE_BOARD;
   spendingAnswer: Spending = SAMPLE_SPENDING;
   cycleTimeAnswer: CycleTime = SAMPLE_CYCLE_TIME;
+  evaluationAnswer: Evaluation = SAMPLE_EVALUATION;
   /** What was asked, oldest first: `board`, `spending 2026-12-07 2026-12-20`, `follow`. */
   readonly asked: string[] = [];
   #down = false;
@@ -65,6 +73,10 @@ export class MemoryHub implements Hub, HubWorld {
 
   cycleTime({ first, last }: Period, signal: AbortSignal): Promise<CycleTime> {
     return this.#answer(`cycle-time ${first} ${last}`, signal, () => this.cycleTimeAnswer);
+  }
+
+  evaluation({ first, last }: Period, signal: AbortSignal): Promise<Evaluation> {
+    return this.#answer(`evaluation ${first} ${last}`, signal, () => this.evaluationAnswer);
   }
 
   async *follow(signal: AbortSignal): AsyncGenerator<LiveItem> {

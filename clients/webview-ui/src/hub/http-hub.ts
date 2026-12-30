@@ -3,6 +3,7 @@ import { DASHBOARD } from 'xype-config';
 import {
   readBoard,
   readCycleTime,
+  readEvaluation,
   readEventType,
   readSpending,
   readTokens,
@@ -17,7 +18,16 @@ import {
   SignInRefusedError,
 } from './errors.ts';
 import { streamMessages } from './event-stream.ts';
-import type { Board, Credentials, CycleTime, Hub, LiveItem, Period, Spending } from './hub.ts';
+import type {
+  Board,
+  Credentials,
+  CycleTime,
+  Evaluation,
+  Hub,
+  LiveItem,
+  Period,
+  Spending,
+} from './hub.ts';
 import { TokenSession } from './token-session.ts';
 
 /** What `HttpHub` needs of `fetch`; the extension brings one that trusts a local hub's CA. */
@@ -74,6 +84,10 @@ export class HttpHub implements Hub {
 
   cycleTime(period: Period, signal: AbortSignal): Promise<CycleTime> {
     return this.#read(`cycle-time?${periodQuery(period)}`, signal, readCycleTime);
+  }
+
+  evaluation(period: Period, signal: AbortSignal): Promise<Evaluation> {
+    return this.#read(`evaluation?${periodQuery(period)}`, signal, readEvaluation);
   }
 
   async *follow(signal: AbortSignal): AsyncGenerator<LiveItem> {

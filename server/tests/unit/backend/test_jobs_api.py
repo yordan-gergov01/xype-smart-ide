@@ -75,7 +75,7 @@ async def test_the_board_shows_open_jobs_by_stage(hub: Harness) -> None:
         "updated_at": "2026-12-01T09:13:00Z",
         "finished_at": None,
     }
-    assert board["position"] == "29"
+    assert board["position"] == "31"
     assert sum(column["total"] for column in board["columns"]) == 2
 
 
@@ -103,7 +103,7 @@ async def test_a_jobs_history_is_paged(hub: Harness) -> None:
         first = await _get(http, headers, path, limit=11)
         rest = await _get(http, headers, path, limit=11, after=first["next"])
     entries = [*first["entries"], *rest["entries"]]
-    assert (len(entries), rest["next"]) == (19, None)
+    assert (len(entries), rest["next"]) == (21, None)
     assert [e["type"] for e in entries[:3]] == ["job.created", "agent.finished", "job.transition"]
     assert entries[1]["estimated_cost_usd"] == 0.25
     gate = next(e for e in entries if e.get("name") == "gate.passed")
@@ -121,6 +121,10 @@ async def test_a_jobs_history_is_paged(hub: Harness) -> None:
     assert (trouble["trouble"], trouble["stage"]) == ("docker", "gate")
     verdict = next(e for e in entries if e["type"] == "verdict.recorded")
     assert (verdict["lens"], verdict["verdict"], verdict["review_round"]) == ("code", "pass", 1)
+    findings = next(e for e in entries if e["type"] == "findings.settled")
+    assert (findings["lens"], findings["minors"], findings["refuted"]) == ("code", 2, 0)
+    answer = next(e for e in entries if e["type"] == "answer.checked")
+    assert (answer["agent"], answer["accepted"]) == ("reviewer-code", True)
 
 
 async def test_spending_and_cycle_time(hub: Harness) -> None:
@@ -143,6 +147,27 @@ async def test_spending_and_cycle_time(hub: Harness) -> None:
     assert cycle["waiting"]["median_seconds"] == 3600
     assert cycle["stages"][0]["stage"] == "intake"
     assert (before["jobs"], before["total"], before["stages"]) == (0, None, [])
+
+
+async def test_the_evaluation_of_ended_jobs(hub: Harness) -> None:
+    headers = await bearer(hub)
+    async with hub.client() as http:
+        await _send(http, headers, 1)
+        report = await _get(http, headers, "evaluation")
+        before = await _get(http, headers, "evaluation", to="2026-11-30")
+    assert (report["first"], report["last"]) == ("2026-11-03", "2026-12-02")
+    jobs = report["jobs"]
+    assert (jobs["merged"], jobs["rejected"], jobs["extra_builds"]) == (1, 0, 0)
+    once = {"hits": 1, "of": 1}
+    assert jobs["first_time"] == {"spec": once, "checks": once, "review": once}
+    assert report["merged_work"]["estimated_cost_usd"] == 3.75
+    assert report["checks"] == {"passed": 1, "failed": 0, "timed_out": 0, "stopped": 0}
+    builder = next(row for row in report["agents"] if row["agent"] == "builder")
+    assert builder["no_progress"] == {"hits": 0, "of": 1}
+    assert builder["accepted"] == {"hits": 0, "of": 0}
+    (code,) = report["lenses"]
+    assert (code["changes"], code["findings"]["minors"]) == ({"hits": 0, "of": 1}, 2)
+    assert (before["merged_work"], before["agents"], before["lenses"]) == (None, [], [])
 
 
 @pytest.mark.parametrize(
@@ -168,7 +193,16 @@ async def test_bad_queries_are_refused(hub: Harness, path: str) -> None:
     assert (response.status_code, response.json()) == (422, {"error": "invalid_request"})
 
 
-READS = ["board", "jobs", "jobs/{id}", "jobs/{id}/history", "spending", "cycle-time", "stream"]
+READS = [
+    "board",
+    "jobs",
+    "jobs/{id}",
+    "jobs/{id}/history",
+    "spending",
+    "cycle-time",
+    "evaluation",
+    "stream",
+]
 
 
 @pytest.mark.parametrize("path", READS)
@@ -191,6 +225,7 @@ async def test_another_teams_jobs_are_invisible(hub: Harness, clock: FakeClock) 
         assert (await _get(http, theirs, "jobs", after=job_id))["jobs"] == []
         assert (await _get(http, theirs, "spending"))["total"]["runs"] == 0
         assert (await _get(http, theirs, "cycle-time"))["jobs"] == 0
+        assert (await _get(http, theirs, "evaluation"))["jobs"]["merged"] == 0
         for path in (f"jobs/{job_id}", f"jobs/{job_id}/history", f"stream?job_id={job_id}"):
             response = await http.get(f"/api/v1/{path}", headers=theirs)
             assert (response.status_code, response.json()) == (404, {"error": "not_found"})

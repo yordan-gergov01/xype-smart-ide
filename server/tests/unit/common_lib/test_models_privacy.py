@@ -42,6 +42,9 @@ REVIEWED_TEXT_COLUMNS = {
     "checks_runs.outcome": "enum (CHECK)",
     "troubles.stage": "enum (CHECK)",
     "troubles.trouble": "enum (CHECK)",
+    "settled_findings.lens": "enum (CHECK)",
+    "checked_answers.stage": "enum (CHECK)",
+    "checked_answers.agent": "enum (CHECK)",
     "verdicts.lens": "enum (CHECK)",
     "verdicts.verdict": "enum (CHECK)",
 }
@@ -55,6 +58,8 @@ RUN_STORE = (
     "checks_runs",
     "box_uses",
     "troubles",
+    "settled_findings",
+    "checked_answers",
 )
 
 

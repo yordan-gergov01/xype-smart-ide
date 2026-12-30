@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from support.runs import JobScript, whole_job
 
+from common_lib.evaluation import FIRST_TIME, HELPED
 from common_lib.factory import (
     AgentName,
     BusyCalls,
@@ -70,6 +71,14 @@ def test_counted_words_match_the_typescript_ones() -> None:
     assert tools == [field.name for field in fields(ToolCalls)]
     busy = _words("factory-spine/src/runner.ts", "BUSY")
     assert busy == [field.name for field in fields(BusyCalls)]
+
+
+def test_the_report_counts_as_the_scores_do() -> None:
+    text = (PACKAGES / "factory-spine/src/scores.ts").read_text("utf-8")
+    helped = text.split("const HELPED: readonly EventType[] = [")[1].split("]")[0]
+    assert re.findall(r"'([^']+)'", helped) == [str(name) for name in HELPED]
+    first = re.findall(r"firstTime\(jobs, '([^']+)', '([^']+)'\)", text)
+    assert first == [(str(stage), str(name)) for stage, name in FIRST_TIME.items()]
 
 
 def test_transitions_match_the_spines_events() -> None:
@@ -153,7 +162,7 @@ def test_events_of_one_moment_have_a_fixed_order() -> None:
     assert [event_seq(event) for event in events] == [0, None, None, 1, 2]
     late_first = events[::-1]
     assert sorted(late_first, key=history_order) == events
-    assert history_order(step) == (START, 5, 1, step.event_id)
+    assert history_order(step) == (START, 7, 1, step.event_id)
 
 
 def test_state_does_not_depend_on_the_order_of_events() -> None:

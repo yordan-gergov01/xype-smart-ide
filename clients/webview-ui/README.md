@@ -1,6 +1,6 @@
 # webview-ui
 
-The dashboard: every factory job of a team, from the hub's metadata (ADR-0046, ADR-0051, ADR-0054). One React app for the browser and the IDE. Views: **Board**, **Spending** (estimated cost), **Cycle time**. Inbox comes in Phase 6; Productivity is not defined yet.
+The dashboard: every factory job of a team, from the hub's metadata (ADR-0046, ADR-0051, ADR-0054). One React app for the browser and the IDE. Views: **Board**, **Spending** (estimated cost), **Cycle time**, **Evaluation** (agents, checks and reviews in the jobs that ended). Inbox comes in Phase 6; Productivity is not defined yet.
 
 | Folder | What |
 |---|---|
@@ -8,7 +8,7 @@ The dashboard: every factory job of a team, from the hub's metadata (ADR-0046, A
 | `src/hub/testing/` | `MemoryHub`, a loopback hub, the contract suite, and recorded answers of the hub's API |
 | `src/host/` | `Host`, the seam to where the app runs; the browser's and the IDE's host |
 | `src/live/` | Following the hub, and reads that repeat when something changed |
-| `src/ui/`, `src/views/` | Shared pieces and hand-drawn charts; the three views and the sign-in |
+| `src/ui/`, `src/views/` | Shared pieces and hand-drawn charts; the views and the sign-in |
 | `src/main.tsx` | The composition root: picks the host |
 
 ```bash

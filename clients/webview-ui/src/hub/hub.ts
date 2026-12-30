@@ -29,6 +29,8 @@ export const EVENT_TYPES = [
   'verdict.recorded',
   'checks.finished',
   'trouble.recorded',
+  'findings.settled',
+  'answer.checked',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
@@ -105,6 +107,77 @@ export interface CycleTime extends Period {
   readonly stages: readonly StageTime[];
 }
 
+/** `hits` of `of`; when `of` is 0 there was nothing to count. */
+export interface Share {
+  readonly hits: number;
+  readonly of: number;
+}
+
+export interface JobResults {
+  readonly merged: number;
+  /** Refused by intake or cancelled. */
+  readonly rejected: number;
+  readonly firstTime: { readonly spec: Share; readonly checks: Share; readonly review: Share };
+  readonly untouched: Share;
+  readonly stopped: Share;
+  readonly rebuilt: Share;
+  readonly extraBuilds: number;
+  readonly escaped: Share;
+}
+
+/** Medians over the merged jobs with a recorded agent run. */
+export interface MergedWork {
+  readonly jobs: number;
+  readonly turns: number;
+  readonly agentSeconds: number;
+  readonly estimatedCostUsd: number;
+}
+
+export interface ChecksCount {
+  readonly passed: number;
+  readonly failed: number;
+  readonly timedOut: number;
+  readonly stopped: number;
+}
+
+export interface AgentWork {
+  readonly agent: string;
+  readonly runs: number;
+  readonly failed: number;
+  readonly usedUp: number;
+  readonly noProgress: Share;
+  readonly accepted: Share;
+  readonly medianTurns: number;
+  readonly medianSeconds: number;
+  readonly estimatedCostUsd: number;
+}
+
+export interface Findings {
+  readonly reviews: number;
+  readonly blockers: number;
+  readonly majors: number;
+  readonly minors: number;
+  readonly refuted: number;
+}
+
+export interface LensWork {
+  readonly lens: string;
+  readonly changes: Share;
+  /** Null when no review's findings were reported. */
+  readonly findings: Findings | null;
+}
+
+/** Over the jobs that ended in the period; `docs/interfaces.md` defines each number. */
+export interface Evaluation extends Period {
+  readonly jobs: JobResults;
+  readonly mergedWork: MergedWork | null;
+  /** Null when no rejected job has a recorded run. */
+  readonly rejectedCostUsd: number | null;
+  readonly checks: ChecksCount;
+  readonly agents: readonly AgentWork[];
+  readonly lenses: readonly LensWork[];
+}
+
 export interface Credentials {
   readonly clientId: string;
   readonly clientSecret: string;
@@ -125,6 +198,7 @@ export interface Hub {
   board(signal: AbortSignal): Promise<Board>;
   spending(period: Period, signal: AbortSignal): Promise<Spending>;
   cycleTime(period: Period, signal: AbortSignal): Promise<CycleTime>;
+  evaluation(period: Period, signal: AbortSignal): Promise<Evaluation>;
   /** The team's events from now on. It ends from time to time; the caller opens it again. */
   follow(signal: AbortSignal): AsyncIterable<LiveItem>;
 }

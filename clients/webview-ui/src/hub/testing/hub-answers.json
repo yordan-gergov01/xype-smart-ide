@@ -331,5 +331,223 @@
     "waiting": null,
     "stages": []
   },
+  "evaluation": {
+    "first": "2026-12-07",
+    "last": "2026-12-20",
+    "jobs": {
+      "merged": 4,
+      "rejected": 1,
+      "first_time": {
+        "spec": {
+          "hits": 3,
+          "of": 4
+        },
+        "checks": {
+          "hits": 2,
+          "of": 4
+        },
+        "review": {
+          "hits": 3,
+          "of": 4
+        }
+      },
+      "untouched": {
+        "hits": 2,
+        "of": 4
+      },
+      "stopped": {
+        "hits": 3,
+        "of": 5
+      },
+      "rebuilt": {
+        "hits": 2,
+        "of": 4
+      },
+      "extra_builds": 2,
+      "escaped": {
+        "hits": 1,
+        "of": 3
+      }
+    },
+    "merged_work": {
+      "jobs": 3,
+      "turns": 48.0,
+      "agent_seconds": 360.0,
+      "estimated_cost_usd": 3.75
+    },
+    "rejected_cost_usd": 1.0,
+    "checks": {
+      "passed": 5,
+      "failed": 1,
+      "timed_out": 1,
+      "stopped": 1
+    },
+    "agents": [
+      {
+        "agent": "intake",
+        "runs": 2,
+        "failed": 0,
+        "used_up": 0,
+        "no_progress": {
+          "hits": 0,
+          "of": 0
+        },
+        "accepted": {
+          "hits": 0,
+          "of": 0
+        },
+        "median_turns": 12.0,
+        "median_seconds": 90.0,
+        "estimated_cost_usd": 0.5
+      },
+      {
+        "agent": "spec-writer",
+        "runs": 4,
+        "failed": 2,
+        "used_up": 2,
+        "no_progress": {
+          "hits": 0,
+          "of": 0
+        },
+        "accepted": {
+          "hits": 0,
+          "of": 0
+        },
+        "median_turns": 36.0,
+        "median_seconds": 90.0,
+        "estimated_cost_usd": 3.0
+      },
+      {
+        "agent": "builder",
+        "runs": 5,
+        "failed": 1,
+        "used_up": 0,
+        "no_progress": {
+          "hits": 1,
+          "of": 4
+        },
+        "accepted": {
+          "hits": 0,
+          "of": 0
+        },
+        "median_turns": 12.0,
+        "median_seconds": 90.0,
+        "estimated_cost_usd": 10.0
+      },
+      {
+        "agent": "reviewer-code",
+        "runs": 2,
+        "failed": 0,
+        "used_up": 0,
+        "no_progress": {
+          "hits": 0,
+          "of": 0
+        },
+        "accepted": {
+          "hits": 2,
+          "of": 2
+        },
+        "median_turns": 12.0,
+        "median_seconds": 90.0,
+        "estimated_cost_usd": 1.0
+      },
+      {
+        "agent": "refuter",
+        "runs": 1,
+        "failed": 0,
+        "used_up": 0,
+        "no_progress": {
+          "hits": 0,
+          "of": 0
+        },
+        "accepted": {
+          "hits": 1,
+          "of": 2
+        },
+        "median_turns": 12.0,
+        "median_seconds": 90.0,
+        "estimated_cost_usd": 0.5
+      }
+    ],
+    "lenses": [
+      {
+        "lens": "code",
+        "changes": {
+          "hits": 1,
+          "of": 4
+        },
+        "findings": {
+          "reviews": 3,
+          "blockers": 0,
+          "majors": 1,
+          "minors": 4,
+          "refuted": 0
+        }
+      },
+      {
+        "lens": "tests",
+        "changes": {
+          "hits": 1,
+          "of": 1
+        },
+        "findings": {
+          "reviews": 1,
+          "blockers": 1,
+          "majors": 2,
+          "minors": 1,
+          "refuted": 3
+        }
+      }
+    ]
+  },
+  "no_evaluation": {
+    "first": "2025-02-01",
+    "last": "2025-02-07",
+    "jobs": {
+      "merged": 0,
+      "rejected": 0,
+      "first_time": {
+        "spec": {
+          "hits": 0,
+          "of": 0
+        },
+        "checks": {
+          "hits": 0,
+          "of": 0
+        },
+        "review": {
+          "hits": 0,
+          "of": 0
+        }
+      },
+      "untouched": {
+        "hits": 0,
+        "of": 0
+      },
+      "stopped": {
+        "hits": 0,
+        "of": 0
+      },
+      "rebuilt": {
+        "hits": 0,
+        "of": 0
+      },
+      "extra_builds": 0,
+      "escaped": {
+        "hits": 0,
+        "of": 0
+      }
+    },
+    "merged_work": null,
+    "rejected_cost_usd": null,
+    "checks": {
+      "passed": 0,
+      "failed": 0,
+      "timed_out": 0,
+      "stopped": 0
+    },
+    "agents": [],
+    "lenses": []
+  },
   "stream": "event: ready\ndata: {}\nid: 64\n\nevent: job\ndata: {\"type\":\"job.transition\",\"at\":\"2026-12-19T12:50:00Z\",\"job\":{\"id\":\"77133e46-8395-43a3-902e-e08bb99ec776\",\"repository\":\"acme/shop\",\"issue\":5,\"issue_url\":\"https://github.com/acme/shop/issues/5\",\"pr\":null,\"pr_url\":null,\"stage\":\"review\",\"status\":\"needs-human\",\"review_round\":1,\"rule_band\":\"high\",\"risk_band\":null,\"estimated_cost_usd\":3.254,\"created_at\":\"2026-12-19T12:00:00Z\",\"updated_at\":\"2026-12-19T12:54:00Z\",\"finished_at\":null}}\nid: 65\n\nevent: job\ndata: {\"type\":\"job.transition\",\"at\":\"2026-12-19T12:54:00Z\",\"job\":{\"id\":\"77133e46-8395-43a3-902e-e08bb99ec776\",\"repository\":\"acme/shop\",\"issue\":5,\"issue_url\":\"https://github.com/acme/shop/issues/5\",\"pr\":null,\"pr_url\":null,\"stage\":\"review\",\"status\":\"needs-human\",\"review_round\":1,\"rule_band\":\"high\",\"risk_band\":null,\"estimated_cost_usd\":3.254,\"created_at\":\"2026-12-19T12:00:00Z\",\"updated_at\":\"2026-12-19T12:54:00Z\",\"finished_at\":null}}\nid: 66\n\n"
 }

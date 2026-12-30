@@ -5,7 +5,7 @@ import type { ReviewWord } from '#spine/job-observer.ts';
 import { type RiskBand } from '#spine/job.ts';
 import { approvedSpec } from '#spine/owner-decisions.ts';
 import { NO_READ_FIRST, oneLine } from '#spine/reach.ts';
-import { blocks, checkAnswers, checkReview, type Finding } from '#spine/review-docs.ts';
+import { blocks, checkAnswers, checkReview, tallies, type Finding } from '#spine/review-docs.ts';
 import { higherBand } from '#spine/risk.ts';
 import { required, specItems } from '#spine/stage-docs.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
@@ -131,7 +131,8 @@ export const review: Step = async (ctx) => {
   const items = specItems(change['spec.md'] ?? '');
   const about = (await ctx.read(TESTS_DOC)) ?? '';
   const found: Finding[] = [];
-  for (const lens of lensesFor(ruleBand, await ctx.changedPaths())) {
+  const lenses = lensesFor(ruleBand, await ctx.changedPaths());
+  for (const lens of lenses) {
     const saveAs = `${round}/review-${lens}.md`;
     const given = lens === 'tests' && about !== '' ? { ...inputs, [TESTS_DOC]: about } : inputs;
     const run = { agent: `reviewer-${lens}`, inputs: given, expect: 'verdict', saveAs } as const;
@@ -143,7 +144,10 @@ export const review: Step = async (ctx) => {
     found.push(...findings);
   }
   const open = found.filter(blocks);
-  if (open.length === 0) return { type: 'review.passed' };
+  if (open.length === 0) {
+    await ctx.settled(tallies(lenses, found, []));
+    return { type: 'review.passed' };
+  }
   const known = (await ctx.read(CONTESTED)) ?? '';
   // Before the refuter: if it fails, a new try of the reviews could miss them.
   await contest(ctx, known, open);
@@ -155,6 +159,7 @@ export const review: Step = async (ctx) => {
     (out) => checkAnswers(out, found),
   );
   await contest(ctx, known, refuted);
+  await ctx.settled(tallies(lenses, found, refuted));
   return verdictOn(
     ctx,
     open.filter((finding) => !refuted.includes(finding)),

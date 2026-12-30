@@ -102,6 +102,8 @@ export class HubRelay {
         return this.#hub.spending({ first: call.first, last: call.last }, signal);
       case 'cycle-time':
         return this.#hub.cycleTime({ first: call.first, last: call.last }, signal);
+      case 'evaluation':
+        return this.#hub.evaluation({ first: call.first, last: call.last }, signal);
       case 'follow':
         for await (const item of this.#hub.follow(signal)) tell({ kind: 'item', id, item });
         return null;

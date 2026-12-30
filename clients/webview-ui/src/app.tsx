@@ -8,6 +8,7 @@ import { useChanges } from '@/live/use-live.ts';
 import type { PeriodDays } from '@/ui/period-picker.tsx';
 import { BoardView } from '@/views/board.tsx';
 import { CycleTimeView } from '@/views/cycle-time.tsx';
+import { EvaluationView } from '@/views/evaluation.tsx';
 import { SignIn } from '@/views/sign-in.tsx';
 import { SpendingView } from '@/views/spending.tsx';
 
@@ -15,6 +16,7 @@ const ROUTES = [
   { hash: '#/board', name: 'Board' },
   { hash: '#/spending', name: 'Spending' },
   { hash: '#/cycle-time', name: 'Cycle time' },
+  { hash: '#/evaluation', name: 'Evaluation' },
 ] as const;
 type Route = (typeof ROUTES)[number];
 
@@ -72,6 +74,9 @@ function Dashboard({ hub, onSignOut }: { readonly hub: Hub; readonly onSignOut: 
         {route.hash === '#/board' && <BoardView hub={hub} changes={changes.board} />}
         {route.hash === '#/spending' && <SpendingView {...report} changes={changes.spending} />}
         {route.hash === '#/cycle-time' && <CycleTimeView {...report} changes={changes.cycleTime} />}
+        {route.hash === '#/evaluation' && (
+          <EvaluationView {...report} changes={changes.evaluation} />
+        )}
       </main>
     </>
   );

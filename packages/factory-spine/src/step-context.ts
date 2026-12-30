@@ -12,6 +12,7 @@ import type { ReviewWord } from '#spine/job-observer.ts';
 import type { Job, RiskBand, Stage } from '#spine/job.ts';
 import { OWNER_NOTES } from '#spine/owner-decisions.ts';
 import type { PrivateFolder } from '#spine/public-text.ts';
+import type { LensTally } from '#spine/review-docs.ts';
 import type { FirstLine, StageOutput } from '#spine/stage-io.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
 import type { CommitRules, FileRange } from '#spine/work-commit.ts';
@@ -39,6 +40,10 @@ export interface StageContext {
   write(name: string, text: string): Promise<void>;
   /** Tells the hub, when there is one, how a lens judged this round. */
   reviewed(lens: ReviewLens, verdict: ReviewWord): Promise<void>;
+  /** The same for what became of the round's findings, once nothing can change it. */
+  settled(tallies: readonly LensTally[]): Promise<void>;
+  /** The same for a document whose form was checked. */
+  answered(agent: AgentName, accepted: boolean): Promise<void>;
   /** The project's checks, and its deep checks from the medium band on. */
   runGate(band: RiskBand): Promise<GateResult>;
   /**
@@ -174,15 +179,24 @@ export async function document<T>(
       file,
     );
     if (value === undefined) throw new TypeError('the check did not run');
+    await ctx.answered(agent, true);
     return value.of;
   };
+  const told = async (): Promise<T> => {
+    try {
+      return await attempt();
+    } catch (error) {
+      if (error instanceof DocumentRefusedError) await ctx.answered(agent, false);
+      throw error;
+    }
+  };
   try {
-    return await attempt();
+    return await told();
   } catch (error) {
     if (!(error instanceof DocumentRefusedError)) throw error;
     if (error.text !== undefined) await ctx.write(refusedFile(agent), error.text);
     ctx.report(`${error.message}; asking the ${agent} once more`);
-    return attempt();
+    return told();
   }
 }
 

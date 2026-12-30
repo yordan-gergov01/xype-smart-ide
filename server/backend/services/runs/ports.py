@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from common_lib.auth import Principal
+from common_lib.evaluation import Evaluation
 from common_lib.factory import FactoryEvent
 from common_lib.runs import (
     Appended,
@@ -72,6 +73,10 @@ class RunQueries(Protocol):
 
     async def cycle_time(self, team_id: uuid.UUID, window: Window) -> CycleTime:
         """Over the jobs that were done within the window."""
+        ...
+
+    async def evaluation(self, team_id: uuid.UUID, window: Window) -> Evaluation:
+        """Over the jobs merged or rejected within the window, with their whole history."""
         ...
 
 

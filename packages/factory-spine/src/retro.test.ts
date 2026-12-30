@@ -132,7 +132,7 @@ describe('signalsOf', () => {
   });
 
   it('finds refuted findings and runs that used up a limit', () => {
-    const lens = { lens: 'code', raised: 2, refuted: 1, minors: 0 } as const;
+    const lens = { lens: 'code', blockers: 1, majors: 1, refuted: 1, minors: 0 } as const;
     const run = {
       agent: 'builder',
       subtype: 'error_max_turns',

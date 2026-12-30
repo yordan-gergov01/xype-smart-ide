@@ -5,18 +5,20 @@ from dataclasses import asdict
 from datetime import timedelta
 
 from backend.dal.runs.facts import box_of, busy_of, run_columns, tokens_of, tools_of
+from backend.dal.runs.judgements import JudgementRow, judgement_of, judgement_row
 from common_lib.factory import (
     Actor,
     AgentName,
     AgentRun,
+    AnswerChecked,
     BoxUse,
     ChecksOutcome,
     ChecksRun,
     FactoryEvent,
+    FindingsSettled,
     JobCreated,
     JobRef,
     JobState,
-    Lens,
     ReviewVerdict,
     RiskBand,
     RunOutcome,
@@ -26,18 +28,16 @@ from common_lib.factory import (
     TransitionName,
     Trouble,
     TroubleRecorded,
-    Verdict,
 )
 from common_lib.models import AgentRun as AgentRunRow
 from common_lib.models import Base, Job, JobEvent
 from common_lib.models import BoxUse as BoxUseRow
 from common_lib.models import ChecksRun as ChecksRunRow
-from common_lib.models import ReviewVerdict as ReviewVerdictRow
 from common_lib.models import StageTransition as StageTransitionRow
 from common_lib.models import TroubleRecorded as TroubleRow
 from common_lib.runs import JobCard
 
-type Detail = StageTransitionRow | AgentRunRow | ReviewVerdictRow | ChecksRunRow | TroubleRow
+type Detail = StageTransitionRow | AgentRunRow | ChecksRunRow | TroubleRow | JudgementRow
 
 
 def _band(value: str | None) -> RiskBand | None:
@@ -100,17 +100,10 @@ def event_of(
             )
         case TroubleRow():
             return TroubleRecorded(event_id, job, at, Stage(detail.stage), Trouble(detail.trouble))
-        case ReviewVerdictRow():
-            return ReviewVerdict(
-                event_id=event_id,
-                job=job,
-                at=at,
-                lens=Lens(detail.lens),
-                review_round=detail.review_round,
-                verdict=Verdict(detail.verdict),
-            )
         case None:
             return JobCreated(event_id, job, at)
+        case _:
+            return judgement_of(ledger, job, detail)
 
 
 def _agent_run(ledger: JobEvent, job: JobRef, row: AgentRunRow, box: BoxUseRow | None) -> AgentRun:
@@ -168,14 +161,8 @@ def detail_rows(position: int, event: FactoryEvent) -> list[Row]:
         case TroubleRecorded():
             trouble = {"position": position, "stage": event.stage, "trouble": event.trouble}
             return [(TroubleRow, trouble)]
-        case ReviewVerdict():
-            verdict = {
-                "position": position,
-                "lens": event.lens,
-                "review_round": event.review_round,
-                "verdict": event.verdict,
-            }
-            return [(ReviewVerdictRow, verdict)]
+        case ReviewVerdict() | FindingsSettled() | AnswerChecked():
+            return [judgement_row(position, event)]
         case JobCreated():
             return []
 
