@@ -28,5 +28,5 @@ if [ "$server_checks" = yes ]; then
   python tools/server_tool.py ruff format --check .
   python tools/server_tool.py mypy
   python tools/server_tool.py lint-imports
-  python tools/server_tool.py pytest
+  python tools/server_tool.py pytest --cov
 fi

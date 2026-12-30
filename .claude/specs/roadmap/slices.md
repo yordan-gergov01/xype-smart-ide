@@ -18,7 +18,7 @@ Approved by the owner on 2026-12-30. Every one of the owner's 797 points has exa
 | 2.2 | Record what the evaluation needs: tool calls, version of the instructions, resources, Docker, locks, installs, connections, provider; numbers only | merged (PR 83) | 3.4e; 3.4s (1 to 8) |
 | 2.3 | Dashboard: agents, quality and reviews | merged (PR 84); the numbers match jobs counted by hand | 3.4a (1 to 8, 10 to 11); 3.4q (1, 5); 3.4r (1 to 5) |
 | 2.4 | Dashboard: system, filters, trends, evidence behind a number, a written definition for each score, where a poor result comes from | merged (PR 85); from a weak number to its job by clicks; no score without definition and source | 3.4; 3.4e (9 to 10, 12); 3.4s |
-| 2.5 | README for senior engineers, only what is really there | in progress; every command in it was run; an independent review looks for claims without code | 3.5 (1 to 31, 33 to 40) |
+| 2.5 | README for senior engineers, only what is really there | merged (PR 86); every command in it was run; an independent review looks for claims without code | 3.5 (1 to 31, 33 to 40) |
 | 2.6 | Installer under the new name: fresh, upgrade, data, Docker, update, removal | a filled-in protocol for each | 3.6 (1 to 13) |
 | 2.7 | The first complete real job, with all its evidence | a record of the whole job and of every step that needed a person | 3.1 (1); 3.6 (14 to 17); 20w |
 
