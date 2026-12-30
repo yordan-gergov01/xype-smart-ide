@@ -27,7 +27,21 @@ Owner's decisions of 2026-12-27, after the first real run reached the build (eac
 3. **4.9 Runs without a terminal**: the plan and its costs in a dialog, progress on the job's page. Also: a person can run failed checks once more without a new build, since a build cannot repair a busy machine (issue 74 paid for one). And the page clears a lock whose process is gone, instead of asking for a file to be deleted by hand.
 4. **6.2 Jira** comes before Phase 10; the rest of Phase 6 stays postponed.
 
-The owner's final roadmap of 2026-12-29 keeps this order. What of it exists, what is missing and where each further requirement goes: [roadmap](../.claude/specs/roadmap/spec.md).
+Owner's decisions of 2026-12-29. Every requirement of the owner's final roadmap is covered at the end, on top of the present version and without rebuilding it. macOS and AWS wait until everything else is ready and tested. The [requirements](../.claude/specs/roadmap/requirements.md) have ids and stages; the [roadmap](../.claude/specs/roadmap/spec.md) says what exists. The stages, which replace the order of 2026-12-28 below; the slices keep their descriptions there:
+
+| Stage | Content | Agents it adds or changes |
+| --- | --- | --- |
+| 1 | 4.9: runs without a terminal, a limit of 100 turns, a stop without progress, up to three corrections, recovery | the job's page shows which agent works and what it does |
+| 2 | 8.2 the name XYPE Factory; 9.6 the evaluation of the agents; 3.8 the README; the installer; the first complete real job | every agent gets its numbers in the dashboard |
+| 3 | 6.2 Jira beside GitHub Issues behind one event contract, which Slack and Sentry use later | new: triage, refinement, prioritizer |
+| 4 | 9.7 mathematical validation; invariants of the architecture with ids | the spec-writer proposes them, the test writer tests them |
+| 5 | Any project: a profile a person approves, technology adapters, the whole quality pipeline; tried on Windows and Linux | a lens for the architecture; skills and MCP servers per agent |
+| 6 | Phase 10: many projects, teams, parallel jobs, staging, choice of models, merging low risk by itself (off by default), rights per user | new: QA, documentation, changelog |
+| 7 | 6.1, 6.3, 6.4: Slack and Sentry; postmortems; a monthly look at finished work | new: postmortem; the retro takes the monthly look |
+| 8 | Proof of the whole: different kinds of projects, attacks, crashes, recovery; every requirement ticked with its evidence | |
+| 9 | 8.3 macOS, and AWS as an option | |
+
+The order of the steps stays code in the spine. No agent, old or new, skips a step, approves its own work or merges.
 
 Owner's decisions of 2026-12-28. The order of the work that is left (these lists of decisions extend the table below):
 
