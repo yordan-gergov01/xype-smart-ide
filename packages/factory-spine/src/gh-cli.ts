@@ -10,6 +10,8 @@ import type { Executable } from '#spine/claude-process-runner.ts';
 import type { FactoryError } from '#spine/errors.ts';
 import type { Env } from '#spine/find-program.ts';
 
+export const NO_GH = `GitHub CLI (gh) was not found: install it (${GITHUB.cliPage}) and sign in`;
+
 const REPO = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
 const INPUT = 'input.json';
 
@@ -40,7 +42,7 @@ export interface GhCall {
  * `gh`'s environment: the person's own (its sign-in is `gh`'s business, never read here),
  * without prompts, pagers, colour or update checks.
  */
-function ghEnv(env: Env): Record<string, string> {
+export function ghEnv(env: Env): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(env)) {
     if (value !== undefined && !WITHHELD.test(name)) out[name] = value;

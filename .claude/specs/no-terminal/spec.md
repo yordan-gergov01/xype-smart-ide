@@ -77,7 +77,14 @@ While a job runs, the spine writes `activity.jsonl` in the job's folder, new for
 
 ## 1c
 
-`setup`, `save-test-account` and the choice of the sign-in in dialogs. `claude`'s own sign-in opens the browser; its program needs no typed answer.
+Decision: ADR-0062. The commands stay the ones of the command line; `--panel` now also takes typed answers.
+
+- **Questions** say what they want: a yes, one line, a line that does not show, or several lines. The IDE shows a box for each line, and first a dialog with what the command said before it. A closed box ends the command, as Ctrl+C does; it is never an empty answer. What is typed goes to the program that asked, is never written to the output, and is no part of a message.
+- **Setup** runs behind the panel. Afterwards the Setup view lists what a first job still lacks, each with the click that settles it: Claude's sign-in, GitHub's, Source Control for a commit, or what to do. It looks again after a sign-in and on "Refresh"; it asks nobody on its own when the IDE starts.
+- **Claude's sign-in** is `claude auth login` without a terminal: Anthropic's page opens in the browser, and nothing the program prints is read. When nothing came of it, the IDE offers the same sign-in in a terminal, which shows the address.
+- **GitHub's sign-in** is `gh auth login --web` without a terminal: it prints a short code, which the IDE shows, copies and pastes nowhere itself. The page that opens is fixed in the settings of the product; a program cannot name another. `gh` keeps the sign-in.
+- **The test account** is saved and deleted from the Setup view.
+- `explore` and `retro` start from the IDE as well.
 
 ## Not in this stage
 

@@ -5,6 +5,7 @@
 - Deciders: project owner
 - Brief reference: §2.1, §1.3
 - Changes: ADR-0050 (runs in a terminal)
+- Changed by: ADR-0062 (more commands, typed answers)
 
 ## Context and problem statement
 
@@ -36,7 +37,7 @@ Not chosen: 2 blocks the IDE, and a crash of any extension would end the run wit
 - Bad: a run started in a terminal or another window can only be stopped there.
 - Bad: another program that got the process id of a cut-off run makes its lock look held until that program ends, at the latest with a restart of the computer.
 - Bad: a container that was made anew, or a computer with another name, looks like another system: the lock stays, and `recover` names the file to delete.
-- `setup` still uses a terminal, and so does Claude's own sign-in; the next slices change that.
+- `setup` and Claude's own sign-in still used a terminal; ADR-0062 changes that.
 
 ### Confirmation
 

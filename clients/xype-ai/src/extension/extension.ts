@@ -10,6 +10,7 @@ import { realWiring, type ModelStep } from 'factory-spine';
 
 import { accountText } from '@/factory/account';
 import type { Decision } from '@/factory/decisions';
+import type { PanelPerson } from '@/factory/panel-run';
 import { unfinishedJobs } from '@/factory/project-jobs';
 import { rememberProject, trustedProjects } from '@/factory/trusted-projects';
 
@@ -21,16 +22,26 @@ import { showError, showInformation } from './dialogs.ts';
 import { Factory } from './factory.ts';
 import { jobPanels, type JobCommands } from './job-panel.ts';
 import { chooseModels } from './model-picker.ts';
-import { Runs } from './runs.ts';
+import { projectSetup } from './project-setup.ts';
+import { Runs, startProgram } from './runs.ts';
 import { SetupView } from './setup-view.ts';
-import { openTerminal, runInTerminal } from './terminal.ts';
+import { signInTerminal } from './terminal.ts';
+
+/** Claude's sign-in asks and says everything in the browser. */
+const NOBODY: PanelPerson = {
+  say: () => undefined,
+  confirm: () => Promise.resolve(false),
+  type: () => Promise.resolve(undefined),
+  showCode: () => undefined,
+};
 
 export function activate(context: vscode.ExtensionContext): void {
   const dist = join(context.extensionPath, 'dist');
   const dashboard = new Dashboard(context.extensionPath, context.secrets);
   const account = new ClaudeAccount({
     claude: () => realWiring(process.env, new AbortController().signal).claude,
-    openSignIn: () => openTerminal(dist, homedir(), 'Sign in to Claude', ['login']),
+    signIn: () => startProgram(dist, homedir(), ['login'], NOBODY),
+    openTerminal: () => signInTerminal(dist),
   });
   context.subscriptions.push(
     dashboard,
@@ -63,12 +74,15 @@ export function activate(context: vscode.ExtensionContext): void {
     factory,
     runs,
     provideChanges(factory),
+    account.onDidSignIn(() => {
+      factory.checkAgain().catch(showError);
+    }),
     // A page offers Stop only for a run of this window.
     runs.onDidChange(() => {
       factory.refresh();
     }),
   );
-  register(context, commandsOf(factory, account, runs, dist));
+  register(context, commandsOf(factory, account, runs));
 }
 
 function register(
@@ -94,9 +108,10 @@ function commandsAnywhere(
   return {
     account: () => account.act(),
     login: () => account.signIn(),
-    refresh: () => {
+    refresh: async () => {
       factory?.refresh();
-      return account.check();
+      await account.check();
+      await factory?.checkAgain();
     },
   };
 }
@@ -105,7 +120,6 @@ function commandsOf(
   factory: Factory,
   account: ClaudeAccount,
   runs: Runs,
-  dist: string,
 ): Readonly<Record<string, Command>> {
   const jobs: JobCommands = {
     canStop: (job) => runs.owns(job),
@@ -129,30 +143,14 @@ function commandsOf(
     open: withJob(open),
     run: withJob(jobs.run),
     changes: withJob(jobs.changes),
-    watch: () => watchIssues(runs),
-    setup: () => runInTerminal(dist, factory.root, ['setup']),
+    watch: () => runs.follow('Factory: watching for new issues', 'watch'),
+    explore: () => runs.follow('Factory: looking for problems', 'explore'),
+    retro: () => runs.follow('Factory: looking for improvements', 'retro'),
+    ...projectSetup(factory, runs),
     create: () => createJob(factory),
     models: (of) => chooseModels(factory, account, stepOf(of)),
     resetModels: () => factory.chooseModel('all', undefined),
   };
-}
-
-/** Watches until it has nothing more to do, or the person cancels it in the notification. */
-async function watchIssues(runs: Runs): Promise<void> {
-  const run = await runs.start('watch');
-  await vscode.window.withProgress(
-    {
-      location: vscode.ProgressLocation.Notification,
-      title: 'Factory: watching for new issues',
-      cancellable: true,
-    },
-    async (_progress, cancelled) => {
-      cancelled.onCancellationRequested(() => {
-        runs.end(run);
-      });
-      await run.ended;
-    },
-  );
 }
 
 /** The step of a clicked row; a menu passes the row above the steps. */

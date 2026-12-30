@@ -4,7 +4,7 @@ For the owner's check at the end. It uses your Claude plan only where a dialog a
 
 ## Start it
 
-- Installed XYPE IDE: open the project folder and trust it. Nothing else to install but Git, GitHub CLI (`gh auth login`) and Claude Code.
+- Installed XYPE IDE: open the project folder and trust it. Nothing else to install but Git, GitHub CLI and Claude Code; *Setup* in Factory asks for both sign-ins.
 - From this repository: `npm ci`, `npm run build`, then `F5`. This needs Node.js 24.2 or newer on `PATH`.
 
 ## Check
@@ -12,7 +12,7 @@ For the owner's check at the end. It uses your Claude plan only where a dialog a
 | Do | Pass when |
 |---|---|
 | Start without a project | The home page and *Setup* in Factory say whether you are signed in to Claude, and with which account (compare it with `/status` in Claude Code) |
-| Click *Claude* in *Setup* | Not signed in: a terminal opens and your browser shows Anthropic's page; afterwards the row says "Signed in as" and your address. Signed in: you can choose another account |
+| Click *Claude* in *Setup* | Not signed in: your browser shows Anthropic's page; when none opens, cancel, and choose *Try in a Terminal*. Afterwards the row says "Signed in as" and your address. Signed in: you can choose another account |
 | Click *Build* under *Models*, choose another model | The row says the model and "your choice"; the plan of the next run shows it |
 | Click the arrow beside *Models* | Every step has the project's model again |
 | Choose a model while a job runs | It says that the job runs, and changes nothing |

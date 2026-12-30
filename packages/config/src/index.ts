@@ -281,6 +281,10 @@ export const PROJECT = /* @__PURE__ */ settings({
 /** GitHub, through the person's `gh`. */
 export const GITHUB = /* @__PURE__ */ settings({
   host: 'github.com',
+  /** Where a person types the short code of a sign-in; no other page is opened for it. */
+  signInPage: 'https://github.com/login/device',
+  /** Where its command line program comes from. */
+  cliPage: 'https://cli.github.com',
   timeoutMs: MINUTE,
   maxOutput: 4 * MIB,
   /** Open issues with the label one look of `watch` reads. */
@@ -414,6 +418,9 @@ export const PANEL = /* @__PURE__ */ settings({
   jobsShown: 10,
   maxTitle: 200,
   maxText: 20_000,
+  /** What a dialog shows in full; a longer text opens in the editor before the question. */
+  dialogChars: 2500,
+  dialogLines: 30,
   /** The newest lines of what a run does, on the job's page. */
   activityShown: 200,
   /** The end of a log on a job's page, in lines, and lines that look like trouble. */

@@ -7,14 +7,18 @@ import type { ClaudeAuth, ClaudeModel, ClaudeModels } from 'factory-spine';
 import { CLAUDE } from 'xype-config';
 
 import { accountText, claudeSignIn, type SignIn } from '@/factory/account';
+import type { PanelRun } from '@/factory/panel-run';
 
-import { showInformation } from './dialogs.ts';
+import { showError, showInformation } from './dialogs.ts';
 
 /** The person's Claude Code, as the extension's entry found it. */
 export interface ClaudeAccess {
   /** Looked for each time: it may be installed while the IDE runs. */
   claude(): { readonly auth: ClaudeAuth; readonly models: ClaudeModels } | undefined;
-  openSignIn(): Promise<vscode.Terminal>;
+  /** Anthropic's own sign-in, in the browser alone. */
+  signIn(): Promise<Pick<PanelRun, 'ended' | 'stop'>>;
+  /** The same in a terminal, for when no browser opens. */
+  openTerminal(): Promise<vscode.Terminal>;
 }
 
 async function openInstallPage(): Promise<void> {
@@ -32,6 +36,7 @@ async function agreesToChange(now: SignIn): Promise<boolean> {
 export class ClaudeAccount implements vscode.Disposable {
   readonly #access: ClaudeAccess;
   readonly #changed = new vscode.EventEmitter<void>();
+  readonly #signedIn = new vscode.EventEmitter<void>();
   readonly #stop = new AbortController();
   readonly #listening: readonly vscode.Disposable[];
   #now: SignIn = { state: 'checking' };
@@ -55,6 +60,11 @@ export class ClaudeAccount implements vscode.Disposable {
 
   get onDidChange(): vscode.Event<void> {
     return this.#changed.event;
+  }
+
+  /** A sign-in from here went well, whichever way it was started. */
+  get onDidSignIn(): vscode.Event<void> {
+    return this.#signedIn.event;
   }
 
   /** What is known now; the first question starts the check. */
@@ -124,7 +134,7 @@ export class ClaudeAccount implements vscode.Disposable {
     else if (picked === again) await this.check();
   }
 
-  /** Anthropic's own sign-in, in a terminal the person sees; it needs no project. */
+  /** Anthropic's own sign-in, in the person's browser; it needs no project. */
   signIn(): Promise<void> {
     if (this.#terminal !== undefined) {
       this.#terminal.show();
@@ -145,20 +155,49 @@ export class ClaudeAccount implements vscode.Disposable {
       return;
     }
     if (now.state !== 'signed-out' && !(await agreesToChange(now))) return;
-    this.#terminal = await this.#access.openSignIn();
+    await this.#inBrowser();
   }
 
-  /** The terminal closed: whatever a check that is on its way says is from before. */
+  /** Waits for the browser; when nothing came of it, offers the way with a terminal. */
+  async #inBrowser(): Promise<void> {
+    const run = await this.#access.signIn();
+    const title = 'Finish signing in to Claude in your browser. No page there? Cancel this';
+    const { Notification } = vscode.ProgressLocation;
+    const options = { location: Notification, title, cancellable: true };
+    const code = await vscode.window.withProgress(options, (_progress, cancelled) => {
+      cancelled.onCancellationRequested(() => {
+        run.stop();
+      });
+      return run.ended;
+    });
+    if (code === 0) {
+      await this.#ended();
+      return;
+    }
+    // Not awaited: the message may stay, and a new click on the account must still work.
+    void this.#offerTerminal().catch(showError);
+  }
+
+  async #offerTerminal(): Promise<void> {
+    const other = 'Try in a Terminal';
+    const picked = await showInformation('The sign-in to Claude did not finish.', other);
+    if (picked === other) this.#terminal ??= await this.#access.openTerminal();
+  }
+
+  /** The sign-in is over: whatever a check that is on its way says is from before. */
   async #ended(): Promise<void> {
     this.#terminal = undefined;
     await this.#checking?.catch(() => undefined);
     const now = await this.check();
-    if (now.state === 'signed-in') void showInformation(`${accountText(now).short}.`);
+    if (now.state !== 'signed-in') return;
+    this.#signedIn.fire();
+    void showInformation(`${accountText(now).short}.`);
   }
 
   dispose(): void {
     this.#stop.abort();
     this.#changed.dispose();
+    this.#signedIn.dispose();
     for (const listening of this.#listening) listening.dispose();
   }
 }

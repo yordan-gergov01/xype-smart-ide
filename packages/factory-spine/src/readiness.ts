@@ -8,7 +8,7 @@ import { parseFactoryConfig } from '#spine/factory-config.ts';
 import { git } from '#spine/git.ts';
 import { committedOverlay } from '#spine/job-base.ts';
 import { projectDocs } from '#spine/project-docs.ts';
-import type { Worktrees } from '#spine/worktrees.ts';
+import { Worktrees } from '#spine/worktrees.ts';
 
 /** One thing a first job needs; `fix` says what the person does about it. */
 export interface Need {
@@ -18,6 +18,8 @@ export interface Need {
   readonly optional?: true;
   /** The missing `factory` label, which setup can create. */
   readonly label?: true;
+  /** What takes care of it, for a view that offers a click. */
+  readonly by?: 'claude' | 'github' | 'commit' | 'docker';
 }
 
 /** Undefined when `work` succeeds, else why it was refused. */
@@ -59,6 +61,8 @@ async function labelNeed(root: string, wiring: FactoryWiring): Promise<Need> {
   return { name, fix: 'create it on GitHub, or let setup do it', label: true };
 }
 
+const SIGN_IN = 'sign in to GitHub; when you are signed in, check your internet connection';
+
 /** What the repository on GitHub needs; only the first when it does not answer. */
 async function repositoryNeeds(
   root: string,
@@ -66,14 +70,18 @@ async function repositoryNeeds(
   wiring: FactoryWiring,
 ): Promise<readonly Need[]> {
   const { signal } = wiring;
-  let host: CodeHost;
+  let host: CodeHost | undefined;
   let facts: HostFacts;
   try {
     host = await wiring.host(root);
     facts = await host.facts(signal);
   } catch (error) {
-    if (error instanceof FactoryError) return [{ name: 'GitHub', fix: error.message }];
-    throw error;
+    if (!(error instanceof FactoryError)) throw error;
+    // Only now: a sign-in may come from the environment, and GitHub's answer is what counts.
+    if (host !== undefined && (await wiring.github?.signedIn(signal)) === false) {
+      return [{ name: 'GitHub sign-in', fix: SIGN_IN, by: 'github' }];
+    }
+    return [{ name: 'GitHub', fix: error.message }];
   }
   const need = (name: string, ok: boolean, fix: string): Need => ({
     name,
@@ -88,7 +96,7 @@ async function repositoryNeeds(
     need('you can push to the repository', facts.canWrite, 'ask its owner for write access'),
     need('issues', facts.issues, 'turn them on in the repository settings on GitHub'),
     { ...need('merging from the factory', facts.squash, squash), optional: true },
-    { name: 'current commit is on GitHub', fix: published },
+    { name: 'current commit is on GitHub', fix: published, by: 'commit' },
     ...(facts.canWrite ? [await labelNeed(root, wiring)] : []),
   ];
 }
@@ -105,13 +113,18 @@ export async function readiness(
   });
   const commit = `commit and push .factory and .gitignore (${settings ?? ''})`;
   return [
-    { name: 'settings committed', fix: settings === undefined ? undefined : commit },
-    { name: 'Claude sign-in', fix: claude },
+    { name: 'settings committed', fix: settings === undefined ? undefined : commit, by: 'commit' },
+    { name: 'Claude sign-in', fix: claude, by: 'claude' },
     {
       name: 'Docker, for the closed box',
       fix: await problem(() => wiring.boxes.ready(wiring.signal)),
+      by: 'docker',
     },
     await docsNeed(trees),
     ...(await repositoryNeeds(root, trees, wiring)),
   ];
 }
+
+/** The same for a view, which has only the project's folder. */
+export const projectNeeds = async (root: string, wiring: FactoryWiring): Promise<readonly Need[]> =>
+  readiness(root, await Worktrees.open(root, wiring.xypeHome), wiring);

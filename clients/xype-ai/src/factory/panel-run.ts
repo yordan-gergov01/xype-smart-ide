@@ -4,7 +4,7 @@
 
 import { spawn } from 'node:child_process';
 
-import { PANEL_WORD, type FromPanel } from 'factory-spine';
+import { PANEL_WORD, type AnswerKind, type FromPanel } from 'factory-spine';
 import { PANEL } from 'xype-config';
 
 export interface PanelCommand {
@@ -23,7 +23,13 @@ export interface PanelPerson {
   say(text: string): void;
   /** The question with what was said before it; false for anything but a clear yes. */
   confirm(question: string, before: readonly string[]): Promise<boolean>;
+  /** What the person types; undefined when they close the question. Never kept or logged. */
+  type(question: string, before: readonly string[], as: TypedKind): Promise<string | undefined>;
+  /** The short code of GitHub's sign-in, and its page. */
+  showCode(code: string): void;
 }
+
+export type TypedKind = Exclude<AnswerKind, 'yes'>;
 
 export interface PanelRun {
   /** The program's own id, which its locks name. */
@@ -34,7 +40,41 @@ export interface PanelRun {
   readonly ended: Promise<number | null>;
 }
 
-const wordsOf = (question: string): string => question.replace(/\s*\[y\/N\]\s*$/, '');
+/** The question without what only a terminal needs. */
+const wordsOf = (question: string): string => question.replace(/\s*(?:\[y\/N\]|:)\s*$/, '');
+const GITHUB_CODE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+const isTyped = (as: unknown): as is TypedKind =>
+  as === 'line' || as === 'hidden' || as === 'lines';
+
+/** What the program says and asks, passed to the person; the answers go to `tell`. */
+function hear(person: PanelPerson, tell: (message: FromPanel) => void) {
+  let said: string[] = [];
+  const say = (text: string): void => {
+    said.push(text);
+    person.say(text);
+  };
+  const message = (heard: unknown): void => {
+    const { say: text, ask, id, as, code } = heard as Readonly<Record<string, unknown>>;
+    if (typeof text === 'string') say(text);
+    if (typeof code === 'string' && GITHUB_CODE.test(code)) person.showCode(code);
+    if (typeof ask !== 'string' || typeof id !== 'number') return;
+    const before = said;
+    said = [];
+    const question = wordsOf(ask);
+    const asked: Promise<boolean | string | undefined> = isTyped(as)
+      ? person.type(question, before, as)
+      : person.confirm(question, before);
+    void asked.then(
+      (answer) => {
+        tell({ answer: answer ?? false, id });
+      },
+      () => {
+        tell({ answer: false, id });
+      },
+    );
+  };
+  return { say, message };
+}
 
 /** Starts the command; resolves once its program runs. */
 export function startRun(command: PanelCommand, person: PanelPerson): Promise<PanelRun> {
@@ -51,30 +91,12 @@ export function startRun(command: PanelCommand, person: PanelPerson): Promise<Pa
   const tell = (message: FromPanel): void => {
     if (child.connected) child.send(message, () => undefined);
   };
-  let said: string[] = [];
-  const say = (text: string): void => {
-    said.push(text);
-    person.say(text);
-  };
+  const { say, message } = hear(person, tell);
   // Only an error the command did not expect lands here.
   child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
     say(chunk.trim().slice(-PANEL.maxText));
   });
-  child.on('message', (message: unknown) => {
-    const { say: text, ask, id } = message as Readonly<Record<string, unknown>>;
-    if (typeof text === 'string') say(text);
-    if (typeof ask !== 'string' || typeof id !== 'number') return;
-    const before = said;
-    said = [];
-    void person.confirm(wordsOf(ask), before).then(
-      (answer) => {
-        tell({ answer, id });
-      },
-      () => {
-        tell({ answer: false, id });
-      },
-    );
-  });
+  child.on('message', message);
   const ended = new Promise<number | null>((done) => child.once('close', done));
   return new Promise((started, failed) => {
     child.once('error', failed);

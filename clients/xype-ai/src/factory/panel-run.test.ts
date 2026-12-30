@@ -24,6 +24,11 @@ if (word === 'ask') {
 } else if (word === 'clean') {
   process.on('disconnect', () => setTimeout(() => writeFileSync('cleaned', 'yes'), 500));
   say('working');
+} else if (word === 'type') {
+  say('read this first');
+  process.send({ ask: 'Password (it does not show): ', id: 1, as: 'hidden' });
+  process.send({ code: 'ABCD-1234' });
+  process.on('message', ({ answer }) => { say('got ' + JSON.stringify(answer)); process.disconnect(); });
 } else throw new Error('broken');
 `;
 
@@ -42,11 +47,18 @@ beforeAll(async () => {
 
 afterAll(() => rm(dir, { recursive: true, force: true }));
 
+const QUIET: PanelPerson = {
+  say: () => undefined,
+  confirm: () => Promise.resolve(true),
+  type: () => Promise.resolve(undefined),
+  showCode: () => undefined,
+};
+
 async function start(word: string, person: Partial<PanelPerson> = {}) {
   const said: string[] = [];
   const run: PanelRun = await startRun(
     { node: process.execPath, cli: join(dir, 'cli.mjs'), words: [word], root: dir, env: {} },
-    { say: (text) => said.push(text), confirm: () => Promise.resolve(true), ...person },
+    { ...QUIET, say: (text) => said.push(text), ...person },
   );
   return { run, said };
 }
@@ -63,6 +75,26 @@ describe('a run without a terminal', () => {
     expect(await run.ended).toBe(0);
     expect(asked).toEqual(['Go on?', ['--panel --root true']]);
     expect(said.at(-1)).toBe('answer true');
+  });
+
+  it('passes on typed words, or that the person closed the box, and the code', async () => {
+    const heard: unknown[] = [];
+    const typing = await start('type', {
+      type: (...asked) => {
+        heard.push(asked);
+        return Promise.resolve('p w');
+      },
+      showCode: (code) => heard.push(code),
+    });
+    await typing.run.ended;
+    expect(heard).toEqual([
+      ['Password (it does not show)', ['read this first'], 'hidden'],
+      'ABCD-1234',
+    ]);
+    expect(typing.said.at(-1)).toBe('got "p w"');
+    const closed = await start('type');
+    await closed.run.ended;
+    expect(closed.said.at(-1)).toBe('got false');
   });
 
   it('takes a dialog that failed for a no', async () => {
@@ -100,7 +132,6 @@ describe('a run without a terminal', () => {
     expect(await run.ended).not.toBe(0);
     expect(said.join('\n')).toContain('broken');
     const none = { node: join(dir, 'none.exe'), cli: '', words: [], root: dir, env: {} };
-    const person = { say: () => undefined, confirm: () => Promise.resolve(true) };
-    await expect(startRun(none, person)).rejects.toThrow('ENOENT');
+    await expect(startRun(none, QUIET)).rejects.toThrow('ENOENT');
   });
 });

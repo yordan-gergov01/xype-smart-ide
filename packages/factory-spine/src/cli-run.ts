@@ -1,4 +1,4 @@
-import { CLAUDE } from 'xype-config';
+import { CLAUDE, GITHUB } from 'xype-config';
 
 import { Activity } from '#spine/activity.ts';
 import { assertSubscription, type ClaudeAuth } from '#spine/claude-auth.ts';
@@ -10,7 +10,7 @@ import type { HubAccess } from '#spine/cli-hub.ts';
 import { requirePublishedBase, type CodeHost } from '#spine/code-host.ts';
 import type { BrowserChecker, BrowserExplorer } from '#spine/browser-checker.ts';
 import type { Clock } from '#spine/clock.ts';
-import { ClaudeAuthError, FactoryError } from '#spine/errors.ts';
+import { ClaudeAuthError, CodeHostError, FactoryError } from '#spine/errors.ts';
 import {
   AGENT_STAGES,
   type FactoryConfig,
@@ -19,6 +19,8 @@ import {
 } from '#spine/factory-config.ts';
 import { watchedBy } from '#spine/explore-state.ts';
 import type { GateRunner } from '#spine/gate.ts';
+import { NO_GH } from '#spine/gh-cli.ts';
+import type { GitHubAccess } from '#spine/gh-login.ts';
 import type { IssueSource } from '#spine/issues.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { allowedFor, usageOf, usageText, type Usage } from '#spine/job-usage.ts';
@@ -46,8 +48,12 @@ export interface FactoryWiring {
   /** Checks and explores deployed work in a browser. */
   readonly browser: BrowserChecker & BrowserExplorer;
   readonly xypeHome: string;
-  /** Starts `claude auth login` in this terminal; resolves with its exit code. */
+  /** Starts `claude auth login`; resolves with its exit code. */
   readonly login: () => Promise<number>;
+  /** The person's sign-in to GitHub; undefined without `gh`. */
+  readonly github?: GitHubAccess | undefined;
+  /** Shows the short code the person types on GitHub's own page. */
+  readonly showCode?: ((code: string) => void) | undefined;
   readonly confirm: (question: string) => Promise<boolean>;
   /** Reads the person's lines, blank ones too; empty when they gave none. */
   readonly ask: (question: string) => Promise<string>;
@@ -229,13 +235,38 @@ export async function removeFinishedWorktree(
   }
 }
 
-/** `run`, `models`, `set-model`, `login` and `auth`; undefined for any other command. */
+async function showSignIn({ wiring, out }: FactoryCommand): Promise<number> {
+  if (wiring.claude === undefined) {
+    out(`claude: not found\n${NOT_FOUND}`);
+    return 1;
+  }
+  const status = await wiring.claude.auth.status(wiring.signal);
+  out(`claude: found\nsign-in: ${status.loggedIn ? status.method : 'none'}`);
+  return 0;
+}
+
+/** `github-login`: GitHub's own sign-in, with a short code the person types on its page. */
+async function signInToGitHub({ wiring, out }: FactoryCommand): Promise<number> {
+  const { github, signal } = wiring;
+  if (github === undefined) throw new CodeHostError(NO_GH);
+  const show =
+    wiring.showCode ??
+    ((code: string) => {
+      out(`Type the code ${code} on ${GITHUB.signInPage}`);
+    });
+  const done = await github.signIn(show, signal);
+  if (signal.aborted) throw new FactoryError('Stopped.');
+  out(done ? 'Signed in to GitHub.' : 'The sign-in to GitHub did not finish.');
+  return done ? 0 : 1;
+}
+
+/** `run`, `models`, `set-model` and the sign-ins; undefined for any other command. */
 export async function factoryCommand(
   name: string,
   arg: string | undefined,
   command: FactoryCommand,
 ): Promise<number | undefined> {
-  const { wiring, out } = command;
+  const { wiring } = command;
   if (name === 'run') return runJob(arg ?? '', command);
   if (name === 'models') return showModels(command);
   if (name === 'set-model') return setModel(arg ?? '', command);
@@ -243,14 +274,6 @@ export async function factoryCommand(
     claudeOf(wiring);
     return wiring.login();
   }
-  if (name === 'auth') {
-    if (wiring.claude === undefined) {
-      out(`claude: not found\n${NOT_FOUND}`);
-      return 1;
-    }
-    const status = await wiring.claude.auth.status(wiring.signal);
-    out(`claude: found\nsign-in: ${status.loggedIn ? status.method : 'none'}`);
-    return 0;
-  }
-  return undefined;
+  if (name === 'github-login') return signInToGitHub(command);
+  return name === 'auth' ? showSignIn(command) : undefined;
 }

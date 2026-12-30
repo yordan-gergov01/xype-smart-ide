@@ -61,6 +61,7 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   init                         give the project its .factory/ overlay from the pack
   auth                         show whether claude is found and how it is signed in
   login                        sign in to Claude in this terminal (Anthropic's own flow)
+  github-login                 sign in to GitHub on its own page, with a short code
   models                       show the model each step uses
   set-model <step>=<model>     choose the model of a step, or of all, from the next run on;
                                <step>=default goes back to the project's (human)
@@ -108,6 +109,7 @@ const NO_ARGUMENT = new Set([
   'setup',
   'auth',
   'login',
+  'github-login',
   'models',
   'watch',
   'hub',
@@ -325,9 +327,10 @@ async function program(words: readonly string[]): Promise<number> {
     now: () => performance.now(),
   });
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, onSignal);
-  const wiring = realWiring(process.env, stop.signal);
+  const byPanel = words[0] === PANEL_WORD;
+  const wiring = realWiring(process.env, stop.signal, !byPanel);
   const cwd = process.cwd();
-  if (words[0] !== PANEL_WORD) {
+  if (!byPanel) {
     const out = (text: string): boolean => process.stdout.write(`${text}\n`);
     const interactive = process.stdin.isTTY && process.stdout.isTTY;
     return main(words, { out, err: say, interactive, cwd, wiring });
@@ -339,7 +342,7 @@ async function program(words: readonly string[]): Promise<number> {
   const panel = openPanel(onSignal, say);
   if (panel === undefined) return 2;
   say = panel.say;
-  const asked = { ...wiring, ...panel.questions };
+  const asked = { ...wiring, ...panel.questions, showCode: panel.showCode };
   try {
     return await main(words.slice(1), {
       out: say,

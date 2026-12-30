@@ -58,20 +58,6 @@
         }
       }
     },
-    "taskDefinitions": [
-      {
-        "type": "xype-factory",
-        "required": [
-          "words"
-        ],
-        "properties": {
-          "words": {
-            "type": "string",
-            "description": "The command and the job. The Factory panel starts it."
-          }
-        }
-      }
-    ],
     "viewsContainers": {
       "activitybar": [
         {
@@ -179,6 +165,42 @@
         "category": "XYPE Factory"
       },
       {
+        "command": "xype.factory.githubLogin",
+        "title": "Sign In to GitHub",
+        "category": "XYPE Factory",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.testAccount",
+        "title": "Save Test Account",
+        "category": "XYPE Factory",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.forgetTestAccount",
+        "title": "Delete Test Account",
+        "category": "XYPE Factory",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.explore",
+        "title": "Look for Problems in the Deployed Project",
+        "category": "XYPE Factory",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.retro",
+        "title": "Propose Improvements to the Factory",
+        "category": "XYPE Factory",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.need",
+        "title": "What to Do",
+        "category": "XYPE Factory",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
         "command": "xype.factory.account",
         "title": "Claude Account",
         "category": "XYPE Factory"
@@ -216,6 +238,10 @@
         },
         {
           "command": "xype.factory.claude",
+          "when": "false"
+        },
+        {
+          "command": "xype.factory.need",
           "when": "false"
         }
       ],

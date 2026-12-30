@@ -3,7 +3,7 @@
 
 import * as vscode from 'vscode';
 
-import { ModelChoiceError, printable, type ModelSetting } from 'factory-spine';
+import { ModelChoiceError, printable, type ModelSetting, type Need } from 'factory-spine';
 
 import { accountText, type ClaudeState, type SignIn } from '@/factory/account';
 import { modelLabel, modelsSummary, stepAbout, stepName } from '@/factory/models';
@@ -19,7 +19,9 @@ export type SetupNode =
   | { readonly kind: 'claude'; readonly now: SignIn }
   | { readonly kind: 'models'; readonly models: Models }
   | { readonly kind: 'step'; readonly setting: ModelSetting }
-  | { readonly kind: 'project' };
+  | { readonly kind: 'project' }
+  | { readonly kind: 'need'; readonly need: Need }
+  | { readonly kind: 'test-account' };
 
 const CLAUDE_ICONS: Readonly<Record<ClaudeState, string>> = {
   checking: 'loading~spin',
@@ -80,6 +82,40 @@ function stepItem(setting: ModelSetting): vscode.TreeItem {
   return item;
 }
 
+function projectItem(factory: Factory): vscode.TreeItem {
+  const ready = factory.isSetUp();
+  const missing = factory.needs.length;
+  const [words, icon] = !ready
+    ? ['Not set up yet · Set up', 'warning']
+    : missing > 0
+      ? [`${String(missing)} to do · Check again`, 'warning']
+      : ['Set up', 'pass'];
+  const item = row('Project', words, icon, 'xype.factory.setup');
+  item.tooltip = ready
+    ? 'Click to check everything a job needs'
+    : 'Click to set the factory up for this project';
+  return item;
+}
+
+/** What a click on a missing thing does; the rest say what to do. */
+const NEEDS: Readonly<Record<NonNullable<Need['by']>, readonly [string, string]>> = {
+  claude: ['xype.factory.login', 'Sign in'],
+  github: ['xype.factory.githubLogin', 'Sign in'],
+  commit: ['xype.factory.need', 'What to do'],
+  docker: ['xype.factory.need', 'What to do'],
+};
+
+function needItem(need: Need): vscode.TreeItem {
+  const { name, fix = '', by, label } = need;
+  const about = label === true ? ['xype.factory.setup', 'Create it'] : ['xype.factory.need', ''];
+  const [command = '', action = ''] = by === undefined ? about : NEEDS[by];
+  const words = action === '' ? 'What to do' : action;
+  const item = row(printable(name), words, 'circle-large-outline', command);
+  item.command = { command, title: words, arguments: [need] };
+  item.tooltip = printable(fix);
+  return item;
+}
+
 export class SetupView implements vscode.TreeDataProvider<SetupNode> {
   readonly #account: ClaudeAccount;
   readonly #factory: Factory | undefined;
@@ -102,6 +138,11 @@ export class SetupView implements vscode.TreeDataProvider<SetupNode> {
     if (node.kind === 'claude') return claudeItem(node.now);
     if (node.kind === 'models') return modelsItem(node.models);
     if (node.kind === 'step') return stepItem(node.setting);
+    if (node.kind === 'need') return needItem(node.need);
+    if (node.kind === 'test-account') {
+      const words = 'For the browser checks · Save';
+      return row('Test account', words, 'key', 'xype.factory.testAccount');
+    }
     if (this.#factory === undefined) {
       return row(
         'Project',
@@ -110,13 +151,7 @@ export class SetupView implements vscode.TreeDataProvider<SetupNode> {
         'workbench.action.files.openFolder',
       );
     }
-    const ready = this.#factory.isSetUp();
-    const [words, icon] = ready ? ['Set up', 'pass'] : ['Not set up yet · Set up', 'warning'];
-    const item = row('Project', words, icon, 'xype.factory.setup');
-    item.tooltip = ready
-      ? 'Click to check everything a job needs'
-      : 'Click to set the factory up for this project';
-    return item;
+    return projectItem(this.#factory);
   }
 
   async getChildren(node?: SetupNode): Promise<SetupNode[]> {
@@ -125,7 +160,10 @@ export class SetupView implements vscode.TreeDataProvider<SetupNode> {
       return node.models.settings.map((setting) => ({ kind: 'step', setting }));
     }
     const claude: SetupNode = { kind: 'claude', now: this.#account.now };
-    if (this.#factory?.isSetUp() !== true) return [claude, { kind: 'project' }];
+    const needs = (this.#factory?.needs ?? []).map((need): SetupNode => ({ kind: 'need', need }));
+    const first: SetupNode[] = [claude, { kind: 'project' }, ...needs];
+    if (this.#factory?.isSetUp() !== true) return first;
+    if (this.#factory.signsIn()) first.push({ kind: 'test-account' });
     const models = await this.#factory.models().then(
       (settings): Models => ({ settings }),
       (error: unknown): Models => ({
@@ -134,6 +172,6 @@ export class SetupView implements vscode.TreeDataProvider<SetupNode> {
         repair: `xype.factory.${error instanceof ModelChoiceError ? 'resetModels' : 'setup'}`,
       }),
     );
-    return [claude, { kind: 'project' }, { kind: 'models', models }];
+    return [...first, { kind: 'models', models }];
   }
 }

@@ -39,7 +39,6 @@ let home: string;
 let out: string[];
 let err: string[];
 let questions: string[];
-let logins: number;
 let runner: FakeRunner;
 let host: MemoryCodeHost;
 
@@ -49,7 +48,6 @@ beforeEach(async () => {
   out = [];
   err = [];
   questions = [];
-  logins = 0;
   host = new MemoryCodeHost();
   runner = new FakeRunner(recordingPath('success'), fakeAgents({}).act);
   await new Spine(new FsJobStore(repo), new FakeClock()).create(5);
@@ -93,10 +91,7 @@ function wiring(options: Options): FactoryWiring {
     gate: new FakeGate('pass'),
     browser: new FakeBrowserChecker(),
     xypeHome: home,
-    login: () => {
-      logins += 1;
-      return Promise.resolve(0);
-    },
+    login: () => Promise.reject(new Error('unused')),
     confirm: answers(options, options.answer ?? true),
     ask: answers(options, options.text ?? ''),
     signal: (options.stop ?? new AbortController()).signal,
@@ -341,23 +336,6 @@ describe('xype-factory cancel', { timeout: 60_000 }, () => {
     expect(await lstatIfAny(tree)).toBeDefined();
     expect(await cli(['cancel', 'issue-5'])).toBe(0);
     expect(await lstatIfAny(tree)).toBeUndefined();
-  });
-});
-
-describe('xype-factory auth and login', () => {
-  it('prints only whether claude is found and the sign-in method', async () => {
-    expect(await cli(['auth'])).toBe(0);
-    expect(out).toEqual(['claude: found\nsign-in: claude.ai']);
-    out = [];
-    expect(await cli(['auth'], { status: 'missing' })).toBe(1);
-    expect(out[0]).toMatch(/^claude: not found/);
-  });
-
-  it("starts claude's own login, and refuses when claude is missing", async () => {
-    expect(await cli(['login'])).toBe(0);
-    expect(logins).toBe(1);
-    expect(await cli(['login'], { status: 'missing' })).toBe(1);
-    expect(logins).toBe(1);
   });
 });
 

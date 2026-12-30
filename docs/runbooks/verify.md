@@ -33,13 +33,9 @@ The factory checks the spec's acceptance criteria in a browser on this machine: 
    "sign_in": { "path": "/login", "user": "Email", "password": "Password", "button": "Sign in", "done": "Log out" }
    ```
 
-   `user` and `password` are the labels of the fields, `button` the button's text, `done` a text that is there only once you are signed in. Commit it, then run this in a terminal of your own and type the account there:
+   `user` and `password` are the labels of the fields, `button` the button's text, `done` a text that is there only once you are signed in. Commit it, then click *Test account* in *Factory* > *Setup* and type the account there (or run `save-test-account` in a terminal of your own).
 
-   ```powershell
-   node packages/factory-spine/src/cli.ts save-test-account
-   ```
-
-   Make an account for tests, with a password used nowhere else and no real data. It is kept in the Windows Credential Manager. Any program you run can read it there, the project's own code included, and the deployment gets it. `forget-test-account` deletes it. A sign-in through another site, a second factor or a CAPTCHA does not work.
+   Make an account for tests, with a password used nowhere else and no real data. It is kept in the Windows Credential Manager. Any program you run can read it there, the project's own code included, and the deployment gets it. *Delete Test Account* in the command palette deletes it. A sign-in through another site, a second factor or a CAPTCHA does not work.
 
 For what the verifier should know about the deployment (a path prefix, a page to start from), write `.factory/agents/verifier.md`; never a password.
 
