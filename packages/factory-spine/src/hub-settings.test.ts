@@ -57,7 +57,10 @@ describe('hubSettings', () => {
 describe('the hub variables', () => {
   it('reach no stage and no other adapter', () => {
     const env = { ...GOOD, xype_hub_client_secret: 'x', PATH: '/bin', XYPE_HOME: '/x' };
-    expect(childEnv(env)).toEqual({ PATH: '/bin', XYPE_HOME: '/x' });
+    const stage = childEnv(env);
+    expect(stage).toMatchObject({ PATH: '/bin', XYPE_HOME: '/x' });
+    // On Windows a stage gets a variable of its own, so the names are what counts.
+    expect(Object.keys(stage).filter((name) => /^xype_hub/i.test(name))).toEqual([]);
     expect(withoutHub(env)).toEqual({ PATH: '/bin', XYPE_HOME: '/x' });
   });
 

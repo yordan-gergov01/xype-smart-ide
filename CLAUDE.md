@@ -2,7 +2,7 @@
 
 XYPE Factory is a standalone IDE (a Code-OSS fork) that is a layer over the user's own Claude Code, with a built-in software factory: a ticket goes through intake, spec, build, gate, review and risk to a pull request with evidence, and a human approves the spec and merges. A TypeScript spine runs the pipeline; a Python hub stores metadata only (ADR-0040).
 
-Requirements: [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md) · Plan: [docs/plan.md](docs/plan.md) · ADRs: [docs/adr/](docs/adr/README.md) · Interfaces: [docs/interfaces.md](docs/interfaces.md) · Glossary: [docs/glossary.md](docs/glossary.md) · Traceability: [docs/traceability.md](docs/traceability.md) · Privacy: [docs/privacy.md](docs/privacy.md)
+Overview: [README.md](README.md) · Requirements: [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md) · Plan: [docs/plan.md](docs/plan.md) · ADRs: [docs/adr/](docs/adr/README.md) · Interfaces: [docs/interfaces.md](docs/interfaces.md) · Glossary: [docs/glossary.md](docs/glossary.md) · Traceability: [docs/traceability.md](docs/traceability.md) · Privacy: [docs/privacy.md](docs/privacy.md)
 
 ## Talking to the owner
 
