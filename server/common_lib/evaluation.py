@@ -1,14 +1,26 @@
-"""What the evaluation report says about agents, checks and reviews (ADR-0064).
+"""What the evaluation says about jobs, agents, checks and reviews (ADR-0064).
 
-Counts and medians of what was recorded, over the jobs that ended in a window. A share
-always comes with what it is a share of. There is no total score.
+Every number about jobs is a `Measure`: for one job yes, no, or not known. A share counts the
+yeses of the known ones, and the same measure lists the jobs behind it. There is no total
+score. docs/interfaces.md defines each number.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
+from enum import StrEnum
 
-from common_lib.factory import AgentName, Lens, RunOutcome, Stage, TransitionName
+from common_lib.factory import (
+    AgentName,
+    BusyCalls,
+    Lens,
+    RunOutcome,
+    Stage,
+    Tokens,
+    ToolCalls,
+    TransitionName,
+)
 
 # How a stage is left when it went right the first time, as the spine's `scores` counts it.
 FIRST_TIME = {
@@ -26,27 +38,61 @@ HELPED = (
 USED_UP = (RunOutcome.MAX_TURNS, RunOutcome.MAX_BUDGET)
 
 
+class Measure(StrEnum):
+    # How the job went.
+    SPEC_FIRST = "spec_first"
+    CHECKS_FIRST = "checks_first"
+    REVIEW_FIRST = "review_first"
+    REBUILT = "rebuilt"
+    STOPPED = "stopped"
+    UNTOUCHED = "untouched"
+    ESCAPED = "escaped"
+    # Signs of where a poor result may come from.
+    RUN_FAILED = "run_failed"
+    NO_PROGRESS = "no_progress"
+    USED_UP = "used_up"
+    ANSWER_REFUSED = "answer_refused"
+    NEEDS_INFO = "needs_info"
+    SPEC_RETURNED = "spec_returned"
+    TESTS_DISPUTED = "tests_disputed"
+    TESTS_WEAK = "tests_weak"
+    TROUBLE = "trouble"
+    INSTALL_FAILED = "install_failed"
+    OUT_OF_MEMORY = "out_of_memory"
+    JOB_LIMIT = "job_limit"
+    CHECKS_FAILED = "checks_failed"
+    FINDINGS_REFUTED = "findings_refuted"
+
+
+class Ending(StrEnum):
+    MERGED = "merged"
+    REJECTED = "rejected"
+
+
+@dataclass(frozen=True, slots=True)
+class EvaluationFilter:
+    """Which ended jobs. `agent`, `model` and `stage` ask for a job with one run that fits
+    all of them, and narrow the numbers about runs to such runs."""
+
+    repository: str | None = None
+    ending: Ending | None = None
+    agent: AgentName | None = None
+    model: str | None = None
+    stage: Stage | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Behind:
+    """The jobs behind a number: `hit` for those it counts, not `hit` for the others."""
+
+    measure: Measure
+    hit: bool
+
+
 @dataclass(frozen=True, slots=True)
 class Share:
     hits: int
     of: int
-
-
-@dataclass(frozen=True, slots=True)
-class JobResults:
-    merged: int
-    rejected: int
-    # Of the jobs that left the stage, those that first left it the right way.
-    first_time: dict[Stage, Share]
-    # Of the merged jobs: no word from a person but the approval and the merge.
-    untouched: Share
-    # Jobs that stopped until a person stepped in.
-    stopped: Share
-    # Of the jobs with a build, those with more than one; and how many more.
-    rebuilt: Share
-    extra_builds: int
-    # Of the merged jobs whose deployed change was checked, those that failed it.
-    escaped: Share
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,11 +106,38 @@ class MergedWork:
 
 
 @dataclass(frozen=True, slots=True)
+class JobResults:
+    merged: int
+    rejected: int
+    shares: Mapping[Measure, Share]
+    # Builds after the first of a job.
+    extra_builds: int
+    merged_work: MergedWork | None
+    # None when no rejected job has a recorded run.
+    rejected_cost_usd: Decimal | None
+
+
+@dataclass(frozen=True, slots=True)
 class ChecksCount:
     passed: int = 0
     failed: int = 0
     timed_out: int = 0
     stopped: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class RunUse:
+    """What runs used, each over the runs that told it; None when none did."""
+
+    counted: int = 0
+    tools: ToolCalls | None = None
+    busy: BusyCalls | None = None
+    tokens_told: int = 0
+    tokens: Tokens | None = None
+    boxes_told: int = 0
+    # The most memory of one box, and the processor time of all.
+    peak_mb: int | None = None
+    cpu_seconds: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +154,24 @@ class AgentWork:
     median_turns: float
     median_seconds: float
     estimated_cost_usd: Decimal
+    use: RunUse
+
+
+@dataclass(frozen=True, slots=True)
+class AgentVersion:
+    """One agent with one model and one text of instructions."""
+
+    agent: AgentName
+    model: str
+    # None from a spine that did not tell.
+    instructions: str | None
+    first: date
+    last: date
+    runs: int
+    failed: int
+    median_turns: float
+    median_seconds: float
+    median_cost_usd: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,11 +195,22 @@ class LensWork:
 
 
 @dataclass(frozen=True, slots=True)
+class Choices:
+    """What the unfiltered jobs of the window can be filtered by."""
+
+    repositories: Sequence[str]
+    models: Sequence[str]
+
+
+@dataclass(frozen=True, slots=True)
 class Evaluation:
     jobs: JobResults
-    merged_work: MergedWork | None
-    # None when no rejected job has a recorded run.
-    rejected_cost_usd: Decimal | None
+    # The same number of days before the window.
+    before: JobResults
+    # By the Monday (UTC) of the week in which the jobs ended; weeks without any are absent.
+    weeks: Mapping[date, JobResults]
     checks: ChecksCount
     agents: Sequence[AgentWork]
+    versions: Sequence[AgentVersion]
     lenses: Sequence[LensWork]
+    choices: Choices

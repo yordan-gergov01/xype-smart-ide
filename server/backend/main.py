@@ -27,6 +27,7 @@ from backend.api.middleware import (
     RequestContextMiddleware,
     UnhandledErrorMiddleware,
 )
+from backend.api.reports import router as reports_router
 from backend.core.auth import auth_dependencies, auth_service
 from backend.core.connections import Database, create_database, create_redis_client
 from backend.core.metrics import PrometheusFactoryMetrics
@@ -144,6 +145,7 @@ def _mount(app: FastAPI, tracer: Tracer, metrics: HttpMetrics, *, max_body_bytes
     app.include_router(auth_router)
     app.include_router(events_router)
     app.include_router(jobs_router)
+    app.include_router(reports_router)
     register_error_handlers(app)
     # Starlette runs the last added middleware first, so this list is innermost first.
     app.add_middleware(BodyLimitMiddleware, max_bytes=max_body_bytes)

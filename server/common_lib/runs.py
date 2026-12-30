@@ -112,6 +112,12 @@ class Window:
         """The day after the last one."""
         return self.last + timedelta(days=1)
 
+    @property
+    def before(self) -> "Window":
+        """The same number of days, right before."""
+        last = self.first - timedelta(days=1)
+        return Window(last - (self.last - self.first), last)
+
 
 @dataclass(frozen=True, slots=True)
 class Spend:

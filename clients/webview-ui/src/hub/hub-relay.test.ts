@@ -105,7 +105,15 @@ test.each([
   { kind: 'constructor', id: 1 },
   { kind: 'spending', id: 1, first: '2026-12-01', last: '../auth/token' },
   { kind: 'cycle-time', id: 1, first: '2026-12-01' },
-  { kind: 'evaluation', id: 1, first: '2026-12-01', last: 'x' },
+  { kind: 'evaluation', id: 1, first: '2026-12-01', last: '2026-12-02' },
+  { kind: 'evaluation', id: 1, asked: { from: '2026-12-01', to: 'x' } },
+  { kind: 'evaluation', id: 1, asked: { repository: '../auth/token' } },
+  { kind: 'system', id: 1, asked: { path: 'auth/token' } },
+  { kind: 'system', id: 1, asked: [] },
+  { kind: 'jobs-behind', id: 1, report: 'auth', asked: {} },
+  { kind: 'jobs-behind', id: 1, asked: {} },
+  { kind: 'job', id: 1, job: '../auth/token' },
+  { kind: 'job', id: 1 },
   { kind: 'sign-in', id: 1, clientId: 'xc_1', clientSecret: 'x'.repeat(201) },
 ])('a message that is not agreed is dropped: %j', (message) => {
   expect(parsePageMessage(message)).toBeUndefined();

@@ -1,4 +1,5 @@
-import type { Period, Stage } from '@/hub/hub.ts';
+import type { Job, Period, RiskBand, Stage, Status } from '@/hub/hub.ts';
+import type { Params } from '@/hub/params.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -21,12 +22,42 @@ export const STAGE_NAMES: Readonly<Record<Stage, string>> = {
   verify: 'Verify',
 };
 
+export const STATUS_NAMES: Readonly<Record<Status, string>> = {
+  active: 'Active',
+  'waiting-human': 'Waiting for a person',
+  'needs-human': 'Needs a person',
+  done: 'Done',
+  rejected: 'Rejected',
+};
+
+export const BAND_NAMES: Readonly<Record<RiskBand, string>> = {
+  low: 'Low risk',
+  medium: 'Medium risk',
+  high: 'High risk',
+};
+
 export function money(usd: number): string {
   return usd > 0 && usd < 0.01 ? '<$0.01' : dollars.format(usd);
 }
 
+/** A job starts at 0, so 0 means that no run was reported. */
+export function costOf({ estimatedCostUsd }: Job): string {
+  return estimatedCostUsd === 0 ? 'Not known' : money(estimatedCostUsd);
+}
+
 export function whole(count: number): string {
   return numbers.format(count);
+}
+
+const shorter = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+
+/** `12,345` as `12.3K`: for sums nobody reads to the last digit. */
+export function short(count: number): string {
+  return shorter.format(count);
+}
+
+export function megabytes(amount: number): string {
+  return amount < 1024 ? `${whole(Math.round(amount))} MB` : `${(amount / 1024).toFixed(1)} GB`;
 }
 
 export function counted(count: number, one: string): string {
@@ -69,6 +100,17 @@ export function moment(date: Date): string {
 /** The last `count` UTC days, today included, as the hub counts them. */
 export function lastDays(count: number, now: Date): Period {
   return { first: utcDay(now.getTime() - (count - 1) * DAY_MS), last: utcDay(now.getTime()) };
+}
+
+/** A report's question about the last `count` days. */
+export function askedOver(count: number, asked: Params): Params {
+  const { first, last } = lastDays(count, new Date());
+  return { ...asked, from: first, to: last };
+}
+
+/** The Sunday of the week that begins on `monday`. */
+export function weekEnd(monday: string): string {
+  return utcDay(Date.parse(monday) + 6 * DAY_MS);
 }
 
 export function daysOf({ first, last }: Period): readonly string[] {

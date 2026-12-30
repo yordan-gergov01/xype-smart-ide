@@ -16,9 +16,14 @@ export interface Ended {
   readonly out: string;
 }
 
-export function node(args: readonly string[], input = ''): Promise<Ended> {
+export function node(
+  args: readonly string[],
+  input = '',
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<Ended> {
   return new Promise((done) => {
-    const child = execFile(process.execPath, args, { windowsHide: true }, (error, out, err) => {
+    const options = { windowsHide: true, env };
+    const child = execFile(process.execPath, args, options, (error, out, err) => {
       done({ code: error === null ? 0 : Number(error.code), out: `${out}${err}` });
     });
     child.stdin?.end(input);
@@ -28,7 +33,9 @@ export function node(args: readonly string[], input = ''): Promise<Ended> {
 export async function builtExtension(): Promise<{ place: string; dist: string }> {
   const place = await mkdtemp(join(tmpdir(), 'xype-bundle-'));
   const dist = join(place, 'dist');
-  const { code, out } = await node([BUILD, dist]);
+  // The tests' own `NODE_ENV` would put the development build of React into the page.
+  const env = { ...process.env, NODE_ENV: 'production' };
+  const { code, out } = await node([BUILD, dist], '', env);
   if (code !== 0 || out !== '') throw new Error(`the build failed: ${out}`);
   return { place, dist };
 }

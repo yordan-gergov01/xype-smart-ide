@@ -3,8 +3,8 @@ import { DASHBOARD } from 'xype-config';
 import {
   readBoard,
   readCycleTime,
-  readEvaluation,
   readEventType,
+  readJob,
   readSpending,
   readTokens,
   type TokenPair,
@@ -14,6 +14,7 @@ import {
   HubError,
   HubUnavailableError,
   InvalidAnswerError,
+  NotFoundError,
   SignedOutError,
   SignInRefusedError,
 } from './errors.ts';
@@ -22,12 +23,15 @@ import type {
   Board,
   Credentials,
   CycleTime,
-  Evaluation,
   Hub,
   LiveItem,
   Period,
+  ReportName,
   Spending,
 } from './hub.ts';
+import type { Params } from './params.ts';
+import { readEvaluation, readHistory, readJobsPage, readSystem } from './report-answers.ts';
+import type { Evaluation, HistoryEntry, JobRecord, JobsPage, SystemReport } from './reports.ts';
 import { TokenSession } from './token-session.ts';
 
 /** What `HttpHub` needs of `fetch`; the extension brings one that trusts a local hub's CA. */
@@ -86,8 +90,29 @@ export class HttpHub implements Hub {
     return this.#read(`cycle-time?${periodQuery(period)}`, signal, readCycleTime);
   }
 
-  evaluation(period: Period, signal: AbortSignal): Promise<Evaluation> {
-    return this.#read(`evaluation?${periodQuery(period)}`, signal, readEvaluation);
+  evaluation(asked: Params, signal: AbortSignal): Promise<Evaluation> {
+    return this.#read(`evaluation?${query(asked)}`, signal, readEvaluation);
+  }
+
+  system(asked: Params, signal: AbortSignal): Promise<SystemReport> {
+    return this.#read(`system?${query(asked)}`, signal, readSystem);
+  }
+
+  jobsBehind(report: ReportName, asked: Params, signal: AbortSignal): Promise<JobsPage> {
+    return this.#read(`${report}/jobs?${query(asked)}`, signal, readJobsPage);
+  }
+
+  async job(id: string, signal: AbortSignal): Promise<JobRecord> {
+    const path = `jobs/${encodeURIComponent(id)}`;
+    const history: HistoryEntry[] = [];
+    let page = await this.#read(`${path}/history`, signal, readHistory);
+    history.push(...page.entries);
+    while (page.next !== null) {
+      page = await this.#read(`${path}/history?after=${page.next}`, signal, readHistory);
+      history.push(...page.entries);
+    }
+    // Read last, so the job is never older than its history.
+    return { job: await this.#read(path, signal, readJob), history };
   }
 
   async *follow(signal: AbortSignal): AsyncGenerator<LiveItem> {
@@ -205,6 +230,7 @@ function refuseErrors(response: Response): void {
         : 1000,
     );
   }
+  if (response.status === 404) throw new NotFoundError('the hub has no such job');
   throw new HubUnavailableError(`the hub answered ${String(response.status)}`);
 }
 
@@ -229,5 +255,9 @@ function liveItem(event: string, data: string): LiveItem | undefined {
 }
 
 function periodQuery({ first, last }: Period): string {
-  return new URLSearchParams({ from: first, to: last }).toString();
+  return query({ from: first, to: last });
+}
+
+function query(asked: Params): string {
+  return new URLSearchParams(asked).toString();
 }

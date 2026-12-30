@@ -219,30 +219,90 @@ How the spine sends them: "events" below. A new word in the spine (an event, sta
 | `GET /api/v1/jobs/{id}/history?after=&limit=`   | Its events by their own time, oldest first, whatever order they arrived in; paged the same way                                                                                    |
 | `GET /api/v1/spending?from=&to=`                | Estimated cost and runs: `total`, `by_model` (the 20 costliest, the rest as `other`), `by_stage`, `by_day`                                                                        |
 | `GET /api/v1/cycle-time?from=&to=`              | Median and 90th percentile of the jobs merged in the window, up to the merge (`verify` is not counted): `total`, `waiting` (for a person), and working and waiting time per stage |
-| `GET /api/v1/evaluation?from=&to=` | How the jobs that ended in the window went, below |
+| `GET /api/v1/evaluation?from=&to=&…` | How the jobs that ended in the window went, below |
+| `GET /api/v1/system?from=&to=&repository=` | How the machinery around the agents did, below |
 
-Page sizes go up to 100. Windows are whole UTC days, both included, at most 366; the last 30 days by default. A missing job and another team's job both answer 404 `not_found`.
+Page sizes go up to 100. Windows are whole UTC days, both included, at most 366; the last 30 days by default. A report that takes longer than 12 seconds, its wait for a free place included, answers 503. A missing job and another team's job both answer 404 `not_found`.
 
 ### `GET /api/v1/evaluation`
 
-Over the jobs merged or rejected in the window, each with all that happened to it, before and after. A share is `{ hits, of }`; with `of` 0 there was nothing to count. There is no total score.
+Over the jobs merged or rejected in the window, each with all that happened to it, before and after. The source of every number is the events above.
 
-| Field | `hits`, or the number | `of` |
+Filters: `repository`, `ending` (`merged`, `rejected`), `agent`, `model`, `stage`. The last three ask for jobs with one run that fits all of them, and narrow `agents` and `versions` to such runs; every other number is about those jobs as a whole.
+
+| Field | Meaning |
+| --- | --- |
+| `first`, `last` | The window |
+| `jobs`, `before` | Results of the jobs that ended in the window, and in as many days right before it |
+| `weeks`, `monday` | The same by the UTC week in which the jobs ended; a week at the edge of the window is not whole, a week without jobs is absent |
+| `merged`, `rejected` | Jobs merged; refused by intake or cancelled |
+| `shares`, `hits`, `of` | Per measure below: jobs that show it, of the jobs where it is known. With `of` 0 nothing is known. There is no total score |
+| `extra_builds` | `build.done` after the first of a job, in all |
+| `merged_work`, `agent_seconds`, `turns`, `estimated_cost_usd` | Medians over the merged jobs of the sums over their runs; `jobs` says how many have a recorded run; null without any |
+| `rejected_cost_usd` | Estimated cost of the rejected jobs; null when none has a recorded run |
+| `checks`, `passed`, `failed`, `timed_out`, `stopped` | `checks.finished` by outcome; none from a spine before 2026-12-30 |
+| `agents`, `agent`, `runs`, `used_up`, `median_turns`, `median_seconds` | By agent. `failed`: runs with `is_error`; `used_up`: ended by their turns or money |
+| `no_progress` | Runs stopped for repeating a call, of the runs whose spine counts tool calls |
+| `accepted` | Documents of the right form, of those checked; not known with a filter by model |
+| `use`, `counted`, `tools`, `busy` | Sums over the `counted` runs that told: calls by tool, and requests made again by reason |
+| `read`, `grep`, `glob`, `edit`, `write`, `command` | Calls by tool, as in `agent.finished` |
+| `rate_limit`, `overloaded`, `server_error`, `other` | Requests Claude Code made again, by reason |
+| `tokens`, `tokens_told`, `input`, `output`, `cache_read`, `cache_write` | Sums over the `tokens_told` runs that told |
+| `boxes_told`, `peak_mb`, `cpu_seconds` | The most memory of one box and the processor time of all, over the runs whose kernel told |
+| `versions`, `model`, `instructions`, `median_cost_usd` | Runs by agent, model and digest of the instructions, from the `first` to the `last` day they were used; the newest 100 |
+| `lenses`, `lens`, `changes` | Reviews with the verdict `changes`, before the refuter, of all |
+| `findings`, `reviews`, `blockers`, `majors`, `minors`, `refuted` | Sums of `findings.settled` over `reviews` reviews; null when none was reported. `refuted` is another agent's judgement |
+| `choices`, `repositories`, `models` | What the jobs of the window can be filtered by, whatever the filter is now |
+
+| Measure | A job shows it when | Known for |
 | --- | --- | --- |
-| `jobs.merged`, `jobs.rejected` | Jobs merged; refused by intake or cancelled | |
-| `jobs.first_time.spec`, `.checks`, `.review` | Jobs whose first transition out of that stage was `spec.approved`, `gate.passed`, `review.passed` | Jobs that left the stage; a stage that stopped for another reason counts here too |
-| `jobs.untouched` | Merged without `resume`, `spec.changes-requested`, `limit.raised` or `checks.again` | Merged jobs |
-| `jobs.stopped` | Jobs that were `needs-human` at least once | Jobs |
-| `jobs.rebuilt`, `jobs.extra_builds` | Jobs with more than one `build.done`; the builds after the first | Jobs with a build |
-| `jobs.escaped` | Merged jobs with a `verify.failed`: not every check an agent wrote for the deployed change passed | Merged jobs whose deployed change was checked |
-| `merged_work` | Medians over the merged jobs of the turns, the time and the estimated cost of all their runs; null without runs | |
-| `rejected_cost_usd` | Estimated cost of the rejected jobs; null when none has a recorded run | |
-| `checks` | `checks.finished` by outcome; none from a spine before 2026-12-30 | |
-| `agents[]` | By agent: `runs`; `failed` (`is_error`); `used_up` (turns or money); medians; cost | |
-| `agents[].no_progress` | Runs stopped for repeating a call | Runs whose spine counts tool calls: older ones did not tell |
-| `agents[].accepted` | Documents of the right form | Documents checked |
-| `lenses[].changes` | Reviews with the verdict `changes`, before the refuter | Reviews |
-| `lenses[].findings` | Sums of `findings.settled`; null when none was reported; `reviews` says for how many it was. `refuted` is another agent's judgement | |
+| `spec_first`, `checks_first`, `review_first` | Its first transition out of that stage was `spec.approved`, `gate.passed`, `review.passed` | Jobs that left the stage, also because something else failed there |
+| `rebuilt` | It has more than one `build.done` | Jobs with one |
+| `stopped` | It was `needs-human` at least once | All |
+| `untouched` | It has no `resume`, `spec.changes-requested`, `limit.raised` or `checks.again` | Merged jobs |
+| `escaped` | It has a `verify.failed`: not every check an agent wrote for the deployed change passed | Merged jobs whose deployed change was checked |
+| `run_failed` | A run ended with `is_error` | Jobs with a recorded run |
+| `no_progress` | A run was stopped for repeating a call | Jobs with a run whose spine counts tool calls |
+| `used_up` | A run used up its turns or its money | Jobs with a recorded run |
+| `answer_refused` | A document of an agent had the wrong form | Jobs with a checked document |
+| `needs_info` | It has an `intake.needs-info` | All |
+| `spec_returned` | A person sent the spec back, at any time | Jobs whose spec waited for a person |
+| `tests_disputed` | The builder refused the tests it was given | Jobs whose builder answered |
+| `tests_weak` | A review sent the tests back | Jobs that left the review |
+| `trouble` | It has a `trouble.recorded` | Jobs with one, or with a run whose spine would tell |
+| `install_failed` | `install.sh` failed in a box | Jobs with a box |
+| `out_of_memory` | A box ran out of memory | Jobs with a box whose kernel told |
+| `job_limit` | It has a `limit.reached` | All |
+| `checks_failed` | A run of the checks failed or ran out of time | Jobs with a recorded run of the checks |
+| `findings_refuted` | The refuter rejected a blocker or major | Jobs with settled findings |
+
+`GET /api/v1/evaluation/jobs` takes the same window and filters and answers a page of jobs as `GET /api/v1/jobs` does. With `measure` and `hit` (`true` or `false`), only the jobs that show the measure, or those known not to: as many as `hits`, or `of` less `hits`.
+
+### `GET /api/v1/system`
+
+What happened in the window, in every job, also in those still open: other jobs than the evaluation's. Filter: `repository`.
+
+| Field | Meaning |
+| --- | --- |
+| `first`, `last` | The window |
+| `stages`, `stage`, `active`, `waiting`, `median_seconds`, `p90_seconds` | Per stage, over the jobs that left a state of it in the window: seconds as `active`, also while nothing ran, and seconds waiting for a person. A state nobody has left yet is not in it |
+| `queue`, `status`, `oldest` | Open jobs as they stand now, whatever the window, and since when the oldest stands there |
+| `signs`, `times`, `jobs`, `of` | Per sign below: how many times, in how many jobs, and of how many runs or boxes that could tell; `of` is null where only the bad ones are recorded |
+| `repeated`, `rate_limit`, `overloaded`, `server_error`, `other` | Requests Claude Code made again, by reason; null when no run told |
+| `median_install_seconds` | Of `install.sh` in the boxes |
+| `repositories` | The team's projects |
+
+The signs overlap: a run that is out of time can also be what ended its job's limits. Never add them up.
+
+| Sign | Source |
+| --- | --- |
+| `docker`, `git`, `code-host`, `browser`, `claude`, `lock` | `trouble.recorded`. `docker` and `git` can also come from the project or from what an agent left |
+| `install_failed`, `out_of_memory` | `box` of a run or of the checks |
+| `job_limit` | `limit.reached` |
+| `max_turns`, `max_budget`, `time_limit` | `outcome` of an agent run; `time_limit` only from a spine since 2026-12-30 |
+| `rate_limit`, `overloaded`, `server_error`, `other_refusal` | Agent runs with at least one request made again for that reason |
+
+`GET /api/v1/system/jobs?sign=` takes the same window and filter and answers a page of the jobs that showed the sign: as many as its `jobs`.
 
 ### `GET /api/v1/stream?job_id=`
 

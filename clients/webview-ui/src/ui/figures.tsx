@@ -46,7 +46,7 @@ export function Table({ title, children }: TableProps) {
 
 interface StatProps {
   readonly label: string;
-  readonly value: string;
+  readonly value: ReactNode;
   readonly note?: string;
 }
 

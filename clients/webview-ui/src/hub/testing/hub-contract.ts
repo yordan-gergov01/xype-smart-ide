@@ -1,14 +1,23 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { HubUnavailableError, SignedOutError, SignInRefusedError } from '@/hub/errors.ts';
+import {
+  HubUnavailableError,
+  NotFoundError,
+  SignedOutError,
+  SignInRefusedError,
+} from '@/hub/errors.ts';
 import type { EventType, Hub, LiveItem } from '@/hub/hub.ts';
 import {
+  SAMPLE_ASKED,
   SAMPLE_BOARD,
   SAMPLE_CREDENTIALS,
   SAMPLE_CYCLE_TIME,
   SAMPLE_EVALUATION,
+  SAMPLE_JOBS,
   SAMPLE_PERIOD,
+  SAMPLE_RECORD,
   SAMPLE_SPENDING,
+  SAMPLE_SYSTEM,
 } from './samples.ts';
 
 /** A hub that answers the samples, and the levers a test needs on the other side. */
@@ -28,6 +37,7 @@ const live = (): AbortSignal => new AbortController().signal;
 export function hubContract(name: string, make: () => Promise<HubWorld>): void {
   describe(`Hub contract: ${name}`, () => {
     sessionContract(make);
+    jobContract(make);
     failureContract(make);
     streamContract(make);
   });
@@ -74,7 +84,23 @@ function sessionContract(make: () => Promise<HubWorld>): void {
     await expect(hub.board(live())).resolves.toEqual(SAMPLE_BOARD);
     await expect(hub.spending(SAMPLE_PERIOD, live())).resolves.toEqual(SAMPLE_SPENDING);
     await expect(hub.cycleTime(SAMPLE_PERIOD, live())).resolves.toEqual(SAMPLE_CYCLE_TIME);
-    await expect(hub.evaluation(SAMPLE_PERIOD, live())).resolves.toEqual(SAMPLE_EVALUATION);
+    await expect(hub.evaluation(SAMPLE_ASKED, live())).resolves.toEqual(SAMPLE_EVALUATION);
+    await expect(hub.system(SAMPLE_ASKED, live())).resolves.toEqual(SAMPLE_SYSTEM);
+  });
+}
+
+function jobContract(make: () => Promise<HubWorld>): void {
+  it('answers the jobs behind a number, and one job with all its history', async () => {
+    const { hub } = await signedIn(make);
+    const asked = { ...SAMPLE_ASKED, measure: 'checks_first', hit: 'false' };
+    await expect(hub.jobsBehind('evaluation', asked, live())).resolves.toEqual(SAMPLE_JOBS);
+    await expect(hub.job(SAMPLE_RECORD.job.id, live())).resolves.toEqual(SAMPLE_RECORD);
+  });
+
+  it('says that there is no such job, which is not a hub that fails', async () => {
+    const { hub } = await signedIn(make);
+    const other = '00000000-0000-4000-8000-000000000000';
+    await expect(hub.job(other, live())).rejects.toBeInstanceOf(NotFoundError);
   });
 }
 

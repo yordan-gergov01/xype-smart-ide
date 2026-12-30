@@ -1,172 +1,112 @@
-"""The evaluation report in SQL (`common_lib.evaluation` says what each number means).
-
-Every query starts from the jobs of one team that ended in the window, and takes all that
-happened to them, whenever it did."""
+"""The evaluation report in SQL (`common_lib.evaluation` says what each number means), over
+the jobs that ended in a window, with all that happened to them, whenever it did."""
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import fields
-from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
     CTE,
     ColumnElement,
     ColumnExpressionArgument,
-    Integer,
+    Date,
+    case,
+    cast,
     func,
     literal_column,
-    or_,
     select,
 )
-from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.dal.runs.reports import within
+from backend.dal.runs.job_facts import TOLD, ended_jobs, job_facts, run_fits
 from common_lib.evaluation import (
-    FIRST_TIME,
-    HELPED,
     USED_UP,
+    AgentVersion,
     AgentWork,
     ChecksCount,
+    Choices,
     Evaluation,
+    EvaluationFilter,
     Findings,
     JobResults,
     LensWork,
+    Measure,
     MergedWork,
+    RunUse,
     Share,
 )
 from common_lib.factory import (
     AgentName,
+    BusyCalls,
     ChecksOutcome,
     Lens,
     RunOutcome,
-    Stage,
-    Status,
-    TransitionName,
+    Tokens,
+    ToolCalls,
     Verdict,
 )
 from common_lib.models import (
     AgentRun,
     AnswerChecked,
+    BoxUse,
     ChecksRun,
     FindingsSettled,
+    Job,
     JobEvent,
+    Project,
     ReviewVerdict,
-    StageTransition,
 )
 from common_lib.runs import Window
+from common_lib.tuning import MAX_CHOICES, MAX_VERSIONS
 
-_ZERO: ColumnElement[int] = literal_column("0", Integer)
-_VERIFIED = (TransitionName.VERIFY_PASSED, TransitionName.VERIFY_FAILED)
+# Written out: Postgres takes two bound values for two different keys to group by.
+_UTC: ColumnElement[str] = literal_column("'UTC'")
+_WEEK: ColumnElement[str] = literal_column("'week'")
+_NO_RESULTS = JobResults(0, 0, dict.fromkeys(Measure, Share(0, 0)), 0, None, None)
+
+type _Any = ColumnElement[Any]  # reason: Any - SQL expressions of several types
 
 
 def _count(*where: ColumnExpressionArgument[bool]) -> ColumnElement[int]:
     return func.count().filter(*where) if where else func.count()
 
 
-def _median(value: Any) -> ColumnElement[Any]:
+def _median(value: ColumnExpressionArgument[Any]) -> Any:
     # reason: Any - SQL numeric expressions of several types
     return func.percentile_cont(0.5).within_group(value)
 
 
-def _ended(team_id: uuid.UUID, window: Window) -> CTE:
-    """Each job merged or rejected in the window, once."""
-    merged = StageTransition.name == TransitionName.MERGE_DONE
-    return (
-        select(JobEvent.job_id, merged.label("merged"))
-        .ext(distinct_on(JobEvent.job_id))
-        .join(StageTransition, StageTransition.position == JobEvent.position)
-        .where(
-            JobEvent.team_id == team_id,
-            within(JobEvent.at, window),
-            or_(merged, StageTransition.to_status == Status.REJECTED),
-        )
-        .order_by(JobEvent.job_id, JobEvent.seq)
-        .cte("ended")
-    )
-
-
-async def _first_time(session: AsyncSession, ended: CTE) -> dict[Stage, Share]:
-    firsts = (
-        select(StageTransition.from_stage, StageTransition.name)
-        .ext(distinct_on(JobEvent.job_id, StageTransition.from_stage))
-        .join(JobEvent, JobEvent.position == StageTransition.position)
-        .join(ended, ended.c.job_id == JobEvent.job_id)
-        .where(StageTransition.from_stage.in_(FIRST_TIME))
-        .order_by(JobEvent.job_id, StageTransition.from_stage, JobEvent.seq)
-        .subquery()
-    )
+async def _results(session: AsyncSession, facts: CTE, key: _Any) -> dict[Any, JobResults]:
+    # reason: Any - a boolean or a date
+    fact = facts.c
+    worked = (fact.merged, fact.cost.is_not(None))
     query = select(
-        firsts.c.from_stage, _count(firsts.c.name.in_(FIRST_TIME.values())), _count()
-    ).group_by(firsts.c.from_stage)
-    found = {Stage(stage): Share(hits, of) for stage, hits, of in await session.execute(query)}
-    return {stage: found.get(stage, Share(0, 0)) for stage in FIRST_TIME}
+        key,
+        _count(fact.merged),
+        _count(~fact.merged),
+        func.coalesce(func.sum(fact.builds - 1).filter(fact.builds > 0), 0),
+        func.sum(fact.cost).filter(~fact.merged),
+        _count(*worked),
+        *(_median(value).filter(*worked) for value in (fact.turns, fact.ms, fact.cost)),
+        *(_count(fact[measure.value]) for measure in Measure),
+        *(func.count(fact[measure.value]) for measure in Measure),
+    ).group_by(key)
+    return {row[0]: _result(tuple(row)) for row in await session.execute(query)}
 
 
-async def _job_results(session: AsyncSession, ended: CTE) -> JobResults:
-    name = StageTransition.name
-    per_job = (
-        select(
-            ended.c.merged,
-            _count(name == TransitionName.BUILD_DONE).label("builds"),
-            func.bool_or(StageTransition.to_status == Status.NEEDS_HUMAN).label("stopped"),
-            func.bool_or(name.in_(HELPED)).label("helped"),
-            func.bool_or(name.in_(_VERIFIED)).label("verified"),
-            func.bool_or(name == TransitionName.VERIFY_FAILED).label("escaped"),
-        )
-        .join(JobEvent, JobEvent.job_id == ended.c.job_id)
-        .join(StageTransition, StageTransition.position == JobEvent.position)
-        .group_by(ended.c.job_id, ended.c.merged)
-        .subquery()
-    )
-    job = per_job.c
-    query = select(
-        _count(),
-        _count(job.merged),
-        _count(job.merged, ~job.helped),
-        _count(job.stopped),
-        _count(job.builds > 0),
-        _count(job.builds > 1),
-        func.coalesce(func.sum(job.builds - 1).filter(job.builds > 0), _ZERO),
-        _count(job.merged, job.verified),
-        _count(job.merged, job.escaped),
-    )
-    row = (await session.execute(query)).one()
-    jobs, merged, alone, stopped, built, rebuilt, extra, verified, escaped = row
+def _result(row: Sequence[Any]) -> JobResults:
+    # reason: Any - one column per measure
+    _, merged, rejected, extra, lost, jobs, turns, ms, cost, *counts = row
+    hits, known = counts[: len(Measure)], counts[len(Measure) :]
     return JobResults(
         merged=merged,
-        rejected=jobs - merged,
-        first_time=await _first_time(session, ended),
-        untouched=Share(alone, merged),
-        stopped=Share(stopped, jobs),
-        rebuilt=Share(rebuilt, built),
+        rejected=rejected,
+        shares={m: Share(h, of) for m, h, of in zip(Measure, hits, known, strict=True)},
         extra_builds=int(extra),
-        escaped=Share(escaped, verified),
+        merged_work=MergedWork(jobs, turns, ms / 1000, cost) if jobs else None,
+        rejected_cost_usd=lost,
     )
-
-
-async def _work(session: AsyncSession, ended: CTE) -> tuple[MergedWork | None, Decimal | None]:
-    per_job = (
-        select(
-            ended.c.merged,
-            func.sum(AgentRun.turns).label("turns"),
-            func.sum(AgentRun.duration_ms).label("ms"),
-            func.sum(AgentRun.estimated_cost_usd).label("cost"),
-        )
-        .join(JobEvent, JobEvent.job_id == ended.c.job_id)
-        .join(AgentRun, AgentRun.position == JobEvent.position)
-        .group_by(ended.c.job_id, ended.c.merged)
-        .subquery()
-    )
-    job = per_job.c
-    query = select(
-        _count(job.merged),
-        *(_median(value).filter(job.merged) for value in (job.turns, job.ms, job.cost)),
-        func.sum(job.cost).filter(~job.merged),
-    )
-    jobs, turns, ms, cost, rejected = (await session.execute(query)).one()
-    work = None if jobs == 0 else MergedWork(jobs, float(turns), float(ms) / 1000, float(cost))
-    return work, rejected
 
 
 async def _checks(session: AsyncSession, ended: CTE) -> ChecksCount:
@@ -174,55 +114,152 @@ async def _checks(session: AsyncSession, ended: CTE) -> ChecksCount:
         select(ChecksRun.outcome, _count())
         .join(JobEvent, JobEvent.position == ChecksRun.position)
         .join(ended, ended.c.job_id == JobEvent.job_id)
+        .where(ended.c.current)
         .group_by(ChecksRun.outcome)
     )
     found = {ChecksOutcome(outcome): count for outcome, count in await session.execute(query)}
     return ChecksCount(**{str(outcome): count for outcome, count in found.items()})
 
 
-async def _agents(session: AsyncSession, ended: CTE) -> list[AgentWork]:
-    answers = (
+# The sums of a group of columns, and the group itself.
+_GROUPS = (("tool", ToolCalls), ("busy", BusyCalls), ("tokens", Tokens))
+
+
+def _use_columns() -> list[_Any]:
+    sums = [
+        func.sum(getattr(AgentRun, f"{prefix}_{field.name}"))
+        for prefix, kind in _GROUPS
+        for field in fields(kind)
+    ]
+    return [
+        _count(TOLD),
+        func.count(AgentRun.tokens_input),
+        func.count(BoxUse.peak_mb),
+        func.max(BoxUse.peak_mb),
+        func.sum(BoxUse.cpu_ms),
+        *sums,
+    ]
+
+
+def _use(values: Sequence[Any]) -> RunUse:
+    # reason: Any - counts and sums, null where nobody told
+    counted, tokens_told, boxes_told, peak, cpu, *sums = values
+    groups: list[Any] = []
+    for _, kind in _GROUPS:
+        size = len(fields(kind))
+        own, sums = sums[:size], sums[size:]
+        groups.append(None if None in own else kind(*(int(value) for value in own)))
+    tools, busy, tokens = groups
+    return RunUse(
+        counted=counted,
+        tools=tools,
+        busy=busy,
+        tokens_told=tokens_told,
+        tokens=tokens,
+        boxes_told=boxes_told,
+        peak_mb=peak,
+        cpu_seconds=None if cpu is None else float(cpu) / 1000,
+    )
+
+
+async def _accepted(session: AsyncSession, ended: CTE, where: EvaluationFilter) -> dict[str, Share]:
+    if where.model is not None:
+        # A document does not say which model wrote it.
+        return {}
+    query = (
         select(AnswerChecked.agent, _count(AnswerChecked.accepted), _count())
         .join(JobEvent, JobEvent.position == AnswerChecked.position)
         .join(ended, ended.c.job_id == JobEvent.job_id)
+        .where(ended.c.current)
         .group_by(AnswerChecked.agent)
     )
-    accepted = {agent: Share(hits, of) for agent, hits, of in await session.execute(answers)}
-    # A spine that counts tools also tells of a run without a result.
-    told = AgentRun.tool_read.is_not(None)
-    runs = (
+    if where.stage is not None:
+        query = query.where(AnswerChecked.stage == where.stage)
+    return {agent: Share(hits, of) for agent, hits, of in await session.execute(query)}
+
+
+async def _agents(session: AsyncSession, ended: CTE, where: EvaluationFilter) -> list[AgentWork]:
+    accepted = await _accepted(session, ended, where)
+    query = (
         select(
             AgentRun.agent,
             _count(),
             _count(AgentRun.is_error),
             _count(AgentRun.outcome.in_(USED_UP)),
-            _count(told, AgentRun.outcome == RunOutcome.NO_PROGRESS),
-            _count(told),
+            _count(TOLD, AgentRun.outcome == RunOutcome.NO_PROGRESS),
             _median(AgentRun.turns),
             _median(AgentRun.duration_ms),
             func.sum(AgentRun.estimated_cost_usd),
+            *_use_columns(),
         )
         .join(JobEvent, JobEvent.position == AgentRun.position)
         .join(ended, ended.c.job_id == JobEvent.job_id)
+        .outerjoin(BoxUse, BoxUse.position == AgentRun.position)
+        .where(ended.c.current, run_fits(where))
         .group_by(AgentRun.agent)
     )
-    work = [
-        AgentWork(
-            agent=AgentName(agent),
-            runs=count,
-            failed=failed,
-            used_up=used_up,
-            no_progress=Share(stuck, counted),
-            accepted=accepted.get(agent, Share(0, 0)),
-            median_turns=float(turns),
-            median_seconds=float(ms) / 1000,
-            estimated_cost_usd=cost,
+    work = []
+    for row in await session.execute(query):
+        agent, runs, failed, used_up, stuck, turns, ms, cost, *used = row
+        use = _use(used)
+        work.append(
+            AgentWork(
+                agent=AgentName(agent),
+                runs=runs,
+                failed=failed,
+                used_up=used_up,
+                no_progress=Share(stuck, use.counted),
+                accepted=accepted.get(agent, Share(0, 0)),
+                median_turns=turns,
+                median_seconds=ms / 1000,
+                estimated_cost_usd=cost,
+                use=use,
+            )
         )
-        for agent, count, failed, used_up, stuck, counted, turns, ms, cost in (
-            await session.execute(runs)
+    return sorted(work, key=lambda entry: list(AgentName).index(entry.agent))
+
+
+async def _versions(
+    session: AsyncSession, ended: CTE, where: EvaluationFilter
+) -> list[AgentVersion]:
+    """The newest first; of one day, by agent, model and instructions."""
+    day = cast(func.timezone(_UTC, JobEvent.at), Date)
+    names = (AgentRun.agent, AgentRun.model, AgentRun.instructions)
+    query = (
+        select(
+            *names,
+            func.min(day),
+            func.max(day),
+            _count(),
+            _count(AgentRun.is_error),
+            _median(AgentRun.turns),
+            _median(AgentRun.duration_ms),
+            _median(AgentRun.estimated_cost_usd),
+        )
+        .join(JobEvent, JobEvent.position == AgentRun.position)
+        .join(ended, ended.c.job_id == JobEvent.job_id)
+        .where(ended.c.current, run_fits(where))
+        .group_by(*names)
+        .order_by(func.max(day).desc(), *(name.collate("C") for name in names))
+        .limit(MAX_VERSIONS)
+    )
+    return [
+        AgentVersion(
+            agent=AgentName(agent),
+            model=model,
+            instructions=instructions,
+            first=first,
+            last=last,
+            runs=runs,
+            failed=failed,
+            median_turns=turns,
+            median_seconds=ms / 1000,
+            median_cost_usd=cost,
+        )
+        for agent, model, instructions, first, last, runs, failed, turns, ms, cost in (
+            await session.execute(query)
         )
     ]
-    return sorted(work, key=lambda entry: list(AgentName).index(entry.agent))
 
 
 async def _lenses(session: AsyncSession, ended: CTE) -> list[LensWork]:
@@ -230,6 +267,7 @@ async def _lenses(session: AsyncSession, ended: CTE) -> list[LensWork]:
         select(ReviewVerdict.lens, _count(ReviewVerdict.verdict == Verdict.CHANGES), _count())
         .join(JobEvent, JobEvent.position == ReviewVerdict.position)
         .join(ended, ended.c.job_id == JobEvent.job_id)
+        .where(ended.c.current)
         .group_by(ReviewVerdict.lens)
     )
     changes = {Lens(lens): Share(hits, of) for lens, hits, of in await session.execute(verdicts)}
@@ -242,6 +280,7 @@ async def _lenses(session: AsyncSession, ended: CTE) -> list[LensWork]:
         )
         .join(JobEvent, JobEvent.position == FindingsSettled.position)
         .join(ended, ended.c.job_id == JobEvent.job_id)
+        .where(ended.c.current)
         .group_by(FindingsSettled.lens)
     )
     findings = {Lens(lens): Findings(*counts) for lens, *counts in await session.execute(settled)}
@@ -252,16 +291,47 @@ async def _lenses(session: AsyncSession, ended: CTE) -> list[LensWork]:
     ]
 
 
-async def evaluation(session: AsyncSession, team_id: uuid.UUID, window: Window) -> Evaluation:
-    # One view of the data for every query: a job that ends in between is in all or in none.
-    await session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
-    ended = _ended(team_id, window)
-    merged_work, rejected_cost = await _work(session, ended)
+async def _choices(session: AsyncSession, team_id: uuid.UUID, window: Window) -> Choices:
+    ended = ended_jobs(team_id, window, EvaluationFilter())
+    repositories = (
+        select(Project.repository)
+        .join(Job, Job.project_id == Project.id)
+        .join(ended, ended.c.job_id == Job.id)
+        .where(ended.c.current)
+    )
+    models = (
+        select(AgentRun.model)
+        .join(JobEvent, JobEvent.position == AgentRun.position)
+        .join(ended, ended.c.job_id == JobEvent.job_id)
+        .where(ended.c.current)
+    )
+    found = [
+        (
+            await session.scalars(
+                query.group_by(name).order_by(name.collate("C")).limit(MAX_CHOICES)
+            )
+        ).all()
+        for query, name in ((repositories, Project.repository), (models, AgentRun.model))
+    ]
+    return Choices(*found)
+
+
+async def evaluation(
+    session: AsyncSession, team_id: uuid.UUID, window: Window, where: EvaluationFilter
+) -> Evaluation:
+    ended = ended_jobs(team_id, window, where)
+    facts = job_facts(ended)
+    periods = await _results(session, facts, facts.c.current)
+    week = cast(func.date_trunc(_WEEK, func.timezone(_UTC, facts.c.ended_at)), Date)
+    # The days before the window have no week.
+    weeks = await _results(session, facts, case((facts.c.current, week)))
     return Evaluation(
-        jobs=await _job_results(session, ended),
-        merged_work=merged_work,
-        rejected_cost_usd=rejected_cost,
+        jobs=periods.get(True, _NO_RESULTS),
+        before=periods.get(False, _NO_RESULTS),
+        weeks={day: weeks[day] for day in sorted(day for day in weeks if day is not None)},
         checks=await _checks(session, ended),
-        agents=await _agents(session, ended),
+        agents=await _agents(session, ended, where),
+        versions=await _versions(session, ended, where),
         lenses=await _lenses(session, ended),
+        choices=await _choices(session, team_id, window),
     )

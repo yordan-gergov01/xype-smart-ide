@@ -392,7 +392,10 @@ export const DASHBOARD = /* @__PURE__ */ settings({
   boardRefreshMs: 2 * SECOND,
   /** The hub runs two reports at a time for everyone, so a busy factory must not flood it. */
   reportRefreshMs: 10 * SECOND,
+  /** Longer than the hub works on a report (`REPORT_SECONDS`, server/common_lib/tuning.py). */
   answerMs: 15 * SECOND,
+  /** With fewer jobs on either side a difference between two periods says nothing. */
+  minCompared: 5,
   /** Three of the hub's keep-alives. */
   silenceMs: 45 * SECOND,
   maxRetryAfterSeconds: 300,

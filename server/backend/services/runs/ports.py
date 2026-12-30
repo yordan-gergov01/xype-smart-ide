@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from common_lib.auth import Principal
-from common_lib.evaluation import Evaluation
+from common_lib.evaluation import Behind, Evaluation, EvaluationFilter
 from common_lib.factory import FactoryEvent
 from common_lib.runs import (
     Appended,
@@ -19,6 +19,7 @@ from common_lib.runs import (
     Spending,
     Window,
 )
+from common_lib.system import SystemReport, SystemSign
 
 
 class RunStore(Protocol):
@@ -75,8 +76,43 @@ class RunQueries(Protocol):
         """Over the jobs that were done within the window."""
         ...
 
-    async def evaluation(self, team_id: uuid.UUID, window: Window) -> Evaluation:
+    async def evaluation(
+        self, team_id: uuid.UUID, window: Window, where: EvaluationFilter
+    ) -> Evaluation:
         """Over the jobs merged or rejected within the window, with their whole history."""
+        ...
+
+    async def evaluated(
+        self,
+        team_id: uuid.UUID,
+        window: Window,
+        where: EvaluationFilter,
+        behind: Behind | None,
+        *,
+        after: uuid.UUID | None,
+        limit: int,
+    ) -> Sequence[JobCard]:
+        """The jobs the evaluation counts, or those behind one of its numbers; paged as
+        `jobs` is."""
+        ...
+
+    async def system(
+        self, team_id: uuid.UUID, window: Window, repository: str | None
+    ) -> SystemReport:
+        """What happened within the window, in every job, and the open jobs as of now."""
+        ...
+
+    async def showing(
+        self,
+        team_id: uuid.UUID,
+        window: Window,
+        sign: SystemSign,
+        *,
+        repository: str | None,
+        after: uuid.UUID | None,
+        limit: int,
+    ) -> Sequence[JobCard]:
+        """The jobs that showed the sign within the window; paged as `jobs` is."""
         ...
 
 

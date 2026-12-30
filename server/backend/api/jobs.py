@@ -12,7 +12,6 @@ from fastapi.sse import KEEPALIVE_COMMENT, format_sse_event
 
 from backend.api.dependencies.auth import get_claims
 from backend.api.dependencies.services import get_job_feed, get_run_service
-from backend.api.evaluation_models import EvaluationResponse
 from backend.api.job_models import (
     BoardResponse,
     CycleTimeResponse,
@@ -107,18 +106,6 @@ async def cycle_time(
     """How long the jobs merged in these UTC days took, and where the time went."""
     window = runs.window(first, last)
     return CycleTimeResponse.of(window, await runs.cycle_time(caller.principal, window))
-
-
-@router.get("/evaluation", response_model=EvaluationResponse)
-async def evaluation(
-    caller: Caller,
-    runs: Runs,
-    first: Annotated[date | None, Query(alias="from")] = None,
-    last: Annotated[date | None, Query(alias="to")] = None,
-) -> EvaluationResponse:
-    """How the agents, the checks and the reviews did in the jobs that ended in these days."""
-    window = runs.window(first, last)
-    return EvaluationResponse.of(window, await runs.evaluation(caller.principal, window))
 
 
 @router.get("/stream")

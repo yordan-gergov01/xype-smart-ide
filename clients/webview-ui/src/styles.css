@@ -217,6 +217,33 @@ button.primary {
   gap: 8px;
 }
 
+.filters {
+  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin: 16px 0;
+}
+
+.filters label {
+  color: var(--xype-muted);
+  display: grid;
+  gap: 4px;
+}
+
+.sides,
+.pages {
+  display: flex;
+  gap: 24px;
+  margin: 16px 0;
+}
+
+.sides a[aria-current='page'] {
+  color: var(--xype-foreground);
+  font-weight: 600;
+  text-decoration: none;
+}
+
 .part {
   margin-top: 40px;
 }

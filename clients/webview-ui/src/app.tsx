@@ -4,21 +4,30 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 
 import type { Host } from '@/host/host.ts';
 import type { Hub } from '@/hub/hub.ts';
-import { useChanges } from '@/live/use-live.ts';
+import { useChanges, type Changes } from '@/live/use-live.ts';
+import { goTo, useAddress, type Address, type View } from '@/ui/address.ts';
+import { To } from '@/ui/link.tsx';
 import type { PeriodDays } from '@/ui/period-picker.tsx';
 import { BoardView } from '@/views/board.tsx';
 import { CycleTimeView } from '@/views/cycle-time.tsx';
 import { EvaluationView } from '@/views/evaluation.tsx';
+import { JobView } from '@/views/job.tsx';
+import { JobsView } from '@/views/jobs.tsx';
 import { SignIn } from '@/views/sign-in.tsx';
 import { SpendingView } from '@/views/spending.tsx';
+import { SystemView } from '@/views/system.tsx';
 
-const ROUTES = [
-  { hash: '#/board', name: 'Board' },
-  { hash: '#/spending', name: 'Spending' },
-  { hash: '#/cycle-time', name: 'Cycle time' },
-  { hash: '#/evaluation', name: 'Evaluation' },
-] as const;
-type Route = (typeof ROUTES)[number];
+const NAMES: Readonly<Record<View, string>> = {
+  board: 'Board',
+  spending: 'Spending',
+  'cycle-time': 'Cycle time',
+  evaluation: 'Evaluation',
+  system: 'System',
+  jobs: 'Jobs',
+  job: 'Job',
+};
+/** The other views are reached from these. */
+const IN_NAVIGATION = ['board', 'spending', 'cycle-time', 'evaluation', 'system'] as const;
 
 export function App({ host }: { readonly host: Host }) {
   const { hub } = host;
@@ -49,37 +58,68 @@ export function App({ host }: { readonly host: Host }) {
 }
 
 function Dashboard({ hub, onSignOut }: { readonly hub: Hub; readonly onSignOut: () => void }) {
-  const route = useRoute();
+  const address = useAddress();
   const { changes, live } = useChanges(hub);
-  const [days, setDays] = useState<PeriodDays>(30);
   const main = useRef<HTMLElement>(null);
+  // The link that was followed is gone with the view it stood in.
+  const place = `${address.view} ${address.id ?? ''} ${address.asked.after ?? ''}`;
   useEffect(() => {
     main.current?.focus();
-  }, []);
+  }, [place]);
   useEffect(() => {
-    document.title = `${route.name} · XYPE Factory`;
-  }, [route]);
-  const report = { hub, days, onDays: setDays };
+    document.title = `${NAMES[address.view]} · XYPE Factory`;
+  }, [address.view]);
   return (
     <>
       <header className="shell">
         <img src={mark} alt="XYPE Factory" width="28" height="28" />
-        <Navigation current={route} />
+        <Navigation current={address} />
         <LiveState live={live} />
         <button type="button" onClick={onSignOut}>
           Sign out
         </button>
       </header>
       <main ref={main} tabIndex={-1}>
-        {route.hash === '#/board' && <BoardView hub={hub} changes={changes.board} />}
-        {route.hash === '#/spending' && <SpendingView {...report} changes={changes.spending} />}
-        {route.hash === '#/cycle-time' && <CycleTimeView {...report} changes={changes.cycleTime} />}
-        {route.hash === '#/evaluation' && (
-          <EvaluationView {...report} changes={changes.evaluation} />
-        )}
+        <Shown hub={hub} address={address} changes={changes} />
       </main>
     </>
   );
+}
+
+interface ShownProps {
+  readonly hub: Hub;
+  readonly address: Address;
+  readonly changes: Changes;
+}
+
+function Shown({ hub, address, changes }: ShownProps) {
+  const { view, days } = address;
+  const onDays = (chosen: PeriodDays) => {
+    goTo({ view, days: chosen });
+  };
+  const report = { hub, days, onDays };
+  const asked = { hub, address, onAddress: ask };
+  switch (view) {
+    case 'board':
+      return <BoardView hub={hub} changes={changes.board} />;
+    case 'spending':
+      return <SpendingView {...report} changes={changes.spending} />;
+    case 'cycle-time':
+      return <CycleTimeView {...report} changes={changes.cycleTime} />;
+    case 'evaluation':
+      return <EvaluationView {...asked} changes={changes.evaluation} />;
+    case 'system':
+      return <SystemView {...asked} changes={changes.system} />;
+    case 'jobs':
+      return <JobsView {...asked} changes={changes.jobs} />;
+    case 'job':
+      return <JobView {...asked} changes={changes.jobs} />;
+  }
+}
+
+/** Another question to the same view. */
+function ask({ view, days, asked }: Address): void {
+  goTo({ view, days, asked });
 }
 
 function LiveState({ live }: { readonly live: boolean | undefined }) {
@@ -91,36 +131,20 @@ function LiveState({ live }: { readonly live: boolean | undefined }) {
   );
 }
 
-function Navigation({ current }: { readonly current: Route }) {
+function Navigation({ current }: { readonly current: Address }) {
   return (
     <nav aria-label="Views">
-      {ROUTES.map(({ hash, name }) => (
-        <a
-          key={hash}
-          href={hash}
-          aria-current={hash === current.hash ? 'page' : undefined}
-          onClick={({ altKey, ctrlKey, metaKey, shiftKey }) => {
-            // In the IDE the link alone does nothing: it only scrolls to such an element.
-            if (!(altKey || ctrlKey || metaKey || shiftKey)) window.location.hash = hash;
-          }}
+      {IN_NAVIGATION.map((view) => (
+        <To
+          key={view}
+          address={view === 'board' ? { view } : { view, days: current.days }}
+          current={view === current.view}
         >
-          {name}
-        </a>
+          {NAMES[view]}
+        </To>
       ))}
     </nav>
   );
-}
-
-function useRoute(): Route {
-  const hash = useSyncExternalStore(onHashChange, () => window.location.hash);
-  return ROUTES.find((route) => route.hash === hash) ?? ROUTES[0];
-}
-
-function onHashChange(changed: () => void): () => void {
-  window.addEventListener('hashchange', changed);
-  return () => {
-    window.removeEventListener('hashchange', changed);
-  };
 }
 
 /** Set from the script: the content security policy allows no inline styles in the page. */

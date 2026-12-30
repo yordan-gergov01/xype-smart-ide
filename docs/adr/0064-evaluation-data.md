@@ -4,7 +4,7 @@
 - Date: 2026-12-30
 - Deciders: project owner
 - Brief reference: §2.8, §3.11, §5.1
-- Changes: ADR-0047 (four new events, more fields, one report), ADR-0053 (what the observer hears)
+- Changes: ADR-0047 (four new events, more fields, two reports), ADR-0053 (what the observer hears)
 
 ## Context and problem statement
 
@@ -28,6 +28,10 @@ Chosen option: **1**. Spec: [evaluation](../../.claude/specs/evaluation/spec.md)
 - **Per lens and round:** how many blockers, majors and minors it raised and how many of them the refuter rejected, told once the round is settled. When the refuter fails, nothing is told.
 - **Per document of an agent:** whether its form was right (slice 2.3).
 - **The report** (`GET /api/v1/evaluation`) counts over the jobs that ended in the window, with their whole history, so one job never shows half. Its meanings are those of the CLI's `scores`, except that a merged job without a recorded run is left out of the medians. Each share comes with what it is a share of. There is no total score.
+- **A number about jobs is a yes, a no or not known, per job.** One table of those answers gives both the share and the list of jobs behind it, so the two cannot differ (slice 2.4). Filters by agent, model and stage ask for one run that fits all of them.
+- **Origins of a poor result are signs, not causes.** Code counts what the records show and the page groups it by what it may point to; no agent and no weight decides. What no record shows (the project's architecture, too little context) is named as unknown.
+- **The system report** (`GET /api/v1/system`) counts what happened in the window in every job, open ones too, and the queue as of now. It is about other jobs than the evaluation, and says so.
+- **A report has a deadline** (12 seconds, the wait for a place included), after which it answers 503 and gives its place back.
 - **Unknown is not zero.** What nobody counted is null in the hub, so older jobs are left out of a number and do not pull it down.
 
 Not chosen: 2 keeps what the factory promises not to keep. 3 needs another service, and its events can carry prompts and file names that would have to be filtered.
@@ -44,4 +48,4 @@ Not chosen: 2 keeps what the factory promises not to keep. 3 needs another servi
 
 ### Confirmation
 
-`run-facts.test.ts`, `orchestrator-facts.test.ts`, the runner's contract test, `orchestrator-judgements.test.ts`, `cli-hub.test.ts` (nothing of an issue, a spec, a path or a session in what is sent); in the hub `test_events_api.py`, `test_models_privacy.py` and the store's contract test, which holds the memory and the Postgres report to one count made by hand (`server/tests/support/evaluated_jobs.py`).
+`run-facts.test.ts`, `orchestrator-facts.test.ts`, the runner's contract test, `orchestrator-judgements.test.ts`, `cli-hub.test.ts` (nothing of an issue, a spec, a path or a session in what is sent); in the hub `test_events_api.py`, `test_models_privacy.py` and the store's contract test, which holds the memory and the Postgres report to one count made by hand (`server/tests/support/evaluated_jobs.py`); `server/tests/support/contracts/reports.py` compares every number with its list of jobs, and `test_report_definitions.py` fails for a number without a definition in `docs/interfaces.md`.

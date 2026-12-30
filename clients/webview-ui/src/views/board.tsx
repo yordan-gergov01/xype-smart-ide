@@ -3,26 +3,21 @@ import { DASHBOARD } from 'xype-config';
 
 import type { ViewProps } from './view.ts';
 
-import type { Board, BoardColumn, GithubLink, Job, RiskBand, Status } from '@/hub/hub.ts';
+import type { Board, BoardColumn, Job } from '@/hub/hub.ts';
 import { useLiveQuery } from '@/live/use-live.ts';
 import { Answer } from '@/ui/answer.tsx';
-import { duration, moment, money, STAGE_NAMES, whole } from '@/ui/format.ts';
+import {
+  BAND_NAMES,
+  duration,
+  moment,
+  money,
+  STAGE_NAMES,
+  STATUS_NAMES,
+  whole,
+} from '@/ui/format.ts';
+import { Github, To } from '@/ui/link.tsx';
 
 const MINUTE_MS = 60_000;
-
-const STATUS_NAMES: Readonly<Record<Status, string>> = {
-  active: 'Active',
-  'waiting-human': 'Waiting for a person',
-  'needs-human': 'Needs a person',
-  done: 'Done',
-  rejected: 'Rejected',
-};
-
-const BAND_NAMES: Readonly<Record<RiskBand, string>> = {
-  low: 'Low risk',
-  medium: 'Medium risk',
-  high: 'High risk',
-};
 
 export function BoardView({ hub, changes }: ViewProps) {
   const read = useCallback((signal: AbortSignal) => hub.board(signal), [hub]);
@@ -104,22 +99,11 @@ function JobCard({ job, now }: { readonly job: Job; readonly now: number }) {
           </li>
         )}
         <li>Estimated cost {money(job.estimatedCostUsd)}</li>
+        <li>
+          <To address={{ view: 'job', id: job.id }}>What happened</To>
+        </li>
       </ul>
     </article>
-  );
-}
-
-function Github({
-  link,
-  children,
-}: {
-  readonly link: GithubLink;
-  readonly children: React.ReactNode;
-}) {
-  return (
-    <a href={link.url} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
   );
 }
 

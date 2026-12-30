@@ -47,6 +47,11 @@ export function count(value: unknown, name: string): number {
   return amount(value, name);
 }
 
+export function yes(value: unknown, name: string): boolean {
+  if (typeof value !== 'boolean') throw new InvalidAnswerError(name);
+  return value;
+}
+
 export function time(value: unknown, name: string): Date {
   const date = new Date(text(value, name, TIME));
   if (Number.isNaN(date.getTime())) throw new InvalidAnswerError(name);

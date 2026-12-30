@@ -82,7 +82,7 @@ async def spending(session: AsyncSession, team_id: uuid.UUID, window: Window) ->
     return Spending(total=total, by_model=by_model, by_stage=by_stage, by_day=by_day)
 
 
-def _spread(seconds: ColumnElement[Any]) -> tuple[ColumnElement[Any], ColumnElement[Any]]:
+def spread(seconds: ColumnElement[Any]) -> tuple[ColumnElement[Any], ColumnElement[Any]]:
     # reason: Any - SQL numeric expressions of several types
     return (
         func.percentile_cont(0.5).within_group(seconds),
@@ -136,8 +136,8 @@ async def cycle_time(session: AsyncSession, team_id: uuid.UUID, window: Window) 
     overall = (
         select(
             func.count(),
-            *_spread(total),
-            *_spread(func.coalesce(waits.c.waiting, _ZERO)),
+            *spread(total),
+            *spread(func.coalesce(waits.c.waiting, _ZERO)),
         )
         .select_from(merges)
         .join(Job, Job.id == merges.c.job_id)
@@ -147,7 +147,7 @@ async def cycle_time(session: AsyncSession, team_id: uuid.UUID, window: Window) 
     if jobs == 0:
         return CycleTime(jobs=0, total=None, waiting=None, stages=())
     per_stage = select(
-        times.c.stage, func.count(), *_spread(times.c.working), *_spread(times.c.waiting)
+        times.c.stage, func.count(), *spread(times.c.working), *spread(times.c.waiting)
     ).group_by(times.c.stage)
     stages = [
         StageTime(

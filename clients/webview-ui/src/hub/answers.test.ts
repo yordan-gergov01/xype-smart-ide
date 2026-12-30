@@ -5,15 +5,9 @@ import {
 } from 'factory-spine';
 import { describe, expect, test } from 'vitest';
 
-import {
-  readBoard,
-  readCycleTime,
-  readEvaluation,
-  readEventType,
-  readSpending,
-  readTokens,
-} from './answers.ts';
+import { readBoard, readCycleTime, readEventType, readSpending, readTokens } from './answers.ts';
 import { InvalidAnswerError } from './errors.ts';
+import { readEvaluation, readHistory, readSystem } from './report-answers.ts';
 import { RISK_BANDS, STAGES, STATUSES } from './hub.ts';
 import {
   ANSWERS,
@@ -87,6 +81,18 @@ test.each([
         ...ANSWERS.evaluation,
         lenses: [{ lens: 'code', changes: { hits: 2, of: 1 }, findings: null }],
       }),
+  ],
+  [
+    'a measure left out',
+    () => {
+      const jobs = { ...ANSWERS.evaluation.jobs, shares: {} };
+      return readEvaluation({ ...ANSWERS.evaluation, jobs });
+    },
+  ],
+  ['a sign left out', () => readSystem({ ...ANSWERS.system, signs: {} })],
+  [
+    'an entry nobody knows',
+    () => readHistory({ entries: [{ type: 'job.note', at: '2026-12-01T09:00:00Z' }], next: null }),
   ],
   [
     'a name that is text',

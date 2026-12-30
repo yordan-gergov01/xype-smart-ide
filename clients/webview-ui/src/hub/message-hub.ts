@@ -2,6 +2,7 @@ import {
   HubBusyError,
   HubUnavailableError,
   InvalidAnswerError,
+  NotFoundError,
   SignedOutError,
   SignInRefusedError,
   type HubError,
@@ -10,12 +11,15 @@ import type {
   Board,
   Credentials,
   CycleTime,
-  Evaluation,
   Hub,
+  Job,
   LiveItem,
   Period,
+  ReportName,
   Spending,
 } from './hub.ts';
+import type { Params } from './params.ts';
+import type { Evaluation, JobRecord, JobsPage, SystemReport } from './reports.ts';
 import {
   LONGEST_TEXT,
   type HubMessage,
@@ -90,11 +94,7 @@ export class MessageHub implements Hub {
     return {
       columns: columns.map((column) => ({
         ...column,
-        jobs: column.jobs.map((job) => ({
-          ...job,
-          createdAt: new Date(job.createdAt),
-          updatedAt: new Date(job.updatedAt),
-        })),
+        jobs: column.jobs.map(withDates),
       })),
     };
   }
@@ -107,8 +107,23 @@ export class MessageHub implements Hub {
     return (await this.#call({ kind: 'cycle-time', first, last }, signal)) as CycleTime;
   }
 
-  async evaluation({ first, last }: Period, signal: AbortSignal): Promise<Evaluation> {
-    return (await this.#call({ kind: 'evaluation', first, last }, signal)) as Evaluation;
+  async evaluation(asked: Params, signal: AbortSignal): Promise<Evaluation> {
+    return (await this.#call({ kind: 'evaluation', asked }, signal)) as Evaluation;
+  }
+
+  async system(asked: Params, signal: AbortSignal): Promise<SystemReport> {
+    return (await this.#call({ kind: 'system', asked }, signal)) as SystemReport;
+  }
+
+  async jobsBehind(report: ReportName, asked: Params, signal: AbortSignal): Promise<JobsPage> {
+    const call = { kind: 'jobs-behind', report, asked } as const;
+    const { jobs, next } = (await this.#call(call, signal)) as JobsPage;
+    return { jobs: jobs.map(withDates), next };
+  }
+
+  async job(id: string, signal: AbortSignal): Promise<JobRecord> {
+    const { job, history } = (await this.#call({ kind: 'job', job: id }, signal)) as JobRecord;
+    return { job: withDates(job), history };
   }
 
   async *follow(signal: AbortSignal): AsyncGenerator<LiveItem> {
@@ -204,6 +219,11 @@ export class MessageHub implements Hub {
   }
 }
 
+/** JSON has turned them into text. */
+function withDates(job: Job): Job {
+  return { ...job, createdAt: new Date(job.createdAt), updatedAt: new Date(job.updatedAt) };
+}
+
 /** The views tell errors apart by class, which JSON does not keep. */
 function received({ name, retryAfterMs }: SentError): HubError {
   switch (name) {
@@ -211,6 +231,8 @@ function received({ name, retryAfterMs }: SentError): HubError {
       return new SignInRefusedError('the hub refused the credentials');
     case 'SignedOutError':
       return new SignedOutError('there is no session');
+    case 'NotFoundError':
+      return new NotFoundError('the hub has no such job');
     case 'HubBusyError':
       return new HubBusyError(retryAfterMs ?? 1000);
     case 'InvalidAnswerError':

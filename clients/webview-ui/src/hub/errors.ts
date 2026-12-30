@@ -16,6 +16,11 @@ export class HubUnavailableError extends HubError {
   override name = 'HubUnavailableError';
 }
 
+/** The team has no such job. */
+export class NotFoundError extends HubError {
+  override name = 'NotFoundError';
+}
+
 export class HubBusyError extends HubError {
   override name = 'HubBusyError';
   readonly retryAfterMs: number;
