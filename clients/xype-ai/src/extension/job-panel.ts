@@ -30,13 +30,15 @@ export interface JobCommands {
 const textOf = ({ documents }: JobDetails, name: string): string =>
   documents.find((document) => document.name === name)?.text ?? '';
 
-type PlainKind = 'resume' | 'record-merge' | 'cancel' | 'recover';
+type PlainKind = 'resume' | 'record-merge' | 'cancel' | 'recover' | 'allow-more' | 'check-again';
 /** Decisions about the job as it is, whatever the page shows. */
 const PLAIN: ReadonlySet<ActionId> = new Set<PlainKind>([
   'resume',
   'record-merge',
   'cancel',
   'recover',
+  'allow-more',
+  'check-again',
 ]);
 
 const atWork = ({ job, holder }: JobDetails): RunningJob => ({ id: job.id, pid: holder?.pid });

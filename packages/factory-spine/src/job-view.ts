@@ -7,11 +7,11 @@ import { FactoryError } from '#spine/errors.ts';
 import type { Holder } from '#spine/held-lock.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
 import { type Job } from '#spine/job.ts';
-import { RUNS_FILE } from '#spine/orchestrator.ts';
+import { jobUsage, type JobUsage } from '#spine/job-usage.ts';
 import { needsAnswers, OWNER_NOTES, RUN_LOCK } from '#spine/owner-decisions.ts';
 import { PREVIEW_REPORT, previewNote } from '#spine/preview-check.ts';
 import { CONTESTED, REFUTE } from '#spine/review-steps.ts';
-import { jsonLines } from '#spine/run-lines.ts';
+import { jsonLines, RUNS_FILE } from '#spine/run-lines.ts';
 import { DISPUTE, LAST_PROBLEM, READ_FIRST, TESTS_DOC } from '#spine/step-context.ts';
 import { canSendSpecBack } from '#spine/transitions.ts';
 import { REPORT_FILE } from '#spine/verify-report.ts';
@@ -52,6 +52,8 @@ export interface JobDetails extends JobSummary {
   /** What came of the checks before the merge; undefined when the project has none. */
   readonly preview: string | undefined;
   readonly cost: JobCost;
+  /** What all runs used of what the job may use; undefined before the first run. */
+  readonly usage: JobUsage | undefined;
   readonly documents: readonly JobDocument[];
 }
 
@@ -131,8 +133,10 @@ export async function jobDetails(folder: JobFolder, job: Job): Promise<JobDetail
     documentNames().map(async ([name, title]) => ({ name, title, text: (await read(name)) ?? '' })),
   );
   const pull = openedPull(await read(PULL_FILE));
+  const summary = await jobSummary(folder, job);
   return {
-    ...(await jobSummary(folder, job)),
+    ...summary,
+    usage: await jobUsage(folder, job, { running: summary.running }),
     pull,
     preview: pull === undefined ? undefined : await previewNote(read, pull.head),
     cost: costOf((await read(RUNS_FILE)) ?? ''),

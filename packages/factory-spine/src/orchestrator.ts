@@ -1,21 +1,15 @@
 import { homedir, tmpdir } from 'node:os';
 
-import { agentDefinition, type AgentName } from 'factory-pack';
 import { DOCUMENTS, GATE } from 'xype-config';
 
 import type { Activity } from '#spine/activity.ts';
-import {
-  endingOf,
-  needsBox,
-  readyBoxes,
-  runChecks,
-  runInBox,
-  type BoxAt,
-} from '#spine/box-steps.ts';
+import { endingOf, needsBox, readyBoxes, runChecks, type BoxAt } from '#spine/box-steps.ts';
 import type { Boxes } from '#spine/box/box.ts';
 import type { BrowserChecker } from '#spine/browser-checker.ts';
 import type { CodeHost } from '#spine/code-host.ts';
 import { refuseAfterTrial } from '#spine/checks-trial.ts';
+import { AgentRuns } from '#spine/agent-runs.ts';
+import { RUNS_FILE } from '#spine/run-lines.ts';
 import type { Clock } from '#spine/clock.ts';
 import {
   checkCutOffSteps,
@@ -26,10 +20,10 @@ import {
 } from '#spine/cut-off-steps.ts';
 import {
   BoxError,
-  DocumentRefusedError,
   FactoryError,
   GateAbortedError,
   GitError,
+  JobLimitError,
   RunnerAbortedError,
   RunnerError,
   StageOutputError,
@@ -49,34 +43,26 @@ import {
   committedOverlay,
   loadBase,
   loadBox,
-  promptText,
   snapshotBase,
   type JobBase,
 } from '#spine/job-base.ts';
 import { serializeJob } from '#spine/job-file.ts';
-import { leaksInJson } from '#spine/leaks.ts';
 import type { Job, RiskBand } from '#spine/job.ts';
+import { withoutLeaks } from '#spine/leaks.ts';
 import { browseWith } from '#spine/browse.ts';
 import { assertNothingRuns, digestOf, RUN_LOCK } from '#spine/owner-decisions.ts';
 import { checkPreview, type PreviewRecord } from '#spine/preview-check.ts';
-import { docsList, PROJECT_DOCS } from '#spine/project-docs.ts';
 import type { PrivateFolder } from '#spine/public-text.ts';
-import { runFailure, type ClaudeRunner, type StageResult, type StageRun } from '#spine/runner.ts';
+import type { ClaudeRunner } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
-import { stageRunOf } from '#spine/stage-run.ts';
 import { stopNote } from '#spine/stop-notes.ts';
 import type { TestAccountStore } from '#spine/test-account.ts';
-import {
-  clearExchange,
-  prepareExchange,
-  readOutput,
-  type FirstLine,
-  type StageOutput,
-} from '#spine/stage-io.ts';
+import { clearExchange } from '#spine/stage-io.ts';
 import { withChoices, type ModelChoices } from '#spine/model-choice.ts';
 import { StepRecord } from '#spine/step-record.ts';
 import { isStepStage, STEPS } from '#spine/stage-steps.ts';
-import type { StageContext } from '#spine/step-context.ts';
+import { LAST_PROBLEM, type StageContext } from '#spine/step-context.ts';
+import type { FactoryEvent } from '#spine/transitions.ts';
 import type { Worktree } from '#spine/worktrees.ts';
 
 export interface OrchestratorDeps extends IntegrityDeps {
@@ -97,13 +83,9 @@ export interface OrchestratorDeps extends IntegrityDeps {
   readonly models?: ModelChoices;
 }
 
-/** One metadata line per agent run. */
-export const RUNS_FILE = 'runs.jsonl';
-
 const NOT_COMMITTED =
   'the work could not be committed: a nested repository, a link in the place of a test, or a ' +
   'file git cannot store is in the way';
-const WRITES_FILES: ReadonlySet<AgentName> = new Set(['test-writer', 'builder']);
 
 /** Turns a git or path error, which an agent's files can cause, into a failed stage. */
 function failStage(reason: string): (error: unknown) => never {
@@ -113,6 +95,15 @@ function failStage(reason: string): (error: unknown) => never {
     }
     throw error;
   };
+}
+
+/** Why a step failed, for a person to look at; undefined for an error that ends the run. */
+function whyFailed(error: unknown): string | undefined {
+  const known = [StageOutputError, RunnerError, BoxError, JobLimitError];
+  if (known.some((kind) => error instanceof kind)) return (error as FactoryError).message;
+  // What an agent left can break git; a person then resumes or sends the spec back.
+  const broken = error instanceof GitError || error instanceof UnsafePathError;
+  return broken ? 'git could not read the worktree' : undefined;
 }
 
 const foldersOf = (worktree: string, project: string): readonly PrivateFolder[] => [
@@ -138,19 +129,25 @@ type Work<T> = (ctx: StageContext) => Promise<T>;
  */
 export class Orchestrator {
   readonly #deps: OrchestratorDeps;
+  readonly #agents: AgentRuns;
   /** Job-folder names the current step wrote, with the digest of what it wrote. */
   #written = new Map<string, string>();
   /** The snapshot before the current step. */
   #before: IntegritySnapshot = new Map();
   /** The shared git config and worktree link digest at the start of the step. */
   #gitConfig = '';
-  /** What `runs.jsonl` holds: only the spine's own lines. */
-  #runs = '';
+  /** What a step that did not succeed says to the job. */
+  #failure: FactoryEvent = { type: 'stage.failed' };
   /** The snapshot after the previous step of this run. */
   #lastAfter: IntegritySnapshot | undefined;
 
   constructor(deps: OrchestratorDeps) {
     this.#deps = deps;
+    this.#agents = new AgentRuns(deps, {
+      write: (id, name, text) => this.#write(id, name, text),
+      noted: (id) => this.#save(id),
+      assertGitConfig: (tree) => this.#assertGitConfig(tree),
+    });
   }
 
   /**
@@ -203,7 +200,7 @@ export class Orchestrator {
       while (job.status === 'active' && isStepStage(job.stage)) {
         const stage = STEPS[job.stage];
         this.#deps.activity?.note('now', `the ${job.stage} step`);
-        const event = (await this.#step({ ...at, job }, stage)) ?? { type: 'stage.failed' };
+        const event = (await this.#step({ ...at, job }, stage)) ?? this.#failure;
         // A Ctrl+C can end claude or the checks before the stop reaches them as an abort.
         if (signal.aborted) throw new RunnerAbortedError('the run was stopped');
         job = await spine.send(id, event);
@@ -240,8 +237,13 @@ export class Orchestrator {
     const tree = await trees.ensure(id, base.sha);
     await readyBoxes(this.#deps, await spine.get(id), signal);
     this.#lastAfter = undefined;
-    this.#runs = (await folder.read(id, RUNS_FILE)) ?? '';
+    await this.#agents.open(id);
     return { base, tree, signal };
+  }
+
+  /** Notes how far the step is, for the comparison after a run that was cut off. */
+  #save(id: string): Promise<void> {
+    return this.#record(id).save(this.#before, this.#written, this.#agents.mark);
   }
 
   #record(id: string): StepRecord {
@@ -264,7 +266,7 @@ export class Orchestrator {
       this.#lastAfter === undefined ? [] : changedNames(this.#lastAfter, before, job.id, sent);
     this.#written = new Map();
     this.#before = before;
-    await this.#record(job.id).save(before, this.#written);
+    await this.#save(job.id);
     this.#gitConfig = await gitConfigDigest(scope.root, tree.path);
     // A change that is already there stops the step before it can use or publish anything.
     if (between.length > 0) {
@@ -300,7 +302,7 @@ export class Orchestrator {
     const after = await takeSnapshot(scope);
     this.#lastAfter = after;
     const changed = [...between, ...changedNames(before, after, job.id, this.#written)];
-    if (((await this.#deps.folder.read(job.id, RUNS_FILE)) ?? '') !== this.#runs) {
+    if (!(await this.#agents.untouched(job.id))) {
       changed.push(`jobs/${job.id}/${RUNS_FILE}`);
     }
     if (changed.length > 0) await holdJobs(this.#deps, { id: job.id, step: job.stage }, changed);
@@ -311,28 +313,29 @@ export class Orchestrator {
   /** The step itself; undefined when its agent, gate or output failed. A stop is rethrown. */
   async #runStep<T>(at: At, work: Work<T>): Promise<T | undefined> {
     const { job, tree, signal } = at;
+    this.#failure = { type: 'stage.failed' };
     try {
-      return await work(this.#context(at));
+      const result = await work(this.#context(at));
+      await this.#noteProblem(job.id, '');
+      return result;
     } catch (error) {
       if (signal.aborted) throw new RunnerAbortedError('the run was stopped');
       if (error instanceof RunnerAbortedError || error instanceof GateAbortedError) throw error;
-      if (
-        error instanceof StageOutputError ||
-        error instanceof RunnerError ||
-        error instanceof BoxError
-      ) {
-        this.#deps.report(`${job.id} ${job.stage}: failed: ${error.message}`);
-        return undefined;
-      }
-      // What an agent left can break git; a person then resumes or sends the spec back.
-      if (error instanceof GitError || error instanceof UnsafePathError) {
-        this.#deps.report(`${job.id} ${job.stage}: failed: git could not read the worktree`);
-        return undefined;
-      }
-      throw error;
+      const why = whyFailed(error);
+      if (why === undefined) throw error;
+      if (error instanceof JobLimitError) this.#failure = { type: 'limit.reached' };
+      this.#deps.report(`${job.id} ${job.stage}: failed: ${why}`);
+      await this.#noteProblem(job.id, `${withoutLeaks(why)}\n`);
+      return undefined;
     } finally {
       await clearExchange(tree.path);
     }
+  }
+
+  /** Keeps why the step stopped, for the person who decides what comes next. */
+  async #noteProblem(id: string, why: string): Promise<void> {
+    if (((await this.#deps.folder.read(id, LAST_PROBLEM)) ?? '') === why) return;
+    await this.#write(id, LAST_PROBLEM, why);
   }
 
   /**
@@ -349,7 +352,7 @@ export class Orchestrator {
   /** Writes a job-folder file and notes it, so the integrity check expects the change. */
   async #write(id: string, name: string, text: string): Promise<string> {
     this.#written.set(name, digestOf(text));
-    await this.#record(id).save(this.#before, this.#written);
+    await this.#save(id);
     return this.#deps.folder.write(id, name, text);
   }
 
@@ -360,7 +363,8 @@ export class Orchestrator {
     return {
       job,
       base,
-      agent: (name, inputs, expect, saveAs) => this.#agent(at, name, inputs, { expect, saveAs }),
+      agent: (name, inputs, expect, saveAs) =>
+        this.#agents.run(this.#boxAt(at), name, inputs, { expect, saveAs }),
       report: (line) => {
         this.#deps.report(`${job.id} ${job.stage}: ${line}`);
       },
@@ -408,93 +412,14 @@ export class Orchestrator {
   }
 
   async #runGate(at: At, band: RiskBand): Promise<GateResult> {
-    const run = { band, timeoutMs: this.#deps.gateTimeoutMs ?? GATE.timeoutMs };
+    const full = this.#deps.gateTimeoutMs ?? GATE.timeoutMs;
     this.#deps.activity?.note('now', 'the checks run');
-    const result = await runChecks(this.#deps, this.#boxAt(at), run);
+    const box = this.#boxAt(at);
+    const result = await this.#agents.checked(box, full, (timeoutMs) =>
+      runChecks(this.#deps, box, { band, timeoutMs }),
+    );
     this.#deps.report(`${at.job.id} gate: ${endingOf(result)}`);
     await this.#assertGitConfig(at.tree);
     return result;
-  }
-
-  async #agent(
-    at: At,
-    name: AgentName,
-    inputs: Readonly<Record<string, string>>,
-    output: { expect: FirstLine; saveAs: string },
-  ): Promise<StageOutput> {
-    const { job, tree, signal } = at;
-    const promptFile = await this.#write(
-      job.id,
-      `prompts/${name}.md`,
-      await promptText(this.#deps.folder, job.id, name),
-    );
-    const stage = stageRunOf(at, name, promptFile);
-    const { trees } = this.#deps;
-    const { sha } = at.base;
-    const docs = docsList(await trees.pathsAtBase(sha), await trees.changedPaths(tree, sha));
-    await prepareExchange(tree.path, { ...inputs, [PROJECT_DOCS]: docs });
-    this.#deps.report(
-      `${job.id} ${job.stage}: ${name} (${stage.model}, at most ${String(stage.maxTurns)} turns, $${stage.maxBudgetUsd.toFixed(2)})`,
-    );
-    this.#deps.activity?.note('now', `${name} works (${stage.model})`);
-    const before = await this.#deps.trees.state(tree);
-    const result = await (WRITES_FILES.has(name)
-      ? runInBox(this.#deps, this.#boxAt(at), stage)
-      : this.#deps.runner.run(stage, signal));
-    await this.#assertGitConfig(tree);
-    await this.#noteRun(job, name, stage, result);
-    this.#deps.report(
-      `${job.id} ${job.stage}: ${name} ${result.subtype}, ${String(result.numTurns)} turns, $${result.estimatedCostUsd.toFixed(2)}`,
-    );
-    if (result.isError) throw new StageOutputError(runFailure(name, stage.model, result));
-    await this.#checkTree(name, tree, before.head);
-    const definition = agentDefinition(name);
-    const out = await readOutput(tree.path, definition.output, output.expect);
-    if (name === 'verifier') {
-      const leaks = leaksInJson(out.text);
-      // Refused before it is kept anywhere, and never handed back to the agent.
-      if (leaks.length > 0) {
-        throw new DocumentRefusedError(
-          `the agent's ${definition.output} holds ${leaks.join(', ')}`,
-        );
-      }
-    }
-    await this.#write(job.id, output.saveAs, out.text);
-    return out;
-  }
-
-  /**
-   * After any agent: the worktree is on the job's branch at the same commit; only those who
-   * write files may have changed any, which the spine then commits.
-   */
-  async #checkTree(name: AgentName, tree: Worktree, headBefore: string): Promise<void> {
-    const after = await this.#deps.trees.state(tree);
-    if (!after.onBranch || (!WRITES_FILES.has(name) && !after.clean)) {
-      throw new StageOutputError(`the ${name} agent left the worktree off its branch or unclean`);
-    }
-    if (after.head !== headBefore) {
-      throw new StageOutputError(`the ${name} agent changed the branch`);
-    }
-  }
-
-  /** One metadata line per agent run (ids, counts, cost); never text (brief §5). */
-  async #noteRun(job: Job, name: AgentName, stage: StageRun, result: StageResult): Promise<void> {
-    const at = this.#deps.clock.now();
-    const line = {
-      at: at.toISOString(),
-      stage: job.stage,
-      agent: name,
-      model: stage.model,
-      sessionId: result.sessionId,
-      subtype: result.subtype,
-      isError: result.isError,
-      turns: result.numTurns,
-      durationMs: result.durationMs,
-      costUsd: result.estimatedCostUsd,
-    };
-    const text = JSON.stringify(line);
-    await this.#deps.folder.append(job.id, RUNS_FILE, text);
-    this.#runs += `${text}\n`;
-    await this.#deps.spine.observer.agentRan(job, { at, agent: name, model: stage.model, result });
   }
 }

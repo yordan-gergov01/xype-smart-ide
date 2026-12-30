@@ -1,7 +1,7 @@
 // What a person can do with a job now. Only what the page offers is done, and the spine
 // decides again when it is.
 
-import type { JobDetails, JobSummary } from 'factory-spine';
+import { atLimit, canCheckAgain, type JobDetails, type JobSummary } from 'factory-spine';
 
 export const ACTIONS = {
   run: 'Run',
@@ -10,6 +10,8 @@ export const ACTIONS = {
   approve: 'Approve spec',
   answer: 'Send answers',
   resume: 'Try again',
+  'allow-more': 'Allow more',
+  'check-again': 'Check again without a build',
   merge: 'Merge',
   check: 'Check before merge',
   'send-back': 'Send back',
@@ -35,7 +37,9 @@ const WAITING: Readonly<Partial<Record<JobSummary['job']['stage'], readonly Acti
 };
 
 function nextSteps({ job, needsAnswers }: JobSummary): readonly ActionId[] {
+  if (canCheckAgain(job)) return ['run', 'check-again'];
   if (job.status === 'active') return ['run'];
+  if (atLimit(job)) return ['allow-more'];
   if (job.status === 'waiting-human') return WAITING[job.stage] ?? [];
   return [needsAnswers ? 'answer' : 'resume'];
 }

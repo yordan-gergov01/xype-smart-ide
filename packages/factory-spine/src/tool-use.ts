@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { BOX_TOOL, FILE_TOOLS } from 'factory-pack';
 
 import { isRecord, type Fields } from '#spine/fields.ts';
@@ -9,6 +11,8 @@ export interface ToolUse {
   readonly path?: string;
   /** The project's command, by the name the agent gave. */
   readonly command?: string;
+  /** The digest of the whole call, to see the same one again; it is never written anywhere. */
+  readonly call: string;
 }
 
 const textIn = (input: Fields, ...names: string[]): string | undefined =>
@@ -17,14 +21,17 @@ const textIn = (input: Fields, ...names: string[]): string | undefined =>
 function useOf(part: unknown): ToolUse | undefined {
   if (!isRecord(part) || part.type !== 'tool_use' || !isRecord(part.input)) return undefined;
   const { name, input } = part;
+  const call = createHash('sha256')
+    .update(JSON.stringify([name, input]))
+    .digest('hex');
   if (name === BOX_TOOL) {
     const command = textIn(input, 'name');
-    return { tool: BOX_TOOL, ...(command !== undefined && { command }) };
+    return { tool: BOX_TOOL, call, ...(command !== undefined && { command }) };
   }
   if (typeof name !== 'string' || !(FILE_TOOLS as readonly string[]).includes(name))
     return undefined;
   const path = textIn(input, 'file_path', 'path');
-  return { tool: name, ...(path !== undefined && { path }) };
+  return { tool: name, call, ...(path !== undefined && { path }) };
 }
 
 /** The tools an `assistant` message of a session calls. */

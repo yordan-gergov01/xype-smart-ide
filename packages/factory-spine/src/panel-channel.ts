@@ -1,3 +1,5 @@
+import { PROGRAMS } from 'xype-config';
+
 import type { FactoryWiring } from '#spine/cli-run.ts';
 import { FactoryError } from '#spine/errors.ts';
 import { isRecord } from '#spine/fields.ts';
@@ -84,4 +86,14 @@ export function panelSide(channel: Channel, stop: () => void): PanelSide {
       if (channel.connected === true) channel.disconnect?.();
     },
   };
+}
+
+/**
+ * Ends a program whose IDE is gone and whose clean-up hangs, on a network drive for example:
+ * nobody is left to stop it once more. One that has cleaned up is over long before.
+ */
+export function endWhenGone(channel: Channel, end: () => void, ms = PROGRAMS.orphanMs): void {
+  channel.on('disconnect', () => {
+    setTimeout(end, ms).unref();
+  });
 }

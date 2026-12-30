@@ -81,6 +81,13 @@ _Avoid_: retrospective, self-improvement
 
 **Activity**: `activity.jsonl` in the job folder, what the last run did line by line: the spine's steps and the tools agents used, never their text (ADR-0060).
 
+**Limits of a job**: the turns, estimated cost and working time all runs of a job may use together, from the block `job` of `.factory/config.json`. At a limit a person decides whether the job may use as much once more (ADR-0061).
+_Avoid_: quota
+
+**Correction**: a build that answers failed checks; three in a row by default, then a person decides.
+
+**No progress**: an agent makes the same call again and again with nothing new written in between, or the checks fail in the same way as before the last build. The spine then stops for a person.
+
 **Sign-in method**: what `claude auth status` reports as `authMethod`; the factory runs only on `claude.ai`, the user's own subscription.
 
 **Original text** (of a job's document): the document line by line as it is in the job folder, behind "Show original" on the job's page; an approval holds for it, not for its readable form.

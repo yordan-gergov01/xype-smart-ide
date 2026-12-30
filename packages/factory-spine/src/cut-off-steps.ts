@@ -3,6 +3,7 @@ import { takeSnapshot, type IntegrityScope } from '#spine/integrity.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
 import type { Job } from '#spine/job.ts';
 import { printable } from '#spine/printable.ts';
+import { RUNS_FILE } from '#spine/run-lines.ts';
 import { StepRecord } from '#spine/step-record.ts';
 import type { Worktrees } from '#spine/worktrees.ts';
 
@@ -72,7 +73,9 @@ export async function refuseHeld(
 export async function checkCutOffSteps(deps: IntegrityDeps): Promise<void> {
   for (const id of await deps.trees.recorded()) {
     const record = new StepRecord(deps.trees.recordPath(id));
-    const changed = await record.changedSince(await takeSnapshot(integrityScope(deps, id)), id);
+    const now = await takeSnapshot(integrityScope(deps, id));
+    const runs = await deps.folder.read(id, RUNS_FILE);
+    const changed = await record.changedSince(now, id, runs);
     if (changed.length > 0) await holdJobs(deps, { id, step: 'cut-off step' }, changed);
     await record.clear();
   }

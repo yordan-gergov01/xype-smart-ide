@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { actionsOf, offeredActions } from './actions.ts';
 import { board, groupOf, stateOf } from './board.ts';
 import { parseRequest } from './request.ts';
+import { guideOf } from './guide.ts';
 import { sampleDetails, sampleJob } from './testing/sample.ts';
 
 const ready = sampleJob({ id: 'issue-1' });
@@ -59,6 +60,31 @@ describe('actionsOf', () => {
     expect(actionsOf(merge)).toEqual(['merge', 'record-merge', 'send-back', 'cancel']);
     expect(actionsOf(asked)).toEqual(['answer', 'cancel']);
     expect(actionsOf(stuck)).toEqual(['resume', 'cancel']);
+  });
+
+  const after = (event: string, stage: 'build' | 'gate', status: 'active' | 'needs-human') =>
+    sampleJob({
+      stage,
+      status,
+      history: [{ at: '', event, actor: 'spine', from: 'gate', to: stage, status }],
+    });
+
+  it('lets a person allow more at a limit, and check again before the next build', () => {
+    const limit = after('limit.reached', 'gate', 'needs-human');
+    expect(actionsOf(limit)).toEqual(['allow-more', 'cancel']);
+    const usage = {
+      used: { turns: 600, costUsd: 4, ms: 60_000 },
+      allowed: { turns: 600, costUsd: 60, ms: 480 * 60_000 },
+    };
+    expect(guideOf(sampleDetails(limit, { usage }))).toContain(
+      '600 of 600 turns, $4.00 of $60.00, 1 of 480 minutes',
+    );
+    const failed = after('gate.failed', 'build', 'active');
+    expect(actionsOf(failed)).toEqual(['run', 'check-again', 'cancel']);
+    expect(guideOf(sampleDetails(failed))).toContain('Check again without a build');
+    expect(guideOf(sampleDetails(after('stage.failed', 'gate', 'needs-human')))).toContain(
+      'without a new build',
+    );
   });
 
   it('offers nothing while a job runs or once it ended, and no way on for a held one', () => {

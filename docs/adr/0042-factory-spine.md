@@ -61,7 +61,7 @@ Unit tests drive every transition and every refusal through the public CLI or AP
 ## Amendment: the orchestrator (slice 4.0)
 
 - **`xype-factory run <id>`** runs one job in the foreground until it waits for a person, needs one, or ends. One job per process; `parallel_jobs` comes later.
-- **The step table.** Each agent stage is a step in code (`stage-steps.ts`): it runs its agent or the gate, checks the output and returns the event; the transition table still decides what follows. A failed agent run, a missing or invalid output, a build without a commit, or three failed gates in a row send `stage.failed`.
+- **The step table.** Each agent stage is a step in code (`stage-steps.ts`): it runs its agent or the gate, checks the output and returns the event; the transition table still decides what follows. A failed agent run, a missing or invalid output, a build without a commit, or failed checks that a build cannot mend (ADR-0061) send `stage.failed`.
 - **Worktrees** live at `<XYPE_HOME or ~/.xype>/worktrees/<project>-<hash>/<id>` on `factory/<id>`, outside the project, and are removed when a job is done or rejected; the branch stays.
 - **The base.** On a job's first run the spine records the project's `HEAD` as its base and copies the committed overlay of that commit into `.factory/jobs/<id>/base/`; the job reads its config, risk rules, `checks.sh` and agent additions only from there, never from a worktree.
 - **Exchange folders.** Agents cannot read `.factory/`, so the spine writes a stage's inputs into `<worktree>/.xype-in/` and reads the one expected file from `.xype-out/`; both are rewritten every run, excluded in git, and every output is checked (no links, size, UTF-8, first line) before it is copied to the job folder.

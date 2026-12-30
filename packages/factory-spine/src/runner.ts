@@ -72,9 +72,12 @@ export function checkStageRun(stage: StageRun): void {
   }
 }
 
+/** How Claude Code says that a run used up its turns, or its budget. */
+export const MAX_TURNS = 'error_max_turns';
+export const MAX_BUDGET = 'error_max_budget_usd';
+
 /** Whether a run ended because it used up its turns or its budget. */
-export const usedUp = (subtype: string): boolean =>
-  subtype === 'error_max_turns' || subtype === 'error_max_budget_usd';
+export const usedUp = (subtype: string): boolean => subtype === MAX_TURNS || subtype === MAX_BUDGET;
 
 /** Why a run failed. Claude refuses a model the plan does not have before it does any work. */
 export function runFailure(agent: string, model: string, result: StageResult): string {

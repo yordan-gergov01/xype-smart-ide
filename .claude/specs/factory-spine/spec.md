@@ -54,7 +54,10 @@ Every event names who may send it. `spine` events come from the orchestrator's c
 | merge / waiting-human | `spec.changes-requested` | human | spec / active; the bands stay; also from pr / active |
 | merge / waiting-human | `merge.done` | human | verify / active; its events are in the spec `verifier` |
 | any / active | `stage.failed` | spine | same stage / needs-human |
-| any / needs-human | `resume` | human | same stage / active; after the last review round build, or tests when a test was found wanting |
+| any / active | `limit.reached` | spine | same stage / needs-human |
+| any / needs-human after `limit.reached` | `limit.raised` | human | same stage / active |
+| build / active after `gate.failed` | `checks.again` | human | gate / active |
+| any / needs-human, but not after `limit.reached` | `resume` | human | same stage / active; after the last review round build, or tests when a test was found wanting |
 | any not done or rejected, except verify | `cancel` | human | same stage / rejected |
 
 `applyEvent(job, event, by, now)` also refuses an event from the wrong sender: `Spine.send` sends as the spine, `Spine.decide` as a person. Everything else is refused with `TransitionRefusedError` (job id, stage, status, event), and the job is not written. That covers a review without a passed gate, a merge before the PR, a lowered risk band and a third review round. Evidence completeness is checked by the `pr` step before it sends `pr.opened` (orchestrator spec).

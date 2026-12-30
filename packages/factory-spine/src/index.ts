@@ -22,6 +22,7 @@ export {
   IssueSourceError,
   JobExistsError,
   JobFileInvalidError,
+  JobLimitError,
   JobLockedError,
   JobNotFoundError,
   ModelChoiceError,
@@ -68,6 +69,7 @@ export {
   parseFactoryConfig,
   type AgentStage,
   type FactoryConfig,
+  type JobLimits,
   type StageLimits,
   type VerifyConfig,
   type ExploreConfig,
@@ -122,6 +124,7 @@ export {
   type JobDocument,
   type JobSummary,
 } from '#spine/job-view.ts';
+export { usageText, type JobUsage, type Usage } from '#spine/job-usage.ts';
 export { Orchestrator, type OrchestratorDeps } from '#spine/orchestrator.ts';
 export {
   answerIntake,
@@ -157,4 +160,10 @@ export {
 export { printable } from '#spine/printable.ts';
 export { proofText } from '#spine/verify-report.ts';
 export { Spine } from '#spine/spine.ts';
-export { actorOf, type EventType, type FactoryEvent } from '#spine/transitions.ts';
+export {
+  actorOf,
+  atLimit,
+  canCheckAgain,
+  type EventType,
+  type FactoryEvent,
+} from '#spine/transitions.ts';

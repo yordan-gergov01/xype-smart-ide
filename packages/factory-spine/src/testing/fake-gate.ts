@@ -7,10 +7,15 @@ import { checkGateRun, type GateResult, type GateRun, type GateRunner } from '#s
 
 /** What a scripted gate does: the same behaviours the contract's real scripts have. */
 export type GateScript = 'pass' | 'fail' | 'slow' | 'noisy';
+/** The same, and checks that fail each in its own way. */
+export type FakeScript = GateScript | 'fail-2' | 'fail-3' | 'fail-4';
 
-const LOGS: Readonly<Record<GateScript, string>> = {
+const LOGS: Readonly<Record<FakeScript, string>> = {
   pass: 'all good\n',
   fail: 'MARK-FAIL\n',
+  'fail-2': 'MARK-FAIL two\n',
+  'fail-3': 'MARK-FAIL three\n',
+  'fail-4': 'MARK-FAIL four\n',
   slow: '',
   noisy: `${'x'.repeat(GATE.maxLog)}TAIL-END\n`,
 };
@@ -21,9 +26,9 @@ const LOGS: Readonly<Record<GateScript, string>> = {
  */
 export class FakeGate implements GateRunner {
   readonly runs: GateRun[] = [];
-  readonly #scriptFor: (gate: GateRun) => GateScript;
+  readonly #scriptFor: (gate: GateRun) => FakeScript;
 
-  constructor(script: GateScript | ((gate: GateRun) => GateScript)) {
+  constructor(script: FakeScript | ((gate: GateRun) => FakeScript)) {
     this.#scriptFor = typeof script === 'string' ? () => script : script;
   }
 
@@ -34,7 +39,7 @@ export class FakeGate implements GateRunner {
     const script = this.#scriptFor(gate);
     const log = LOGS[script].slice(-GATE.maxLog);
     if (script !== 'slow') {
-      const exitCode = script === 'fail' ? 3 : 0;
+      const exitCode = script.startsWith('fail') ? 3 : 0;
       return { passed: exitCode === 0, exitCode, timedOut: false, durationMs: 1, log };
     }
     try {

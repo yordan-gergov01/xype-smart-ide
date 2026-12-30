@@ -64,8 +64,10 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
       expect(await folder.read('issue-5', name)).toBeDefined();
     }
     const runs = (await folder.read('issue-5', 'runs.jsonl'))?.trim().split('\n') ?? [];
-    expect(runs).toHaveLength(7);
-    expect(JSON.parse(runs[0] ?? '{}')).toMatchObject({ agent: 'intake', costUsd: 0.0123 });
+    // Seven agents and the checks, each with a line when it began and one at its end.
+    expect(runs).toHaveLength(16);
+    expect(JSON.parse(runs[0] ?? '{}')).toMatchObject({ agent: 'intake', began: true });
+    expect(JSON.parse(runs[1] ?? '{}')).toMatchObject({ agent: 'intake', costUsd: 0.0123 });
     expect(lines.some((l) => l.includes('read the pull request, then merge issue-5'))).toBe(true);
   });
 
@@ -194,10 +196,10 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
     expect(await folder.read('issue-5', 'gate-failed.log')).toContain('MARK-FAIL');
   });
 
-  it('needs a person after three failed gates in a row', async () => {
+  it('needs a person when a build changed nothing about the failed checks', async () => {
     const again = await throughApproval({ gate: ['fail'] });
     expect([again.job.stage, again.job.status]).toEqual(['gate', 'needs-human']);
-    expect(again.gate.runs).toHaveLength(3);
+    expect(again.gate.runs).toHaveLength(2);
     expect(await folder.read('issue-5', 'gate.log')).toContain('MARK-FAIL');
   });
 

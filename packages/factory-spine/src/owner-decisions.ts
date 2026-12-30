@@ -205,6 +205,16 @@ export function finishUnverified(spine: Spine, folder: JobFolder, id: string): P
   return whileNothingRuns({ spine, folder }, id, () => spine.decide(id, { type: 'verify.waived' }));
 }
 
+/** Lets a job that used up its limits use as much once more. */
+export function allowMore(spine: Spine, folder: JobFolder, id: string): Promise<Job> {
+  return whileNothingRuns({ spine, folder }, id, () => spine.decide(id, { type: 'limit.raised' }));
+}
+
+/** Takes the failed checks again, before another build is paid for. */
+export function checkAgain(spine: Spine, folder: JobFolder, id: string): Promise<Job> {
+  return whileNothingRuns({ spine, folder }, id, () => spine.decide(id, { type: 'checks.again' }));
+}
+
 /** The approved spec, for every stage after approval; any other text fails the stage. */
 export async function approvedSpec(
   read: (name: string) => Promise<string | undefined>,

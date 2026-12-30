@@ -24,11 +24,16 @@ const MIB = 1024 * KIB;
 export const PROJECT_DEFAULTS = /* @__PURE__ */ settings({
   parallel_jobs: 3,
   review_rounds: 2,
+  /**
+   * What all runs of a job may use together before a person is asked; every corrected build
+   * after failed checks counts as one correction. Ten full agent runs come near these turns.
+   */
+  job: { max_turns: 600, max_budget_usd: 60, max_minutes: 480, max_corrections: 3 },
   stages: {
     intake: { model: 'claude-sonnet-5-6', max_turns: 30, max_budget_usd: 1 },
     spec: { model: 'claude-opus-5-6', max_turns: 40, max_budget_usd: 3 },
     tests: { model: 'claude-opus-5-6', max_turns: 80, max_budget_usd: 5 },
-    build: { model: 'claude-opus-5-6', max_turns: 120, max_budget_usd: 10 },
+    build: { model: 'claude-opus-5-6', max_turns: 100, max_budget_usd: 10 },
     review: {
       model: 'claude-sonnet-5-6',
       model_high_risk: 'claude-opus-5-6',
@@ -46,12 +51,19 @@ export const JOBS = /* @__PURE__ */ settings({
   label: 'factory',
   /** Rounds of review without a person. */
   maxReviewRounds: 2,
-  /** Failed gates in a row before the job needs a person. */
-  maxGateFailures: 3,
+  /** The time a run counts with whose end nobody saw. */
+  killedRunMs: HOUR,
+  /** The same call of a tool, with nothing new written in between, before an agent is stopped. */
+  sameCalls: 8,
   /** The most a project may allow, whatever its settings say: jobs at once, then per agent run. */
   maxParallel: 8,
   maxTurns: 500,
   maxBudgetUsd: 100,
+  /** The same for a whole job. */
+  maxJobTurns: 5000,
+  maxJobBudgetUsd: 1000,
+  maxJobMinutes: 48 * 60,
+  maxCorrections: 10,
   /**
    * From this many files that use a changed one themselves, its change is medium risk at least.
    * Measured on this repository: 14 of its 272 code files have as many.
@@ -190,6 +202,8 @@ export const CLAUDE = /* @__PURE__ */ settings({
 export const PROGRAMS = /* @__PURE__ */ settings({
   /** After this a further Ctrl+C ends the spine. */
   patienceMs: MINUTE,
+  /** How long a program whose IDE is gone may clean up: nobody is left to stop it once more. */
+  orphanMs: 5 * MINUTE,
   /**
    * How long the Windows helper may take to answer, and to end what a step started: it waits
    * up to 10 s itself for the ended processes to be gone.

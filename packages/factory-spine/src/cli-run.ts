@@ -21,6 +21,8 @@ import { watchedBy } from '#spine/explore-state.ts';
 import type { GateRunner } from '#spine/gate.ts';
 import type { IssueSource } from '#spine/issues.ts';
 import { JobFolder } from '#spine/job-folder.ts';
+import { allowedFor, usageOf, usageText, type Usage } from '#spine/job-usage.ts';
+import { RUNS_FILE } from '#spine/run-lines.ts';
 import { Orchestrator } from '#spine/orchestrator.ts';
 import { RUN_LOCK, skipVerify } from '#spine/owner-decisions.ts';
 import type { ProposalHost } from '#spine/proposal-host.ts';
@@ -138,17 +140,20 @@ export async function orchestratorFor(
 
 /** The plan the person agrees to: what each stage may cost, and what will be published. */
 async function showPlan(
-  { id, stage }: Job,
+  { job, used }: { readonly job: Job; readonly used: Usage },
   { sha, config }: { readonly sha: string; readonly config: FactoryConfig },
   host: CodeHost,
   { wiring, out }: FactoryCommand,
 ): Promise<void> {
+  const { id, stage } = job;
+  const inAll = `  in all  ${usageText(used, allowedFor(job, config.job))} for all runs of the job`;
   if (stage === 'verify' && config.verify !== undefined) {
     const { address } = config.verify;
     out(
       `${id} is merged. The verifier writes checks on your Claude plan, and a browser runs them:`,
     );
     out(planLine('verify', config.verify));
+    out(inAll);
     const signIn = signInWords(config.verify);
     out(`  browser opens only ${address}, ${signIn}, and clicks and types there`);
     out(`Say yes only once the merged change is deployed at ${address}.`);
@@ -162,6 +167,7 @@ async function showPlan(
     [`${base} Stages use your Claude plan:`, ...runPlan(config)].forEach((line) => {
       out(line);
     });
+  if (stage !== 'pr') out(inAll);
   if (stage !== 'intake' && stage !== 'spec') {
     out(`  pr      pushes factory/${id} to ${host.name} and opens a pull request there`);
   }
@@ -185,7 +191,8 @@ async function runJob(id: string, command: FactoryCommand): Promise<number> {
   const orchestrator = await orchestratorFor(command, claude.runner, host);
   const preview = await orchestrator.preview(id);
   if (needsBox(before)) await wiring.boxes.ready(wiring.signal);
-  await showPlan(before, preview, host, command);
+  const used = usageOf((await new JobFolder(command.root).read(id, RUNS_FILE)) ?? '');
+  await showPlan({ job: before, used }, preview, host, command);
   if (!(await wiring.confirm(`Run ${id} until it needs you? [y/N] `))) {
     out('Nothing ran.');
     return 0;

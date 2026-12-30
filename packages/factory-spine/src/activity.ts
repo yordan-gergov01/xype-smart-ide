@@ -6,7 +6,7 @@ import { JOBS } from 'xype-config';
 import type { Clock } from '#spine/clock.ts';
 import { FactoryError } from '#spine/errors.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
-import { leaksIn } from '#spine/leaks.ts';
+import { withoutLeaks } from '#spine/leaks.ts';
 import { printable } from '#spine/printable.ts';
 import { jsonLines } from '#spine/run-lines.ts';
 import type { ClaudeRunner } from '#spine/runner.ts';
@@ -31,7 +31,6 @@ export interface ActivityLine {
 }
 
 const MAX_TEXT = 300;
-const WITHHELD = 'withheld: it looks like it holds a sign-in value';
 const COMMAND = /^[a-z][a-z0-9-]{0,39}$/;
 const VERBS: ReadonlyMap<string, string> = new Map([
   ['Read', 'reads'],
@@ -53,7 +52,7 @@ function shownPath(path: string | undefined, worktree: string): string {
 }
 
 /** The call in a few words; `worktree` is where the agent works. */
-export function toolLine({ tool, path, command }: ToolUse, worktree: string): string {
+export function toolLine({ tool, path, command }: Omit<ToolUse, 'call'>, worktree: string): string {
   if (tool === BOX_TOOL) {
     return `runs ${command !== undefined && COMMAND.test(command) ? command : 'a command'}`;
   }
@@ -108,9 +107,7 @@ export class Activity {
     const full = this.#count >= JOBS.activityLines || this.#size >= JOBS.activityBytes;
     if (id === undefined || (full && kind !== 'stop' && kind !== 'now')) return;
     this.#count += 1;
-    // An agent chooses the names of its files, so one could carry a value it has seen.
-    const words = leaksIn(text).length > 0 ? WITHHELD : text;
-    const shown = printable(words).slice(0, MAX_TEXT);
+    const shown = printable(withoutLeaks(text)).slice(0, MAX_TEXT);
     const line = JSON.stringify({ at: this.#clock.now().toISOString(), kind, text: shown });
     this.#size += Buffer.byteLength(line);
     // A line that cannot be written is one line less to read; the work goes on.
@@ -122,9 +119,10 @@ export class Activity {
   /** The runner, with every tool its agents use noted. */
   watched(runner: ClaudeRunner): ClaudeRunner {
     return {
-      run: (stage, signal) =>
+      run: (stage, signal, onTool) =>
         runner.run(stage, signal, (use) => {
           this.note('tool', toolLine(use, stage.cwd));
+          onTool?.(use);
         }),
     };
   }

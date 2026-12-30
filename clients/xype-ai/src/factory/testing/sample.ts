@@ -40,6 +40,7 @@ export function sampleDetails(
     pull: undefined,
     preview: undefined,
     cost: { runs: 0, estimatedUsd: 0 },
+    usage: undefined,
     documents: [],
     ...summary,
     ...rest,

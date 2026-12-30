@@ -24,8 +24,8 @@ Statuses: not started, in progress, blocked, implemented, tested, merged, verifi
 
 | Requirement | Today | Where it goes |
 |---|---|---|
-| Turn limit of 100 by default | configurable per stage; the build's default is 120, the highest allowed value 500 | 4.9: default 100. When a limit is reached the worktree and the reason are kept, but no log of what the agent did |
-| Stop when there is no progress | only limits of turns, cost, failed gates (3) and review rounds (2) | 4.9 |
+| Turn limit of 100 by default | 100 by default for the build, configurable per stage, and limits for a whole job that only a person raises (4.9, ADR-0061); at a limit the worktree, the reason and what the agent did are kept | none |
+| Stop when there is no progress | the same call again and again, or checks that fail in the same way after a build (4.9, ADR-0061) | none |
 | Project profile from discovery, approved by a person | `setup` finds the toolchains, proposes checks, the box and the commands, and tries them | grows with slices 7 to 9; unknown toolchains already end in a question, not in a guess |
 | Layers of settings, security never weakened | the pack's stage guard and `FIXED_DENY` are above the project's `.factory/` | organization and user layers with Phase 10 |
 | Triage, refinement and prioritizer agents | the explorer finds problems of a deployed project; intake checks one issue | with the inbox (6.1) |

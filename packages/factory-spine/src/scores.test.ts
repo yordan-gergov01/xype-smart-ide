@@ -112,6 +112,17 @@ describe('scoresOf', () => {
     expect(found.gateFirstTime).toEqual({ hits: 0, of: 1 });
   });
 
+  it.each([
+    ['allowed a job more', [{ type: 'limit.reached' }, { type: 'limit.raised' }, PASS_GATE]],
+    ['had the checks run again', [{ type: 'gate.failed' }, { type: 'checks.again' }, PASS_GATE]],
+  ] satisfies [string, FactoryEvent[]][])(
+    'counts a merge as helped when a person %s',
+    (_, steps) => {
+      const job = after(1, ...TO_GATE, ...steps, ...TO_MERGED);
+      expect(scoresOf([record(job)]).mergedUntouched).toEqual({ hits: 0, of: 1 });
+    },
+  );
+
   it('keeps a first approval when the pull request sends the spec back', () => {
     const back = after(
       1,

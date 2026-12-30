@@ -10,7 +10,7 @@ import { printable } from '#spine/printable.ts';
 import { REFUTE } from '#spine/review-steps.ts';
 import type { JobRecord } from '#spine/scores.ts';
 import type { SignalJobs } from '#spine/signals.ts';
-import { FAILED_CHECKS } from '#spine/stage-steps.ts';
+import { FAILED_CHECKS } from '#spine/gate-step.ts';
 import { REPORT_FILE } from '#spine/verify-report.ts';
 
 const ROUNDS = Array.from({ length: JOBS.maxReviewRounds }, (_, i) => `round-${String(i + 1)}`);

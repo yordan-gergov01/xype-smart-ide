@@ -13,11 +13,20 @@ export interface StageDefaults {
   readonly max_budget_usd: number;
 }
 
+/** What all runs of one job may use together. */
+export interface JobDefaults {
+  readonly max_turns: number;
+  readonly max_budget_usd: number;
+  readonly max_minutes: number;
+  readonly max_corrections: number;
+}
+
 /** The shape of `.factory/config.json`; the spine validates it when it reads the file. */
 export interface OverlayConfig {
   readonly pack: string;
   readonly parallel_jobs: number;
   readonly review_rounds: number;
+  readonly job: JobDefaults;
   readonly stages: Readonly<Record<string, StageDefaults>>;
 }
 
