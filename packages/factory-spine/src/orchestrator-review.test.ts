@@ -164,6 +164,15 @@ describe('the review and risk stages', { timeout: 120_000 }, () => {
     expect(await folder.read('issue-5', 'gate.log')).toContain('--- deep checks ---');
   });
 
+  it('does not count the template of the deep checks as checks', async () => {
+    // The sample project has the pack's overlay as `init` wrote it.
+    const { gate, host, job } = await throughApproval({ agents: MEDIUM });
+    expect([job.stage, job.ruleBand, gate.runs.length]).toEqual(['merge', 'medium', 1]);
+    const body = host.pulls[0]?.body ?? '';
+    expect(body).toContain('The project has no deep checks.');
+    expect(body).not.toContain('deep checks passed');
+  });
+
   it('leaves the deep checks out on the low band', async () => {
     await commitFiles(repo, { '.factory/deep-checks.sh': 'exit 1\n' });
     const { gate, job } = await throughApproval();

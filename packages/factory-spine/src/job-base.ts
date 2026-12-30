@@ -24,7 +24,7 @@ export interface JobBase {
   readonly rules: readonly RiskRule[];
   /** Absolute path of the base copy of `checks.sh`, outside the worktree. */
   readonly checksFile: string;
-  /** The same for `deep-checks.sh`, when the project has one. */
+  /** The same for `deep-checks.sh`, when the project has filled one in. */
   readonly deepChecksFile: string | undefined;
 }
 
@@ -136,12 +136,13 @@ export async function loadBase(folder: JobFolder, id: string): Promise<JobBase> 
     throw new GateRefusedError('the job has no base copy of checks.sh');
   }
   const deep = await folder.read(id, 'base/deep-checks.sh');
+  const hasDeep = deep !== undefined && !isUnfilled(deep, 'deep-checks.sh');
   return {
     sha,
     config: parseFactoryConfig(config),
     rules: [...defaultRiskRules(), ...(risk === undefined ? [] : parseRiskRules(risk))],
     checksFile: folder.path(id, 'base/checks.sh'),
-    deepChecksFile: deep === undefined ? undefined : folder.path(id, 'base/deep-checks.sh'),
+    deepChecksFile: hasDeep ? folder.path(id, 'base/deep-checks.sh') : undefined,
   };
 }
 
