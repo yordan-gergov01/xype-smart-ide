@@ -8,7 +8,12 @@ import { App } from './app.tsx';
 
 import { InvalidAnswerError } from '@/hub/errors.ts';
 import { MemoryHub } from '@/hub/testing/memory-hub.ts';
-import { NO_CYCLE_TIME, SAMPLE_BOARD, SAMPLE_CREDENTIALS } from '@/hub/testing/samples.ts';
+import {
+  NO_CYCLE_TIME,
+  NO_EVALUATION,
+  SAMPLE_BOARD,
+  SAMPLE_CREDENTIALS,
+} from '@/hub/testing/samples.ts';
 
 let hub: MemoryHub;
 let setTheme: (theme: ThemeName) => void;
@@ -213,6 +218,81 @@ describe('cycle time', () => {
     hub.cycleTimeAnswer = NO_CYCLE_TIME;
     await openAt('#/cycle-time');
     await text('No job was merged in this period.');
+  });
+});
+
+describe('evaluation', () => {
+  const cellsOf = (name: string) =>
+    within(screen.getByRole('table', { name }))
+      .getAllByRole('row')
+      .map((row) => [...row.children].map((cell) => cell.textContent));
+
+  test('says of how many each number is, and nothing where nobody counted', async () => {
+    await openAt('#/evaluation');
+    await screen.findByRole('table', { name: 'Agents' });
+    const jobs = cellsOf('How the jobs went').map(([name, value]) => [name, value]);
+    expect(jobs).toContainEqual(['Checks passed the first time', '2 of 4 (50%)']);
+    expect(jobs).toContainEqual(['Review passed the first time', '3 of 4 (75%)']);
+    expect(jobs).toContainEqual(['Not proven after the merge', '1 of 3 (33%)']);
+    expect(cellsOf('Agents')).toContainEqual([
+      ...['Builder', '5', '1', '0', '1 of 4', 'Not counted', '12', '2 min', '$10.00'],
+    ]);
+    expect(cellsOf('Agents')).toContainEqual([
+      ...['Refuter', '1', '0', '0', 'Not counted', '1 of 2', '12', '2 min', '$0.50'],
+    ]);
+    expect(cellsOf('Runs of the checks')).toContainEqual(['Failed', '1 of 8 (13%)']);
+    await text('3 of 4 jobs with a known cost');
+  });
+
+  test('keeps the judgement of agents apart, and says what is not measured', async () => {
+    await openAt('#/evaluation');
+    await screen.findByRole('heading', { name: 'Judged by agents' });
+    expect(cellsOf('Reviews')).toContainEqual([
+      'Tests',
+      '1 of 1',
+      '1 of 1',
+      '1',
+      '2',
+      '1',
+      '3 of 3',
+    ]);
+    expect(cellsOf('Reviews')).toContainEqual([
+      'Code',
+      '1 of 4',
+      '3 of 4',
+      '0',
+      '1',
+      '4',
+      '0 of 1',
+    ]);
+    await text(/Test coverage/);
+  });
+
+  test('a review whose findings nobody reported is not one without findings', async () => {
+    const [code] = hub.evaluationAnswer.lenses;
+    if (code === undefined) throw new Error('the sample has a lens');
+    hub.evaluationAnswer = {
+      ...hub.evaluationAnswer,
+      rejectedCostUsd: null,
+      lenses: [{ ...code, findings: null }],
+    };
+    await openAt('#/evaluation');
+    await screen.findByRole('table', { name: 'Reviews' });
+    // Nor is a cost nobody reported a cost of nothing.
+    expect(screen.getByText('Refused or cancelled').closest('.stat')?.textContent).toBe(
+      'Refused or cancelled1',
+    );
+    expect(cellsOf('Reviews')[1]).toEqual([
+      'Code',
+      '1 of 4',
+      ...Array<string>(5).fill('Not counted'),
+    ]);
+  });
+
+  test('a period in which no job ended says so', async () => {
+    hub.evaluationAnswer = NO_EVALUATION;
+    await openAt('#/evaluation');
+    await text('No job ended in this period.');
   });
 });
 

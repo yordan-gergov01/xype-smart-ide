@@ -11,11 +11,13 @@ from common_lib.factory import (
     Actor,
     AgentName,
     AgentRun,
+    AnswerChecked,
     BoxUse,
     BusyCalls,
     ChecksOutcome,
     ChecksRun,
     EventType,
+    FindingsSettled,
     JobCreated,
     Lens,
     ReviewVerdict,
@@ -185,9 +187,60 @@ class VerdictEntry(_Entry):
     verdict: Verdict
 
 
+class FindingsEntry(_Entry):
+    type: Literal[EventType.FINDINGS_SETTLED] = EventType.FINDINGS_SETTLED
+    lens: Lens
+    review_round: int
+    blockers: int
+    majors: int
+    minors: int
+    refuted: int
+
+
+class AnswerEntry(_Entry):
+    type: Literal[EventType.ANSWER_CHECKED] = EventType.ANSWER_CHECKED
+    stage: Stage
+    agent: AgentName
+    accepted: bool
+
+
+type JudgementEntry = VerdictEntry | FindingsEntry | AnswerEntry
 type EntryBody = (
-    CreatedEntry | TransitionEntry | AgentEntry | VerdictEntry | ChecksEntry | TroubleEntry
+    CreatedEntry | TransitionEntry | AgentEntry | ChecksEntry | TroubleEntry | JudgementEntry
 )
+
+
+def _judgement_entry(
+    position: str, event: ReviewVerdict | FindingsSettled | AnswerChecked
+) -> JudgementEntry:
+    match event:
+        case ReviewVerdict():
+            return VerdictEntry(
+                position=position,
+                at=event.at,
+                lens=event.lens,
+                review_round=event.review_round,
+                verdict=event.verdict,
+            )
+        case FindingsSettled():
+            return FindingsEntry(
+                position=position,
+                at=event.at,
+                lens=event.lens,
+                review_round=event.review_round,
+                blockers=event.blockers,
+                majors=event.majors,
+                minors=event.minors,
+                refuted=event.refuted,
+            )
+        case AnswerChecked():
+            return AnswerEntry(
+                position=position,
+                at=event.at,
+                stage=event.stage,
+                agent=event.agent,
+                accepted=event.accepted,
+            )
 
 
 def _agent_entry(position: str, event: AgentRun) -> AgentEntry:
@@ -245,14 +298,8 @@ def _entry(entry: HistoryEntry) -> EntryBody:
             return TroubleEntry(
                 position=position, at=event.at, stage=event.stage, trouble=event.trouble
             )
-        case ReviewVerdict():
-            return VerdictEntry(
-                position=position,
-                at=event.at,
-                lens=event.lens,
-                review_round=event.review_round,
-                verdict=event.verdict,
-            )
+        case ReviewVerdict() | FindingsSettled() | AnswerChecked():
+            return _judgement_entry(position, event)
         case JobCreated():
             return CreatedEntry(position=position, at=event.at)
 

@@ -1,5 +1,14 @@
 import { SignedOutError, SignInRefusedError } from './errors.ts';
-import type { Board, Credentials, CycleTime, Hub, LiveItem, Period, Spending } from './hub.ts';
+import type {
+  Board,
+  Credentials,
+  CycleTime,
+  Evaluation,
+  Hub,
+  LiveItem,
+  Period,
+  Spending,
+} from './hub.ts';
 
 /** Where the client id and secret outlive the window. It reports its own failures. */
 export interface CredentialStore {
@@ -69,6 +78,10 @@ export class RememberingHub implements Hub {
 
   cycleTime(period: Period, signal: AbortSignal): Promise<CycleTime> {
     return this.#read(signal, () => this.#hub.cycleTime(period, signal));
+  }
+
+  evaluation(period: Period, signal: AbortSignal): Promise<Evaluation> {
+    return this.#read(signal, () => this.#hub.evaluation(period, signal));
   }
 
   async *follow(signal: AbortSignal): AsyncGenerator<LiveItem> {

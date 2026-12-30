@@ -6,6 +6,7 @@ import {
   SAMPLE_BOARD,
   SAMPLE_CREDENTIALS,
   SAMPLE_CYCLE_TIME,
+  SAMPLE_EVALUATION,
   SAMPLE_PERIOD,
   SAMPLE_SPENDING,
 } from './samples.ts';
@@ -68,11 +69,12 @@ function sessionContract(make: () => Promise<HubWorld>): void {
     expect(hub.signedIn()).toBe(false);
   });
 
-  it('answers the board, the spending and the cycle time', async () => {
+  it('answers the board and every report', async () => {
     const { hub } = await signedIn(make);
     await expect(hub.board(live())).resolves.toEqual(SAMPLE_BOARD);
     await expect(hub.spending(SAMPLE_PERIOD, live())).resolves.toEqual(SAMPLE_SPENDING);
     await expect(hub.cycleTime(SAMPLE_PERIOD, live())).resolves.toEqual(SAMPLE_CYCLE_TIME);
+    await expect(hub.evaluation(SAMPLE_PERIOD, live())).resolves.toEqual(SAMPLE_EVALUATION);
   });
 }
 

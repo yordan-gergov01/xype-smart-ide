@@ -7,14 +7,18 @@ from collections.abc import Sequence
 from sqlalchemy import Select, case, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from backend.dal.runs.evaluation import evaluation
 from backend.dal.runs.reports import cycle_time, spending
 from backend.dal.runs.rows import card_of, event_of
 from backend.dal.transactions import transaction
+from common_lib.evaluation import Evaluation
 from common_lib.factory import OPEN_STATUSES, EventType, JobRef, Stage
 from common_lib.models import (
     AgentRun,
+    AnswerChecked,
     BoxUse,
     ChecksRun,
+    FindingsSettled,
     Job,
     JobEvent,
     Project,
@@ -137,6 +141,8 @@ class SqlRunQueries:
                 ReviewVerdict,
                 ChecksRun,
                 TroubleRecorded,
+                FindingsSettled,
+                AnswerChecked,
                 BoxUse,
             )
             .join(Job, Job.id == JobEvent.job_id)
@@ -146,6 +152,8 @@ class SqlRunQueries:
             .outerjoin(ReviewVerdict, ReviewVerdict.position == JobEvent.position)
             .outerjoin(ChecksRun, ChecksRun.position == JobEvent.position)
             .outerjoin(TroubleRecorded, TroubleRecorded.position == JobEvent.position)
+            .outerjoin(FindingsSettled, FindingsSettled.position == JobEvent.position)
+            .outerjoin(AnswerChecked, AnswerChecked.position == JobEvent.position)
             .outerjoin(BoxUse, BoxUse.position == JobEvent.position)
             .where(*mine)
             .order_by(*_HISTORY_ORDER)
@@ -162,11 +170,11 @@ class SqlRunQueries:
                 event_of(
                     ledger,
                     JobRef(name, issue, created),
-                    step or run or verdict or checks or trouble,
+                    next((detail for detail in details if detail is not None), None),
                     box,
                 ),
             )
-            for ledger, name, issue, created, step, run, verdict, checks, trouble, box in rows
+            for ledger, name, issue, created, *details, box in rows
         ]
 
     async def feed(
@@ -196,3 +204,7 @@ class SqlRunQueries:
     async def cycle_time(self, team_id: uuid.UUID, window: Window) -> CycleTime:
         async with transaction(self._sessions) as session:
             return await cycle_time(session, team_id, window)
+
+    async def evaluation(self, team_id: uuid.UUID, window: Window) -> Evaluation:
+        async with transaction(self._sessions) as session:
+            return await evaluation(session, team_id, window)

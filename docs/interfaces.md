@@ -170,6 +170,21 @@ type FactoryEventBody = Common &
         review_round: number;
         verdict: 'pass' | 'changes';
       }
+    | {
+        type: 'findings.settled'; // one lens of one round, after the refuter; absent when it failed
+        lens: ReviewLens;
+        review_round: number;
+        blockers: number;
+        majors: number;
+        minors: number;
+        refuted: number; // of the blockers and majors
+      }
+    | {
+        type: 'answer.checked'; // the form of an agent's document was checked
+        stage: Stage;
+        agent: AgentName;
+        accepted: boolean;
+      }
   );
 ```
 
@@ -204,8 +219,30 @@ How the spine sends them: "events" below. A new word in the spine (an event, sta
 | `GET /api/v1/jobs/{id}/history?after=&limit=`   | Its events by their own time, oldest first, whatever order they arrived in; paged the same way                                                                                    |
 | `GET /api/v1/spending?from=&to=`                | Estimated cost and runs: `total`, `by_model` (the 20 costliest, the rest as `other`), `by_stage`, `by_day`                                                                        |
 | `GET /api/v1/cycle-time?from=&to=`              | Median and 90th percentile of the jobs merged in the window, up to the merge (`verify` is not counted): `total`, `waiting` (for a person), and working and waiting time per stage |
+| `GET /api/v1/evaluation?from=&to=` | How the jobs that ended in the window went, below |
 
 Page sizes go up to 100. Windows are whole UTC days, both included, at most 366; the last 30 days by default. A missing job and another team's job both answer 404 `not_found`.
+
+### `GET /api/v1/evaluation`
+
+Over the jobs merged or rejected in the window, each with all that happened to it, before and after. A share is `{ hits, of }`; with `of` 0 there was nothing to count. There is no total score.
+
+| Field | `hits`, or the number | `of` |
+| --- | --- | --- |
+| `jobs.merged`, `jobs.rejected` | Jobs merged; refused by intake or cancelled | |
+| `jobs.first_time.spec`, `.checks`, `.review` | Jobs whose first transition out of that stage was `spec.approved`, `gate.passed`, `review.passed` | Jobs that left the stage; a stage that stopped for another reason counts here too |
+| `jobs.untouched` | Merged without `resume`, `spec.changes-requested`, `limit.raised` or `checks.again` | Merged jobs |
+| `jobs.stopped` | Jobs that were `needs-human` at least once | Jobs |
+| `jobs.rebuilt`, `jobs.extra_builds` | Jobs with more than one `build.done`; the builds after the first | Jobs with a build |
+| `jobs.escaped` | Merged jobs with a `verify.failed`: not every check an agent wrote for the deployed change passed | Merged jobs whose deployed change was checked |
+| `merged_work` | Medians over the merged jobs of the turns, the time and the estimated cost of all their runs; null without runs | |
+| `rejected_cost_usd` | Estimated cost of the rejected jobs; null when none has a recorded run | |
+| `checks` | `checks.finished` by outcome; none from a spine before 2026-12-30 | |
+| `agents[]` | By agent: `runs`; `failed` (`is_error`); `used_up` (turns or money); medians; cost | |
+| `agents[].no_progress` | Runs stopped for repeating a call | Runs whose spine counts tool calls: older ones did not tell |
+| `agents[].accepted` | Documents of the right form | Documents checked |
+| `lenses[].changes` | Reviews with the verdict `changes`, before the refuter | Reviews |
+| `lenses[].findings` | Sums of `findings.settled`; null when none was reported; `reviews` says for how many it was. `refuted` is another agent's judgement | |
 
 ### `GET /api/v1/stream?job_id=`
 

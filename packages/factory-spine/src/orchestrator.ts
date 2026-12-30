@@ -399,8 +399,7 @@ export class Orchestrator {
       write: async (name, text) => {
         await this.#write(job.id, name, text);
       },
-      reviewed: (lens, verdict) =>
-        this.#deps.spine.observer.reviewed(job, lens, verdict, this.#deps.clock.now()),
+      ...this.#judgements(job),
       runGate: (band) => this.#runGate(at, band),
       browse: browseWith(this.#deps, at),
       changedPaths: (from = base.sha, to) => trees.changedPaths(tree, from, to),
@@ -426,6 +425,18 @@ export class Orchestrator {
       baseCode: () => trees.codeAtBase(base.sha, signal),
       basePaths: () => trees.pathsAtBase(base.sha),
       containsBase: () => trees.containsBase(tree, base.sha),
+    };
+  }
+
+  /** Tells the observer how agents' work was judged. */
+  #judgements(job: Job): Pick<StageContext, 'reviewed' | 'settled' | 'answered'> {
+    const { spine, clock } = this.#deps;
+    return {
+      reviewed: (lens, verdict) => spine.observer.reviewed(job, lens, verdict, clock.now()),
+      settled: async (tallies) => {
+        for (const tally of tallies) await spine.observer.settled(job, tally, clock.now());
+      },
+      answered: (agent, accepted) => spine.observer.answered(job, { agent, accepted }, clock.now()),
     };
   }
 

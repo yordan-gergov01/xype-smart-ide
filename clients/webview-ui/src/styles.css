@@ -217,6 +217,10 @@ button.primary {
   gap: 8px;
 }
 
+.part {
+  margin-top: 40px;
+}
+
 .stats {
   display: flex;
   flex-wrap: wrap;

@@ -161,6 +161,8 @@ class EventType(StrEnum):
     VERDICT_RECORDED = "verdict.recorded"
     CHECKS_FINISHED = "checks.finished"
     TROUBLE_RECORDED = "trouble.recorded"
+    FINDINGS_SETTLED = "findings.settled"
+    ANSWER_CHECKED = "answer.checked"
 
 
 @dataclass(frozen=True, slots=True)
@@ -298,25 +300,60 @@ class ReviewVerdict:
     verdict: Verdict
 
 
+@dataclass(frozen=True, slots=True)
+class FindingsSettled:
+    """What became of one lens's findings in one round, after the refuter."""
+
+    event_id: uuid.UUID
+    job: JobRef
+    at: datetime
+    lens: Lens
+    review_round: int
+    blockers: int
+    majors: int
+    minors: int
+    # Of the blockers and majors; the refuter is an agent too.
+    refuted: int
+
+
+@dataclass(frozen=True, slots=True)
+class AnswerChecked:
+    """Whether the form of an agent's document was right."""
+
+    event_id: uuid.UUID
+    job: JobRef
+    at: datetime
+    stage: Stage
+    agent: AgentName
+    accepted: bool
+
+
 type FactoryEvent = (
-    JobCreated | StageTransition | AgentRun | ReviewVerdict | ChecksRun | TroubleRecorded
+    JobCreated
+    | StageTransition
+    | AgentRun
+    | ReviewVerdict
+    | ChecksRun
+    | TroubleRecorded
+    | FindingsSettled
+    | AnswerChecked
 )
 
 
+_TYPES: dict[type, EventType] = {
+    JobCreated: EventType.JOB_CREATED,
+    StageTransition: EventType.JOB_TRANSITION,
+    AgentRun: EventType.AGENT_FINISHED,
+    ReviewVerdict: EventType.VERDICT_RECORDED,
+    ChecksRun: EventType.CHECKS_FINISHED,
+    TroubleRecorded: EventType.TROUBLE_RECORDED,
+    FindingsSettled: EventType.FINDINGS_SETTLED,
+    AnswerChecked: EventType.ANSWER_CHECKED,
+}
+
+
 def event_type(event: FactoryEvent) -> EventType:
-    match event:
-        case JobCreated():
-            return EventType.JOB_CREATED
-        case StageTransition():
-            return EventType.JOB_TRANSITION
-        case AgentRun():
-            return EventType.AGENT_FINISHED
-        case ReviewVerdict():
-            return EventType.VERDICT_RECORDED
-        case ChecksRun():
-            return EventType.CHECKS_FINISHED
-        case TroubleRecorded():
-            return EventType.TROUBLE_RECORDED
+    return _TYPES[type(event)]
 
 
 def event_seq(event: FactoryEvent) -> int | None:

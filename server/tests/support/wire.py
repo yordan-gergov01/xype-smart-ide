@@ -7,9 +7,11 @@ from datetime import datetime
 
 from common_lib.factory import (
     AgentRun,
+    AnswerChecked,
     BoxUse,
     ChecksRun,
     FactoryEvent,
+    FindingsSettled,
     JobCreated,
     ReviewVerdict,
     StageTransition,
@@ -51,6 +53,27 @@ def _run(event: AgentRun) -> dict[str, object]:
         "estimated_cost_usd": float(event.estimated_cost_usd),
         **_known(optional),
     }
+
+
+def _judgement(event: ReviewVerdict | FindingsSettled | AnswerChecked) -> dict[str, object]:
+    match event:
+        case ReviewVerdict():
+            return {
+                "lens": event.lens,
+                "review_round": event.review_round,
+                "verdict": event.verdict,
+            }
+        case FindingsSettled():
+            return {
+                "lens": event.lens,
+                "review_round": event.review_round,
+                "blockers": event.blockers,
+                "majors": event.majors,
+                "minors": event.minors,
+                "refuted": event.refuted,
+            }
+        case AnswerChecked():
+            return {"stage": event.stage, "agent": event.agent, "accepted": event.accepted}
 
 
 def wire(event: FactoryEvent) -> dict[str, object]:
@@ -95,13 +118,8 @@ def wire(event: FactoryEvent) -> dict[str, object]:
             }
         case TroubleRecorded():
             return {**common, "stage": event.stage, "trouble": event.trouble}
-        case ReviewVerdict():
-            return {
-                **common,
-                "lens": event.lens,
-                "review_round": event.review_round,
-                "verdict": event.verdict,
-            }
+        case ReviewVerdict() | FindingsSettled() | AnswerChecked():
+            return {**common, **_judgement(event)}
 
 
 def batch(events: Sequence[FactoryEvent]) -> dict[str, object]:

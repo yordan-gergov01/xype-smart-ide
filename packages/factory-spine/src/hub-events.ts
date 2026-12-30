@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 
 import type { AgentName, ReviewLens } from 'factory-pack';
 
-import type { AgentRun, ChecksRun, ReviewWord } from '#spine/job-observer.ts';
+import type { AgentRun, Answer, ChecksRun, ReviewWord } from '#spine/job-observer.ts';
 import type { Actor, Job, RiskBand, Stage, Status } from '#spine/job.ts';
+import type { LensTally } from '#spine/review-docs.ts';
 import { TOOL_WORDS, type BoxFacts, type ToolWord, type Trouble } from '#spine/run-facts.ts';
 import { BUSY, type Busy } from '#spine/runner.ts';
 import { actorOf, type EventType, type FactoryEvent } from '#spine/transitions.ts';
@@ -104,6 +105,21 @@ export type HubEvent = Common &
         readonly lens: ReviewLens;
         readonly review_round: number;
         readonly verdict: 'pass' | 'changes';
+      }
+    | {
+        readonly type: 'findings.settled';
+        readonly lens: ReviewLens;
+        readonly review_round: number;
+        readonly blockers: number;
+        readonly majors: number;
+        readonly minors: number;
+        readonly refuted: number;
+      }
+    | {
+        readonly type: 'answer.checked';
+        readonly stage: Stage;
+        readonly agent: AgentName;
+        readonly accepted: boolean;
       }
   );
 
@@ -228,6 +244,34 @@ export function checksEvent(repository: string, job: Job, run: ChecksRun): HubEv
 export function troubleEvent(repository: string, job: Job, trouble: Trouble, at: Date): HubEvent {
   const about = common(repository, job, at.toISOString());
   return { ...about, type: 'trouble.recorded', stage: job.stage, trouble };
+}
+
+export function findingsEvent(
+  repository: string,
+  job: Job,
+  { lens, blockers, majors, minors, refuted }: LensTally,
+  at: Date,
+): HubEvent {
+  return {
+    ...common(repository, job, at.toISOString()),
+    type: 'findings.settled',
+    lens,
+    review_round: job.reviewRound,
+    blockers,
+    majors,
+    minors,
+    refuted,
+  };
+}
+
+export function answerEvent(
+  repository: string,
+  job: Job,
+  { agent, accepted }: Answer,
+  at: Date,
+): HubEvent {
+  const about = common(repository, job, at.toISOString());
+  return { ...about, type: 'answer.checked', stage: job.stage, agent, accepted };
 }
 
 export function verdictEvent(

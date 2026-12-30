@@ -1,5 +1,6 @@
 import type { Job, Stage } from '#spine/job.ts';
-import type { LensTally, ReviewTally } from '#spine/review-tally.ts';
+import type { LensTally } from '#spine/review-docs.ts';
+import type { ReviewTally } from '#spine/review-tally.ts';
 import type { RunLine } from '#spine/run-lines.ts';
 import { usedUp } from '#spine/runner.ts';
 import type { EventType } from '#spine/transitions.ts';
@@ -27,8 +28,10 @@ export interface AgentScore {
   readonly costUsd: number;
 }
 
-export interface LensScore extends LensTally {
+export interface LensScore extends Pick<LensTally, 'lens' | 'refuted' | 'minors'> {
   readonly reviews: number;
+  /** Blockers and majors. */
+  readonly raised: number;
 }
 
 export interface Scores {
@@ -117,7 +120,7 @@ function lensScores(records: readonly JobRecord[]): readonly LensScore[] {
     return {
       lens,
       reviews: own.length,
-      raised: sum(own.map((tally) => tally.raised)),
+      raised: sum(own.map((tally) => tally.blockers + tally.majors)),
       refuted: sum(own.map((tally) => tally.refuted)),
       minors: sum(own.map((tally) => tally.minors)),
     };

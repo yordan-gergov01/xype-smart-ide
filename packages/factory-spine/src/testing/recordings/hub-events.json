@@ -57,6 +57,19 @@
       "created_at": "2026-12-16T10:00:00.000Z"
     },
     "at": "2026-12-16T10:00:00.000Z",
+    "type": "answer.checked",
+    "stage": "intake",
+    "agent": "intake",
+    "accepted": true
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000004",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
     "type": "job.transition",
     "seq": 1,
     "name": "intake.accepted",
@@ -73,7 +86,7 @@
     "review_round": 0
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000004",
+    "event_id": "00000000-0000-4000-8000-000000000005",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -113,7 +126,20 @@
     }
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000005",
+    "event_id": "00000000-0000-4000-8000-000000000006",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "answer.checked",
+    "stage": "spec",
+    "agent": "spec-writer",
+    "accepted": true
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000007",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -136,7 +162,7 @@
     "review_round": 0
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000006",
+    "event_id": "00000000-0000-4000-8000-000000000008",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -159,7 +185,7 @@
     "review_round": 0
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000007",
+    "event_id": "00000000-0000-4000-8000-000000000009",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -206,7 +232,20 @@
     }
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000008",
+    "event_id": "00000000-0000-4000-8000-000000000010",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "answer.checked",
+    "stage": "tests",
+    "agent": "test-writer",
+    "accepted": true
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000011",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -229,7 +268,7 @@
     "review_round": 0
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000009",
+    "event_id": "00000000-0000-4000-8000-000000000012",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -276,7 +315,7 @@
     }
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000010",
+    "event_id": "00000000-0000-4000-8000-000000000013",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -299,7 +338,7 @@
     "review_round": 0
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000011",
+    "event_id": "00000000-0000-4000-8000-000000000014",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -316,7 +355,7 @@
     }
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000012",
+    "event_id": "00000000-0000-4000-8000-000000000015",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -340,7 +379,7 @@
     "band": "low"
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000013",
+    "event_id": "00000000-0000-4000-8000-000000000016",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -380,7 +419,20 @@
     }
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000014",
+    "event_id": "00000000-0000-4000-8000-000000000017",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "answer.checked",
+    "stage": "review",
+    "agent": "reviewer-code",
+    "accepted": true
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000018",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -393,7 +445,7 @@
     "verdict": "pass"
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000015",
+    "event_id": "00000000-0000-4000-8000-000000000019",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -433,7 +485,20 @@
     }
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000016",
+    "event_id": "00000000-0000-4000-8000-000000000020",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "answer.checked",
+    "stage": "review",
+    "agent": "reviewer-tests",
+    "accepted": true
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000021",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -446,7 +511,39 @@
     "verdict": "pass"
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000017",
+    "event_id": "00000000-0000-4000-8000-000000000022",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "findings.settled",
+    "lens": "code",
+    "review_round": 1,
+    "blockers": 0,
+    "majors": 0,
+    "minors": 0,
+    "refuted": 0
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000023",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "findings.settled",
+    "lens": "tests",
+    "review_round": 1,
+    "blockers": 0,
+    "majors": 0,
+    "minors": 0,
+    "refuted": 0
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000024",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -469,7 +566,7 @@
     "review_round": 1
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000018",
+    "event_id": "00000000-0000-4000-8000-000000000025",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -509,7 +606,20 @@
     }
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000019",
+    "event_id": "00000000-0000-4000-8000-000000000026",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "answer.checked",
+    "stage": "risk",
+    "agent": "risk-assessor",
+    "accepted": true
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000027",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -533,7 +643,7 @@
     "band": "low"
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000020",
+    "event_id": "00000000-0000-4000-8000-000000000028",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -557,7 +667,7 @@
     "pr": 1
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000021",
+    "event_id": "00000000-0000-4000-8000-000000000029",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -580,7 +690,7 @@
     "review_round": 1
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000022",
+    "event_id": "00000000-0000-4000-8000-000000000030",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -620,7 +730,20 @@
     }
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000023",
+    "event_id": "00000000-0000-4000-8000-000000000031",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
+    "type": "answer.checked",
+    "stage": "verify",
+    "agent": "verifier",
+    "accepted": true
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000032",
     "job": {
       "repository": "acme/shop",
       "issue": 5,

@@ -32,4 +32,6 @@ async def test_a_recorded_job_is_accepted_and_shown(healthy: Harness) -> None:
         "agent.finished",
         "verdict.recorded",
         "checks.finished",
+        "findings.settled",
+        "answer.checked",
     }

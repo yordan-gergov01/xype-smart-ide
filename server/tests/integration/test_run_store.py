@@ -21,6 +21,7 @@ from common_lib.errors import InvalidValueError
 from common_lib.factory import (
     AgentName,
     ChecksOutcome,
+    FactoryEvent,
     Lens,
     RunOutcome,
     Stage,
@@ -126,9 +127,13 @@ async def test_the_checks_accept_every_word_of_the_vocabularies(world: contract.
         *(replace(verdict, event_id=uuid.uuid4(), lens=lens) for lens in Lens),
         *(replace(verdict, event_id=uuid.uuid4(), verdict=word) for word in Verdict),
     ]
-    assert (
-        await world.store.append(who, [*steps, *runs, *verdicts, *checks, *troubles])
-    ).ignored == 0
+    judged: list[FactoryEvent] = [
+        *(script.settled(lens, majors=1, refuted=1) for lens in Lens),
+        *(script.answered(agent) for agent in AgentName),
+        *(replace(script.answered(AgentName.INTAKE), stage=stage) for stage in Stage),
+    ]
+    events: list[FactoryEvent] = [*steps, *runs, *verdicts, *checks, *troubles, *judged]
+    assert (await world.store.append(who, events)).ignored == 0
 
 
 async def test_the_database_refuses_text_that_is_not_metadata(world: contract.World) -> None:
@@ -140,7 +145,9 @@ async def test_the_database_refuses_text_that_is_not_metadata(world: contract.Wo
     instructions = replace(run, instructions="You are a careful builder")
     version = replace(run, claude_version="2.1 src/billing.py")
     repository = JobScript(contract.START, repository="fix the login bug").created()
-    for refused in (model, repository, instructions, version):
+    refuted = script.settled(Lens.CODE, majors=1, refuted=2)
+    negative = script.settled(Lens.CODE, minors=-1)
+    for refused in (model, repository, instructions, version, refuted, negative):
         with pytest.raises(InvalidValueError):
             await world.store.append(who, [script.created(), refused])
     assert await world.queries.position(who.team_id) == 0

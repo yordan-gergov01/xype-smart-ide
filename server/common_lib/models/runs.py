@@ -236,6 +236,33 @@ class TroubleRecorded(Base):
     trouble: Mapped[str]
 
 
+class FindingsSettled(Base):
+    __tablename__ = "settled_findings"
+    __table_args__ = (
+        one_of("lens", Lens),
+        CheckConstraint("refuted <= blockers + majors", name="refuted"),
+        CheckConstraint("least(blockers, majors, minors, refuted) >= 0", name="counts"),
+    )
+
+    position: Mapped[int] = _ledger_pk()
+    lens: Mapped[str]
+    review_round: Mapped[int]
+    blockers: Mapped[int]
+    majors: Mapped[int]
+    minors: Mapped[int]
+    refuted: Mapped[int]
+
+
+class AnswerChecked(Base):
+    __tablename__ = "checked_answers"
+    __table_args__ = (one_of("stage", Stage), one_of("agent", AgentName))
+
+    position: Mapped[int] = _ledger_pk()
+    stage: Mapped[str]
+    agent: Mapped[str]
+    accepted: Mapped[bool]
+
+
 class ReviewVerdict(Base):
     __tablename__ = "verdicts"
     __table_args__ = (one_of("lens", Lens), one_of("verdict", Verdict))

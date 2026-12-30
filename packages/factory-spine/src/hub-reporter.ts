@@ -3,8 +3,10 @@ import type { ReviewLens } from 'factory-pack';
 import { parsePull, PULL_FILE } from '#spine/code-host.ts';
 import {
   agentEvent,
+  answerEvent,
   checksEvent,
   createdEvent,
+  findingsEvent,
   transitionEvent,
   troubleEvent,
   verdictEvent,
@@ -12,8 +14,9 @@ import {
 } from '#spine/hub-events.ts';
 import type { HubSender } from '#spine/hub-sender.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
-import type { AgentRun, ChecksRun, JobObserver, ReviewWord } from '#spine/job-observer.ts';
+import type { AgentRun, Answer, ChecksRun, JobObserver, ReviewWord } from '#spine/job-observer.ts';
 import type { Job } from '#spine/job.ts';
+import type { LensTally } from '#spine/review-docs.ts';
 import type { Trouble } from '#spine/run-facts.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
 
@@ -61,6 +64,14 @@ export class HubReporter implements JobObserver {
 
   reviewed(job: Job, lens: ReviewLens, verdict: ReviewWord, at: Date): Promise<void> {
     return this.#report(() => verdictEvent(this.#deps.repository, job, { lens, verdict, at }));
+  }
+
+  settled(job: Job, tally: LensTally, at: Date): Promise<void> {
+    return this.#report(() => findingsEvent(this.#deps.repository, job, tally, at));
+  }
+
+  answered(job: Job, answer: Answer, at: Date): Promise<void> {
+    return this.#report(() => answerEvent(this.#deps.repository, job, answer, at));
   }
 
   /** The number is a detail; without it the transition itself is still reported. */

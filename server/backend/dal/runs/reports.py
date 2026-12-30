@@ -29,7 +29,7 @@ from common_lib.tuning import TOP_MODELS
 _ZERO: ColumnElement[int] = literal_column("0", Integer)
 
 
-def _within(column: InstrumentedAttribute[Any], window: Window) -> ColumnElement[bool]:
+def within(column: InstrumentedAttribute[Any], window: Window) -> ColumnElement[bool]:
     # reason: Any - a nullable and a non-nullable timestamp column
     start, end = (datetime.combine(day, time.min, UTC) for day in (window.first, window.end))
     return (column >= start) & (column < end)
@@ -44,7 +44,7 @@ async def spending(session: AsyncSession, team_id: uuid.UUID, window: Window) ->
             AgentRun.estimated_cost_usd.label("cost"),
         )
         .join(JobEvent, JobEvent.position == AgentRun.position)
-        .where(JobEvent.team_id == team_id, _within(JobEvent.at, window))
+        .where(JobEvent.team_id == team_id, within(JobEvent.at, window))
         .cte("runs")
     )
     top = (
@@ -99,7 +99,7 @@ def _merges(team_id: uuid.UUID, window: Window) -> Subquery:
         .join(StageTransition, StageTransition.position == JobEvent.position)
         .where(
             JobEvent.team_id == team_id,
-            _within(JobEvent.at, window),
+            within(JobEvent.at, window),
             StageTransition.name == TransitionName.MERGE_DONE,
         )
         .order_by(JobEvent.job_id, JobEvent.seq)

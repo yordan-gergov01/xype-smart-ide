@@ -8,12 +8,18 @@ import {
   RISK_BANDS,
   STAGES,
   STATUSES,
+  type AgentWork,
   type Board,
   type CycleTime,
+  type Evaluation,
   type EventType,
   type GithubLink,
   type Job,
+  type JobResults,
+  type LensWork,
+  type MergedWork,
   type Period,
+  type Share,
   type Spend,
   type Spending,
   type Spread,
@@ -23,6 +29,7 @@ const ID = /^[0-9a-f-]{36}$/;
 // As the hub checks them when a spine reports (`REPOSITORY_PATTERN`, `MODEL_PATTERN`).
 const REPOSITORY = /^[a-z0-9_-]{1,39}\/(?!\.{1,2}$)[a-z0-9._-]{1,100}$/;
 const MODEL = /^(claude-[a-z0-9.-]{1,56}|fable|opus|sonnet|haiku|other)$/;
+const NAME = /^[a-z][a-z-]{0,31}$/;
 const TOKEN = /^[\x21-\x7e]{1,4096}$/;
 const DAY_MS = 86_400_000;
 const MAX_DAYS = 366;
@@ -140,6 +147,96 @@ export function readCycleTime(value: unknown): CycleTime {
         waiting: readSpread(entry.waiting),
       };
     }),
+  };
+}
+
+function readShare(value: unknown): Share {
+  const share = fields(value, 'share');
+  const read = { hits: count(share.hits, 'hits'), of: count(share.of, 'of') };
+  if (read.hits > read.of) throw new InvalidAnswerError('hits');
+  return read;
+}
+
+function readResults(value: unknown): JobResults {
+  const jobs = fields(value, 'jobs');
+  const firstTime = fields(jobs.first_time, 'first_time');
+  return {
+    merged: count(jobs.merged, 'merged'),
+    rejected: count(jobs.rejected, 'rejected'),
+    firstTime: {
+      spec: readShare(firstTime.spec),
+      checks: readShare(firstTime.checks),
+      review: readShare(firstTime.review),
+    },
+    untouched: readShare(jobs.untouched),
+    stopped: readShare(jobs.stopped),
+    rebuilt: readShare(jobs.rebuilt),
+    extraBuilds: count(jobs.extra_builds, 'extra_builds'),
+    escaped: readShare(jobs.escaped),
+  };
+}
+
+function readMergedWork(value: unknown): MergedWork {
+  const work = fields(value, 'merged_work');
+  return {
+    jobs: count(work.jobs, 'jobs'),
+    turns: amount(work.turns, 'turns'),
+    agentSeconds: amount(work.agent_seconds, 'agent_seconds'),
+    estimatedCostUsd: amount(work.estimated_cost_usd, 'estimated_cost_usd'),
+  };
+}
+
+function readAgent(value: unknown): AgentWork {
+  const work = fields(value, 'agent');
+  return {
+    agent: text(work.agent, 'agent', NAME),
+    runs: count(work.runs, 'runs'),
+    failed: count(work.failed, 'failed'),
+    usedUp: count(work.used_up, 'used_up'),
+    noProgress: readShare(work.no_progress),
+    accepted: readShare(work.accepted),
+    medianTurns: amount(work.median_turns, 'median_turns'),
+    medianSeconds: amount(work.median_seconds, 'median_seconds'),
+    estimatedCostUsd: amount(work.estimated_cost_usd, 'estimated_cost_usd'),
+  };
+}
+
+function readLens(value: unknown): LensWork {
+  const work = fields(value, 'lens');
+  return {
+    lens: text(work.lens, 'lens', NAME),
+    changes: readShare(work.changes),
+    findings: nullable(work.findings, (item) => {
+      const found = fields(item, 'findings');
+      return {
+        reviews: count(found.reviews, 'reviews'),
+        blockers: count(found.blockers, 'blockers'),
+        majors: count(found.majors, 'majors'),
+        minors: count(found.minors, 'minors'),
+        refuted: count(found.refuted, 'refuted'),
+      };
+    }),
+  };
+}
+
+export function readEvaluation(value: unknown): Evaluation {
+  const answer = fields(value, 'evaluation');
+  const checks = fields(answer.checks, 'checks');
+  return {
+    ...readPeriod(answer),
+    jobs: readResults(answer.jobs),
+    mergedWork: nullable(answer.merged_work, readMergedWork),
+    rejectedCostUsd: nullable(answer.rejected_cost_usd, (item) =>
+      amount(item, 'rejected_cost_usd'),
+    ),
+    checks: {
+      passed: count(checks.passed, 'passed'),
+      failed: count(checks.failed, 'failed'),
+      timedOut: count(checks.timed_out, 'timed_out'),
+      stopped: count(checks.stopped, 'stopped'),
+    },
+    agents: list(answer.agents, 'agents', readAgent),
+    lenses: list(answer.lenses, 'lenses', readLens),
   };
 }
 

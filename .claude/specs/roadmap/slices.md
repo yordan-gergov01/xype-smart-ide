@@ -15,8 +15,8 @@ Approved by the owner on 2026-12-30. Every one of the owner's 797 points has exa
 | Slice | Content | Done when | Points |
 |---|---|---|---|
 | 2.1 | The name XYPE Factory everywhere, with old settings and data kept | merged (PR 82) | 1 (1); 3.3 |
-| 2.2 | Record what the evaluation needs: tool calls, version of the instructions, resources, Docker, locks, installs, connections, provider; numbers only | in progress; a test per number, and one that no text leaves the machine | 3.4e; 3.4s (1 to 8) |
-| 2.3 | Dashboard: agents, quality and reviews | the numbers match jobs counted by hand | 3.4a (1 to 8, 10 to 11); 3.4q (1 to 7); 3.4r |
+| 2.2 | Record what the evaluation needs: tool calls, version of the instructions, resources, Docker, locks, installs, connections, provider; numbers only | merged (PR 83) | 3.4e; 3.4s (1 to 8) |
+| 2.3 | Dashboard: agents, quality and reviews | in progress; the numbers match jobs counted by hand | 3.4a (1 to 8, 10 to 11); 3.4q (1, 5); 3.4r (1 to 5) |
 | 2.4 | Dashboard: system, filters, trends, evidence behind a number, a written definition for each score, where a poor result comes from | from a weak number to its job by clicks; no score without definition and source | 3.4; 3.4s (9 to 20) |
 | 2.5 | README for senior engineers, only what is really there | every command in it was run; an independent review looks for claims without code | 3.5 (1 to 31, 33 to 40) |
 | 2.6 | Installer under the new name: fresh, upgrade, data, Docker, update, removal | a filled-in protocol for each | 3.6 (1 to 13) |
@@ -50,8 +50,8 @@ Approved by the owner on 2026-12-30. Every one of the owner's 797 points has exa
 | 5.2 | A versioned profile a person approves; a careful general way for what is unknown | an unknown technology and a project without docs go the whole way | 1 (7); 4 (28 to 29, 37 to 38) |
 | 5.3 | Layers of settings with a said order; security above project and user | an attempt to weaken security from each layer is refused | 1 (12); 4 (30 to 36) |
 | 5.4 | One contract for what a technology can do, 14 capabilities | the same tests for every adapter | 1 (6, 8, 11); 4 (1 to 10); 4a |
-| 5.5 | The whole quality pipeline, each check on its own with its record; only the failed one again | projects with a planted fault for each step | 7 (1 to 18, 20 to 29); 7r (3, 6) |
-| 5.6 | A reviewer of the architecture who only reads | changes that make the architecture worse: found and false alarms counted | 8 |
+| 5.5 | The whole quality pipeline, each check on its own with its record; only the failed one again | projects with a planted fault for each step | 3.4q (2 to 4, 7); 7 (1 to 18, 20 to 29); 7r (3, 6) |
+| 5.6 | A reviewer of the architecture who only reads | changes that make the architecture worse: found and false alarms counted | 3.4q (6); 3.4r (6); 8 |
 | 5.7 | Risk from what a change touches | examples of known risk, small and dangerous ones too | 9 |
 | 5.8 | Approved skills and MCP servers, with the least rights per agent, project, action and stage | an agent sees only its own; another server is refused | 6 |
 | 5.9 | GitLab and Bitbucket beside GitHub; the engine in CI/CD | the tests of the GitHub host pass for each | 1 (3, 10) |

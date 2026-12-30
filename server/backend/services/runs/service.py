@@ -12,6 +12,7 @@ from backend.services.auth import RateLimiter
 from backend.services.runs.ports import FactoryMetrics, RunQueries, RunStore
 from common_lib.auth import Principal, RateLimitedError
 from common_lib.clock import Clock
+from common_lib.evaluation import Evaluation
 from common_lib.factory import FactoryEvent, StageTransition
 from common_lib.runs import (
     Appended,
@@ -118,6 +119,10 @@ class RunService:
     async def cycle_time(self, caller: Principal, window: Window) -> CycleTime:
         async with self._reports:
             return await self._deps.queries.cycle_time(caller.team_id, window)
+
+    async def evaluation(self, caller: Principal, window: Window) -> Evaluation:
+        async with self._reports:
+            return await self._deps.queries.evaluation(caller.team_id, window)
 
     def window(self, first: date | None, last: date | None) -> Window:
         """The asked days, or the 30 up to `last` (today when it is not given)."""

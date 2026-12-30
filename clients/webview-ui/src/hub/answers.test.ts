@@ -5,7 +5,14 @@ import {
 } from 'factory-spine';
 import { describe, expect, test } from 'vitest';
 
-import { readBoard, readCycleTime, readEventType, readSpending, readTokens } from './answers.ts';
+import {
+  readBoard,
+  readCycleTime,
+  readEvaluation,
+  readEventType,
+  readSpending,
+  readTokens,
+} from './answers.ts';
 import { InvalidAnswerError } from './errors.ts';
 import { RISK_BANDS, STAGES, STATUSES } from './hub.ts';
 import {
@@ -73,6 +80,22 @@ test.each([
   ['spending', () => readSpending({ ...ANSWERS.spending, first: '1900-01-01' })],
   ['spending', () => readSpending({ ...ANSWERS.spending, first: '2026-12-21' })],
   ['cycle time', () => readCycleTime({ ...ANSWERS.cycle_time, jobs: 1.5 })],
+  [
+    'a share above the whole',
+    () =>
+      readEvaluation({
+        ...ANSWERS.evaluation,
+        lenses: [{ lens: 'code', changes: { hits: 2, of: 1 }, findings: null }],
+      }),
+  ],
+  [
+    'a name that is text',
+    () =>
+      readEvaluation({
+        ...ANSWERS.evaluation,
+        agents: [{ ...ANSWERS.evaluation.agents[0], agent: 'src/pay.ts' }],
+      }),
+  ],
   ['board', () => readBoard([])],
   ['board', () => readBoard({ columns: {} })],
   ['event', () => readEventType('{')],

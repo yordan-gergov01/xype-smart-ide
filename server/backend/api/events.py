@@ -43,9 +43,11 @@ from common_lib.factory import (
     Actor,
     AgentName,
     AgentRun,
+    AnswerChecked,
     ChecksOutcome,
     ChecksRun,
     FactoryEvent,
+    FindingsSettled,
     JobCreated,
     JobRef,
     Lens,
@@ -240,8 +242,56 @@ class VerdictBody(_Event):
         )
 
 
+class FindingsBody(_Event):
+    type: Literal["findings.settled"]
+    lens: Lens
+    review_round: Count
+    blockers: Count
+    majors: Count
+    minors: Count
+    refuted: Count
+
+    @model_validator(mode="after")
+    def _only_what_was_raised_is_refuted(self) -> "FindingsBody":
+        if self.refuted > self.blockers + self.majors:
+            raise ValueError("more findings refuted than raised")
+        return self
+
+    def event(self) -> FactoryEvent:
+        return FindingsSettled(
+            event_id=self.event_id,
+            job=self.job.value(),
+            at=self.at,
+            lens=self.lens,
+            review_round=self.review_round,
+            blockers=self.blockers,
+            majors=self.majors,
+            minors=self.minors,
+            refuted=self.refuted,
+        )
+
+
+class AnswerBody(_Event):
+    type: Literal["answer.checked"]
+    stage: Stage
+    agent: AgentName
+    accepted: StrictBool
+
+    def event(self) -> FactoryEvent:
+        return AnswerChecked(
+            self.event_id, self.job.value(), self.at, self.stage, self.agent, self.accepted
+        )
+
+
 type EventBody = Annotated[
-    JobCreatedBody | TransitionBody | AgentFinishedBody | VerdictBody | ChecksBody | TroubleBody,
+    JobCreatedBody
+    | TransitionBody
+    | AgentFinishedBody
+    | VerdictBody
+    | ChecksBody
+    | TroubleBody
+    | FindingsBody
+    | AnswerBody,
     Field(discriminator="type"),
 ]
 

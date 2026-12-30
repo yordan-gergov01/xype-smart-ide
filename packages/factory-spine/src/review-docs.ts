@@ -37,6 +37,36 @@ const plain = (text: string): string => text.replace(/[*_`]/g, '');
 /** Blockers and majors send a change back; minors are only recorded. */
 export const blocks = ({ severity }: Finding): boolean => severity !== 'minor';
 
+/** What became of one lens's findings in one round. */
+export interface LensTally {
+  readonly lens: ReviewLens;
+  readonly blockers: number;
+  readonly majors: number;
+  readonly minors: number;
+  /** The blockers and majors that the refuter rejected. */
+  readonly refuted: number;
+}
+
+/** Counts each lens that judged a round, also one that found nothing. */
+export function tallies(
+  lenses: readonly ReviewLens[],
+  findings: readonly Finding[],
+  refuted: readonly Finding[],
+): readonly LensTally[] {
+  return lenses.map((lens) => {
+    const own = findings.filter((finding) => finding.lens === lens);
+    const count = (severity: Severity): number =>
+      own.filter((finding) => finding.severity === severity).length;
+    return {
+      lens,
+      blockers: count('blocker'),
+      majors: count('major'),
+      minors: count('minor'),
+      refuted: refuted.filter((finding) => finding.lens === lens).length,
+    };
+  });
+}
+
 function fail(file: string, problem: string): never {
   throw new DocumentRefusedError(`the agent's ${file} ${problem}`);
 }
