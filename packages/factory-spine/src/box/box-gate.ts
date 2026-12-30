@@ -6,6 +6,7 @@ import type { Box, BoxEnding, Boxes } from '#spine/box/box.ts';
 import { BoxError, GateAbortedError } from '#spine/errors.ts';
 import { unixText } from '#spine/job-base.ts';
 import { checkGateRun, type GateResult, type GateRun, type GateRunner } from '#spine/gate.ts';
+import { factsOf } from '#spine/run-facts.ts';
 
 /** The real gate: the project's checks in a new box that holds only the commit. */
 export class BoxGate implements GateRunner {
@@ -28,6 +29,7 @@ export class BoxGate implements GateRunner {
       if (ending.aborted) throw new GateAbortedError('the gate was stopped');
       return resultOf(ending);
     } finally {
+      gate.onBox?.(await factsOf(box));
       await box.close();
     }
   }

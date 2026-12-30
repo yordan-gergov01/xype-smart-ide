@@ -61,6 +61,10 @@ _Avoid_: orchestrator agent
 
 **Mutant**: a copy of the code with one deliberate mistake; a test must fail on it. The **mutation score** is the share of mutants the tests noticed.
 
+**Trouble**: something outside the agents' work that failed or had to be mended (Docker, git, the code host, the browser, Claude, a lock), kept as one word with its stage.
+
+**Instructions digest**: twelve digits that stand for the text an agent was given to work by; another digest means other instructions.
+
 **Scores**: what `xype-factory scores` counts from the jobs on this machine (first-time shares, stops, cost, reviewers' findings); counts only, never one total.
 _Avoid_: rating, grade
 

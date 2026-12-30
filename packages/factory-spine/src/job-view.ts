@@ -121,9 +121,10 @@ function openedPull(text: string | undefined): OpenedPull | undefined {
 }
 
 function costOf(runs: string): JobCost {
-  const costs = jsonLines(runs).flatMap(({ costUsd }) =>
-    typeof costUsd === 'number' ? [costUsd] : [],
-  );
+  // As the hub counts it: a run without a result has the spine's own count.
+  const costs = jsonLines(runs)
+    .map(({ costUsd, countedUsd }) => costUsd ?? countedUsd)
+    .filter((cost) => typeof cost === 'number');
   return { runs: costs.length, estimatedUsd: costs.reduce((sum, cost) => sum + cost, 0) };
 }
 

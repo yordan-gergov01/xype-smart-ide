@@ -13,9 +13,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends
 from pydantic import (
     AwareDatetime,
-    BaseModel,
     BeforeValidator,
-    ConfigDict,
     Field,
     StrictBool,
     field_validator,
@@ -24,15 +22,29 @@ from pydantic import (
 
 from backend.api.dependencies.auth import get_claims
 from backend.api.dependencies.services import get_run_service
+from backend.api.run_facts import (
+    BoxBody,
+    BusyBody,
+    Count,
+    Millis,
+    StrictBody,
+    TokensBody,
+    ToolsBody,
+    value_of,
+)
 from backend.services.runs import RunService
 from common_lib.auth import AccessClaims
 from common_lib.factory import (
     BAND_TRANSITIONS,
+    INSTRUCTIONS_PATTERN,
     MODEL_PATTERN,
     REPOSITORY_PATTERN,
+    VERSION_PATTERN,
     Actor,
     AgentName,
     AgentRun,
+    ChecksOutcome,
+    ChecksRun,
     FactoryEvent,
     JobCreated,
     JobRef,
@@ -44,6 +56,8 @@ from common_lib.factory import (
     StageTransition,
     Status,
     TransitionName,
+    Trouble,
+    TroubleRecorded,
     Verdict,
 )
 
@@ -53,7 +67,6 @@ MAX_EVENTS = 100
 _ISO_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?(Z|[+-]\d\d:\d\d)", re.ASCII)
 # Before the factory existed; it keeps every date far from the calendar's edge.
 EARLIEST = datetime(2025, 1, 1, tzinfo=UTC)
-YEAR_MS = 366 * 86_400_000
 
 
 def _iso_text(value: object) -> object:
@@ -64,16 +77,11 @@ def _iso_text(value: object) -> object:
 
 
 type Time = Annotated[AwareDatetime, BeforeValidator(_iso_text), Field(ge=EARLIEST)]
-type Count = Annotated[int, Field(strict=True, ge=0, le=100_000)]
 # GitHub numbers issues and pull requests together; the spine takes at most ten digits.
 type Number = Annotated[int, Field(strict=True, ge=1, le=9_999_999_999)]
 
 
-class _Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
-
-
-class JobRefBody(_Strict):
+class JobRefBody(StrictBody):
     repository: str = Field(pattern=REPOSITORY_PATTERN)
     issue: Number
     created_at: Time
@@ -89,7 +97,7 @@ class JobRefBody(_Strict):
         return JobRef(self.repository, self.issue, self.created_at)
 
 
-class _Event(_Strict):
+class _Event(StrictBody):
     event_id: uuid.UUID
     job: JobRefBody
     at: Time
@@ -102,13 +110,13 @@ class JobCreatedBody(_Event):
         return JobCreated(self.event_id, self.job.value(), self.at)
 
 
-class LeftBody(_Strict):
+class LeftBody(StrictBody):
     stage: Stage
     status: Status
     since: Time
 
 
-class EnteredBody(_Strict):
+class EnteredBody(StrictBody):
     stage: Stage
     status: Status
 
@@ -159,8 +167,15 @@ class AgentFinishedBody(_Event):
     outcome: RunOutcome
     is_error: StrictBool
     turns: Count
-    duration_ms: Annotated[int, Field(strict=True, ge=0, le=YEAR_MS)]
+    duration_ms: Millis
     estimated_cost_usd: Annotated[float, Field(strict=True, ge=0, le=10_000, allow_inf_nan=False)]
+    # A spine from before 2026-12-30 does not send these.
+    tools: ToolsBody | None = None
+    busy: BusyBody | None = None
+    instructions: Annotated[str, Field(pattern=INSTRUCTIONS_PATTERN)] | None = None
+    claude_version: Annotated[str, Field(pattern=VERSION_PATTERN)] | None = None
+    tokens: TokensBody | None = None
+    box: BoxBody | None = None
 
     def event(self) -> FactoryEvent:
         return AgentRun(
@@ -176,7 +191,41 @@ class AgentFinishedBody(_Event):
             duration_ms=self.duration_ms,
             # A JavaScript number has more decimals than an estimate needs.
             estimated_cost_usd=Decimal(f"{self.estimated_cost_usd:.6f}"),
+            tools=value_of(self.tools),
+            busy=value_of(self.busy),
+            instructions=self.instructions,
+            claude_version=self.claude_version,
+            tokens=value_of(self.tokens),
+            box=value_of(self.box),
         )
+
+
+class ChecksBody(_Event):
+    type: Literal["checks.finished"]
+    stage: Stage
+    outcome: ChecksOutcome
+    duration_ms: Millis
+    box: BoxBody | None = None
+
+    def event(self) -> FactoryEvent:
+        return ChecksRun(
+            event_id=self.event_id,
+            job=self.job.value(),
+            at=self.at,
+            stage=self.stage,
+            outcome=self.outcome,
+            duration_ms=self.duration_ms,
+            box=value_of(self.box),
+        )
+
+
+class TroubleBody(_Event):
+    type: Literal["trouble.recorded"]
+    stage: Stage
+    trouble: Trouble
+
+    def event(self) -> FactoryEvent:
+        return TroubleRecorded(self.event_id, self.job.value(), self.at, self.stage, self.trouble)
 
 
 class VerdictBody(_Event):
@@ -192,16 +241,16 @@ class VerdictBody(_Event):
 
 
 type EventBody = Annotated[
-    JobCreatedBody | TransitionBody | AgentFinishedBody | VerdictBody,
+    JobCreatedBody | TransitionBody | AgentFinishedBody | VerdictBody | ChecksBody | TroubleBody,
     Field(discriminator="type"),
 ]
 
 
-class EventsRequest(_Strict):
+class EventsRequest(StrictBody):
     events: list[EventBody] = Field(min_length=1, max_length=MAX_EVENTS)
 
 
-class EventsResponse(_Strict):
+class EventsResponse(StrictBody):
     accepted: int
     ignored: int
 

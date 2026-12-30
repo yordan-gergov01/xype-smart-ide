@@ -25,10 +25,13 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from common_lib.factory import (
+    INSTRUCTIONS_PATTERN,
     MODEL_PATTERN,
     REPOSITORY_PATTERN,
+    VERSION_PATTERN,
     Actor,
     AgentName,
+    ChecksOutcome,
     EventType,
     Lens,
     RiskBand,
@@ -36,6 +39,7 @@ from common_lib.factory import (
     Stage,
     Status,
     TransitionName,
+    Trouble,
     Verdict,
 )
 from common_lib.models.base import Base, created_at, uuid_pk
@@ -165,6 +169,8 @@ class AgentRun(Base):
         one_of("agent", AgentName),
         one_of("outcome", RunOutcome),
         CheckConstraint(f"model ~ '{MODEL_PATTERN}'", name="model"),
+        CheckConstraint(f"instructions ~ '{INSTRUCTIONS_PATTERN}'", name="instructions"),
+        CheckConstraint(f"claude_version ~ '{VERSION_PATTERN}'", name="claude_version"),
     )
 
     position: Mapped[int] = _ledger_pk()
@@ -176,6 +182,58 @@ class AgentRun(Base):
     turns: Mapped[int]
     duration_ms: Mapped[int] = mapped_column(BigInteger)
     estimated_cost_usd: Mapped[Decimal] = mapped_column(COST)
+    # Null where the spine did not say; a count that is known to be nothing is a 0.
+    tool_read: Mapped[int | None]
+    tool_grep: Mapped[int | None]
+    tool_glob: Mapped[int | None]
+    tool_edit: Mapped[int | None]
+    tool_write: Mapped[int | None]
+    tool_command: Mapped[int | None]
+    busy_rate_limit: Mapped[int | None]
+    busy_overloaded: Mapped[int | None]
+    busy_server_error: Mapped[int | None]
+    busy_other: Mapped[int | None]
+    instructions: Mapped[str | None]
+    claude_version: Mapped[str | None]
+    tokens_input: Mapped[int | None] = mapped_column(BigInteger)
+    tokens_output: Mapped[int | None] = mapped_column(BigInteger)
+    tokens_cache_read: Mapped[int | None] = mapped_column(BigInteger)
+    tokens_cache_write: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class ChecksRun(Base):
+    __tablename__ = "checks_runs"
+    __table_args__ = (one_of("stage", Stage), one_of("outcome", ChecksOutcome))
+
+    position: Mapped[int] = _ledger_pk()
+    stage: Mapped[str]
+    outcome: Mapped[str]
+    duration_ms: Mapped[int] = mapped_column(BigInteger)
+
+
+class BoxUse(Base):
+    """What the closed box of an agent run or of a run of the checks used."""
+
+    __tablename__ = "box_uses"
+    __table_args__ = (
+        CheckConstraint("num_nulls(peak_mb, cpu_ms, out_of_memory) IN (0, 3)", name="whole"),
+    )
+
+    position: Mapped[int] = _ledger_pk()
+    install_ms: Mapped[int] = mapped_column(BigInteger)
+    installed: Mapped[bool]
+    peak_mb: Mapped[int | None]
+    cpu_ms: Mapped[int | None] = mapped_column(BigInteger)
+    out_of_memory: Mapped[bool | None]
+
+
+class TroubleRecorded(Base):
+    __tablename__ = "troubles"
+    __table_args__ = (one_of("stage", Stage), one_of("trouble", Trouble))
+
+    position: Mapped[int] = _ledger_pk()
+    stage: Mapped[str]
+    trouble: Mapped[str]
 
 
 class ReviewVerdict(Base):

@@ -22,6 +22,8 @@ const AFFECTED: Readonly<Record<LiveItem, readonly (keyof Changes)[]>> = {
   'agent.finished': ['board', 'spending'],
   // Events arrive in any order, and any of them can be the first the hub hears of a job.
   'verdict.recorded': ['board'],
+  'checks.finished': ['board'],
+  'trouble.recorded': ['board'],
 };
 
 function countChange(changes: Changes, item: LiveItem): Changes {

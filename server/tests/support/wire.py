@@ -1,15 +1,19 @@
 """Factory events as a spine sends them: the JSON of docs/interfaces.md, written by hand
 here so that a change of the API's models shows up as a failing test."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict
 from datetime import datetime
 
 from common_lib.factory import (
     AgentRun,
+    BoxUse,
+    ChecksRun,
     FactoryEvent,
     JobCreated,
     ReviewVerdict,
     StageTransition,
+    TroubleRecorded,
     event_type,
 )
 
@@ -17,6 +21,36 @@ from common_lib.factory import (
 def _time(value: datetime) -> str:
     """As JavaScript's `toISOString`."""
     return value.strftime("%Y-%m-%dT%H:%M:%S.") + f"{value.microsecond // 1000:03d}Z"
+
+
+def _known(fields: Mapping[str, object]) -> dict[str, object]:
+    return {name: value for name, value in fields.items() if value is not None}
+
+
+def _box(box: BoxUse | None) -> dict[str, object] | None:
+    return None if box is None else _known(asdict(box))
+
+
+def _run(event: AgentRun) -> dict[str, object]:
+    optional = {
+        "tools": event.tools and asdict(event.tools),
+        "busy": event.busy and asdict(event.busy),
+        "instructions": event.instructions,
+        "claude_version": event.claude_version,
+        "tokens": event.tokens and asdict(event.tokens),
+        "box": _box(event.box),
+    }
+    return {
+        "stage": event.stage,
+        "agent": event.agent,
+        "model": event.model,
+        "outcome": event.outcome,
+        "is_error": event.is_error,
+        "turns": event.turns,
+        "duration_ms": event.duration_ms,
+        "estimated_cost_usd": float(event.estimated_cost_usd),
+        **_known(optional),
+    }
 
 
 def wire(event: FactoryEvent) -> dict[str, object]:
@@ -50,17 +84,17 @@ def wire(event: FactoryEvent) -> dict[str, object]:
                 **{key: value for key, value in optional.items() if value is not None},
             }
         case AgentRun():
+            return {**common, **_run(event)}
+        case ChecksRun():
             return {
                 **common,
                 "stage": event.stage,
-                "agent": event.agent,
-                "model": event.model,
                 "outcome": event.outcome,
-                "is_error": event.is_error,
-                "turns": event.turns,
                 "duration_ms": event.duration_ms,
-                "estimated_cost_usd": float(event.estimated_cost_usd),
+                **_known({"box": _box(event.box)}),
             }
+        case TroubleRecorded():
+            return {**common, "stage": event.stage, "trouble": event.trouble}
         case ReviewVerdict():
             return {
                 **common,

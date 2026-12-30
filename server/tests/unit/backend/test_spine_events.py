@@ -26,4 +26,10 @@ async def test_a_recorded_job_is_accepted_and_shown(healthy: Harness) -> None:
     assert job["pr"] is not None
     assert job["risk_band"] is not None
     kinds = {entry["type"] for entry in history["entries"]}
-    assert kinds == {"job.created", "job.transition", "agent.finished", "verdict.recorded"}
+    assert kinds == {
+        "job.created",
+        "job.transition",
+        "agent.finished",
+        "verdict.recorded",
+        "checks.finished",
+    }

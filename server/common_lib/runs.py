@@ -17,12 +17,14 @@ from common_lib.factory import (
     event_type,
 )
 
-# Within one millisecond a stage's runs and verdicts come before the transition they led to.
+# Within one millisecond what a stage did comes before the transition it led to.
 HISTORY_RANK = {
     EventType.JOB_CREATED: 0,
     EventType.AGENT_FINISHED: 1,
     EventType.VERDICT_RECORDED: 2,
-    EventType.JOB_TRANSITION: 3,
+    EventType.CHECKS_FINISHED: 3,
+    EventType.TROUBLE_RECORDED: 4,
+    EventType.JOB_TRANSITION: 5,
 }
 
 

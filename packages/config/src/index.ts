@@ -156,6 +156,9 @@ export const BOX = /* @__PURE__ */ settings({
   proxySpareMs: 5 * MINUTE,
   /** Until a command's processes are gone; after it the box is removed. */
   endMs: 30 * SECOND,
+  /** What a box used is worth a short wait and a few lines, not more. */
+  useMs: 5 * SECOND,
+  maxUseAnswer: 16 * 1024,
   /** The end of a command's output that is kept, in characters. */
   maxLog: 64 * KIB,
   /** What an agent gets of it: Claude Code puts a longer answer where the agent cannot read. */

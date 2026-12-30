@@ -56,7 +56,19 @@ export function runnerContract(name: string, make: (recording: Recording) => Cla
         numTurns: 3,
         durationMs: 1234,
         estimatedCostUsd: 0.0123,
+        // Of both models the session used.
+        tokens: { input: 105, output: 26, cacheRead: 3007, cacheWrite: 408 },
       });
+    });
+
+    it('says nothing of tokens when the session does not', async () => {
+      expect(await make('budget').run(SAMPLE_STAGE, live())).not.toHaveProperty('tokens');
+    });
+
+    it('tells of each request that had to be made again, by a fixed word', async () => {
+      const busy: string[] = [];
+      await make('success').run(SAMPLE_STAGE, live(), undefined, (why) => busy.push(why));
+      expect(busy).toEqual(['overloaded', 'overloaded', 'other']);
     });
 
     it('tells of the tools as they are used, never what is in them', async () => {

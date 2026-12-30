@@ -1,6 +1,6 @@
 import { parsePull, PULL_FILE, SHA, type OpenedPull } from '#spine/code-host.ts';
 import {
-  BrowserCheckError,
+  NotDeployedError,
   CodeHostError,
   ConfigInvalidError,
   FactoryError,
@@ -90,7 +90,7 @@ async function expectVersion(
   ] as const;
   const { outcome } = await ctx.browse(steps, { address, signedIn: false });
   if (outcome === 'passed') return;
-  throw new BrowserCheckError(
+  throw new NotDeployedError(
     `${address}${version} does not show commit ${head}; nothing was recorded. Wait until the ` +
       'pull request is deployed, or see that the page shows its head and nothing else',
   );

@@ -5,6 +5,7 @@ import { RunnerAbortedError, RunnerError } from '#spine/errors.ts';
 import {
   checkStageRun,
   type ClaudeRunner,
+  type OnBusy,
   type OnTool,
   type StageResult,
   type StageRun,
@@ -35,12 +36,17 @@ export class FakeRunner implements ClaudeRunner {
     this.#act = act;
   }
 
-  async run(stage: StageRun, signal: AbortSignal, onTool?: OnTool): Promise<StageResult> {
+  async run(
+    stage: StageRun,
+    signal: AbortSignal,
+    onTool?: OnTool,
+    onBusy?: OnBusy,
+  ): Promise<StageResult> {
     checkStageRun(stage);
     if (signal.aborted) throw new RunnerAbortedError('the stage run was stopped before it began');
     this.runs.push(stage);
     await this.#act?.(stage);
-    const reader = new SessionReader({ boxed: stage.box !== undefined, onTool });
+    const reader = new SessionReader({ boxed: stage.box !== undefined, onTool, onBusy });
     const text = await readFile(this.#recordingFor(stage), 'utf8');
     for (const line of text.split('\n')) {
       const fake = parseFake(line);

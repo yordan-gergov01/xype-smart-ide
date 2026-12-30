@@ -27,6 +27,8 @@ export const EVENT_TYPES = [
   'job.transition',
   'agent.finished',
   'verdict.recorded',
+  'checks.finished',
+  'trouble.recorded',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

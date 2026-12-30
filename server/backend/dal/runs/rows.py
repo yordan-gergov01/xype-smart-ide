@@ -1,12 +1,17 @@
 """Rows to values and back for the run store's tables."""
 
 from collections.abc import Mapping
+from dataclasses import asdict
 from datetime import timedelta
 
+from backend.dal.runs.facts import box_of, busy_of, run_columns, tokens_of, tools_of
 from common_lib.factory import (
     Actor,
     AgentName,
     AgentRun,
+    BoxUse,
+    ChecksOutcome,
+    ChecksRun,
     FactoryEvent,
     JobCreated,
     JobRef,
@@ -19,13 +24,20 @@ from common_lib.factory import (
     StageTransition,
     Status,
     TransitionName,
+    Trouble,
+    TroubleRecorded,
     Verdict,
 )
 from common_lib.models import AgentRun as AgentRunRow
 from common_lib.models import Base, Job, JobEvent
+from common_lib.models import BoxUse as BoxUseRow
+from common_lib.models import ChecksRun as ChecksRunRow
 from common_lib.models import ReviewVerdict as ReviewVerdictRow
 from common_lib.models import StageTransition as StageTransitionRow
+from common_lib.models import TroubleRecorded as TroubleRow
 from common_lib.runs import JobCard
+
+type Detail = StageTransitionRow | AgentRunRow | ReviewVerdictRow | ChecksRunRow | TroubleRow
 
 
 def _band(value: str | None) -> RiskBand | None:
@@ -52,9 +64,7 @@ def card_of(job: Job, repository: str) -> JobCard:
 
 
 def event_of(
-    ledger: JobEvent,
-    job: JobRef,
-    detail: StageTransitionRow | AgentRunRow | ReviewVerdictRow | None,
+    ledger: JobEvent, job: JobRef, detail: Detail | None, box: BoxUseRow | None
 ) -> FactoryEvent:
     """The event as it was sent (a `since` after `at` comes back as `at`)."""
     event_id, at = ledger.event_id, ledger.at
@@ -77,19 +87,19 @@ def event_of(
                 pr=detail.pr,
             )
         case AgentRunRow():
-            return AgentRun(
+            return _agent_run(ledger, job, detail, box)
+        case ChecksRunRow():
+            return ChecksRun(
                 event_id=event_id,
                 job=job,
                 at=at,
                 stage=Stage(detail.stage),
-                agent=AgentName(detail.agent),
-                model=detail.model,
-                outcome=RunOutcome(detail.outcome),
-                is_error=detail.is_error,
-                turns=detail.turns,
+                outcome=ChecksOutcome(detail.outcome),
                 duration_ms=detail.duration_ms,
-                estimated_cost_usd=detail.estimated_cost_usd,
+                box=box_of(box),
             )
+        case TroubleRow():
+            return TroubleRecorded(event_id, job, at, Stage(detail.stage), Trouble(detail.trouble))
         case ReviewVerdictRow():
             return ReviewVerdict(
                 event_id=event_id,
@@ -103,27 +113,38 @@ def event_of(
             return JobCreated(event_id, job, at)
 
 
-def detail_row(
-    position: int, event: FactoryEvent
-) -> tuple[type[Base], Mapping[str, object]] | None:
-    """The event's own table and row; None for an event that is only its ledger row."""
+def _agent_run(ledger: JobEvent, job: JobRef, row: AgentRunRow, box: BoxUseRow | None) -> AgentRun:
+    return AgentRun(
+        event_id=ledger.event_id,
+        job=job,
+        at=ledger.at,
+        stage=Stage(row.stage),
+        agent=AgentName(row.agent),
+        model=row.model,
+        outcome=RunOutcome(row.outcome),
+        is_error=row.is_error,
+        turns=row.turns,
+        duration_ms=row.duration_ms,
+        estimated_cost_usd=row.estimated_cost_usd,
+        tools=tools_of(row),
+        busy=busy_of(row),
+        instructions=row.instructions,
+        claude_version=row.claude_version,
+        tokens=tokens_of(row),
+        box=box_of(box),
+    )
+
+
+type Row = tuple[type[Base], Mapping[str, object]]
+
+
+def detail_rows(position: int, event: FactoryEvent) -> list[Row]:
+    """The event's rows in its own tables; none for an event that is only its ledger row."""
     match event:
         case StageTransition():
-            return StageTransitionRow, {
-                "position": position,
-                "name": event.name,
-                "actor": event.actor,
-                "from_stage": event.from_stage,
-                "from_status": event.from_status,
-                "to_stage": event.to_stage,
-                "to_status": event.to_status,
-                "duration_ms": event.duration_ms,
-                "review_round": event.review_round,
-                "band": event.band,
-                "pr": event.pr,
-            }
+            return [(StageTransitionRow, _transition_columns(position, event))]
         case AgentRun():
-            return AgentRunRow, {
+            run = {
                 "position": position,
                 "stage": event.stage,
                 "agent": event.agent,
@@ -133,13 +154,47 @@ def detail_row(
                 "turns": event.turns,
                 "duration_ms": event.duration_ms,
                 "estimated_cost_usd": event.estimated_cost_usd,
+                **run_columns(event),
             }
+            return [(AgentRunRow, run), *_box_row(position, event.box)]
+        case ChecksRun():
+            checks = {
+                "position": position,
+                "stage": event.stage,
+                "outcome": event.outcome,
+                "duration_ms": event.duration_ms,
+            }
+            return [(ChecksRunRow, checks), *_box_row(position, event.box)]
+        case TroubleRecorded():
+            trouble = {"position": position, "stage": event.stage, "trouble": event.trouble}
+            return [(TroubleRow, trouble)]
         case ReviewVerdict():
-            return ReviewVerdictRow, {
+            verdict = {
                 "position": position,
                 "lens": event.lens,
                 "review_round": event.review_round,
                 "verdict": event.verdict,
             }
+            return [(ReviewVerdictRow, verdict)]
         case JobCreated():
-            return None
+            return []
+
+
+def _box_row(position: int, box: BoxUse | None) -> list[Row]:
+    return [] if box is None else [(BoxUseRow, {"position": position, **asdict(box)})]
+
+
+def _transition_columns(position: int, event: StageTransition) -> Mapping[str, object]:
+    return {
+        "position": position,
+        "name": event.name,
+        "actor": event.actor,
+        "from_stage": event.from_stage,
+        "from_status": event.from_status,
+        "to_stage": event.to_stage,
+        "to_status": event.to_status,
+        "duration_ms": event.duration_ms,
+        "review_round": event.review_round,
+        "band": event.band,
+        "pr": event.pr,
+    }

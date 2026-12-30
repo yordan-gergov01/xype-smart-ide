@@ -36,10 +36,26 @@ REVIEWED_TEXT_COLUMNS = {
     "agent_runs.agent": "enum (CHECK)",
     "agent_runs.model": "a Claude model's id or alias, or `other` (CHECK pattern)",
     "agent_runs.outcome": "enum (CHECK)",
+    "agent_runs.instructions": "12 hex digits of a digest of the agent's instructions (CHECK)",
+    "agent_runs.claude_version": "Claude Code's version number (CHECK pattern)",
+    "checks_runs.stage": "enum (CHECK)",
+    "checks_runs.outcome": "enum (CHECK)",
+    "troubles.stage": "enum (CHECK)",
+    "troubles.trouble": "enum (CHECK)",
     "verdicts.lens": "enum (CHECK)",
     "verdicts.verdict": "enum (CHECK)",
 }
-RUN_STORE = ("projects", "jobs", "job_events", "stage_transitions", "agent_runs", "verdicts")
+RUN_STORE = (
+    "projects",
+    "jobs",
+    "job_events",
+    "stage_transitions",
+    "agent_runs",
+    "verdicts",
+    "checks_runs",
+    "box_uses",
+    "troubles",
+)
 
 
 def _columns_of(kind: tuple[type, ...], *, exclude: tuple[type, ...] = ()) -> set[str]:

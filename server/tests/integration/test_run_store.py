@@ -20,11 +20,13 @@ from backend.dal.runs import SqlRunQueries, SqlRunStore
 from common_lib.errors import InvalidValueError
 from common_lib.factory import (
     AgentName,
+    ChecksOutcome,
     Lens,
     RunOutcome,
     Stage,
     Status,
     TransitionName,
+    Trouble,
     Verdict,
 )
 from common_lib.models import Team
@@ -111,11 +113,22 @@ async def test_the_checks_accept_every_word_of_the_vocabularies(world: contract.
         *(replace(run, event_id=uuid.uuid4(), agent=agent) for agent in AgentName),
         *(replace(run, event_id=uuid.uuid4(), outcome=outcome) for outcome in RunOutcome),
     ]
+    checks = [
+        replace(script.checked(outcome), stage=stage)
+        for outcome in ChecksOutcome
+        for stage in (Stage.TESTS, Stage.GATE)
+    ]
+    troubles = [
+        *(script.troubled(trouble) for trouble in Trouble),
+        *(replace(script.troubled(Trouble.LOCK), stage=stage) for stage in Stage),
+    ]
     verdicts = [
         *(replace(verdict, event_id=uuid.uuid4(), lens=lens) for lens in Lens),
         *(replace(verdict, event_id=uuid.uuid4(), verdict=word) for word in Verdict),
     ]
-    assert (await world.store.append(who, [*steps, *runs, *verdicts])).ignored == 0
+    assert (
+        await world.store.append(who, [*steps, *runs, *verdicts, *checks, *troubles])
+    ).ignored == 0
 
 
 async def test_the_database_refuses_text_that_is_not_metadata(world: contract.World) -> None:
@@ -123,8 +136,11 @@ async def test_the_database_refuses_text_that_is_not_metadata(world: contract.Wo
     refused batch leaves nothing behind."""
     who, script = await world.member(), JobScript(contract.START)
     model = script.ran(AgentName.INTAKE, "src/billing.py", "0")
+    run = script.ran(AgentName.INTAKE, "opus", "0")
+    instructions = replace(run, instructions="You are a careful builder")
+    version = replace(run, claude_version="2.1 src/billing.py")
     repository = JobScript(contract.START, repository="fix the login bug").created()
-    for refused in (model, repository):
+    for refused in (model, repository, instructions, version):
         with pytest.raises(InvalidValueError):
             await world.store.append(who, [script.created(), refused])
     assert await world.queries.position(who.team_id) == 0

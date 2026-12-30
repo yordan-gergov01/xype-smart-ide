@@ -11,6 +11,7 @@ import {
   type BoxServer,
 } from '#spine/box/box.ts';
 import { BoxError } from '#spine/errors.ts';
+import type { BoxUse } from '#spine/run-facts.ts';
 
 const DONE: BoxEnding = { exitCode: 0, timedOut: false, aborted: false, log: '', durationMs: 1 };
 
@@ -19,6 +20,8 @@ export interface FakeBoxesOptions {
   readonly missing?: string;
   /** How `install.sh` ends. */
   readonly installed?: Partial<BoxEnding>;
+  /** What each box says it used. */
+  readonly use?: BoxUse | 'fails';
   /** How a script ends; it never ends by itself for `slow`. */
   readonly play?: (script: BoxScript) => Partial<BoxEnding> | 'slow';
 }
@@ -55,6 +58,10 @@ export class FakeBoxes implements Boxes {
         if (played === 'slow') return endless(script.timeoutMs, signal);
         const ending = { ...DONE, ...played };
         return { ...ending, log: ending.log.slice(-BOX.maxLog) };
+      },
+      use: () => {
+        const { use } = this.#options;
+        return use === 'fails' ? Promise.reject(new Error('no answer')) : Promise.resolve(use);
       },
       close: (): Promise<void> => {
         this.left -= 1;

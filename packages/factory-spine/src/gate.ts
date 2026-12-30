@@ -6,6 +6,7 @@ import { GATE } from 'xype-config';
 import type { BoxOrder } from '#spine/box/box.ts';
 import { GateRefusedError } from '#spine/errors.ts';
 import { RISK_BANDS, type RiskBand } from '#spine/job.ts';
+import type { OnBox } from '#spine/run-facts.ts';
 
 /** One gate run: the project's checks on a commit, in a new closed box (ADR-0044, ADR-0058). */
 export interface GateRun {
@@ -21,6 +22,7 @@ export interface GateRun {
   readonly band: RiskBand;
   /** Hears what takes long; metadata only. */
   readonly report: (line: string) => void;
+  readonly onBox?: OnBox;
 }
 
 /** A gate's outcome. `log` stays on this machine (the job folder); it never goes to the hub. */

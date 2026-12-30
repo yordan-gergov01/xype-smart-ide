@@ -7,6 +7,7 @@ import type { BoxEnding } from '#spine/box/box.ts';
 import type { AskOptions, Docker } from '#spine/box/docker.ts';
 import { PROXY_ENV, REGISTRY_PROXY } from '#spine/box/registry-proxy.ts';
 import { BoxError } from '#spine/errors.ts';
+import type { BoxUse } from '#spine/run-facts.ts';
 
 /** Every image has this folder, writable for all; a volume of the box's own stands there. */
 export const HOME = '/var/tmp/home';
@@ -107,6 +108,36 @@ export class Container {
     } finally {
       await this.#endAll();
     }
+  }
+
+  /** What the kernel counted for the box; undefined where it does not, or the box is gone. */
+  async use(): Promise<BoxUse | undefined> {
+    const read = `cd /sys/fs/cgroup && echo "peak $(cat memory.peak)" && cat cpu.stat memory.events`;
+    // The box's own tools, not some an earlier command could have put before them.
+    const ask = [
+      'exec',
+      '-u',
+      KEEPER,
+      '-e',
+      'PATH=/usr/bin:/bin',
+      this.name,
+      '/bin/sh',
+      '-c',
+      read,
+    ];
+    const limits = { timeoutMs: BOX.useMs, maxBytes: BOX.maxUseAnswer };
+    const { code, stdout } = await this.#docker.ask(ask, limits);
+    if (code !== 0) return undefined;
+    const text = stdout.toString('utf8');
+    const number = (name: string): number =>
+      Number(new RegExp(`^${name} (\\d{1,15})$`, 'm').exec(text)?.[1] ?? NaN);
+    const [peak, cpu, killed] = ['peak', 'usage_usec', 'oom_kill'].map(number);
+    if (![peak, cpu, killed].every(Number.isFinite)) return undefined;
+    return {
+      peakMb: Math.ceil((peak ?? 0) / 1024 ** 2),
+      cpuMs: Math.round((cpu ?? 0) / 1000),
+      outOfMemory: (killed ?? 0) > 0,
+    };
   }
 
   /**

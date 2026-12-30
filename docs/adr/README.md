@@ -66,6 +66,7 @@ Measurement (Phase 9):
 | [0061](0061-limits-of-a-job.md) | Limits hold for a whole job, and only a person raises them | Proposed | §2.2, §3.14 |
 | [0062](0062-setup-without-a-terminal.md) | Setup and sign-ins without a terminal: typed answers over the channel | Proposed | §2.1 |
 | [0063](0063-one-name.md) | One name, XYPE Factory, and the old settings come along | Proposed | §2.7, §8.1 |
+| [0064](0064-evaluation-data.md) | What the evaluation counts: numbers and fixed words, noted where they happen | Proposed | §2.8, §3.11, §5.1 |
 
 Planned (written in the phase that makes the decision):
 

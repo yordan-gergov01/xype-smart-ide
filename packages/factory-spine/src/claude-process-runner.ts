@@ -15,6 +15,7 @@ import {
   checkStageRun,
   claudeArgs,
   type ClaudeRunner,
+  type OnBusy,
   type OnTool,
   type StageResult,
   type StageRun,
@@ -115,7 +116,12 @@ export class ClaudeProcessRunner implements ClaudeRunner {
     this.#graceMs = options.graceMs ?? CLAUDE.graceMs;
   }
 
-  async run(stage: StageRun, signal: AbortSignal, onTool?: OnTool): Promise<StageResult> {
+  async run(
+    stage: StageRun,
+    signal: AbortSignal,
+    onTool?: OnTool,
+    onBusy?: OnBusy,
+  ): Promise<StageResult> {
     const args = [...this.#executable.args, ...claudeArgs(stage, guardFor(stage))];
     const group = await openProcessGroup();
     try {
@@ -126,6 +132,7 @@ export class ClaudeProcessRunner implements ClaudeRunner {
         graceMs: this.#graceMs,
         boxed: stage.box !== undefined,
         onTool,
+        onBusy,
       }).result();
     } finally {
       await group.end();

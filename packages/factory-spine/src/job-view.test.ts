@@ -67,7 +67,7 @@ describe('jobDetails', () => {
     await folder.write(ID, 'round-1/review-code.md', 'VERDICT: CHANGES\n');
     await folder.write(ID, 'round-2/review-code.md', 'VERDICT: PASS\n');
     // One line cannot be read, and the last is still being written.
-    await folder.write(ID, 'runs.jsonl', '{"costUsd":0.25}\nbroken\n{"costUsd":0.5}\n{"cos');
+    await folder.write(ID, 'runs.jsonl', '{"costUsd":0.25}\nbroken\n{"countedUsd":0.5}\n{"cos');
     await folder.write(ID, 'pull.json', '{}');
     const { documents, cost, pull } = await jobDetails(folder, await spine.get(ID));
     expect(documents.map(({ title }) => title)).toEqual([

@@ -5,7 +5,7 @@ import itertools
 import random
 import re
 from collections.abc import Iterable
-from dataclasses import replace
+from dataclasses import fields, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -15,6 +15,7 @@ from support.runs import JobScript, whole_job
 
 from common_lib.factory import (
     AgentName,
+    BusyCalls,
     EventType,
     FactoryEvent,
     JobState,
@@ -22,7 +23,9 @@ from common_lib.factory import (
     RiskBand,
     Stage,
     Status,
+    ToolCalls,
     TransitionName,
+    Trouble,
     Verdict,
     event_seq,
     event_type,
@@ -46,6 +49,7 @@ def _words(file: str, constant: str) -> list[str]:
         ("factory-spine/src/job.ts", "STAGES", Stage),
         ("factory-spine/src/job.ts", "STATUSES", Status),
         ("factory-spine/src/job.ts", "RISK_BANDS", RiskBand),
+        ("factory-spine/src/run-facts.ts", "TROUBLES", Trouble),
         ("factory-pack/src/agents.ts", "AGENT_NAMES", AgentName),
         ("factory-pack/src/agents.ts", "REVIEW_LENSES", Lens),
     ],
@@ -59,6 +63,13 @@ def test_vocabularies_match_the_typescript_ones(
         # They work outside every job, so no spine reports their runs.
         found = [name for name in found if name not in ("explorer", "retro")]
     assert found == [str(word) for word in words]
+
+
+def test_counted_words_match_the_typescript_ones() -> None:
+    tools = _words("factory-spine/src/run-facts.ts", "TOOL_WORDS")
+    assert tools == [field.name for field in fields(ToolCalls)]
+    busy = _words("factory-spine/src/runner.ts", "BUSY")
+    assert busy == [field.name for field in fields(BusyCalls)]
 
 
 def test_transitions_match_the_spines_events() -> None:
@@ -142,7 +153,7 @@ def test_events_of_one_moment_have_a_fixed_order() -> None:
     assert [event_seq(event) for event in events] == [0, None, None, 1, 2]
     late_first = events[::-1]
     assert sorted(late_first, key=history_order) == events
-    assert history_order(step) == (START, 3, 1, step.event_id)
+    assert history_order(step) == (START, 5, 1, step.event_id)
 
 
 def test_state_does_not_depend_on_the_order_of_events() -> None:

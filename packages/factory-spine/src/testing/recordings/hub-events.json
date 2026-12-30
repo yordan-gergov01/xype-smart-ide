@@ -25,7 +25,29 @@
     "is_error": false,
     "turns": 3,
     "duration_ms": 1234,
-    "estimated_cost_usd": 0.0123
+    "estimated_cost_usd": 0.0123,
+    "tools": {
+      "read": 0,
+      "grep": 1,
+      "glob": 0,
+      "edit": 1,
+      "write": 0,
+      "command": 1
+    },
+    "busy": {
+      "rate_limit": 0,
+      "overloaded": 2,
+      "server_error": 0,
+      "other": 1
+    },
+    "instructions": "0123456789ab",
+    "claude_version": "9.9.9-synthetic",
+    "tokens": {
+      "input": 105,
+      "output": 26,
+      "cache_read": 3007,
+      "cache_write": 408
+    }
   },
   {
     "event_id": "00000000-0000-4000-8000-000000000003",
@@ -66,7 +88,29 @@
     "is_error": false,
     "turns": 3,
     "duration_ms": 1234,
-    "estimated_cost_usd": 0.0123
+    "estimated_cost_usd": 0.0123,
+    "tools": {
+      "read": 0,
+      "grep": 1,
+      "glob": 0,
+      "edit": 1,
+      "write": 0,
+      "command": 1
+    },
+    "busy": {
+      "rate_limit": 0,
+      "overloaded": 2,
+      "server_error": 0,
+      "other": 1
+    },
+    "instructions": "0123456789ab",
+    "claude_version": "9.9.9-synthetic",
+    "tokens": {
+      "input": 105,
+      "output": 26,
+      "cache_read": 3007,
+      "cache_write": 408
+    }
   },
   {
     "event_id": "00000000-0000-4000-8000-000000000005",
@@ -130,7 +174,36 @@
     "is_error": false,
     "turns": 3,
     "duration_ms": 1234,
-    "estimated_cost_usd": 0.0123
+    "estimated_cost_usd": 0.0123,
+    "tools": {
+      "read": 0,
+      "grep": 1,
+      "glob": 0,
+      "edit": 1,
+      "write": 0,
+      "command": 1
+    },
+    "busy": {
+      "rate_limit": 0,
+      "overloaded": 2,
+      "server_error": 0,
+      "other": 1
+    },
+    "instructions": "0123456789ab",
+    "claude_version": "9.9.9-synthetic",
+    "tokens": {
+      "input": 105,
+      "output": 26,
+      "cache_read": 3007,
+      "cache_write": 408
+    },
+    "box": {
+      "install_ms": 1,
+      "installed": true,
+      "peak_mb": 812,
+      "cpu_ms": 64000,
+      "out_of_memory": false
+    }
   },
   {
     "event_id": "00000000-0000-4000-8000-000000000008",
@@ -171,7 +244,36 @@
     "is_error": false,
     "turns": 3,
     "duration_ms": 1234,
-    "estimated_cost_usd": 0.0123
+    "estimated_cost_usd": 0.0123,
+    "tools": {
+      "read": 0,
+      "grep": 1,
+      "glob": 0,
+      "edit": 1,
+      "write": 0,
+      "command": 1
+    },
+    "busy": {
+      "rate_limit": 0,
+      "overloaded": 2,
+      "server_error": 0,
+      "other": 1
+    },
+    "instructions": "0123456789ab",
+    "claude_version": "9.9.9-synthetic",
+    "tokens": {
+      "input": 105,
+      "output": 26,
+      "cache_read": 3007,
+      "cache_write": 408
+    },
+    "box": {
+      "install_ms": 1,
+      "installed": true,
+      "peak_mb": 812,
+      "cpu_ms": 64000,
+      "out_of_memory": false
+    }
   },
   {
     "event_id": "00000000-0000-4000-8000-000000000010",
@@ -204,6 +306,23 @@
       "created_at": "2026-12-16T10:00:00.000Z"
     },
     "at": "2026-12-16T10:00:00.000Z",
+    "type": "checks.finished",
+    "stage": "gate",
+    "outcome": "passed",
+    "duration_ms": 0,
+    "box": {
+      "install_ms": 1,
+      "installed": true
+    }
+  },
+  {
+    "event_id": "00000000-0000-4000-8000-000000000012",
+    "job": {
+      "repository": "acme/shop",
+      "issue": 5,
+      "created_at": "2026-12-16T10:00:00.000Z"
+    },
+    "at": "2026-12-16T10:00:00.000Z",
     "type": "job.transition",
     "seq": 6,
     "name": "gate.passed",
@@ -221,7 +340,7 @@
     "band": "low"
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000012",
+    "event_id": "00000000-0000-4000-8000-000000000013",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -236,10 +355,32 @@
     "is_error": false,
     "turns": 3,
     "duration_ms": 1234,
-    "estimated_cost_usd": 0.0123
+    "estimated_cost_usd": 0.0123,
+    "tools": {
+      "read": 0,
+      "grep": 1,
+      "glob": 0,
+      "edit": 1,
+      "write": 0,
+      "command": 1
+    },
+    "busy": {
+      "rate_limit": 0,
+      "overloaded": 2,
+      "server_error": 0,
+      "other": 1
+    },
+    "instructions": "0123456789ab",
+    "claude_version": "9.9.9-synthetic",
+    "tokens": {
+      "input": 105,
+      "output": 26,
+      "cache_read": 3007,
+      "cache_write": 408
+    }
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000013",
+    "event_id": "00000000-0000-4000-8000-000000000014",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -252,7 +393,7 @@
     "verdict": "pass"
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000014",
+    "event_id": "00000000-0000-4000-8000-000000000015",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -267,10 +408,32 @@
     "is_error": false,
     "turns": 3,
     "duration_ms": 1234,
-    "estimated_cost_usd": 0.0123
+    "estimated_cost_usd": 0.0123,
+    "tools": {
+      "read": 0,
+      "grep": 1,
+      "glob": 0,
+      "edit": 1,
+      "write": 0,
+      "command": 1
+    },
+    "busy": {
+      "rate_limit": 0,
+      "overloaded": 2,
+      "server_error": 0,
+      "other": 1
+    },
+    "instructions": "0123456789ab",
+    "claude_version": "9.9.9-synthetic",
+    "tokens": {
+      "input": 105,
+      "output": 26,
+      "cache_read": 3007,
+      "cache_write": 408
+    }
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000015",
+    "event_id": "00000000-0000-4000-8000-000000000016",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -283,7 +446,7 @@
     "verdict": "pass"
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000016",
+    "event_id": "00000000-0000-4000-8000-000000000017",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -306,7 +469,7 @@
     "review_round": 1
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000017",
+    "event_id": "00000000-0000-4000-8000-000000000018",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -321,10 +484,32 @@
     "is_error": false,
     "turns": 3,
     "duration_ms": 1234,
-    "estimated_cost_usd": 0.0123
+    "estimated_cost_usd": 0.0123,
+    "tools": {
+      "read": 0,
+      "grep": 1,
+      "glob": 0,
+      "edit": 1,
+      "write": 0,
+      "command": 1
+    },
+    "busy": {
+      "rate_limit": 0,
+      "overloaded": 2,
+      "server_error": 0,
+      "other": 1
+    },
+    "instructions": "0123456789ab",
+    "claude_version": "9.9.9-synthetic",
+    "tokens": {
+      "input": 105,
+      "output": 26,
+      "cache_read": 3007,
+      "cache_write": 408
+    }
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000018",
+    "event_id": "00000000-0000-4000-8000-000000000019",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -348,7 +533,7 @@
     "band": "low"
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000019",
+    "event_id": "00000000-0000-4000-8000-000000000020",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -372,7 +557,7 @@
     "pr": 1
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000020",
+    "event_id": "00000000-0000-4000-8000-000000000021",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -395,7 +580,7 @@
     "review_round": 1
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000021",
+    "event_id": "00000000-0000-4000-8000-000000000022",
     "job": {
       "repository": "acme/shop",
       "issue": 5,
@@ -410,10 +595,32 @@
     "is_error": false,
     "turns": 3,
     "duration_ms": 1234,
-    "estimated_cost_usd": 0.0123
+    "estimated_cost_usd": 0.0123,
+    "tools": {
+      "read": 0,
+      "grep": 1,
+      "glob": 0,
+      "edit": 1,
+      "write": 0,
+      "command": 1
+    },
+    "busy": {
+      "rate_limit": 0,
+      "overloaded": 2,
+      "server_error": 0,
+      "other": 1
+    },
+    "instructions": "0123456789ab",
+    "claude_version": "9.9.9-synthetic",
+    "tokens": {
+      "input": 105,
+      "output": 26,
+      "cache_read": 3007,
+      "cache_write": 408
+    }
   },
   {
-    "event_id": "00000000-0000-4000-8000-000000000022",
+    "event_id": "00000000-0000-4000-8000-000000000023",
     "job": {
       "repository": "acme/shop",
       "issue": 5,

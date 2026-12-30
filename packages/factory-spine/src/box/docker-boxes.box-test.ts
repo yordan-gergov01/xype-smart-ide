@@ -63,6 +63,18 @@ beforeAll(async () => {
   box = await boxes.open(order({ install }), silent, live());
 });
 
+describe('what a real box used', () => {
+  it('is told by the kernel, and not at all once the box is gone', async () => {
+    const other = await boxes.open(order({ install: 'true' }), silent, live());
+    const used = await other.use();
+    expect(used?.outOfMemory).toBe(false);
+    expect(used?.peakMb).toBeGreaterThan(0);
+    expect(used?.cpuMs).toBeGreaterThan(0);
+    await other.close();
+    expect(await other.use()).toBeUndefined();
+  });
+});
+
 describe('a real box and the network', () => {
   it('lets the install reach a registry and nothing else', () => {
     const { log, exitCode } = box.installed;

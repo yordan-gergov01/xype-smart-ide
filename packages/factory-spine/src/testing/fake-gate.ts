@@ -36,6 +36,7 @@ export class FakeGate implements GateRunner {
     await checkGateRun(gate);
     if (signal.aborted) throw new GateAbortedError('the gate was stopped before it began');
     this.runs.push(gate);
+    gate.onBox?.({ installMs: 1, installed: true });
     const script = this.#scriptFor(gate);
     const log = LOGS[script].slice(-GATE.maxLog);
     if (script !== 'slow') {

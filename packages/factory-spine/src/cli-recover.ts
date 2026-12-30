@@ -7,6 +7,7 @@ import { watchedBy } from '#spine/explore-state.ts';
 import { clearGuard, removeAbandoned } from '#spine/held-lock.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { RUN_LOCK, whileNothingRuns } from '#spine/owner-decisions.ts';
+import { noteTrouble } from '#spine/troubles.ts';
 import { Worktrees } from '#spine/worktrees.ts';
 
 /** Boxes of the cut-off run. Without Docker they wait for the next run, which removes them. */
@@ -44,7 +45,8 @@ export async function recover(id: string, command: FactoryCommand): Promise<numb
     );
   }
   await clearGuard(folder.path(id, RUN_LOCK));
-  if (state.kind === 'abandoned') {
+  const cutOff = state.kind === 'abandoned';
+  if (cutOff) {
     if (!(await removeAbandoned(folder.path(id, RUN_LOCK), state.text))) {
       throw new FactoryError(`${id} is being recovered or was started by another program just now`);
     }
@@ -54,6 +56,7 @@ export async function recover(id: string, command: FactoryCommand): Promise<numb
     await checkCutOffSteps({ folder, trees, watch: watchedBy(wiring, trees), report: out });
     await removeBoxes(command, trees);
     const job = await spine.get(id);
+    if (cutOff) await noteTrouble({ folder, spine, clock: command.clock }, job, 'lock');
     const held = (await folder.read(id, HOLD_FILE)) !== undefined;
     // Nothing offers to go on with a job a person has to look at first.
     out(held ? `${id}\t${job.stage}\theld` : jobLine(job));

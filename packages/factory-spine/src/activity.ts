@@ -9,7 +9,7 @@ import type { JobFolder } from '#spine/job-folder.ts';
 import { withoutLeaks } from '#spine/leaks.ts';
 import { printable } from '#spine/printable.ts';
 import { jsonLines } from '#spine/run-lines.ts';
-import type { ClaudeRunner } from '#spine/runner.ts';
+import type { ClaudeRunner, OnTool } from '#spine/runner.ts';
 import type { ToolUse } from '#spine/tool-use.ts';
 
 /**
@@ -119,11 +119,13 @@ export class Activity {
   /** The runner, with every tool its agents use noted. */
   watched(runner: ClaudeRunner): ClaudeRunner {
     return {
-      run: (stage, signal, onTool) =>
-        runner.run(stage, signal, (use) => {
+      run: (stage, signal, onTool, onBusy) => {
+        const noted: OnTool = (use) => {
           this.note('tool', toolLine(use, stage.cwd));
           onTool?.(use);
-        }),
+        };
+        return runner.run(stage, signal, noted, onBusy);
+      },
     };
   }
 }
