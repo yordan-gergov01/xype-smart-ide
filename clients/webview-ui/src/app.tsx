@@ -55,13 +55,13 @@ function Dashboard({ hub, onSignOut }: { readonly hub: Hub; readonly onSignOut: 
     main.current?.focus();
   }, []);
   useEffect(() => {
-    document.title = `${route.name} · XYPE`;
+    document.title = `${route.name} · XYPE Factory`;
   }, [route]);
   const report = { hub, days, onDays: setDays };
   return (
     <>
       <header className="shell">
-        <img src={mark} alt="XYPE" width="28" height="28" />
+        <img src={mark} alt="XYPE Factory" width="28" height="28" />
         <Navigation current={route} />
         <LiveState live={live} />
         <button type="button" onClick={onSignOut}>

@@ -4,7 +4,7 @@ description: "Turn the current conversation into a spec and publish it to the pr
 disable-model-invocation: true
 ---
 
-<!-- Vendored from mattpocock/skills@4ae2317ddb22 (skills/engineering/to-spec/SKILL.md), MIT License, (c) 2026 Matt Pocock. Adapted for XYPE IDE; see ../THIRD_PARTY_NOTICES.md. -->
+<!-- Vendored from mattpocock/skills@4ae2317ddb22 (skills/engineering/to-spec/SKILL.md), MIT License, (c) 2026 Matt Pocock. Adapted for XYPE Factory; see ../THIRD_PARTY_NOTICES.md. -->
 
 This skill takes the current conversation context and codebase understanding and produces a spec. Do NOT interview the user; just synthesize what you already know.
 

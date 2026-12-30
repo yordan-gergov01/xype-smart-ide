@@ -1,6 +1,6 @@
 ---
 name: commit
-description: Prepare a Conventional Commit for XYPE IDE - stage logically, write the message, run the reviewer subagent, show the summary and wait for the owner's explicit yes before committing. Use whenever work is ready to be committed.
+description: Prepare a Conventional Commit for XYPE Factory - stage logically, write the message, run the reviewer subagent, show the summary and wait for the owner's explicit yes before committing. Use whenever work is ready to be committed.
 disable-model-invocation: false
 ---
 

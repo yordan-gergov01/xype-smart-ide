@@ -29,7 +29,7 @@ class CommitMessageTests(unittest.TestCase):
             "docs: describe local setup",
             "feat(spine)!: rename the job states\n\nBREAKING CHANGE: old job files must be migrated",
             "Merge branch 'master' into feat/x",
-            "chore(release): release xype-ide 0.1.0",
+            "chore(release): release xype-factory 0.1.0",
         ):
             self.assertEqual(check(msg), [], msg)
 

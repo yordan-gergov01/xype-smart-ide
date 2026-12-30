@@ -1,4 +1,4 @@
-<!-- Vendored from mattpocock/skills@4ae2317ddb22 (skills/engineering/codebase-design/DEEPENING.md), MIT License, (c) 2026 Matt Pocock. Adapted for XYPE IDE; see ../THIRD_PARTY_NOTICES.md. -->
+<!-- Vendored from mattpocock/skills@4ae2317ddb22 (skills/engineering/codebase-design/DEEPENING.md), MIT License, (c) 2026 Matt Pocock. Adapted for XYPE Factory; see ../THIRD_PARTY_NOTICES.md. -->
 
 # Deepening
 

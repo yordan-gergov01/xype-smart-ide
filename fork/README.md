@@ -1,6 +1,6 @@
 # fork
 
-Turns a pinned Code-OSS release into XYPE IDE (ADR-0048). Limited to branding, UX simplification and bundling; the Factory UI lives in `clients/`.
+Turns a pinned Code-OSS release into XYPE Factory (ADR-0048). Limited to branding, UX simplification and bundling; the Factory UI lives in `clients/`.
 
 | Path | What |
 |---|---|
@@ -11,6 +11,7 @@ Turns a pinned Code-OSS release into XYPE IDE (ADR-0048). Limited to branding, U
 | `scripts/prepare.mjs` | Fetch, patch, overlay, icons |
 | `scripts/finish-package.mjs` | Adds the extensions to the packaged app and refuses one that may not be shipped |
 | `scripts/smoke.mjs` | Starts an installed IDE and checks its extensions |
+| `scripts/upgrade-check.mjs` | Checks on a CI runner that the installer takes over from the old name, XYPE IDE (ADR-0063) |
 
 `vscode/` and `VSCode-win32-x64/` are generated and git-ignored; never edit them to change the product.
 

@@ -1,5 +1,5 @@
 // Checks that the factory's command line works as installed, then starts the installed IDE
-// with an empty profile and checks that it is XYPE IDE with its extensions active and the
+// with an empty profile and checks that it is XYPE Factory with its extensions active and the
 // Factory first in the activity bar:
 //   node fork/scripts/smoke.mjs --app <install folder> --out <folder for logs>
 

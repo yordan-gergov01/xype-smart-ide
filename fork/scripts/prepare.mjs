@@ -1,4 +1,4 @@
-// Fetches the pinned Code-OSS release and turns it into XYPE IDE's source tree:
+// Fetches the pinned Code-OSS release and turns it into XYPE Factory's source tree:
 //   node fork/scripts/prepare.mjs [--dir <folder>] [--reset]
 // The folder (default fork/vscode, git-ignored) is generated: change fork/, not the folder.
 

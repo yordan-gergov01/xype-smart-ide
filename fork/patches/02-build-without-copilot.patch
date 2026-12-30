@@ -1,4 +1,4 @@
-XYPE IDE ships no Copilot: @vscode/copilot-api may not be distributed with other
+XYPE Factory ships no Copilot: @vscode/copilot-api may not be distributed with other
 applications, and the IDE is a layer over the user's own Claude Code (ADR-0048). The agent host needs those modules, so it is never started.
 
 diff --git a/build/.moduleignore b/build/.moduleignore
@@ -9,7 +9,7 @@ index 51149993..72097eb3 100644
  # Agent Host uses the runtime bundled with @github/copilot-sdk.
  @github/copilot/**
 
-+# XYPE IDE: its licence forbids shipping it with other applications.
++# XYPE Factory: its licence forbids shipping it with other applications.
 +@vscode/copilot-api/**
 +@github/copilot-sdk/**
 +

@@ -1,10 +1,10 @@
 # Glossary
 
-Domain language for XYPE IDE. Use these terms in code, specs, tickets and commits. Definitions say what a thing **is**, not how it is built. Maintained with the `domain-modeling` skill.
+Domain language for XYPE Factory. Use these terms in code, specs, tickets and commits. Definitions say what a thing **is**, not how it is built. Maintained with the `domain-modeling` skill.
 
 ## Product
 
-**XYPE IDE**: the standalone IDE: a Code-OSS fork with the `xype-ai` extension built in, a layer over the user's own Claude Code.
+**XYPE Factory**: the standalone IDE: a Code-OSS fork with the `xype-ai` extension built in, a layer over the user's own Claude Code.
 _Avoid_: the app, the tool
 
 **Software factory**: the pipeline that takes a ticket through intake, spec, build, gate, review and risk to a pull request with evidence.
@@ -23,13 +23,13 @@ _Avoid_: repo (when the factory's view of it is meant)
 
 **Factory panel**: the view in the IDE where a developer sees jobs, reads specs and evidence, and approves.
 
-**Home**: the page XYPE IDE shows in an empty window: start actions and recent projects.
+**Home**: the page XYPE Factory shows in an empty window: start actions and recent projects.
 _Avoid_: welcome page (upstream's own page, which is off)
 
-**Code-OSS**: the MIT-licensed source of VS Code, which XYPE IDE is built from. Called **upstream** in `fork/`.
+**Code-OSS**: the MIT-licensed source of VS Code, which XYPE Factory is built from. Called **upstream** in `fork/`.
 _Avoid_: VS Code (Microsoft's product, built from the same source)
 
-**Upstream pin**: the one Code-OSS release, by tag and commit, that XYPE IDE is built from.
+**Upstream pin**: the one Code-OSS release, by tag and commit, that XYPE Factory is built from.
 
 **Product overlay**: `fork/product.json`, the values that replace Code-OSS's own names, ids and gallery.
 

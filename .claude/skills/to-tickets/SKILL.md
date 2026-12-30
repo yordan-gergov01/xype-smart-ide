@@ -4,7 +4,7 @@ description: Break a plan, spec, or the current conversation into a set of trace
 disable-model-invocation: true
 ---
 
-<!-- Vendored from mattpocock/skills@4ae2317ddb22 (skills/engineering/to-tickets/SKILL.md), MIT License, (c) 2026 Matt Pocock. Adapted for XYPE IDE; see ../THIRD_PARTY_NOTICES.md. -->
+<!-- Vendored from mattpocock/skills@4ae2317ddb22 (skills/engineering/to-tickets/SKILL.md), MIT License, (c) 2026 Matt Pocock. Adapted for XYPE Factory; see ../THIRD_PARTY_NOTICES.md. -->
 
 # To Tickets
 

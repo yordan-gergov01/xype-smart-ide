@@ -235,6 +235,6 @@ test('the current view is marked, and an unknown address opens the board', async
     .filter((link) => link.getAttribute('aria-current') === 'page');
   expect(current.map((link) => link.textContent)).toEqual(['Board']);
   await waitFor(() => {
-    expect(document.title).toBe('Board · XYPE');
+    expect(document.title).toBe('Board · XYPE Factory');
   });
 });

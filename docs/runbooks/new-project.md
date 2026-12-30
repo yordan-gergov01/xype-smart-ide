@@ -8,7 +8,7 @@ Install Claude Code, [GitHub CLI](https://cli.github.com), Git and [Docker Deskt
 
 ## Once per project
 
-1. Open the project's top folder in XYPE IDE, then *Factory* > *Set Up Factory*. Or in a terminal: `xype-factory setup`.
+1. Open the project's top folder in XYPE Factory, then *Factory* > *Set Up Factory*. Or in a terminal: `xype-factory setup`.
 2. Read the commands it found. *Yes* uses them; *Cancel* lets you type your own, one per box, until you leave one empty, and then what installs the libraries. For a project it does not know it also asks for a Docker image with the tools.
 3. Let it create the label `factory` and try the checks. The trial runs them on a copy in the box; the first time takes minutes, and it costs nothing.
 4. Commit `.factory/` and `.gitignore` and push them to the default branch.

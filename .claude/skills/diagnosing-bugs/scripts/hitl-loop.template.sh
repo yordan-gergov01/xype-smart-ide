@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Vendored from mattpocock/skills@4ae2317ddb22 (skills/engineering/diagnosing-bugs/scripts/hitl-loop.template.sh), MIT License, (c) 2026 Matt Pocock. Adapted for XYPE IDE; see ../../THIRD_PARTY_NOTICES.md.
+# Vendored from mattpocock/skills@4ae2317ddb22 (skills/engineering/diagnosing-bugs/scripts/hitl-loop.template.sh), MIT License, (c) 2026 Matt Pocock. Adapted for XYPE Factory; see ../../THIRD_PARTY_NOTICES.md.
 # Human-in-the-loop reproduction loop.
 # Copy this file, edit the steps below, and run it.
 # The agent runs the script; the user follows prompts in their terminal.

@@ -28,7 +28,7 @@ export function homePage(options: PageOptions): string {
 </head>
 <body>
 <main>
-<header><img src="${escapeHtml(markUri)}" alt=""><h1>XYPE IDE</h1></header>
+<header><img src="${escapeHtml(markUri)}" alt=""><h1>XYPE Factory</h1></header>
 <section aria-labelledby="start"><h2 id="start">Start</h2><ul class="actions">
 ${ACTIONS.map(({ id, label }) => `<li><button data-action="${id}">${label}</button></li>`).join('\n')}
 </ul></section>

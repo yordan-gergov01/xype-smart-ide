@@ -65,6 +65,7 @@ Measurement (Phase 9):
 | [0060](0060-runs-without-a-terminal.md) | Runs without a terminal: a program of its own behind the panel | Proposed | §1.3, §2.1 |
 | [0061](0061-limits-of-a-job.md) | Limits hold for a whole job, and only a person raises them | Proposed | §2.2, §3.14 |
 | [0062](0062-setup-without-a-terminal.md) | Setup and sign-ins without a terminal: typed answers over the channel | Proposed | §2.1 |
+| [0063](0063-one-name.md) | One name, XYPE Factory, and the old settings come along | Proposed | §2.7, §8.1 |
 
 Planned (written in the phase that makes the decision):
 
