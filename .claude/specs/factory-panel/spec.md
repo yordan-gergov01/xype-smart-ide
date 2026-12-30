@@ -8,8 +8,8 @@ The view "Factory" in the activity bar lists the jobs of the first folder of the
 
 | Group | Jobs |
 |---|---|
-| Needs you | Waiting for an approval or a merge, stuck, with questions, or held by the integrity check |
-| Running | The job's `run.lock` exists |
+| Needs you | Waiting for an approval or a merge, stuck, with questions, held by the integrity check, or cut off |
+| Running | A program holds the job's `run.lock` |
 | Ready to run | Active, and nothing runs |
 | Finished | Done or rejected |
 
@@ -47,7 +47,9 @@ Title, stage, risk band, estimated cost, the stages, and every document of the j
 | Pull request waits | Merge, Check before merge (with `verify.preview`), Record a merge made on GitHub, Send back, Cancel |
 | Merged, not verified | Run or Try again, Finish without proof (instead of Cancel, which is refused for merged work) |
 | Held | Cancel, or Finish without proof once merged; the page says what changed and what to do |
-| Running or finished | None |
+| Cut off | Recover |
+| Running | Stop, when this window started it |
+| Finished | None |
 
 "Open pull request" and "Show code changes" appear whenever there is one.
 
@@ -55,8 +57,8 @@ Title, stage, risk band, estimated cost, the stages, and every document of the j
 
 - A decision runs the command of the same name with a modal question; what the command refuses, the panel shows as the reason.
 - An approval or an answer holds only for the text the page showed, a merge only for the pull request and commit it showed. A click on an older drawing of the page does nothing.
-- `run`, `check-preview`, `watch` and `setup` open a terminal; a second one of the same name is refused while the first runs. `login` has a terminal of its own that closes after the sign-in, and needs no project.
-- Commands of the extension: `create`, `watch`, `refresh`, `run`, `open`, `changes`, `setup` (in the terminal, like `run`), `login`, `account`, `models`, `resetModels`. Decisions about a job are not commands: they are taken on its page only. `unfinished` and `claude`, hidden from the palette, answer the home page.
+- `run`, `check-preview` and `watch` run without a terminal (ADR-0060): a dialog asks, the job's page shows what happens, the output "XYPE Factory" keeps every line. A second one of the same name is refused while the first runs. `setup` opens a terminal. `login` has a terminal of its own that closes after the sign-in, and needs no project.
+- Commands of the extension: `create`, `watch`, `refresh`, `run`, `open`, `changes`, `setup` (in a terminal), `login`, `account`, `models`, `resetModels`. Decisions about a job are not commands: they are taken on its page only. `unfinished` and `claude`, hidden from the palette, answer the home page.
 
 ## Not in this slice
 

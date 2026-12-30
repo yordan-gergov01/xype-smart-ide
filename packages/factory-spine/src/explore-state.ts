@@ -1,13 +1,12 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { uptime } from 'node:os';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { EXPLORER } from 'xype-config';
 
 import type { FactoryWiring } from '#spine/cli-run.ts';
 import { FactoryError } from '#spine/errors.ts';
-import { codeOf, lstatIfAny, writeNew, REMOVE_ALL } from '#spine/fs-paths.ts';
+import { REMOVE_ALL } from '#spine/fs-paths.ts';
+import { lockState, removeAbandoned, withLock } from '#spine/held-lock.ts';
 import { modelsFile } from '#spine/model-choice.ts';
 import type { Worktrees } from '#spine/worktrees.ts';
 
@@ -36,20 +35,6 @@ export function watchedBy(
 }
 
 const textOf = (path: string): Promise<string> => readFile(path, 'utf8').catch(() => '');
-
-/** Whether the process that wrote the lock can still be the one that runs under that id. */
-function holds(lock: string): boolean {
-  const [pid = '', since = ''] = lock.split(' ');
-  const age = Date.now() - Number(since);
-  if (!/^\d+$/.test(pid) || !(age >= 0 && age < Math.min(EXPLORER.maxLockMs, uptime() * 1000))) {
-    return false;
-  }
-  try {
-    return process.kill(Number(pid), 0);
-  } catch (error) {
-    return codeOf(error) === 'EPERM';
-  }
-}
 
 const running = (): FactoryError => new FactoryError('the explorer runs already');
 
@@ -95,42 +80,28 @@ export class ExploreState {
   async locked<T>(work: () => Promise<T>): Promise<T> {
     await mkdir(this.folder, { recursive: true });
     const lock = join(this.folder, 'lock');
-    const own = `${String(process.pid)} ${String(Date.now())} ${randomUUID()}\n`;
-    this.#own = own;
     await this.#clearStale(lock);
-    try {
-      await writeNew(lock, own);
-    } catch (error) {
-      if (codeOf(error) === 'EEXIST') throw running();
-      throw error;
-    }
-    try {
-      return await work();
-    } finally {
-      if ((await textOf(lock)) === own) await rm(lock, { force: true });
-    }
+    return withLock(
+      lock,
+      () => Promise.resolve(running()),
+      (own) => {
+        this.#own = own;
+        return work();
+      },
+    );
   }
 
-  /** Moves a stale lock away first, so of two that saw it only one goes on. */
+  /**
+   * Also ends a hold longer than the longest night: another program may have the id by now, and
+   * nobody is there at night to look. A night that lost its lock so creates no issue.
+   */
   async #clearStale(lock: string): Promise<void> {
-    const info = await lstatIfAny(lock);
-    if (info === undefined) return;
-    const seen = await textOf(lock);
-    // Empty while it is being written, and for good when that was cut off.
-    if (seen === '' ? Date.now() - info.mtimeMs < EXPLORER.lockWriteMs : holds(seen))
-      throw running();
-    const moved = `${lock}.${randomUUID()}`;
-    try {
-      await rename(lock, moved);
-    } catch (error) {
-      if (codeOf(error) === 'ENOENT') throw running();
-      throw error;
+    const state = await lockState(lock);
+    if (state.kind === 'free') return;
+    let stale = state.kind === 'abandoned' ? state.text : undefined;
+    if (state.kind === 'held' && state.holder?.since !== undefined && !state.holder.elsewhere) {
+      if (Date.now() - state.holder.since >= EXPLORER.maxLockMs) stale = state.text;
     }
-    if ((await textOf(moved)) !== seen) {
-      // Someone else replaced it in between: theirs goes back.
-      await rename(moved, lock);
-      throw running();
-    }
-    await rm(moved, { force: true });
+    if (stale === undefined || !(await removeAbandoned(lock, stale))) throw running();
   }
 }

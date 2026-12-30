@@ -1,5 +1,6 @@
 import { CLAUDE } from 'xype-config';
 
+import { Activity } from '#spine/activity.ts';
 import { assertSubscription, type ClaudeAuth } from '#spine/claude-auth.ts';
 import type { ClaudeModels } from '#spine/claude-models.ts';
 import { needsBox } from '#spine/box-steps.ts';
@@ -21,7 +22,7 @@ import type { GateRunner } from '#spine/gate.ts';
 import type { IssueSource } from '#spine/issues.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { Orchestrator } from '#spine/orchestrator.ts';
-import { skipVerify } from '#spine/owner-decisions.ts';
+import { RUN_LOCK, skipVerify } from '#spine/owner-decisions.ts';
 import type { ProposalHost } from '#spine/proposal-host.ts';
 import type { ClaudeRunner } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
@@ -112,18 +113,24 @@ export async function orchestratorFor(
 ): Promise<Orchestrator> {
   const { wiring } = command;
   const trees = await Worktrees.open(command.root, wiring.xypeHome);
+  const folder = new JobFolder(command.root);
+  const activity = new Activity(folder, command.clock);
   return new Orchestrator({
     spine: command.spine,
-    folder: new JobFolder(command.root),
+    folder,
     trees,
-    runner,
+    activity,
+    runner: activity.watched(runner),
     boxes: wiring.boxes,
     gate: wiring.gate,
     browser: wiring.browser,
     accounts: wiring.accounts,
     host,
     clock: command.clock,
-    report: command.out,
+    report: (line) => {
+      activity.note('step', line);
+      command.out(line);
+    },
     watch: watchedBy(wiring, trees),
     models: await choicesFor(trees, wiring.xypeHome),
   });
@@ -208,9 +215,9 @@ export async function removeFinishedWorktree(
   root: string,
   wiring: FactoryWiring,
 ): Promise<void> {
-  const running = await new JobFolder(root).read(job.id, 'run.lock');
+  const { kind } = await new JobFolder(root).lock(job.id, RUN_LOCK);
   // A run in progress removes the worktree itself when it sees the job finished.
-  if (running === undefined && (job.status === 'done' || job.status === 'rejected')) {
+  if (kind !== 'held' && (job.status === 'done' || job.status === 'rejected')) {
     await (await Worktrees.open(root, wiring.xypeHome)).remove(job.id);
   }
 }

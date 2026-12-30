@@ -26,11 +26,29 @@ function stuck({ job, needsAnswers }: JobDetails): string {
   return 'The factory stopped here and needs you. The last problem says why; once it is solved, try again.';
 }
 
-export function guideOf(details: JobDetails): string {
-  const { job, running } = details;
-  if (running) {
-    return 'The factory is working; the job runs in the terminal. If nothing runs there any more, delete the job’s run.lock file, then Run continues it.';
+const RUNNING =
+  'The factory is working. “Stop” ends the step and keeps the job where it is, so you can start it again later.';
+/** Only that program can stop it; its number finds it in the list of the computer's programs. */
+function runningElsewhere({ holder }: JobDetails): string {
+  if (holder?.elsewhere === true) {
+    return 'The job is held by a program in WSL, a container or on another computer. Stop or recover it there. If that system is gone for good, “recover” on the command line names the file to delete.';
   }
+  if (holder?.pid === process.pid) return 'A decision is being carried out in this window.';
+  const since =
+    holder?.since === undefined ? '' : `, since ${new Date(holder.since).toLocaleString()}`;
+  const who = holder === undefined ? '' : ` (process ${String(holder.pid)}${since})`;
+  return `The factory is working on this job, started in another window or a terminal${who}. It can be stopped only there; a run of a window that was closed ends by itself within about a minute.`;
+}
+const CUT_OFF =
+  'The last run was cut off: the program or the computer ended in the middle of a step. “Recover” checks what that step did and makes the job ready again. It costs nothing.';
+
+export function guideOf(details: JobDetails, canStop = false): string {
+  if (details.running) return canStop ? RUNNING : runningElsewhere(details);
+  return details.cutOff ? CUT_OFF : guideAtRest(details);
+}
+
+function guideAtRest(details: JobDetails): string {
+  const { job } = details;
   if (job.status === 'done') return 'This job is finished.';
   if (job.status === 'rejected') return 'This job was stopped and will not go on.';
   if (job.status === 'needs-human') return stuck(details);

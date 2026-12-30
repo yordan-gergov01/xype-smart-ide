@@ -5,7 +5,9 @@ import type { JobSummary } from 'factory-spine';
 export const GROUPS = ['Needs you', 'Running', 'Ready to run', 'Finished'] as const;
 export type Group = (typeof GROUPS)[number];
 
-export function groupOf({ job, running, held }: JobSummary): Group {
+export function groupOf({ job, running, cutOff, held }: JobSummary): Group {
+  // Also a finished job: the lock it left keeps every other job from running.
+  if (cutOff) return 'Needs you';
   if (job.status === 'done' || job.status === 'rejected') return 'Finished';
   if (running) return 'Running';
   if (held !== undefined || job.status !== 'active') return 'Needs you';
@@ -19,8 +21,9 @@ export const STAGE_NAMES: Readonly<Partial<Record<JobSummary['job']['stage'], st
 };
 
 /** Where the job is, in a few words. */
-export function stateOf({ job, held, needsAnswers }: JobSummary): string {
+export function stateOf({ job, cutOff, held, needsAnswers }: JobSummary): string {
   const stage = STAGE_NAMES[job.stage] ?? job.stage;
+  if (cutOff) return `${stage}: cut off`;
   if (job.status === 'rejected') return `stopped at ${stage}`;
   if (job.status === 'done') return 'done';
   if (held !== undefined) return `${stage}: held`;

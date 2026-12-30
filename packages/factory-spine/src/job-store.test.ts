@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -53,8 +54,14 @@ describe('FsJobStore files', () => {
     const root = await tempRoot();
     const store = new FsJobStore(root);
     await store.create(newJob(1, T0));
-    await writeFile(join(jobDir(root), 'job.lock'), '4242\n');
+    await writeFile(join(jobDir(root), 'job.lock'), `${String(process.pid)}\n`);
     await expect(store.update('issue-1', (j) => j)).rejects.toThrow(JobLockedError);
+    // Left by a program that is gone.
+    await writeFile(
+      join(jobDir(root), 'job.lock'),
+      `${String(spawnSync(process.execPath, ['-e', '']).pid)} 1000 x\n`,
+    );
+    expect((await store.update('issue-1', (j) => j)).id).toBe('issue-1');
   });
 
   it('retries a rename the operating system refuses for a moment', async () => {

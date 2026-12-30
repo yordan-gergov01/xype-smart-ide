@@ -14,6 +14,7 @@ import {
   type FactoryCommand,
   type FactoryWiring,
 } from '#spine/cli-run.ts';
+import { recover } from '#spine/cli-recover.ts';
 import { retroCommand } from '#spine/cli-retro.ts';
 import { showScores } from '#spine/cli-scores.ts';
 import { describeChecks, overlayFor, overlayWith, setUpProject } from '#spine/cli-setup.ts';
@@ -27,6 +28,7 @@ import { initProject } from '#spine/init.ts';
 import { serializeJob } from '#spine/job-file.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { assertNothingRuns } from '#spine/owner-decisions.ts';
+import { PANEL_COMMANDS, PANEL_WORD, panelSide, type PanelSide } from '#spine/panel-channel.ts';
 import { Spine } from '#spine/spine.ts';
 import { stopHandler } from '#spine/stop-signals.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
@@ -80,6 +82,7 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   finish-unverified <id>       close merged work whose criteria are not all proven (human)
   save-test-account            keep a test account for the browser checks (human)
   forget-test-account          delete it from this machine (human)
+  recover <id>                 make a job ready again whose run was cut off (human)
   resume <id>                  resume a job that needs a human, or answer intake (human)
   cancel <id>                  stop a job (human)
 `;
@@ -229,6 +232,8 @@ const PROJECT_COMMANDS: ReadonlyMap<string, (command: FactoryCommand) => Promise
 /** The commands that need the real adapters; undefined for the others. */
 async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | undefined> {
   const { command, arg } = parsed;
+  // Before the check below, which refuses while the lock it removes is there.
+  if (command === 'recover') return recover(required(arg, '<id>'), wiring);
   if (CHANGES_JOBS.has(command)) await refuseUnsafeStart(parsed, wiring);
   if (command === 'create') {
     wiring.out(jobLine(await createFromIssue(issueNumber(arg), wiring)));
@@ -278,24 +283,57 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
   }
 }
 
-if (import.meta.main) {
+/** The command line as a program: in a terminal, or started by the IDE's panel. */
+async function program(words: readonly string[]): Promise<number> {
   const stop = new AbortController();
+  let say = (text: string): void => {
+    process.stderr.write(`${text}\n`);
+  };
   // The first Ctrl+C or SIGTERM stops the running stage: no claude keeps running on the
   // user's plan.
   const onSignal = stopHandler({
     abort: () => {
       stop.abort();
     },
-    say: (text) => process.stderr.write(`${text}\n`),
+    say: (text) => {
+      say(text);
+    },
     end: (code) => process.exit(code),
     now: () => performance.now(),
   });
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, onSignal);
-  process.exitCode = await main(process.argv.slice(2), {
-    out: (text) => process.stdout.write(`${text}\n`),
-    err: (text) => process.stderr.write(`${text}\n`),
-    interactive: process.stdin.isTTY && process.stdout.isTTY,
-    cwd: process.cwd(),
-    wiring: realWiring(process.env, stop.signal),
-  });
+  const wiring = realWiring(process.env, stop.signal);
+  const cwd = process.cwd();
+  if (words[0] !== PANEL_WORD) {
+    const out = (text: string): boolean => process.stdout.write(`${text}\n`);
+    const interactive = process.stdin.isTTY && process.stdout.isTTY;
+    return main(words, { out, err: say, interactive, cwd, wiring });
+  }
+  if (!PANEL_COMMANDS.has(words[1] ?? '')) {
+    say(`${PANEL_WORD} is only for ${[...PANEL_COMMANDS].join(', ')}`);
+    return 2;
+  }
+  let panel: PanelSide;
+  try {
+    panel = panelSide(process, onSignal);
+  } catch (error) {
+    if (!(error instanceof FactoryError)) throw error;
+    say(error.message);
+    return 2;
+  }
+  say = panel.say;
+  const asked = { ...wiring, ...panel.questions };
+  try {
+    return await main(words.slice(1), {
+      out: say,
+      err: say,
+      interactive: true,
+      cwd,
+      wiring: asked,
+    });
+  } finally {
+    await panel.finish();
+  }
 }
+
+if (import.meta.main) process.exitCode = await program(process.argv.slice(2));

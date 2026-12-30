@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { DOCUMENTS } from 'xype-config';
 
 import { JobLockedError, UnsafePathError } from '#spine/errors.ts';
-import { codeOf, lstatIfAny, readIfAny, renameOver, writeNew } from '#spine/fs-paths.ts';
+import { lstatIfAny, readIfAny, renameOver, writeNew } from '#spine/fs-paths.ts';
+import { lockedHow, lockState, withLock, type LockState } from '#spine/held-lock.ts';
 import { assertJobId } from '#spine/job.ts';
 
 /** Lowercase names in lowercase folders: no `..`, no absolute paths, no drive letters. */
@@ -69,20 +70,19 @@ export class JobFolder {
     await rm(path, { recursive: true, force: true });
   }
 
+  /** Whether somebody holds `<name>`, or left it behind. */
+  async lock(id: string, name: string): Promise<LockState> {
+    const path = this.path(id, name);
+    await this.#folders(id, name, false);
+    return lockState(path);
+  }
+
   /** Holds `<name>` (created exclusively) while `work` runs, so two runs never interleave. */
   async locked<T>(id: string, name: string, work: () => Promise<T>): Promise<T> {
     const path = await this.#prepare(id, name);
-    try {
-      await writeNew(path, `${String(process.pid)}\n`);
-    } catch (error) {
-      if (codeOf(error) === 'EEXIST') throw new JobLockedError(id, path);
-      throw error;
-    }
-    try {
-      return await work();
-    } finally {
-      await rm(path, { force: true });
-    }
+    const taken = async (): Promise<Error> =>
+      new JobLockedError(id, path, lockedHow(await lockState(path)));
+    return withLock(path, taken, work);
   }
 
   async #prepare(id: string, name: string): Promise<string> {

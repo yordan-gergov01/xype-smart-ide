@@ -15,10 +15,11 @@ import {
   checkStageRun,
   claudeArgs,
   type ClaudeRunner,
+  type OnTool,
   type StageResult,
   type StageRun,
 } from '#spine/runner.ts';
-import { SessionReader } from '#spine/stream-json.ts';
+import { SessionReader, type SessionOptions } from '#spine/stream-json.ts';
 
 /** What to start: the user's `claude`, or `node fake-claude.mjs` in tests. */
 export interface Executable {
@@ -114,7 +115,7 @@ export class ClaudeProcessRunner implements ClaudeRunner {
     this.#graceMs = options.graceMs ?? CLAUDE.graceMs;
   }
 
-  async run(stage: StageRun, signal: AbortSignal): Promise<StageResult> {
+  async run(stage: StageRun, signal: AbortSignal, onTool?: OnTool): Promise<StageResult> {
     const args = [...this.#executable.args, ...claudeArgs(stage, guardFor(stage))];
     const group = await openProcessGroup();
     try {
@@ -124,6 +125,7 @@ export class ClaudeProcessRunner implements ClaudeRunner {
       return await new Watch(child, signal, {
         graceMs: this.#graceMs,
         boxed: stage.box !== undefined,
+        onTool,
       }).result();
     } finally {
       await group.end();
@@ -151,9 +153,9 @@ class Watch {
   constructor(
     child: ChildProcess,
     signal: AbortSignal,
-    { graceMs, boxed }: { readonly graceMs: number; readonly boxed: boolean },
+    { graceMs, ...session }: SessionOptions & { readonly graceMs: number },
   ) {
-    this.#reader = new SessionReader({ boxed });
+    this.#reader = new SessionReader(session);
     this.#child = child;
     this.#signal = signal;
     this.#graceMs = graceMs;

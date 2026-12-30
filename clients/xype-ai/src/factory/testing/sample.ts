@@ -23,6 +23,8 @@ export function sampleJob(
     },
     title: 'Greet',
     running: false,
+    holder: undefined,
+    cutOff: false,
     held: undefined,
     needsAnswers: false,
     canSendSpecBack: false,

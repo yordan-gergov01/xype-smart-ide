@@ -1,5 +1,5 @@
-// The commands that spend the person's Claude plan run in a terminal they see: the command
-// line shows the plan and asks there, and Ctrl+C stops it.
+// What still needs a terminal: the project's setup and Claude's own sign-in, which both ask for
+// typed words. Runs do not (runs.ts).
 
 import { join } from 'node:path';
 

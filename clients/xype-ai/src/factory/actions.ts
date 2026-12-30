@@ -5,6 +5,8 @@ import type { JobDetails, JobSummary } from 'factory-spine';
 
 export const ACTIONS = {
   run: 'Run',
+  stop: 'Stop',
+  recover: 'Recover',
   approve: 'Approve spec',
   answer: 'Send answers',
   resume: 'Try again',
@@ -44,6 +46,8 @@ const endOf = ({ job }: JobSummary): ActionId => (job.stage === 'verify' ? 'fini
 /** The next step comes first; a running or finished job has none. */
 export function actionsOf(summary: JobSummary): readonly ActionId[] {
   const { status } = summary.job;
+  // Before anything else, the run that was cut off is looked at.
+  if (summary.cutOff) return ['recover'];
   if (summary.running || status === 'done' || status === 'rejected') return [];
   // Nothing goes on until a person has looked at what changed.
   const end = endOf(summary);
@@ -51,11 +55,18 @@ export function actionsOf(summary: JobSummary): readonly ActionId[] {
   return [...nextSteps(summary), ...(summary.canSendSpecBack ? (['send-back'] as const) : []), end];
 }
 
-/** Every button of the job's page, with the ones that only show something before the last. */
-export function offeredActions(details: JobDetails, hasChanges: boolean): readonly ActionId[] {
+/**
+ * Every button of the job's page, with the ones that only show something before the last.
+ * `canStop`: the job runs, and this window started it.
+ */
+export function offeredActions(
+  details: JobDetails,
+  { hasChanges, canStop }: { readonly hasChanges: boolean; readonly canStop: boolean },
+): readonly ActionId[] {
   const actions = actionsOf(details);
   const end = endOf(details);
   return [
+    ...(canStop ? (['stop'] as const) : []),
     ...actions.filter((action) => action !== end),
     // Only where the project names an address for pull requests, while this one can be merged.
     ...(details.preview !== undefined && actions.includes('merge') ? (['check'] as const) : []),

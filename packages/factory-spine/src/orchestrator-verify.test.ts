@@ -2,10 +2,12 @@ import { readdir } from 'node:fs/promises';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { Activity, ACTIVITY_FILE, activityLines } from '#spine/activity.ts';
 import { BrowserCheckError } from '#spine/errors.ts';
 import { finishUnverified } from '#spine/owner-decisions.ts';
 import { SAMPLE_CHECKS } from '#spine/testing/fake-agents.ts';
 import { FakeBrowserChecker, type CheckScript } from '#spine/testing/fake-browser-checker.ts';
+import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
 import {
   agentsRun,
@@ -47,12 +49,18 @@ function scripted(...scripts: CheckScript[]) {
 describe('the verify stage', { timeout: 120_000 }, () => {
   it('checks the merged change in a real browser and ends the job', async () => {
     const browser = testChecker();
-    const { orchestrator, trees, agents, job } = await throughMerge({ browser });
+    const activity = new Activity(folder, new FakeClock());
+    const { orchestrator, trees, agents, job } = await throughMerge({ browser, activity });
     expect([job.stage, job.status]).toEqual(['verify', 'active']);
     const after = await orchestrator.run(ID, live());
     expect([after.stage, after.status]).toEqual(['verify', 'done']);
     expect(after.history.at(-1)?.event).toBe('verify.passed');
     expect(await report()).toMatch(/^RESULT: every criterion passed\n[^]*## C1: passed/);
+    const now = activityLines((await folder.read(ID, ACTIVITY_FILE)) ?? '')
+      .filter(({ kind }) => kind === 'now')
+      .map(({ text }) => text.replace(/ \(.*/, ''));
+    const browserAtWork = 'the browser checks the change';
+    expect(now).toEqual(['the verify step', browserAtWork, 'verifier works', browserAtWork]);
     expect(agents.inputs.get('verifier')).toEqual([
       ['build.md', 'changed-files.txt', 'changes.diff', 'project-docs.md', 'spec.md'],
     ]);

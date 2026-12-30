@@ -1,6 +1,13 @@
 // The spine's public interface (rule 03); other packages import only from here.
 export { systemClock, type Clock } from '#spine/clock.ts';
 export {
+  ACTIVITY_FILE,
+  activityLines,
+  type ActivityKind,
+  type ActivityLine,
+} from '#spine/activity.ts';
+export { PANEL_WORD, type FromPanel, type FromProgram } from '#spine/panel-channel.ts';
+export {
   BrowserCheckError,
   ClaudeAuthError,
   CodeHostError,

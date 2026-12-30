@@ -257,18 +257,21 @@ describe('the decisions that carry text', { timeout: 60_000 }, () => {
   it('refuses a decision during a run or a job change, and keeps the notes as they were', async () => {
     await cli(['run', 'issue-5']);
     const change = ['request-spec-changes', 'issue-5'];
-    await writeFile(jobFile('run.lock'), '1\n');
+    await writeFile(jobFile('run.lock'), `${String(process.pid)}\n`);
     expect(await cli(['approve-spec', 'issue-5'])).toBe(1);
     expect(await cli(change, { text: 'More.' })).toBe(1);
     await rm(jobFile('run.lock'));
-    await writeFile(jobFile('job.lock'), '1\n');
+    await writeFile(jobFile('job.lock'), `${String(process.pid)}\n`);
     expect(await cli(change, { text: 'More.' })).toBe(1);
     expect(await readFile(jobFile('owner-notes.md'), 'utf8')).toBe('');
   });
 
   it('changes no job while another one runs', async () => {
     await new Spine(new FsJobStore(repo), new FakeClock()).create(6);
-    await writeFile(join(repo, '.factory', 'jobs', 'issue-6', 'run.lock'), '1\n');
+    await writeFile(
+      join(repo, '.factory', 'jobs', 'issue-6', 'run.lock'),
+      `${String(process.pid)}\n`,
+    );
     for (const command of ['cancel', 'resume', 'approve-spec']) {
       expect(await cli([command, 'issue-5'])).toBe(1);
       expect(err.at(-1)).toContain('issue-6 is running');

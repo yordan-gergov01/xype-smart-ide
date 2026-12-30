@@ -123,7 +123,7 @@ describe('approving a spec', () => {
   });
 
   it('refuses every decision while a job runs', async () => {
-    await writeFile(folder.path(id, 'run.lock'), '1\n');
+    await writeFile(folder.path(id, 'run.lock'), `${String(process.pid)}\n`);
     const all: Decision[] = [
       { kind: 'approve', id, seen: SPEC },
       { kind: 'send-back', id, text: 'x' },

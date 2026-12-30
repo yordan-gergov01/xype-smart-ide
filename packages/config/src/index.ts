@@ -57,6 +57,10 @@ export const JOBS = /* @__PURE__ */ settings({
    * Measured on this repository: 14 of its 272 code files have as many.
    */
   wideUse: 10,
+  /** Lines one run notes for the person who watches; who works now and how it ended always. */
+  activityLines: 2000,
+  /** The size of the whole record, far below what is read of a job's file. */
+  activityBytes: 512 * KIB,
   /** The files with the most users a person is told to read first. */
   readFirst: 10,
 });
@@ -202,6 +206,8 @@ export const PROGRAMS = /* @__PURE__ */ settings({
   accountTimeoutMs: 30 * SECOND,
   /** For a program that only has to say that it works. */
   helloTimeoutMs: 10 * SECOND,
+  /** A lock that is still not whole after this was cut off while it was written. */
+  lockWriteMs: MINUTE,
   /** Tries while Windows holds a file that is replaced. */
   renameTries: 5,
   /** Tries while Windows holds a folder that is removed; a worktree is large. */
@@ -327,7 +333,6 @@ export const EXPLORER = /* @__PURE__ */ settings({
   maxSummary: 1000,
   /** A night may take four hours, and then creates its issues. */
   maxLockMs: 5 * HOUR,
-  lockWriteMs: MINUTE,
 });
 
 /** `retro`, and the proposals it shares with the explorer. */
@@ -395,6 +400,8 @@ export const PANEL = /* @__PURE__ */ settings({
   jobsShown: 10,
   maxTitle: 200,
   maxText: 20_000,
+  /** The newest lines of what a run does, on the job's page. */
+  activityShown: 200,
   /** The end of a log on a job's page, in lines, and lines that look like trouble. */
   logTail: 40,
   maxTrouble: 20,

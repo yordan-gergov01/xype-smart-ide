@@ -5,6 +5,7 @@ import { beforeEach, expect, it } from 'vitest';
 
 import type { Job } from 'factory-spine';
 
+import { activityUpdate } from './activity-view.ts';
 import { jobPage } from './page.ts';
 import { openPage, type Part, type ShownPage } from './testing/dom.ts';
 import { sampleDetails, sampleJob } from './testing/sample.ts';
@@ -25,7 +26,7 @@ function draw(job: Partial<Job> = {}): void {
   );
   const documents = ['spec.md', 'issue.md'].map((name) => ({ name, title: name, text: name }));
   const details = sampleDetails(spec, { documents });
-  shown = openPage(jobPage({ nonce: 'n', details, hasChanges: true }), {
+  shown = openPage(jobPage({ nonce: 'n', details, hasChanges: true, activity: [] }), {
     getState: () => state,
     setState: (kept) => (state = structuredClone(kept)),
     postMessage: (message) => sent.push(message),
@@ -83,4 +84,19 @@ it('sends an action with the words, and nothing for reading', () => {
   expect(sent).toEqual([]);
   click('[data-action="send-back"]');
   expect(sent).toEqual([{ page: 'n', action: 'send-back', text: 'smaller' }]);
+});
+
+it('takes new lines of a run without being drawn again', () => {
+  const lines = [{ at: '', kind: 'step', text: 'first' }] as const;
+  const details = sampleDetails(sampleJob({ stage: 'build' }, { running: true }));
+  shown = openPage(jobPage({ nonce: 'n', details, hasChanges: false, activity: lines }), {
+    getState: () => state,
+    setState: () => undefined,
+    postMessage: (message) => sent.push(message),
+  });
+  const more = [...lines, { at: '', kind: 'tool', text: 'reads <i>' }] as const;
+  shown.dispatchEvent(new shown.MessageEvent('message', { data: activityUpdate(more, true) }));
+  expect(all('.activity li').map(({ textContent }) => textContent)).toEqual(['first', 'reads <i>']);
+  shown.dispatchEvent(new shown.MessageEvent('message', { data: {} }));
+  expect(all('.activity li')).toHaveLength(2);
 });

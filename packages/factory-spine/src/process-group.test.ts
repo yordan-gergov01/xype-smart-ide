@@ -1,4 +1,4 @@
-import { execFile, type ChildProcess } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -99,6 +99,26 @@ describe('a process group', { timeout: 60_000 }, () => {
     const error = await new Promise<NodeJS.ErrnoException>((done) => never.once('error', done));
     expect(error.code).toBe('ENOENT');
     await other.end();
+  });
+
+  it('ends when the spine itself is killed in the middle of a step', async () => {
+    const { marker, script } = lateWrite();
+    const module = JSON.stringify(new URL('./process-group.ts', import.meta.url).href);
+    const spine =
+      `const { openProcessGroup } = await import(${module});` +
+      'const group = await openProcessGroup();' +
+      `await group.start({ file: process.execPath, args: ['-e', ${JSON.stringify(leave(script) + '; setInterval(() => {}, 1000)')}], cwd: process.cwd(), env: process.env });` +
+      "console.log('started'); setInterval(() => {}, 1000);";
+    const child = spawn(process.execPath, ['--input-type=module', '-e', spine], {
+      stdio: ['ignore', 'pipe', 'inherit'],
+      cwd: join(import.meta.dirname, '..'),
+    });
+    await once(child.stdout, 'data');
+    await sleep(500);
+    child.kill('SIGKILL');
+    await once(child, 'exit');
+    await sleep(4000);
+    expect(existsSync(marker)).toBe(false);
   });
 
   it.runIf(windows)('refuses the result when the step ended the helper', async () => {

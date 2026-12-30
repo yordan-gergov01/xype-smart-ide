@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 
 import { refuseHeld } from '#spine/cut-off-steps.ts';
-import { FactoryError, StageOutputError } from '#spine/errors.ts';
+import { FactoryError, JobLockedError, StageOutputError } from '#spine/errors.ts';
+import { lockedHow } from '#spine/held-lock.ts';
 import { loadBase } from '#spine/job-base.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
 import type { Job } from '#spine/job.ts';
@@ -20,7 +21,7 @@ export const PREVIOUS_SPEC = 'previous-spec.md';
 
 const SPEC = 'spec.md';
 /** Held for every decision, so none lands in the middle of a run or of another decision. */
-const LOCK = 'run.lock';
+export const RUN_LOCK = 'run.lock';
 
 export function digestOf(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
@@ -41,10 +42,10 @@ export async function assertNothingRuns(
   own?: string,
 ): Promise<void> {
   for (const { id } of await spine.list()) {
-    if (id !== own && (await folder.read(id, LOCK)) !== undefined) {
-      throw new FactoryError(
-        `${id} is running; stop it or wait. If nothing runs, delete .factory/jobs/${id}/${LOCK}`,
-      );
+    if (id === own) continue;
+    const state = await folder.lock(id, RUN_LOCK);
+    if (state.kind !== 'free') {
+      throw new JobLockedError(id, folder.path(id, RUN_LOCK), lockedHow(state));
     }
   }
 }
@@ -55,7 +56,7 @@ export function whileNothingRuns<T>(
   id: string,
   work: () => Promise<T>,
 ): Promise<T> {
-  return folder.locked(id, LOCK, async () => {
+  return folder.locked(id, RUN_LOCK, async () => {
     await assertNothingRuns(spine, folder, id);
     return work();
   });
@@ -171,7 +172,7 @@ export async function skipVerify(
   id: string,
 ): Promise<Job | undefined> {
   if (!waitsForVerify(await spine.get(id))) return undefined;
-  return folder.locked(id, LOCK, async () => {
+  return folder.locked(id, RUN_LOCK, async () => {
     await assertNothingRuns(spine, folder, id);
     await refuseHeld(folder, id, await spine.list());
     return waitsForVerify(await spine.get(id)) ? skip(spine, folder, id) : undefined;

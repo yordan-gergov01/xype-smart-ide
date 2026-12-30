@@ -57,7 +57,7 @@ A stage changed something outside its worktree (git hooks or config, a branch, a
 
 ## If the terminal was closed or the spine was killed
 
-`run` says the job is locked: check that no factory command still runs, then delete the `run.lock` it names and `run` again. The first command that runs or changes a job then compares the job folders, git hooks and config with what they were when the cut-off step began, and holds every job that was touched.
+`run` says the job is locked: press "Recover" on the job's page, or run `xype-factory recover <id>`; it refuses while a factory command still runs. Then `run` again. The first command that runs or changes a job then compares the job folders, git hooks and config with what they were when the cut-off step began, and holds every job that was touched.
 
 ## After
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { actionsOf, offeredActions } from './actions.ts';
-import { board, stateOf } from './board.ts';
+import { board, groupOf, stateOf } from './board.ts';
 import { parseRequest } from './request.ts';
 import { sampleDetails, sampleJob } from './testing/sample.ts';
 
@@ -23,6 +23,8 @@ const held = sampleJob(
 );
 const done = sampleJob({ id: 'issue-9', stage: 'merge', status: 'done' });
 const stopped = sampleJob({ id: 'issue-10', status: 'rejected' });
+
+const NOTHING = { hasChanges: false, canStop: false };
 
 describe('board', () => {
   it('groups jobs by who has to act, and leaves empty groups out', () => {
@@ -71,13 +73,33 @@ describe('actionsOf', () => {
   });
 });
 
+describe('a run that was cut off', () => {
+  const cut = sampleJob({ stage: 'build' }, { cutOff: true });
+  // The lock of a finished job still keeps the others from running.
+  const done = sampleJob({ stage: 'verify', status: 'done' }, { cutOff: true });
+
+  it('needs the person, who can only recover it', () => {
+    expect([groupOf(cut), stateOf(cut)]).toEqual(['Needs you', 'build: cut off']);
+    expect(actionsOf(cut)).toEqual(['recover']);
+    expect([groupOf(done), stateOf(done)]).toEqual(['Needs you', 'verify: cut off']);
+    const waits = sampleJob({ stage: 'merge', status: 'waiting-human' }, { cutOff: true });
+    expect(actionsOf(waits)).toEqual(['recover']);
+  });
+});
+
 describe('offeredActions', () => {
+  it('stops only a run of this window', () => {
+    const details = sampleDetails(running);
+    expect(offeredActions(details, { hasChanges: false, canStop: true })).toEqual(['stop']);
+    expect(offeredActions(details, NOTHING)).toEqual([]);
+  });
+
   it('offers the checks before the merge only where there is an address for them', () => {
     const preview = 'Browser checks before the merge: not run.';
-    expect(offeredActions(sampleDetails(merge, { preview }), false)).toContain('check');
-    expect(offeredActions(sampleDetails(merge), false)).not.toContain('check');
+    expect(offeredActions(sampleDetails(merge, { preview }), NOTHING)).toContain('check');
+    expect(offeredActions(sampleDetails(merge), NOTHING)).not.toContain('check');
     for (const other of [held, running, done, spec]) {
-      expect(offeredActions(sampleDetails(other, { preview }), false)).not.toContain('check');
+      expect(offeredActions(sampleDetails(other, { preview }), NOTHING)).not.toContain('check');
     }
   });
 });

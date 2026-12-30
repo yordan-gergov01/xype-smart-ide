@@ -75,7 +75,11 @@ _Avoid_: retrospective, self-improvement
 
 **Integrity check**: the snapshot the spine takes around every agent run and gate (shared git hooks and config, refs other than the job's branch, the job folder); a change the spine did not make fails the stage.
 
-**Run lock**: `run.lock` in the job folder, held while `run` works on a job.
+**Run lock**: `run.lock` in the job folder, held while `run` works on a job or a person's decision is taken. It names its process and the time.
+
+**Abandoned lock**: a lock whose process is gone, or that was written when the computer had been running for longer than now. `recover` removes it and compares the step that was cut off (ADR-0060).
+
+**Activity**: `activity.jsonl` in the job folder, what the last run did line by line: the spine's steps and the tools agents used, never their text (ADR-0060).
 
 **Sign-in method**: what `claude auth status` reports as `authMethod`; the factory runs only on `claude.ai`, the user's own subscription.
 
@@ -137,7 +141,7 @@ _Avoid_: retrospective, self-improvement
 
 **Job lock**: `job.lock` next to the job file, held by the spine while it changes a job, so two processes never fork it.
 
-**Human event**: a transition only a person may cause (approve or send back a spec, record the merge, close merged work that is not proven, resume, cancel); the CLI accepts it only at an interactive terminal.
+**Human event**: a transition only a person may cause (approve or send back a spec, record the merge, close merged work that is not proven, resume, cancel); the CLI accepts it only from a person: at an interactive terminal, or in a dialog of the IDE.
 
 **Needs-human**: the state of a job the factory cannot finish on its own: unclear intake, failed review rounds, or an escalation.
 

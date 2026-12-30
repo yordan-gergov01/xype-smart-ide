@@ -11,7 +11,7 @@ Code does leave the developer's machine: the user's own Claude Code sends what i
 | Place | Holds | Never holds |
 |---|---|---|
 | The project's working tree and worktrees | Code, the overlay `.factory/` | — |
-| `.factory/jobs/<id>/` (git-ignored) | `job.json`, intake, spec, build notes, reviews, evidence drafts, stage logs, browser checks and their results | Claude credentials; the test account's name or password; text, pictures or addresses of the pages a browser check saw |
+| `.factory/jobs/<id>/` (git-ignored) | `job.json`, intake, spec, build notes, reviews, evidence drafts, stage logs, what the last run did (tools, and names of files and commands, never contents), browser checks and their results | Claude credentials; the test account's name or password; text, pictures or addresses of the pages a browser check saw |
 | The pull request | The code change as one commit; the evidence record: the approved spec, stages, verdicts, coverage, findings, risk reasons | Transcripts, the gate's log, earlier builds; the user's own folder names are replaced in the evidence (best effort), not in the code |
 | Claude Code (the user's) | Its own session transcripts and credentials, in its own config folder | — (XYPE never reads its credentials; Claude's own sign-in token in the environment is passed to `claude` unread; variables that name a sign-in to anything else are not passed on) |
 | The IDE's own windows: *Setup*, the home page, the account menu and the messages around a sign-in | The address of the signed-in Claude account, in memory only, as `claude auth status` names it. Another extension installed in the IDE could ask `xype.factory.claude` for it | The address in a file, a log, the command line's output or the hub |

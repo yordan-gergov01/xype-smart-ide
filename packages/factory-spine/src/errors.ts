@@ -53,14 +53,23 @@ export class JobExistsError extends FactoryError {
   }
 }
 
+/** Held by a program here, left behind, or held in a system whose programs cannot be seen. */
+export type LockedHow = 'held' | 'abandoned' | 'elsewhere';
+
+const LOCKED: Readonly<Record<LockedHow, (id: string, lock: string) => string>> = {
+  held: (id) => `${id} is running, or changed by another program just now; stop it or wait`,
+  abandoned: (id) => `the last run of ${id} was cut off; recover ${id} makes it ready again`,
+  elsewhere: (id, lock) =>
+    `${id} is held by a program in WSL, a container or on another computer: stop or recover it ` +
+    `there. Only when that system is gone for good, delete ${lock}`,
+};
+
 export class JobLockedError extends FactoryError {
   override name = 'JobLockedError';
   readonly lockPath: string;
 
-  constructor(jobId: string, lockPath: string) {
-    super(
-      `Job ${jobId} is locked by another xype-factory process. If none is running, remove ${lockPath}.`,
-    );
+  constructor(jobId: string, lockPath: string, how: LockedHow = 'held') {
+    super(LOCKED[how](jobId, lockPath));
     this.lockPath = lockPath;
   }
 }
