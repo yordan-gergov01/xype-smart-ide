@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { RunnerAbortedError, RunnerError, RunnerRefusedError } from '#spine/errors.ts';
 import type { ClaudeRunner, StageRun } from '#spine/runner.ts';
+import type { ToolUse } from '#spine/tool-use.ts';
 
 export type Recording =
   | 'success'
@@ -55,6 +56,16 @@ export function runnerContract(name: string, make: (recording: Recording) => Cla
         durationMs: 1234,
         estimatedCostUsd: 0.0123,
       });
+    });
+
+    it('tells of the tools as they are used, never what is in them', async () => {
+      const uses: ToolUse[] = [];
+      await make('success').run(SAMPLE_STAGE, live(), (use) => uses.push(use));
+      expect(uses).toEqual([
+        { tool: 'Edit', path: 'src/a.ts' },
+        { tool: 'mcp__box__run', command: 'test' },
+        { tool: 'Grep', path: 'src' },
+      ]);
     });
 
     it.each([

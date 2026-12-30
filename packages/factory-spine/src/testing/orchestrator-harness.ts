@@ -10,6 +10,7 @@ import type { BrowserChecker } from '#spine/browser-checker.ts';
 import type { GateRunner } from '#spine/gate.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { Orchestrator } from '#spine/orchestrator.ts';
+import type { Activity } from '#spine/activity.ts';
 import { approveSpec, recordMerge, specToApprove } from '#spine/owner-decisions.ts';
 import { Spine } from '#spine/spine.ts';
 import { fakeAgents, type Answers, type FakeAgentsOptions } from '#spine/testing/fake-agents.ts';
@@ -61,10 +62,12 @@ export interface Setup {
   readonly browser?: BrowserChecker;
   readonly accounts?: TestAccountStore;
   readonly boxes?: FakeBoxes;
+  readonly activity?: Activity;
 }
 
 export async function factory(setup: Setup = {}) {
   const agents = fakeAgents(setup.answers ?? {}, setup.agents);
+  const { activity } = setup;
   const runner = new FakeRunner(recordingPath(setup.recording ?? 'success'), agents.act);
   let gateCalls = 0;
   const scripts = setup.gate ?? ['pass'];
@@ -77,7 +80,8 @@ export async function factory(setup: Setup = {}) {
       spine,
       folder,
       trees,
-      runner,
+      runner: activity?.watched(runner) ?? runner,
+      ...(activity !== undefined && { activity }),
       boxes,
       gate: used,
       browser: setup.browser ?? new FakeBrowserChecker(),

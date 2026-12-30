@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { dashboardPage } from '@/dashboard/page.ts';
 
@@ -128,14 +128,14 @@ async function committedProject(name: string): Promise<string> {
 
 /** Enough of `vscode` to activate; it records what the extension registers. */
 const VSCODE_STUB = `
-const made = { commands: [], views: [], contexts: [], panels: [], run: {}, settings: {}, changed: [], opened: [], picks: [], offered: [], typed: '' };
+const made = { asked: [], output: [], commands: [], views: [], contexts: [], panels: [], run: {}, settings: {}, changed: [], opened: [], picks: [], offered: [], typed: '' };
 const panel = () => {
   const on = { gone: [], heard: [] };
   return {
     on, posted: [], visible: true, reveals: 0,
     reveal() { this.reveals += 1; },
     dispose() { const gone = on.gone.splice(0); this.gone = true; for (const tell of gone) tell(); },
-    onDidDispose: (tell) => { on.gone.push(tell); }, onDidChangeViewState: () => {},
+    onDidDispose: (tell) => { on.gone.push(tell); }, onDidChangeViewState: (tell) => { on.seen = tell; },
     webview: {
       html: '', cspSource: 'https://ide.example',
       asWebviewUri: ({ fsPath }) => 'https://ide.example/' + fsPath.split(/[\\\\/]/).slice(-2).join('/'),
@@ -155,17 +155,19 @@ module.exports = {
   RelativePattern: class {},
   TreeItem: class { constructor(label) { this.label = label; } },
   ThemeIcon: class {},
-  ProgressLocation: { Window: 10 },
+  ProgressLocation: { Window: 10, Notification: 15 },
   TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
   window: {
     createTreeView: (id, options) => { made.views.push([id, options.treeDataProvider]); return new Disposable(); },
     createWebviewPanel: () => { made.panels.push(panel()); return made.panels.at(-1); },
     onDidCloseTerminal: () => new Disposable(),
+    createOutputChannel: () => ({ appendLine: (text) => { made.output.push(text); }, dispose() {} }),
     onDidChangeWindowState: () => new Disposable(),
     withProgress: (options, work) => work(),
     setStatusBarMessage: () => new Disposable(),
     showInputBox: async () => made.typed,
     showQuickPick: async (given) => { const items = await given; made.offered.push(items.map(({ label }) => label)); const pick = made.picks.shift(); return items.find(({ label }) => label === pick); },
+    showWarningMessage: async (text, { detail }, yes) => { made.asked.push([text, detail]); return made.picks.shift() === yes ? yes : undefined; },
     showInformationMessage: async (text) => { made.contexts.push(text); },
     showErrorMessage: (text) => { made.contexts.push(text); },
   },
@@ -187,6 +189,7 @@ interface Panel {
   readonly on: {
     readonly heard: ((message: unknown) => void)[];
     posted?: (message: unknown) => void;
+    seen?: (change: unknown) => void;
   };
   readonly webview: { readonly html: string };
   readonly reveals: number;
@@ -195,6 +198,10 @@ interface Panel {
 }
 interface Stub {
   made: {
+    /** Every question with what stands below it. */
+    asked: [string, string][];
+    /** What the factory's commands said. */
+    output: string[];
     commands: string[];
     views: [string, Tree][];
     contexts: unknown[];
@@ -237,7 +244,7 @@ describe('the extension', () => {
   });
 
   const remembered = new Map<string, unknown>();
-  const activate = (folder: string | undefined): Tree => {
+  const activate = (folder: string | undefined, extensionPath = place): Tree => {
     vscode.workspace.workspaceFolders =
       folder === undefined ? undefined : [{ uri: { scheme: 'file', fsPath: folder } }];
     const secrets = { get: () => Promise.resolve(undefined) };
@@ -245,7 +252,7 @@ describe('the extension', () => {
       get: (name: string) => remembered.get(name),
       update: (name: string, value: unknown) => Promise.resolve(void remembered.set(name, value)),
     };
-    extension.activate({ subscriptions: [], extensionPath: place, secrets, globalState });
+    extension.activate({ subscriptions: [], extensionPath, secrets, globalState });
     const tree = vscode.made.views.at(-1)?.[1];
     if (tree === undefined) throw new Error('no view');
     return tree;
@@ -294,6 +301,77 @@ describe('the extension', () => {
     expect(tree.getTreeItem(broken).label).toBe('The jobs cannot be read');
     expect(tree.getTreeItem(broken).description).toContain('job.json');
   });
+
+  it('runs a job in a program of its own, without a terminal, and says why it ended', async () => {
+    const root = await committedProject('run');
+    const { FsJobStore, Spine, systemClock } = await import('factory-spine');
+    await new Spine(new FsJobStore(root), systemClock).create(5);
+    activate(root);
+    vscode.made.output = [];
+    await vscode.made.run['xype.factory.run']?.('issue-5');
+    await vi.waitFor(
+      () => {
+        expect(vscode.made.output.at(-1)).toBe('> run issue-5: failed');
+      },
+      { timeout: 20_000 },
+    );
+    expect(vscode.made.output[0]).toBe('> run issue-5');
+    expect(vscode.made.contexts.at(-1)).toContain('claude was not found');
+  }, 60_000);
+
+  it('stops a run of this window from the job’s page, and starts none twice', async () => {
+    const root = await committedProject('stop');
+    const { FsJobStore, JobFolder, Spine, systemClock } = await import('factory-spine');
+    await new Spine(new FsJobStore(root), systemClock).create(5);
+    const lock = new JobFolder(root).path('issue-5', 'run.lock');
+    // Asks, holds the job's lock as a run does, and gives it back when it is stopped.
+    const other = join(place, 'other');
+    await mkdir(join(other, 'dist', 'xype-factory'), { recursive: true });
+    await writeFile(
+      join(other, 'dist', 'xype-factory', 'cli.mjs'),
+      `import { rmSync, writeFileSync } from 'node:fs';
+      const lock = ${JSON.stringify(lock)};
+      process.send({ say: 'the plan' });
+      process.send({ ask: 'Run it? [y/N] ', id: 1 });
+      process.on('message', ({ answer, stop }) => {
+        if (answer) { writeFileSync(lock, process.pid + '\\n'); process.send({ say: 'working' }); }
+        if (stop) { rmSync(lock); process.exitCode = 1; process.disconnect(); }
+      });`,
+    );
+    activate(root, other);
+    vscode.made.output = [];
+    vscode.made.panels = [];
+    vscode.made.picks = ['Run'];
+    const said = (text: string): Promise<void> =>
+      vi.waitFor(
+        () => {
+          expect(vscode.made.output.at(-1)).toBe(text);
+        },
+        { timeout: 20_000 },
+      );
+    const press = async (name: string): Promise<unknown> =>
+      vscode.made.run[`xype.factory.${name}`]?.('issue-5');
+    await press('run');
+    await said('working');
+    expect(vscode.made.asked.at(-1)).toEqual(['Run it?', 'the plan']);
+    await press('run');
+    expect(vscode.made.contexts.at(-1)).toContain('runs already');
+    await press('open');
+    const [panel] = vscode.made.panels;
+    if (panel === undefined) throw new Error('no page');
+    expect(panel.webview.html).toContain('data-action="stop"');
+    const [, page] = /data-page="(\w+)"/.exec(panel.webview.html) ?? [];
+    // A click into the page is no reason to draw it anew; a tab that was hidden is drawn.
+    const { html } = panel.webview;
+    panel.on.seen?.({ webviewPanel: { visible: true } });
+    await new Promise((done) => setTimeout(done, 300));
+    expect(panel.webview.html).toBe(html);
+    const before = vscode.made.contexts.length;
+    for (const tell of panel.on.heard) tell({ page, action: 'stop' });
+    await said('> run issue-5: stopped');
+    // What the person asked for is no error.
+    expect(vscode.made.contexts).toHaveLength(before);
+  }, 60_000);
 
   describe('the setup view', () => {
     const setupRows = async (): Promise<Record<string, string>> => {

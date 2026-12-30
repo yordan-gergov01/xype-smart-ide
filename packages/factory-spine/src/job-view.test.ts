@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -38,12 +39,24 @@ describe('jobSummary', () => {
 
   it('says that a job runs, is held, or waits for answers', async () => {
     const quiet = await jobSummary(folder, await spine.get(ID));
-    expect(quiet).toMatchObject({ running: false, held: undefined, needsAnswers: false });
+    expect(quiet).toMatchObject({
+      running: false,
+      cutOff: false,
+      held: undefined,
+      needsAnswers: false,
+    });
     await spine.send(ID, { type: 'intake.needs-info' });
-    await folder.write(ID, 'run.lock', '1\n');
+    await folder.write(ID, 'run.lock', `${String(process.pid)}\n`);
     await folder.write(ID, 'integrity-hold.txt', 'git/hooks\n');
     const busy = await jobSummary(folder, await spine.get(ID));
     expect(busy).toMatchObject({ running: true, held: 'git/hooks', needsAnswers: true });
+    await folder.write(
+      ID,
+      'run.lock',
+      `${String(spawnSync(process.execPath, ['-e', '']).pid)} 1000 x\n`,
+    );
+    const left = await jobSummary(folder, await spine.get(ID));
+    expect(left).toMatchObject({ running: false, cutOff: true });
   });
 });
 

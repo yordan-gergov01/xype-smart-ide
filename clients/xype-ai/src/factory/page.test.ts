@@ -8,7 +8,7 @@ const spec = sampleJob(
   { canSendSpecBack: true },
 );
 const page = (details = sampleDetails(spec), hasChanges = false): string =>
-  jobPage({ nonce: 'abc', details, hasChanges });
+  jobPage({ nonce: 'abc', details, hasChanges, activity: [] });
 
 describe('jobPage', () => {
   it('shows text from outside as text, hidden characters as codes', () => {
@@ -72,7 +72,48 @@ describe('jobPage', () => {
     expect(page(sampleDetails(asked))).toContain('data-action="answer" class="main"');
     const running = page(sampleDetails({ ...spec, running: true }));
     expect(running).not.toContain('data-action');
-    expect(running).toContain('runs in the terminal');
+    expect(running).toContain('started in another window or a terminal');
+  });
+
+  it('shows what a run does, as text, and a way to stop it only here', () => {
+    const activity = [
+      { at: '2026-12-30T10:00:00.000Z', kind: 'now', text: 'builder works (opus)' },
+      { at: '2026-12-30T10:00:00.500Z', kind: 'step', text: 'the box is made' },
+      { at: '2026-12-30T10:00:01.000Z', kind: 'tool', text: 'edits <b>src</b>/a.ts' },
+    ] as const;
+    const details = sampleDetails(sampleJob({ stage: 'build' }, { running: true }));
+    const html = jobPage({ nonce: 'abc', details, hasChanges: false, canStop: true, activity });
+    expect(html).toContain(
+      '<details class="activity" open><summary>Now: builder works (opus), since ',
+    );
+    expect(html).toContain('edits &#60;b&#62;src');
+    expect(html).toContain('data-action="stop"');
+    const rest = sampleDetails(sampleJob({ stage: 'build' }));
+    const after = jobPage({ nonce: 'abc', details: rest, hasChanges: false, activity });
+    expect(after).toContain('<details class="activity"><summary>What the last run did');
+    expect(page(rest)).not.toContain('class="activity"');
+    const unread = jobPage({ nonce: 'abc', details, hasChanges: false, activity: undefined });
+    expect(unread).toContain('could not be read just now');
+  });
+
+  it('says who holds the job when no program of another window does', () => {
+    const heldBy = (pid: number, elsewhere: boolean): string =>
+      page(
+        sampleDetails(
+          sampleJob({}, { running: true, holder: { pid, since: undefined, elsewhere } }),
+        ),
+      );
+    expect(heldBy(process.pid, true)).toContain('in WSL, a container or on another computer');
+    expect(heldBy(process.pid, false)).toContain('A decision is being carried out');
+    expect(heldBy(0, false)).toContain('another window or a terminal (process 0)');
+  });
+
+  it('offers to recover a run that was cut off', () => {
+    const html = page(sampleDetails(sampleJob({ stage: 'build' }, { cutOff: true })));
+    expect(html).toContain('data-action="recover" class="main"');
+    expect(html).toContain('was cut off');
+    const both = sampleJob({ stage: 'build' }, { cutOff: true, held: 'git/hooks' });
+    expect(page(sampleDetails(both))).not.toContain('integrity-hold.txt');
   });
 
   it('says what holds a job, its risk and what it cost', () => {

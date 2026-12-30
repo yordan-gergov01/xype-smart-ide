@@ -29,7 +29,7 @@ export function stopHandler({ abort, say, end, now }: StopActions): () => void {
     const left = PROGRAMS.patienceMs - (now() - since);
     if (left > 0) {
       const seconds = String(Math.ceil(left / 1000));
-      say(`Still stopping; please wait. If it still hangs in ${seconds} s, press Ctrl+C again.`);
+      say(`Still stopping; please wait. If it still hangs in ${seconds} s, stop it once more.`);
       return;
     }
     say('Ended before the clean-up was done. If a lock stayed behind, the next command names it.');

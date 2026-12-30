@@ -36,6 +36,17 @@ const original = (on) => {
 };
 show(kept.shown);
 original(kept.original);
+const steps = document.querySelector('.activity ol');
+const follow = () => { steps.scrollTop = steps.scrollHeight; };
+if (steps) follow();
+window.addEventListener('message', ({ data }) => {
+  if (!steps || typeof data.list !== 'string') return;
+  // Someone who reads further up is left there.
+  const atEnd = steps.scrollHeight - steps.scrollTop - steps.clientHeight < 24;
+  document.querySelector('.activity summary').innerHTML = data.now;
+  steps.innerHTML = data.list;
+  if (atEnd) follow();
+});
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
@@ -90,6 +101,11 @@ textarea {
   width: 100%;
 }
 [hidden] { display: none !important; }
+.activity { border: 1px solid var(--vscode-widget-border, currentColor); margin: 16px 0; padding: 0 14px; }
+.activity summary { font-weight: 600; overflow-wrap: anywhere; }
+.activity ol { font-family: var(--vscode-editor-font-family, monospace); font-size: 12px; list-style: none; margin: 0 0 10px; max-height: 260px; overflow-y: auto; padding: 0; }
+.activity li { display: grid; gap: 12px; grid-template-columns: auto minmax(0, 1fr); overflow-wrap: anywhere; padding: 1px 0; }
+.activity time, .activity .tool { color: var(--vscode-descriptionForeground); }
 .reader { align-items: start; border-top: 1px solid var(--vscode-widget-border, currentColor); display: grid; gap: 28px; grid-template-columns: 190px minmax(0, 1fr); margin-top: 24px; padding-top: 20px; }
 nav { position: sticky; top: 16px; }
 .group { color: var(--vscode-descriptionForeground); font-size: 11px; margin: 14px 0 4px 10px; }

@@ -1,0 +1,106 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { startRun, type PanelPerson, type PanelRun } from './panel-run.ts';
+
+let dir: string;
+
+/** A program that speaks as the command line does; what it does follows from its first word. */
+const PROGRAM = `
+import { writeFileSync } from 'node:fs';
+const [panel, word, flag, root] = process.argv.slice(2);
+const say = (text) => process.send({ say: text });
+if (word === 'ask') {
+  say(panel + ' ' + flag + ' ' + (root === process.cwd()));
+  process.send({ ask: 'Go on? [y/N] ', id: 1 });
+  process.on('message', ({ answer }) => { say('answer ' + answer); process.exitCode = answer ? 0 : 1; process.disconnect(); });
+} else if (word === 'wait') {
+  say('waiting');
+  process.on('message', ({ stop }) => { if (stop) { say('stopped'); process.disconnect(); } });
+} else if (word === 'clean') {
+  process.on('disconnect', () => setTimeout(() => writeFileSync('cleaned', 'yes'), 500));
+  say('working');
+} else throw new Error('broken');
+`;
+
+/** The IDE: ends the moment its program works, and waits for nothing. */
+const IDE = `
+import { startRun } from ${JSON.stringify(new URL('panel-run.ts', import.meta.url).href)};
+const [cli, root] = process.argv.slice(2);
+const person = { say: () => process.exit(7), confirm: async () => true };
+await startRun({ node: process.execPath, cli, words: ['clean'], root, env: process.env }, person);
+`;
+
+beforeAll(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'xype-panel-'));
+  await writeFile(join(dir, 'cli.mjs'), PROGRAM);
+});
+
+afterAll(() => rm(dir, { recursive: true, force: true }));
+
+async function start(word: string, person: Partial<PanelPerson> = {}) {
+  const said: string[] = [];
+  const run: PanelRun = await startRun(
+    { node: process.execPath, cli: join(dir, 'cli.mjs'), words: [word], root: dir, env: {} },
+    { say: (text) => said.push(text), confirm: () => Promise.resolve(true), ...person },
+  );
+  return { run, said };
+}
+
+describe('a run without a terminal', () => {
+  it('asks the person with what was said before, and passes on the answer', async () => {
+    const asked: unknown[] = [];
+    const { run, said } = await start('ask', {
+      confirm: (question, before) => {
+        asked.push(question, before);
+        return Promise.resolve(true);
+      },
+    });
+    expect(await run.ended).toBe(0);
+    expect(asked).toEqual(['Go on?', ['--panel --root true']]);
+    expect(said.at(-1)).toBe('answer true');
+  });
+
+  it('takes a dialog that failed for a no', async () => {
+    const { run, said } = await start('ask', { confirm: () => Promise.reject(new Error('gone')) });
+    expect(await run.ended).toBe(1);
+    expect(said.at(-1)).toBe('answer false');
+  });
+
+  it('stops when it is told to', async () => {
+    const { run, said } = await start('wait', {});
+    run.stop();
+    expect(await run.ended).toBe(0);
+    expect(said).toEqual(['waiting', 'stopped']);
+    run.stop();
+  });
+
+  it('lets the program clean up after the IDE has ended', async () => {
+    const ide = join(dir, 'ide.mjs');
+    await writeFile(ide, IDE);
+    const ended = spawnSync(process.execPath, [ide, join(dir, 'cli.mjs'), dir], {
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    expect([ended.status, ended.stderr]).toEqual([7, '']);
+    await vi.waitFor(
+      async () => {
+        expect(await readFile(join(dir, 'cleaned'), 'utf8')).toBe('yes');
+      },
+      { timeout: 10_000 },
+    );
+  }, 30_000);
+
+  it('passes on an error nobody expected, and says when there is no program', async () => {
+    const { run, said } = await start('other');
+    expect(await run.ended).not.toBe(0);
+    expect(said.join('\n')).toContain('broken');
+    const none = { node: join(dir, 'none.exe'), cli: '', words: [], root: dir, env: {} };
+    const person = { say: () => undefined, confirm: () => Promise.resolve(true) };
+    await expect(startRun(none, person)).rejects.toThrow('ENOENT');
+  });
+});

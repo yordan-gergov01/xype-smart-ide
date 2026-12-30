@@ -21,6 +21,7 @@ import { showError, showInformation } from './dialogs.ts';
 import { Factory } from './factory.ts';
 import { jobPanels, type JobCommands } from './job-panel.ts';
 import { chooseModels } from './model-picker.ts';
+import { Runs } from './runs.ts';
 import { SetupView } from './setup-view.ts';
 import { openTerminal, runInTerminal } from './terminal.ts';
 
@@ -57,8 +58,17 @@ export function activate(context: vscode.ExtensionContext): void {
   register(context, commandsAnywhere(account, factory));
   if (factory === undefined) return;
   void rememberProject(context.globalState, factory.root).then(undefined, showError);
-  context.subscriptions.push(factory, provideChanges(factory));
-  register(context, commandsOf(factory, account, dist));
+  const runs = new Runs(dist, factory.root);
+  context.subscriptions.push(
+    factory,
+    runs,
+    provideChanges(factory),
+    // A page offers Stop only for a run of this window.
+    runs.onDidChange(() => {
+      factory.refresh();
+    }),
+  );
+  register(context, commandsOf(factory, account, runs, dist));
 }
 
 function register(
@@ -94,13 +104,18 @@ function commandsAnywhere(
 function commandsOf(
   factory: Factory,
   account: ClaudeAccount,
+  runs: Runs,
   dist: string,
 ): Readonly<Record<string, Command>> {
-  const inTerminal = (...words: string[]): Promise<void> =>
-    runInTerminal(dist, factory.root, words);
   const jobs: JobCommands = {
-    run: (id) => inTerminal('run', id),
-    check: (id) => inTerminal('check-preview', id),
+    canStop: (job) => runs.owns(job),
+    stop: (job) => runs.stop(job),
+    run: async (id) => {
+      await runs.start('run', id);
+    },
+    check: async (id) => {
+      await runs.start('check-preview', id);
+    },
     changes: (id) => showChanges(factory, id),
   };
   const open = jobPanels(factory, jobs);
@@ -114,12 +129,30 @@ function commandsOf(
     open: withJob(open),
     run: withJob(jobs.run),
     changes: withJob(jobs.changes),
-    watch: () => inTerminal('watch'),
-    setup: () => inTerminal('setup'),
+    watch: () => watchIssues(runs),
+    setup: () => runInTerminal(dist, factory.root, ['setup']),
     create: () => createJob(factory),
     models: (of) => chooseModels(factory, account, stepOf(of)),
     resetModels: () => factory.chooseModel('all', undefined),
   };
+}
+
+/** Watches until it has nothing more to do, or the person cancels it in the notification. */
+async function watchIssues(runs: Runs): Promise<void> {
+  const run = await runs.start('watch');
+  await vscode.window.withProgress(
+    {
+      location: vscode.ProgressLocation.Notification,
+      title: 'Factory: watching for new issues',
+      cancellable: true,
+    },
+    async (_progress, cancelled) => {
+      cancelled.onCancellationRequested(() => {
+        runs.end(run);
+      });
+      await run.ended;
+    },
+  );
 }
 
 /** The step of a clicked row; a menu passes the row above the steps. */

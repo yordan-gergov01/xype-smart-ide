@@ -11,7 +11,7 @@ import { commonGitDir, gitValue } from '#spine/git.ts';
 export type IntegritySnapshot = ReadonlyMap<string, string>;
 
 /** Job-folder files the spine itself rewrites during any step, and the run's own lock. */
-const ALWAYS_WRITTEN = new Set(['runs.jsonl', 'run.lock']);
+const ALWAYS_WRITTEN = new Set(['runs.jsonl', 'run.lock', 'run.lock.guard', 'activity.jsonl']);
 /**
  * What of the shared git folder is watched: what makes git run code or changes what it
  * reads. Not `info/refs` or `objects/info/packs`, which `git gc` rewrites on its own.

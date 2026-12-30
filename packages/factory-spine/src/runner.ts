@@ -5,6 +5,7 @@ import { CLAUDE } from 'xype-config';
 
 import type { BoxServer } from '#spine/box/box.ts';
 import { RunnerRefusedError } from '#spine/errors.ts';
+import type { ToolUse } from '#spine/tool-use.ts';
 
 export const PERMISSION_MODES = ['default', 'acceptEdits', 'plan', 'dontAsk'] as const;
 export type PermissionMode = (typeof PERMISSION_MODES)[number];
@@ -35,9 +36,12 @@ export interface StageResult {
   readonly estimatedCostUsd: number;
 }
 
+/** Told of every tool the agent uses, as it uses it. It must not throw. */
+export type OnTool = (use: ToolUse) => void;
+
 /** Runs one stage's agent: the user's own `claude -p`, or a fake in tests (ADR-0041). */
 export interface ClaudeRunner {
-  run(stage: StageRun, signal: AbortSignal): Promise<StageResult>;
+  run(stage: StageRun, signal: AbortSignal, onTool?: OnTool): Promise<StageResult>;
 }
 
 function refuse(why: string): never {

@@ -2,9 +2,10 @@
 // page's own style and script. Agents' and issues' text is made readable by `markdown.ts`,
 // which never hides or loads anything; the text as it is stays one click away.
 
-import { STAGES, type JobDetails, type JobDocument } from 'factory-spine';
+import { STAGES, type ActivityLine, type JobDetails, type JobDocument } from 'factory-spine';
 import { PANEL } from 'xype-config';
 
+import { activityHtml } from './activity-view.ts';
 import { ACTIONS, actionsOf, offeredActions, WITH_TEXT, type ActionId } from './actions.ts';
 import { STAGE_NAMES, stateOf } from './board.ts';
 import { documentHtml, grouped, originalHtml, standingOf } from './documents.ts';
@@ -16,9 +17,14 @@ export interface PageOptions {
   readonly nonce: string;
   readonly details: JobDetails;
   readonly hasChanges: boolean;
+  /** The job runs, and this window started it. */
+  readonly canStop?: boolean;
+  /** What the last run did so far, undefined when it cannot be read; later lines are messages. */
+  readonly activity: readonly ActivityLine[] | undefined;
 }
 
-export function jobPage({ nonce, details, hasChanges }: PageOptions): string {
+export function jobPage(options: PageOptions): string {
+  const { nonce, details, hasChanges, canStop = false, activity } = options;
   const { job, title } = details;
   const policy = `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'`;
   return `<!DOCTYPE html>
@@ -33,8 +39,9 @@ export function jobPage({ nonce, details, hasChanges }: PageOptions): string {
 <main data-step="${escapeHtml(job.updatedAt)}" data-page="${nonce}">
 <header><h1>${shown(title ?? job.id)}</h1><p>${facts(details)}</p></header>
 ${track(details)}
-${notice(details)}
-${controls(details, hasChanges)}
+${notice(details, canStop)}
+${controls(details, { hasChanges, canStop })}
+${activityHtml(activity, details.running)}
 ${reader(details)}
 </main>
 <script nonce="${nonce}">${PAGE_SCRIPT}</script>
@@ -82,15 +89,16 @@ function documentToRead({ job, needsAnswers, documents }: JobDetails): string | 
   return documents.some(({ name }) => name === wanted) ? wanted : documents[0]?.name;
 }
 
-function notice(details: JobDetails): string {
+function notice(details: JobDetails, canStop: boolean): string {
   const { job, running, held, preview } = details;
-  if (held !== undefined) {
+  // A run that was cut off is recovered first; what is held is shown after it.
+  if (held !== undefined && !details.cutOff) {
     const file = `.factory/jobs/${job.id}/integrity-hold.txt`;
     return `<p class="notice" role="alert">An earlier step changed something outside the job: ${shown(held)}. Look at it and undo it, then delete ${file} to go on.</p>`;
   }
   const checked = job.stage === 'merge' && preview !== undefined && !running;
   const words = checked ? `<p>${shown(preview)}</p>` : '';
-  return `<div class="guide"><p>${escapeHtml(guideOf(details))}</p>${words}</div>`;
+  return `<div class="guide"><p>${escapeHtml(guideOf(details, canStop))}</p>${words}</div>`;
 }
 
 const isEnd = (action: ActionId): boolean => action === 'cancel' || action === 'finish';
@@ -106,9 +114,12 @@ function wordsField(action: ActionId, main: boolean): string {
   return `<details class="back"><summary>Something should change</summary><div class="words">${field('What should change in the spec?')}</div></details>`;
 }
 
-function controls(details: JobDetails, hasChanges: boolean): string {
+function controls(
+  details: JobDetails,
+  can: { readonly hasChanges: boolean; readonly canStop: boolean },
+): string {
   const [next] = actionsOf(details);
-  const actions = offeredActions(details, hasChanges);
+  const actions = offeredActions(details, can);
   const plain = actions.filter((action) => !WITH_TEXT.has(action));
   const written = actions.find((action) => WITH_TEXT.has(action));
   const bar = plain.map((action) => button(action, action === next && !isEnd(action)));

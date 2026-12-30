@@ -4,10 +4,11 @@ import { JOBS } from 'xype-config';
 import { parsePull, PULL_FILE, type OpenedPull } from '#spine/code-host.ts';
 import { HOLD_FILE } from '#spine/cut-off-steps.ts';
 import { FactoryError } from '#spine/errors.ts';
+import type { Holder } from '#spine/held-lock.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
 import { type Job } from '#spine/job.ts';
 import { RUNS_FILE } from '#spine/orchestrator.ts';
-import { needsAnswers, OWNER_NOTES } from '#spine/owner-decisions.ts';
+import { needsAnswers, OWNER_NOTES, RUN_LOCK } from '#spine/owner-decisions.ts';
 import { PREVIEW_REPORT, previewNote } from '#spine/preview-check.ts';
 import { CONTESTED, REFUTE } from '#spine/review-steps.ts';
 import { jsonLines } from '#spine/run-lines.ts';
@@ -22,6 +23,10 @@ export interface JobSummary {
   readonly title: string | undefined;
   /** Some process holds the job's lock: a run, or a decision being taken. */
   readonly running: boolean;
+  /** That process, as far as its lock names it. */
+  readonly holder: Holder | undefined;
+  /** The last run was cut off and left its lock; `recover` makes the job ready again. */
+  readonly cutOff: boolean;
   /** What an earlier step changed outside the job; nothing runs until a person has looked. */
   readonly held: string | undefined;
   readonly needsAnswers: boolean;
@@ -56,13 +61,16 @@ function issueTitle(text: string): string | undefined {
 }
 
 export async function jobSummary(folder: JobFolder, job: Job): Promise<JobSummary> {
-  const [issue, lock, held] = await Promise.all(
-    ['issue.md', 'run.lock', HOLD_FILE].map((name) => folder.read(job.id, name)),
+  const [issue, held] = await Promise.all(
+    ['issue.md', HOLD_FILE].map((name) => folder.read(job.id, name)),
   );
+  const lock = await folder.lock(job.id, RUN_LOCK);
   return {
     job,
     title: issueTitle(issue ?? ''),
-    running: lock !== undefined,
+    running: lock.kind === 'held',
+    holder: lock.kind === 'held' ? lock.holder : undefined,
+    cutOff: lock.kind === 'abandoned',
     held: held?.trim(),
     needsAnswers: needsAnswers(job),
     canSendSpecBack: canSendSpecBack(job),

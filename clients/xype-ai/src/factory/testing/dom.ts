@@ -16,6 +16,8 @@ export interface Part {
 export interface ShownPage {
   readonly document: { querySelectorAll(selector: string): Iterable<Part> };
   readonly Event: new (type: string) => object;
+  readonly MessageEvent: new (type: string, options: { readonly data: unknown }) => object;
+  dispatchEvent(event: object): void;
 }
 
 /** What the IDE gives a page. */

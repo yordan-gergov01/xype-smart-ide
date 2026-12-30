@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, rm } from 'node:fs/promises';
+import { mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { DOCUMENTS } from 'xype-config';
@@ -20,6 +20,7 @@ import {
   writeNew,
   type Rename,
 } from '#spine/fs-paths.ts';
+import { lockedHow, lockState, removeAbandoned, withLock } from '#spine/held-lock.ts';
 import { assertValidJob, parseJob, serializeJob } from '#spine/job-file.ts';
 import { assertJobId, byAge, isJobId, type Job } from '#spine/job.ts';
 import type { JobStore } from '#spine/job-store.ts';
@@ -136,16 +137,11 @@ export class FsJobStore implements JobStore {
 
   async #locked<T>(id: string, work: () => Promise<T>): Promise<T> {
     const lockPath = join(this.#dirOf(id), 'job.lock');
-    try {
-      await writeNew(lockPath, `${String(process.pid)}\n`);
-    } catch (error) {
-      if (codeOf(error) === 'EEXIST') throw new JobLockedError(id, lockPath);
-      throw error;
-    }
-    try {
-      return await work();
-    } finally {
-      await rm(lockPath, { force: true });
-    }
+    // Held for one write, which happens whole or not at all, so one left behind means nothing.
+    const state = await lockState(lockPath);
+    if (state.kind === 'abandoned') await removeAbandoned(lockPath, state.text);
+    const taken = async (): Promise<Error> =>
+      new JobLockedError(id, lockPath, lockedHow(await lockState(lockPath)));
+    return withLock(lockPath, taken, work);
   }
 }

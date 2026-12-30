@@ -114,7 +114,7 @@ describe('explore', { timeout: 60_000 }, () => {
     expect(await cli('explore', [true, true], false)).toBe(1);
     expect(err.at(-1)).toContain('interactive terminal');
     await spine.create(5);
-    await folder.write('issue-5', 'run.lock', '1\n');
+    await folder.write('issue-5', 'run.lock', `${String(process.pid)}\n`);
     expect(await cli('explore', [true, true])).toBe(1);
     expect(err.at(-1)).toContain('issue-5 is running');
     const broken = commandLine(new MemoryProposalHost({ broken: true }));
@@ -194,6 +194,9 @@ describe('explore-unattended', { timeout: 60_000 }, () => {
     const [key = ''] = await readdir(join(home, 'explore'));
     const lock = join(home, 'explore', key, 'lock');
     await writeFile(lock, `${String(process.pid)} ${String(Date.now())} x\n`);
+    expect(await cli('explore-unattended', [], false)).toBe(1);
+    // A clock that was set back proves nothing.
+    await writeFile(lock, `${String(process.pid)} ${String(Date.now() + 9e6)} x\n`);
     expect(await cli('explore-unattended', [], false)).toBe(1);
     // The same process id, from before the last start of the machine.
     await writeFile(lock, `${String(process.pid)} 1000 x\n`);

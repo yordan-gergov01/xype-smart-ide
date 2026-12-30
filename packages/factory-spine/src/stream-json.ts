@@ -2,7 +2,8 @@ import { BOX_TOOL, FILE_TOOLS } from 'factory-pack';
 
 import { RunnerError, RunnerRefusedError } from '#spine/errors.ts';
 import { isRecord, type Fields } from '#spine/fields.ts';
-import type { StageResult } from '#spine/runner.ts';
+import type { OnTool, StageResult } from '#spine/runner.ts';
+import { toolUses } from '#spine/tool-use.ts';
 
 /**
  * The only `apiKeySource` a run may report: no API key, so it uses the user's own
@@ -49,25 +50,32 @@ function resultOf(message: Fields, version: string | null): StageResult {
 
 /** Only these lines are parsed; every other message is counted, never held. */
 function mayMatter(line: string): boolean {
-  return line.includes('"init"') || line.includes('"result"');
+  return ['"init"', '"result"', '"tool_use"'].some((word) => line.includes(word));
+}
+
+export interface SessionOptions {
+  /** The session must have the box's tool. */
+  readonly boxed: boolean;
+  readonly onTool?: OnTool | undefined;
 }
 
 /**
  * Reads one `claude -p --output-format stream-json` session line by line. It keeps the
- * Claude Code version and the result; every other message is only counted, so no agent
- * text is held. The `system`/`init` line must come first and report the user's own
+ * Claude Code version and the result, and passes on which tools are used on what; every
+ * other message is only counted, so no agent text is held. The `system`/`init` line must come first and report the user's own
  * sign-in and no shell.
  */
 export class SessionReader {
   readonly #boxed: boolean;
+  readonly #onTool: OnTool | undefined;
   #initialised = false;
   #version: string | null = null;
   #result: StageResult | undefined;
   #lines = 0;
 
-  /** `boxed` sessions must have the box's tool. */
-  constructor({ boxed }: { readonly boxed: boolean }) {
+  constructor({ boxed, onTool }: SessionOptions) {
     this.#boxed = boxed;
+    this.#onTool = onTool;
   }
 
   /**
@@ -83,7 +91,9 @@ export class SessionReader {
     }
     if (!mayMatter(line)) return;
     const message = parseLine(line);
-    if (message?.type === 'result') {
+    if (message === undefined) return;
+    for (const use of toolUses(message)) this.#onTool?.(use);
+    if (message.type === 'result') {
       if (this.#result !== undefined) throw new RunnerError('claude sent a second result');
       this.#result = resultOf(message, this.#version);
     }

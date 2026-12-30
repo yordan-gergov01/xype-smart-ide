@@ -71,3 +71,9 @@ export async function runChecks(
   const log = `${checks.log}\n--- deep checks ---\n${deep.log}`;
   return { ...deep, durationMs: checks.durationMs + deep.durationMs, log };
 }
+
+/** How the checks ended, for the person who watches. */
+export function endingOf({ passed, timedOut, durationMs }: GateResult): string {
+  const how = passed ? 'passed' : timedOut ? 'ran out of time' : 'failed';
+  return `the checks ${how} after ${String(Math.round(durationMs / 1000))} s`;
+}

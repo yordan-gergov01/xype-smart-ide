@@ -3,7 +3,15 @@ import { homedir, tmpdir } from 'node:os';
 import { agentDefinition, type AgentName } from 'factory-pack';
 import { DOCUMENTS, GATE } from 'xype-config';
 
-import { needsBox, readyBoxes, runChecks, runInBox, type BoxAt } from '#spine/box-steps.ts';
+import type { Activity } from '#spine/activity.ts';
+import {
+  endingOf,
+  needsBox,
+  readyBoxes,
+  runChecks,
+  runInBox,
+  type BoxAt,
+} from '#spine/box-steps.ts';
 import type { Boxes } from '#spine/box/box.ts';
 import type { BrowserChecker } from '#spine/browser-checker.ts';
 import type { CodeHost } from '#spine/code-host.ts';
@@ -27,7 +35,7 @@ import {
   StageOutputError,
   UnsafePathError,
 } from '#spine/errors.ts';
-import { limitsFor, parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
+import { parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
 import type { GateResult, GateRunner } from '#spine/gate.ts';
 import { refuseFilters } from '#spine/git.ts';
 import {
@@ -49,12 +57,13 @@ import { serializeJob } from '#spine/job-file.ts';
 import { leaksInJson } from '#spine/leaks.ts';
 import type { Job, RiskBand } from '#spine/job.ts';
 import { browseWith } from '#spine/browse.ts';
-import { assertNothingRuns, digestOf } from '#spine/owner-decisions.ts';
+import { assertNothingRuns, digestOf, RUN_LOCK } from '#spine/owner-decisions.ts';
 import { checkPreview, type PreviewRecord } from '#spine/preview-check.ts';
 import { docsList, PROJECT_DOCS } from '#spine/project-docs.ts';
 import type { PrivateFolder } from '#spine/public-text.ts';
 import { runFailure, type ClaudeRunner, type StageResult, type StageRun } from '#spine/runner.ts';
 import type { Spine } from '#spine/spine.ts';
+import { stageRunOf } from '#spine/stage-run.ts';
 import { stopNote } from '#spine/stop-notes.ts';
 import type { TestAccountStore } from '#spine/test-account.ts';
 import {
@@ -82,6 +91,8 @@ export interface OrchestratorDeps extends IntegrityDeps {
   /** Where the work is published: the place the person was shown. */
   readonly host: CodeHost;
   readonly gateTimeoutMs?: number;
+  /** What the person who watches is shown; it hears of `report` and the runner by itself. */
+  readonly activity?: Activity;
   /** The person's models, read once: the run uses what the plan showed. */
   readonly models?: ModelChoices;
 }
@@ -168,12 +179,21 @@ export class Orchestrator {
     if (job.status === 'done' || job.status === 'rejected') await this.#deps.trees.remove(job.id);
   }
 
+  /** Holds the job for `work`, and notes for the person what happens in it. */
+  #held<T>(id: string, work: () => Promise<T>): Promise<T> {
+    const { folder, spine, activity } = this.#deps;
+    return folder.locked(id, RUN_LOCK, async () => {
+      // Another job's run would take this one's files for tampering, and the other way round;
+      // so nothing is written before it is known that none runs.
+      await assertNothingRuns(spine, folder, id);
+      return activity === undefined ? work() : activity.during(id, work);
+    });
+  }
+
   /** Runs the job; a new job starts from `baseSha` when given (the previewed commit). */
   async run(id: string, signal: AbortSignal, baseSha?: string): Promise<Job> {
-    const { folder, spine } = this.#deps;
-    return folder.locked(id, 'run.lock', async () => {
-      // Another job's run would take this one's files for tampering, and the other way round.
-      await assertNothingRuns(spine, folder, id);
+    const { spine } = this.#deps;
+    return this.#held(id, async () => {
       let job = await spine.get(id);
       if (job.status !== 'active') {
         await this.cleanUp(job);
@@ -182,6 +202,7 @@ export class Orchestrator {
       const at = await this.#open(id, signal, baseSha);
       while (job.status === 'active' && isStepStage(job.stage)) {
         const stage = STEPS[job.stage];
+        this.#deps.activity?.note('now', `the ${job.stage} step`);
         const event = (await this.#step({ ...at, job }, stage)) ?? { type: 'stage.failed' };
         // A Ctrl+C can end claude or the checks before the stop reaches them as an abort.
         if (signal.aborted) throw new RunnerAbortedError('the run was stopped');
@@ -196,9 +217,8 @@ export class Orchestrator {
 
   /** Checks the pull request where it is deployed; the job stays at its merge (ADR-0056). */
   async checkPreview(id: string, signal: AbortSignal): Promise<PreviewRecord | undefined> {
-    const { folder, spine } = this.#deps;
-    return folder.locked(id, 'run.lock', async () => {
-      await assertNothingRuns(spine, folder, id);
+    const { spine } = this.#deps;
+    return this.#held(id, async () => {
       const job = await spine.get(id);
       if (job.stage !== 'merge' || job.status !== 'waiting-human') {
         throw new FactoryError(`${id} has no pull request that waits`);
@@ -389,7 +409,9 @@ export class Orchestrator {
 
   async #runGate(at: At, band: RiskBand): Promise<GateResult> {
     const run = { band, timeoutMs: this.#deps.gateTimeoutMs ?? GATE.timeoutMs };
+    this.#deps.activity?.note('now', 'the checks run');
     const result = await runChecks(this.#deps, this.#boxAt(at), run);
+    this.#deps.report(`${at.job.id} gate: ${endingOf(result)}`);
     await this.#assertGitConfig(at.tree);
     return result;
   }
@@ -401,7 +423,12 @@ export class Orchestrator {
     output: { expect: FirstLine; saveAs: string },
   ): Promise<StageOutput> {
     const { job, tree, signal } = at;
-    const stage = await this.#stageRun(at, name);
+    const promptFile = await this.#write(
+      job.id,
+      `prompts/${name}.md`,
+      await promptText(this.#deps.folder, job.id, name),
+    );
+    const stage = stageRunOf(at, name, promptFile);
     const { trees } = this.#deps;
     const { sha } = at.base;
     const docs = docsList(await trees.pathsAtBase(sha), await trees.changedPaths(tree, sha));
@@ -409,6 +436,7 @@ export class Orchestrator {
     this.#deps.report(
       `${job.id} ${job.stage}: ${name} (${stage.model}, at most ${String(stage.maxTurns)} turns, $${stage.maxBudgetUsd.toFixed(2)})`,
     );
+    this.#deps.activity?.note('now', `${name} works (${stage.model})`);
     const before = await this.#deps.trees.state(tree);
     const result = await (WRITES_FILES.has(name)
       ? runInBox(this.#deps, this.#boxAt(at), stage)
@@ -447,33 +475,6 @@ export class Orchestrator {
     if (after.head !== headBefore) {
       throw new StageOutputError(`the ${name} agent changed the branch`);
     }
-  }
-
-  async #stageRun(
-    at: { job: Job; base: JobBase; tree: Worktree },
-    name: AgentName,
-  ): Promise<StageRun> {
-    const { job, base, tree } = at;
-    const definition = agentDefinition(name);
-    const limits = limitsFor(base.config, definition.stage);
-    const strong = definition.stage === 'review' && job.ruleBand === 'high';
-    return {
-      prompt:
-        `You are the ${name} agent of the XYPE factory for ${job.id}. Follow the appended ` +
-        `system prompt. Your inputs are in .xype-in/; write .xype-out/${definition.output}.`,
-      systemPromptFile: await this.#write(
-        job.id,
-        `prompts/${name}.md`,
-        await promptText(this.#deps.folder, job.id, name),
-      ),
-      model: strong ? (limits.modelHighRisk ?? limits.model) : limits.model,
-      permissionMode: definition.permissionMode,
-      allowedTools: definition.allowedTools,
-      disallowedTools: definition.disallowedTools,
-      maxTurns: limits.maxTurns,
-      maxBudgetUsd: limits.maxBudgetUsd,
-      cwd: tree.path,
-    };
   }
 
   /** One metadata line per agent run (ids, counts, cost); never text (brief §5). */

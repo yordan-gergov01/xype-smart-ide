@@ -10,7 +10,7 @@ export type Decision =
   | { readonly kind: 'send-back'; readonly id: string; readonly text: string }
   /** `seen` is the pull request the page showed, as `mergeTarget` writes it. */
   | { readonly kind: 'merge'; readonly id: string; readonly seen: string }
-  | { readonly kind: 'resume' | 'record-merge' | 'cancel'; readonly id: string }
+  | { readonly kind: 'resume' | 'record-merge' | 'cancel' | 'recover'; readonly id: string }
   /** `seen` is the report of the browser checks, empty when there is none. */
   | { readonly kind: 'finish'; readonly id: string; readonly seen: string }
   | { readonly kind: 'create'; readonly issue: string };
@@ -35,6 +35,7 @@ const COMMANDS = {
   'record-merge': 'mark-merged',
   finish: 'finish-unverified',
   cancel: 'cancel',
+  recover: 'recover',
   create: 'create',
 } as const satisfies Record<Decision['kind'], string>;
 

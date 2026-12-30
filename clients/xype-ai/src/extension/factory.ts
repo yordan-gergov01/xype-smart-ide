@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import * as vscode from 'vscode';
 
 import {
+  ACTIVITY_FILE,
+  activityLines,
   fileAt,
   FsJobStore,
   jobChanges,
@@ -16,6 +18,7 @@ import {
   realWiring,
   Spine,
   systemClock,
+  type ActivityLine,
   type JobChanges,
   type JobDetails,
   type JobSummary,
@@ -33,10 +36,12 @@ export class Factory implements vscode.Disposable {
   readonly #folder: JobFolder;
   readonly #spine: Spine;
   readonly #changed = new vscode.EventEmitter<void>();
+  readonly #acted = new vscode.EventEmitter<void>();
   readonly #stop = new AbortController();
   readonly #watchers: readonly vscode.FileSystemWatcher[];
   readonly #focus: vscode.Disposable;
   #timer: NodeJS.Timeout | undefined;
+  #actedTimer: NodeJS.Timeout | undefined;
 
   constructor(root: string) {
     this.root = root;
@@ -51,8 +56,10 @@ export class Factory implements vscode.Disposable {
     });
     for (const watcher of this.#watchers) {
       for (const event of [watcher.onDidChange, watcher.onDidCreate, watcher.onDidDelete]) {
-        event(() => {
-          this.refresh();
+        event(({ path }) => {
+          // Several lines a second while an agent works: only the open page wants them.
+          if (path.endsWith(`/${ACTIVITY_FILE}`)) this.#act();
+          else this.refresh();
         });
       }
     }
@@ -60,6 +67,18 @@ export class Factory implements vscode.Disposable {
 
   get onDidChange(): vscode.Event<void> {
     return this.#changed.event;
+  }
+
+  /** A run noted what it does; nothing else about the jobs changed. */
+  get onDidAct(): vscode.Event<void> {
+    return this.#acted.event;
+  }
+
+  #act(): void {
+    this.#actedTimer ??= setTimeout(() => {
+      this.#actedTimer = undefined;
+      this.#acted.fire();
+    }, PANEL.quietMs);
   }
 
   refresh(): void {
@@ -93,6 +112,11 @@ export class Factory implements vscode.Disposable {
     return jobDetails(this.#folder, await this.#spine.get(id));
   }
 
+  /** What the job's last run did so far; fails when it cannot be read. */
+  async activity(id: string): Promise<readonly ActivityLine[]> {
+    return activityLines((await this.#folder.read(id, ACTIVITY_FILE)) ?? '');
+  }
+
   async changes(id: string): Promise<JobChanges | undefined> {
     return jobChanges(this.root, this.#folder, await this.#spine.get(id));
   }
@@ -117,6 +141,8 @@ export class Factory implements vscode.Disposable {
 
   dispose(): void {
     clearTimeout(this.#timer);
+    clearTimeout(this.#actedTimer);
+    this.#acted.dispose();
     this.#stop.abort();
     this.#changed.dispose();
     this.#focus.dispose();

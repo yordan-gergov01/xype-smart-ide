@@ -50,22 +50,46 @@ function give(child: ChildProcess, { input }: Program): void {
 const hasEnded = (child: ChildProcess): boolean =>
   child.exitCode !== null || child.signalCode !== null;
 
-/** POSIX: the program leads its own process group (`detached`), which `end` kills. */
+/** The launcher, which waits for `go`, starts the program and gives the group its end. */
+function launch(program: Program): ChildProcess {
+  const { file, args, cwd, env } = program;
+  const child = spawn(process.execPath, [LAUNCHER, file, ...args], {
+    cwd,
+    env,
+    stdio: [inputOf(program), 'pipe', 'pipe', 'ipc'],
+    shell: false,
+    windowsHide: true,
+    detached: process.platform !== 'win32',
+  });
+  // Until the caller listens; it hears of a launcher that cannot start from the refusal.
+  child.on('error', ignore);
+  if (child.pid === undefined) throw new RunnerError('the step could not start');
+  return child;
+}
+
+const ignore = (): void => undefined;
+
+function go(child: ChildProcess, program: Program): ChildProcess {
+  child.on('message', (message: { readonly failed: string }) => {
+    const error: NodeJS.ErrnoException = new Error('the program could not start');
+    error.code = message.failed;
+    child.emit('error', error);
+  });
+  child.send('go', ignore);
+  give(child, program);
+  return child;
+}
+
+/**
+ * POSIX: the launcher leads a process group of its own (`detached`), which `end` kills. When
+ * the spine dies first, the launcher notices and kills the group itself.
+ */
 class PosixGroup implements ProcessGroup {
   #child: ChildProcess | undefined;
 
   start(program: Program): Promise<ChildProcess> {
-    const { file, args, cwd, env } = program;
-    const child = spawn(file, args, {
-      cwd,
-      env,
-      stdio: [inputOf(program), 'pipe', 'pipe'],
-      shell: false,
-      detached: true,
-    });
-    this.#child = child;
-    give(child, program);
-    return Promise.resolve(child);
+    this.#child = launch(program);
+    return Promise.resolve(go(this.#child, program));
   }
 
   async end(): Promise<void> {
@@ -132,18 +156,7 @@ class WindowsJob implements ProcessGroup {
   }
 
   async start(program: Program): Promise<ChildProcess> {
-    const { file, args, cwd, env } = program;
-    const child = spawn(process.execPath, [LAUNCHER, file, ...args], {
-      cwd,
-      env,
-      stdio: [inputOf(program), 'pipe', 'pipe', 'ipc'],
-      shell: false,
-      windowsHide: true,
-    });
-    // Until the caller listens; it hears of a launcher that cannot start from the refusal.
-    const ignore = (): void => undefined;
-    child.on('error', ignore);
-    if (child.pid === undefined) throw new RunnerError('the step could not start');
+    const child = launch(program);
     const answer = this.#expect('ok');
     this.#helper.stdin?.write(`${String(child.pid)}\n`);
     try {
@@ -152,14 +165,7 @@ class WindowsJob implements ProcessGroup {
       child.kill();
       throw error;
     }
-    child.on('message', (message: { readonly failed: string }) => {
-      const error: NodeJS.ErrnoException = new Error('the program could not start');
-      error.code = message.failed;
-      child.emit('error', error);
-    });
-    child.send('go', ignore);
-    give(child, program);
-    return child;
+    return go(child, program);
   }
 
   end(): Promise<void> {
