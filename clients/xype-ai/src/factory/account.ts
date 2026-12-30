@@ -35,7 +35,7 @@ const TEXTS: Readonly<Record<ClaudeState, AccountText>> = {
     short: 'Signed in with your Claude plan',
     detail:
       'The factory uses the sign-in of Claude Code on this computer, so you may have signed in ' +
-      'there before. XYPE IDE never sees your password.',
+      'there before. XYPE Factory never sees your password.',
     action: 'Claude account',
   },
   'other-sign-in': {

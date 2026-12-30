@@ -1,5 +1,5 @@
 // The job page's script and style. Colours come from the IDE's theme, which XYPE's design
-// tokens make in the XYPE IDE; so high contrast and other themes work as they are.
+// tokens make in XYPE Factory; so high contrast and other themes work as they are.
 
 /**
  * Keeps the document a person reads, and the written words, over redraws until the job moves

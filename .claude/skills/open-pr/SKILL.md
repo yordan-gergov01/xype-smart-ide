@@ -1,6 +1,6 @@
 ---
 name: open-pr
-description: Open a GitHub pull request for the current XYPE IDE branch using the repo PR template, after the owner approves pushing. Use when a branch is ready for review.
+description: Open a GitHub pull request for the current XYPE Factory branch using the repo PR template, after the owner approves pushing. Use when a branch is ready for review.
 disable-model-invocation: true
 ---
 

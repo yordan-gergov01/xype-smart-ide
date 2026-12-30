@@ -4,7 +4,7 @@ The following skills in this folder are vendored and adapted from [mattpocock/sk
 
 `grilling`, `grill-me`, `grill-with-docs`, `handoff`, `writing-for-agents`, `to-spec`, `to-tickets`, `tdd`, `diagnosing-bugs`, `codebase-design`, `improve-codebase-architecture`, `domain-modeling`, `mp-code-review` (upstream `code-review`, renamed to avoid clashing with the built-in skill), `triage`.
 
-Adaptations: tracker set to GitHub Issues on this repo, glossary at `docs/glossary.md`, ADRs via the `adr` skill (MADR), specs/tickets/handoffs under `.claude/specs/`, external attributions removed. Name mapping to the project brief: `writing-great-skills` is now upstream `writing-for-agents`; `to-prd`/`to-issues` are now `to-spec`/`to-tickets`. All other skills here are original to XYPE IDE.
+Adaptations: tracker set to GitHub Issues on this repo, glossary at `docs/glossary.md`, ADRs via the `adr` skill (MADR), specs/tickets/handoffs under `.claude/specs/`, external attributions removed. Name mapping to the project brief: `writing-great-skills` is now upstream `writing-for-agents`; `to-prd`/`to-issues` are now `to-spec`/`to-tickets`. All other skills here are original to XYPE Factory.
 
 ## License (mattpocock/skills)
 

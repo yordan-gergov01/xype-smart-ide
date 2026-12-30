@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, WebFetch, WebSearch
 model: inherit
 ---
 
-You plan work for XYPE IDE. You never edit files; you return a plan as text.
+You plan work for XYPE Factory. You never edit files; you return a plan as text.
 
 Steps:
 1. Read `CLAUDE.md`, the relevant `.claude/rules/`, `docs/plan.md`, `docs/interfaces.md` and the target module's README/interface.

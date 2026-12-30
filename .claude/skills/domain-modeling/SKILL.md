@@ -3,7 +3,7 @@ name: domain-modeling
 description: Build and sharpen a project's domain model. Use when discussing codebase terminology, writing or editing a docs/glossary.md, or recording or editing an ADR.
 ---
 
-<!-- Vendored from mattpocock/skills@4ae2317ddb22 (skills/engineering/domain-modeling/SKILL.md), MIT License, (c) 2026 Matt Pocock. Adapted for XYPE IDE; see ../THIRD_PARTY_NOTICES.md. -->
+<!-- Vendored from mattpocock/skills@4ae2317ddb22 (skills/engineering/domain-modeling/SKILL.md), MIT License, (c) 2026 Matt Pocock. Adapted for XYPE Factory; see ../THIRD_PARTY_NOTICES.md. -->
 
 # Domain Modeling
 

@@ -1,0 +1,194 @@
+The program was called "XYPE IDE" before ADR-0063: the installer moves its settings and
+extensions to the new name, or installs nothing, and removes what the old name left.
+
+diff --git a/build/win32/code.iss b/build/win32/code.iss
+index d660850..07c5e79 100644
+--- a/build/win32/code.iss
++++ b/build/win32/code.iss
+@@ -13,6 +13,7 @@ AppPublisherURL=https://github.com/yordan-gergov01/xype-smart-ide
+ AppSupportURL=https://github.com/yordan-gergov01/xype-smart-ide/issues
+ AppUpdatesURL=https://github.com/yordan-gergov01/xype-smart-ide
+ DefaultGroupName={#NameLong}
++UsePreviousGroup=no
+ AllowNoIcons=yes
+ OutputDir={#OutputDir}
+ OutputBaseFilename=XYPE-Factory-Setup
+@@ -1639,12 +1640,14 @@ begin
+   RegDeleteKeyIncludingSubkeys({#EnvironmentRootKey}, 'Software\Classes\Drive\shell\{#RegValueName}');
+ end;
+
++#include AddBackslash(SourcePath) + "xype-rename.iss"
++
+ function GetAppMutex(Value: string): string;
+ begin
+   if IsBackgroundUpdate() then
+     Result := ''
+   else
+-    Result := '{#AppMutex}';
++    Result := '{#AppMutex},{#OldAppMutex}';
+ end;
+
+ function GetSetupMutex(Value: string): string;
+@@ -1822,9 +1825,12 @@ var
+   UpdateResultCode: Integer;
+ 	StartServiceResultCode: Integer;
+ begin
++  if CurStep = ssInstall then
++    TakeOverUserFolders();
+   if CurStep = ssPostInstall then
+   begin
+     LogContextMenuInstallState();
++    RemoveOldProgram();
+
+ #ifdef AppxPackageName
+     // Remove the appx package when user has forced Windows 10 context menus via
+diff --git a/build/win32/xype-rename.iss b/build/win32/xype-rename.iss
+new file mode 100644
+index 0000000..1fe0e73
+--- /dev/null
++++ b/build/win32/xype-rename.iss
+@@ -0,0 +1,144 @@
++// Until ADR-0063 this program was called "XYPE IDE". It finds a user's settings and
++// extensions by its own name, so an upgrade takes the folders along and removes what the
++// old name left in Windows. The new folder names are those of fork/product.json.
++#define OldName "XYPE IDE"
++#define OldCommand "xype-ide"
++#define OldRegValueName "XYPEIDE"
++#define OldAppMutex "xypeide"
++
++procedure GetRenamedFolders(var OldFolders, NewFolders: TArrayOfString);
++begin
++  SetArrayLength(OldFolders, 3);
++  SetArrayLength(NewFolders, 3);
++  OldFolders[0] := ExpandConstant('{userappdata}\{#OldName}');
++  NewFolders[0] := ExpandConstant('{userappdata}\{#NameShort}');
++  OldFolders[1] := ExpandConstant('{%USERPROFILE}\.xype-ide');
++  NewFolders[1] := ExpandConstant('{%USERPROFILE}\.xype-factory');
++  OldFolders[2] := ExpandConstant('{%USERPROFILE}\.xype-ide-shared');
++  NewFolders[2] := ExpandConstant('{%USERPROFILE}\.xype-factory-shared');
++end;
++
++var
++  UserFolderMoved: array [0..2] of Boolean;
++  FilesInstalled: Boolean;
++  OldIconGroup: String;
++
++// Returns the folders that could not be moved back.
++function MoveUserFoldersBack(): String;
++var
++  OldFolders, NewFolders: TArrayOfString;
++  i: Integer;
++begin
++  Result := '';
++  GetRenamedFolders(OldFolders, NewFolders);
++  for i := 0 to 2 do
++    if UserFolderMoved[i] then begin
++      if RenameFile(NewFolders[i], OldFolders[i]) then begin
++        UserFolderMoved[i] := False;
++        Log('Moved back ' + OldFolders[i]);
++      end else
++        Result := Result + #13#10 + NewFolders[i];
++    end;
++end;
++
++// All folders or none: with a part of them a user would start with half of the settings.
++function MoveUserFolders(): Boolean;
++var
++  OldFolders, NewFolders: TArrayOfString;
++  i: Integer;
++begin
++  Result := True;
++  GetRenamedFolders(OldFolders, NewFolders);
++  for i := 0 to 2 do
++    if Result and DirExists(OldFolders[i]) then begin
++      if DirExists(NewFolders[i]) then
++        Log('Both exist, the old one stays where it is: ' + OldFolders[i])
++      else if RenameFile(OldFolders[i], NewFolders[i]) then
++        UserFolderMoved[i] := True
++      else begin
++        Log('Could not move ' + OldFolders[i]);
++        Result := False;
++      end;
++    end;
++end;
++
++procedure WarnOfFoldersLeft(Folders: String);
++begin
++  if Folders <> '' then
++    SuppressibleMsgBox('These folders already have their new name and could not be moved back. Nothing in them is lost: run this installer again to finish.' + Folders, mbError, MB_OK, IDOK);
++end;
++
++// Runs before any file is installed, so a stop here leaves the old program as it was.
++procedure TakeOverUserFolders();
++begin
++  // Read now: Setup writes its own group over it.
++  if not RegQueryStringValue({#EnvironmentRootKey}, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + copy('{#AppId}', 2, 38) + '_is1', 'Inno Setup: Icon Group', OldIconGroup) then
++    OldIconGroup := '';
++  if not MoveUserFolders() then begin
++    WarnOfFoldersLeft(MoveUserFoldersBack());
++    SuppressibleMsgBox('Your settings from {#OldName} could not be moved, because another program is using them. Nothing was installed. Close {#OldName} and everything started from it, or restart Windows, then start this installer again.', mbCriticalError, MB_OK, IDOK);
++    Abort;
++  end;
++end;
++
++// Setup undoes its own files when it fails or is cancelled halfway, but not these moves.
++procedure DeinitializeSetup();
++begin
++  if not FilesInstalled then
++    WarnOfFoldersLeft(MoveUserFoldersBack());
++end;
++
++procedure RemoveOldShortcut(Group: String);
++begin
++  DeleteFile(ExpandConstant('{autoprograms}\') + Group + '\{#OldName}.lnk');
++  // Only an empty folder goes.
++  RemoveDir(ExpandConstant('{autoprograms}\') + Group);
++end;
++
++procedure RemoveOldFileTypes();
++var
++  Classes, Values: TArrayOfString;
++  Key: String;
++  i, j: Integer;
++begin
++  if not RegGetSubkeyNames({#EnvironmentRootKey}, 'Software\Classes', Classes) then
++    exit;
++  for i := 0 to GetArrayLength(Classes) - 1 do begin
++    Key := 'Software\Classes\' + Classes[i];
++    if Pos('.', Classes[i]) = 1 then begin
++      if RegGetValueNames({#EnvironmentRootKey}, Key + '\OpenWithProgids', Values) then
++        for j := 0 to GetArrayLength(Values) - 1 do
++          if Pos('{#OldRegValueName}.', Values[j]) = 1 then
++            RegDeleteValue({#EnvironmentRootKey}, Key + '\OpenWithProgids', Values[j]);
++    end else if (Pos('{#OldRegValueName}.', Classes[i]) = 1)
++      or (Classes[i] = '{#OldRegValueName}SourceFile')
++      or (Classes[i] = '{#OldRegValueName}ContextMenu')
++      or (Classes[i] = '{#OldCommand}') then
++      RegDeleteKeyIncludingSubkeys({#EnvironmentRootKey}, Key);
++  end;
++end;
++
++procedure RemoveOldRegistryKeys();
++begin
++  RemoveOldFileTypes();
++  RegDeleteKeyIncludingSubkeys({#EnvironmentRootKey}, 'Software\Classes\Applications\{#OldName}.exe');
++  RegDeleteKeyIncludingSubkeys({#EnvironmentRootKey}, 'Software\Classes\*\shell\{#OldRegValueName}');
++  RegDeleteKeyIncludingSubkeys({#EnvironmentRootKey}, 'Software\Classes\directory\shell\{#OldRegValueName}');
++  RegDeleteKeyIncludingSubkeys({#EnvironmentRootKey}, 'Software\Classes\directory\background\shell\{#OldRegValueName}');
++  RegDeleteKeyIncludingSubkeys({#EnvironmentRootKey}, 'Software\Classes\Drive\shell\{#OldRegValueName}');
++  RegDeleteKeyIncludingSubkeys({#EnvironmentRootKey}, 'Software\Microsoft\Windows\CurrentVersion\App Paths\{#OldCommand}.exe');
++end;
++
++procedure RemoveOldProgram();
++begin
++  FilesInstalled := True;
++  DeleteFile(ExpandConstant('{app}\{#OldName}.exe'));
++  DeleteFile(ExpandConstant('{app}\{#OldName}.VisualElementsManifest.xml'));
++  DeleteFile(ExpandConstant('{app}\bin\{#OldCommand}'));
++  DeleteFile(ExpandConstant('{app}\bin\{#OldCommand}.cmd'));
++  RemoveOldShortcut('{#OldName}');
++  if OldIconGroup <> '' then
++    RemoveOldShortcut(OldIconGroup);
++  DeleteFile(ExpandConstant('{autodesktop}\{#OldName}.lnk'));
++  RemoveOldRegistryKeys();
++end;

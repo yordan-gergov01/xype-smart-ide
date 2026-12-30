@@ -8,13 +8,13 @@ Approved by the owner on 2026-12-30. Every one of the owner's 797 points has exa
 |---|---|---|---|
 | 1.1 | Run, follow, stop and recover a job in the program | merged (PR 79) | 3.2 (2 to 5, 7 to 10) |
 | 1.2 | Limits for a whole job, a stop without progress, three corrections | merged (PR 80) | 3.2 (6); 6t; 7r (1 to 2, 4 to 5, 7 to 9) |
-| 1.3 | Setup, test account and sign-ins without a terminal | in progress | 3.2 (1, 11) |
+| 1.3 | Setup, test account and sign-ins without a terminal | merged (PR 81) | 3.2 (1, 11) |
 
 ## Stage 2: Name, evaluation, README, installer, first real job
 
 | Slice | Content | Done when | Points |
 |---|---|---|---|
-| 2.1 | The name XYPE Factory everywhere, with old settings and data kept | a search finds the old name only in listed exceptions | 1 (1); 3.3 |
+| 2.1 | The name XYPE Factory everywhere, with old settings and data kept | in progress; a search finds the old name only in listed exceptions | 1 (1); 3.3 |
 | 2.2 | Record what the evaluation needs: tool calls, version of the instructions, resources, Docker, locks, installs, connections, provider; numbers only | a test per number, and one that no text leaves the machine | 3.4e; 3.4s (1 to 8) |
 | 2.3 | Dashboard: agents, quality and reviews | the numbers match jobs counted by hand | 3.4a (1 to 8, 10 to 11); 3.4q (1 to 7); 3.4r |
 | 2.4 | Dashboard: system, filters, trends, evidence behind a number, a written definition for each score, where a poor result comes from | from a weak number to its job by clicks; no score without definition and source | 3.4; 3.4s (9 to 20) |

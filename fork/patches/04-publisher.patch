@@ -53,7 +53,7 @@ index f93cb9dc..8bd8934d 100644
  AllowNoIcons=yes
  OutputDir={#OutputDir}
 -OutputBaseFilename=VSCodeSetup
-+OutputBaseFilename=XYPE-IDE-Setup
++OutputBaseFilename=XYPE-Factory-Setup
  Compression=lzma
  SolidCompression=yes
  AppMutex={code:GetAppMutex}
@@ -62,7 +62,7 @@ index f93cb9dc..8bd8934d 100644
    #if "user" == InstallTarget
      if not WizardSilent() and IsAdmin() then begin
 -      if MsgBox('This User Installer is not meant to be run as an Administrator. If you would like to install VS Code for all users in this system, download the System Installer instead from https://code.visualstudio.com. Are you sure you want to continue?', mbError, MB_OKCANCEL) = IDCANCEL then begin
-+      if MsgBox('This User Installer is not meant to be run as an Administrator. It installs XYPE IDE for the current user only. Are you sure you want to continue?', mbError, MB_OKCANCEL) = IDCANCEL then begin
++      if MsgBox('This User Installer is not meant to be run as an Administrator. It installs XYPE Factory for the current user only. Are you sure you want to continue?', mbError, MB_OKCANCEL) = IDCANCEL then begin
          Result := False;
        end;
      end;
@@ -80,5 +80,5 @@ index 5ad1283c..6b5d95ff 100644
  				Square70x70Logo="@@VERSIONFOLDER@@resources\app\resources\win32\code_70x70.png"
  				ForegroundText="light"
 -				ShortDisplayName="Code - OSS" />
-+				ShortDisplayName="XYPE IDE" />
++				ShortDisplayName="XYPE Factory" />
  </Application>

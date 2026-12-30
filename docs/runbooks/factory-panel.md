@@ -4,7 +4,7 @@ For the owner's check at the end. It uses your Claude plan only where a dialog a
 
 ## Start it
 
-- Installed XYPE IDE: open the project folder and trust it. Nothing else to install but Git, GitHub CLI and Claude Code; *Setup* in Factory asks for both sign-ins.
+- Installed XYPE Factory: open the project folder and trust it. Nothing else to install but Git, GitHub CLI and Claude Code; *Setup* in Factory asks for both sign-ins.
 - From this repository: `npm ci`, `npm run build`, then `F5`. This needs Node.js 24.2 or newer on `PATH`.
 
 ## Check

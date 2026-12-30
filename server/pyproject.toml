@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "xype-server"
 version = "0.0.0"
-description = "XYPE IDE hub: the backend API and the shared library."
+description = "XYPE Factory hub: the backend API and the shared library."
 requires-python = ">=3.12,<3.13"
 # Dependencies are pinned per service in requirements/*.txt, not declared here (ADR-0007).
 dependencies = []

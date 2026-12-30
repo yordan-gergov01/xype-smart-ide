@@ -15,7 +15,7 @@ The stages are in [docs/plan.md](../../../docs/plan.md), their slices in [slices
 | 3 | The agreed order of the slices | 1 | 1 to 8: holds for every stage | the order in docs/plan.md |
 | 3.1 | Commands only from an approved list, in a closed box per task; no files, sign-ins or free network; what comes back is checked; leftovers are cleaned; attacks are tried by somebody who did not build it; the limits of Docker are said | 30 | done, then 2 | merged (ADR-0058); a run with a real `claude` is missing |
 | 3.2 | Start, follow, stop, repeat checks and recover a job in the program; no terminal in ordinary use | 11 | 1 | there since 1.3; real use in 2.6 |
-| 3.3 | XYPE Factory as the only name, in the program, its installer, folders, extensions, docs, workflows and messages; old installations and data go on working | 28 | 2 | not started |
+| 3.3 | XYPE Factory as the only name, in the program, its installer, folders, extensions, docs, workflows and messages; old installations and data go on working | 28 | 2 | since 2.1 (ADR-0063); missing: the repository on GitHub, a real upgrade in 2.6 |
 | 3.4 | The dashboard says what happened, where, why and what to improve; views by project, agent and job, trends, filters, the evidence behind a number; measured and judged apart; every score defined; speed is not the goal | 2 | 2 | partly there: Spending, Cycle time, `scores`, `retro` |
 | 3.4e | Jobs by how they ended, time per stage, retries, turns, tool calls, use and cost | 12 | 2 | partly there |
 | 3.4a | Right the first time, rework, escalations, time and cost per success, refused reviews, failed checks, escaped defects, runs without progress, complete outputs | 11 | 2 | partly there |

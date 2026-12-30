@@ -11,7 +11,7 @@ index 8337870..78fe831 100644
  			const id = `workbench.view.extension.${descriptor.id}`;
  			const title = descriptor.title || id;
 -			const viewContainer = this.registerCustomViewContainer(id, title, icon, order++, extension.identifier, location);
-+			// XYPE IDE: the Factory comes before the Explorer, whose order is 0.
++			// XYPE Factory: the Factory comes before the Explorer, whose order is 0.
 +			const isFactory = location === ViewContainerLocation.Sidebar && ExtensionIdentifier.equals(extension.identifier, 'xype.xype-ai');
 +			const viewContainer = this.registerCustomViewContainer(id, title, icon, isFactory ? -1 : order++, extension.identifier, location);
 
@@ -26,7 +26,7 @@ index ee76b0e..22ed094 100644
 
  	private getStoredPinnedViewContainersValue(): string {
 -		return this.storageService.get(this.options.pinnedViewContainersKey, StorageScope.PROFILE, '[]');
-+		// XYPE IDE: a new profile starts without the icon of Run and Debug. What the user pins is stored and wins.
++		// XYPE Factory: a new profile starts without the icon of Run and Debug. What the user pins is stored and wins.
 +		const unpinned = this.location === ViewContainerLocation.Sidebar ? [{ id: 'workbench.view.debug', pinned: false, visible: true, order: 3 }] : [];
 +		return this.storageService.get(this.options.pinnedViewContainersKey, StorageScope.PROFILE, JSON.stringify(unpinned));
  	}

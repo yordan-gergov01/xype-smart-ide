@@ -34,7 +34,7 @@ CA_DAYS = 730
 LEAF_DAYS = 90
 # A leaf is renewed when fewer days than this are left; the CA must outlive a new leaf.
 RENEW_DAYS = 30
-CA_NAME = "XYPE IDE local dev CA"
+CA_NAME = "XYPE Factory local dev CA"
 
 
 class DevCaError(Exception):

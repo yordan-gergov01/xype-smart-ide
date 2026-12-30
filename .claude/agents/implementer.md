@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Implements an approved plan or spec slice in XYPE IDE code, test-first, within module boundaries and size limits. Use after a plan is agreed.
+description: Implements an approved plan or spec slice in XYPE Factory code, test-first, within module boundaries and size limits. Use after a plan is agreed.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: inherit
 ---

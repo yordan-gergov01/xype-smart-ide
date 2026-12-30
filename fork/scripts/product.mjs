@@ -1,4 +1,4 @@
-// The product overlay: what turns Code-OSS's product.json into XYPE IDE's.
+// The product overlay: what turns Code-OSS's product.json into XYPE Factory's.
 
 const FORBIDDEN_KEYS = [
   'aiConfig',

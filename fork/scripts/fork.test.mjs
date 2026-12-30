@@ -1,5 +1,6 @@
 // Run: node --test fork/scripts/fork.test.mjs   (npm test; also runs in CI)
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -13,9 +14,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { bundleExtension, bundleNode } from './bundle.mjs';
-import { FORK, readJson } from './cli.mjs';
+import { FORK, REPO, readJson } from './cli.mjs';
 import { forbiddenParts } from './package-check.mjs';
 import { applyOverlay, assertPrivate } from './product.mjs';
+import { RENAMED_FOLDERS, oldNameUses } from './renamed.mjs';
 import { activationProblems, activityBarProblems } from './smoke-log.mjs';
 
 const temp = () => mkdtempSync(path.join(tmpdir(), 'xype-fork-'));
@@ -34,8 +36,8 @@ function write(root, files) {
 
 test('the overlay replaces, removes and refuses keys upstream does not know', () => {
   const upstream = { nameLong: 'Code - OSS', voiceWsUrl: 'wss://x', licenseName: 'MIT' };
-  assert.deepEqual(applyOverlay(upstream, { nameLong: 'XYPE IDE', voiceWsUrl: null }), {
-    nameLong: 'XYPE IDE',
+  assert.deepEqual(applyOverlay(upstream, { nameLong: 'XYPE Factory', voiceWsUrl: null }), {
+    nameLong: 'XYPE Factory',
     licenseName: 'MIT',
   });
   assert.throws(() => applyOverlay(upstream, { nameLnog: 'x' }), /nameLnog/);
@@ -55,6 +57,46 @@ test("the repository's overlay uses Open VSX and its own install identity", () =
   const ids = Object.entries(overlay).filter(([key]) => key.endsWith('AppId'));
   assert.equal(new Set(ids.map(([, id]) => id)).size, 4);
   for (const [, id] of ids) assert.match(String(id), /^\{\{[0-9A-F-]{36}\}$/);
+});
+
+test('the installer moves the old folders to where the IDE looks for them', () => {
+  const overlay = readJson(path.join(FORK, 'product.json'));
+  const patch = readFileSync(path.join(FORK, 'patches/06-renamed.patch'), 'utf8');
+  const constants = { APPDATA: '{userappdata}', USERPROFILE: '{%USERPROFILE}' };
+  for (const { base, from, to } of RENAMED_FOLDERS) {
+    const parent = constants[/** @type {keyof typeof constants} */ (base)];
+    const names = [from, overlay[to]].map((name) =>
+      name.replace('XYPE IDE', '{#OldName}').replace(/^XYPE Factory$/, '{#NameShort}'),
+    );
+    for (const name of names)
+      assert.ok(patch.includes(`ExpandConstant('${parent}\\${name}')`), name);
+  }
+});
+
+test('the old name is used only where it must be', () => {
+  assert.deepEqual(
+    oldNameUses(
+      new Map([
+        ['a.md', 'x\nThe XYPE IDE'],
+        ['docs/adr/1.md', 'XYPE IDE'],
+      ]),
+    ),
+    ['a.md:2'],
+  );
+  assert.deepEqual(
+    oldNameUses(new Map([['a.md', 'yordan-gergov01/xype-smart-ide, xype-identity']])),
+    [],
+  );
+  const listed = spawnSync('git', ['grep', '-I', '--name-only', '-i', 'xype.\\{0,7\\}ide'], {
+    cwd: REPO,
+    encoding: 'utf8',
+  });
+  assert.equal(listed.status, 0, listed.stderr);
+  const files = listed.stdout.trim().split('\n');
+  const texts = files.map(
+    (file) => /** @type {const} */ ([file, readFileSync(path.join(REPO, file), 'utf8')]),
+  );
+  assert.deepEqual(oldNameUses(new Map(texts)), []);
 });
 
 const manifest = (/** @type {object} */ extra) =>

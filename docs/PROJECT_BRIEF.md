@@ -1,10 +1,10 @@
-# XYPE IDE: project brief
+# XYPE Factory: project brief
 
-The requirements for XYPE IDE. Decisions live in [ADRs](adr/README.md), the delivery order in [plan.md](plan.md), and the mapping from each decision below to code in [traceability.md](traceability.md). Changing anything here needs an ADR and the owner's approval (rule 09).
+The requirements for XYPE Factory. Decisions live in [ADRs](adr/README.md), the delivery order in [plan.md](plan.md), and the mapping from each decision below to code in [traceability.md](traceability.md). Changing anything here needs an ADR and the owner's approval (rule 09).
 
 ## 1. Product
 
-XYPE IDE is a standalone IDE (a Code-OSS fork) that is a **layer over Claude Code**, with a built-in **software factory**.
+XYPE Factory is a standalone IDE (a Code-OSS fork) that is a **layer over Claude Code**, with a built-in **software factory**.
 
 - **1.1 Own account.** The developer uses their own Claude Code, signed in with their own account. XYPE never resells or pays for usage (ADR-0041).
 - **1.2 Software factory.** A ticket from GitHub Issues (later Jira, Slack, Sentry) goes through spec, code, checks and review to a pull request with evidence (ADR-0042).
@@ -114,7 +114,7 @@ Local only for now; keep everything environment-driven so it can be hosted later
 
 ## 8. IDE fork and UX
 
-- **8.1 Branding.** "XYPE IDE", its own icons, welcome screen and `product.json` (Open VSX, telemetry off). Brand tokens come from xype.io's real CSS into `packages/design-tokens`; if the site cannot be read, stop and ask. Never invent brand colors.
+- **8.1 Branding.** "XYPE Factory", its own icons, welcome screen and `product.json` (Open VSX, telemetry off). Brand tokens come from xype.io's real CSS into `packages/design-tokens`; if the site cannot be read, stop and ask. Never invent brand colors.
 - **8.2 UX.** An opinionated layout with the Factory panel first; a trimmed activity bar; a home with projects, the inbox and running jobs; XYPE commands in the palette; keyboard-first.
 - **8.3 Fork maintenance.** Minimal patches in `fork/patches/`, a script to rebase onto new Code-OSS releases. Until Phase 8 `xype-ai` runs in the Extension Development Host of stock VS Code.
 
