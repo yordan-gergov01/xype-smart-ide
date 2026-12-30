@@ -239,6 +239,28 @@ describe('side exits', () => {
     expect(walk([{ type: 'intake.rejected' }]).status).toBe('rejected');
   });
 
+  it('stops at a limit, which a resume does not raise, and goes on in the same place', () => {
+    const atGate = walk([...TO_REVIEW.slice(0, 5), { type: 'limit.reached' }]);
+    expect(atGate).toMatchObject({ stage: 'gate', status: 'needs-human' });
+    expect(() => apply(atGate, { type: 'resume' })).toThrow('allow-more');
+    expect(apply(atGate, { type: 'limit.raised' })).toMatchObject({
+      stage: 'gate',
+      status: 'active',
+    });
+    const failed = walk([...TO_REVIEW.slice(0, 5), { type: 'stage.failed' }]);
+    expect(() => apply(failed, { type: 'limit.raised' })).toThrow('has not used up');
+  });
+
+  it('takes failed checks again only before the next build', () => {
+    const failed = walk([...TO_REVIEW.slice(0, 5), { type: 'gate.failed' }]);
+    expect(apply(failed, { type: 'checks.again' })).toMatchObject({
+      stage: 'gate',
+      status: 'active',
+    });
+    const fresh = walk(TO_REVIEW.slice(0, 4));
+    expect(() => apply(fresh, { type: 'checks.again' })).toThrow('no failed check');
+  });
+
   it('needs a human when a stage fails, and resumes there', () => {
     const failed = walk([...TO_REVIEW.slice(0, 4), { type: 'stage.failed' }]);
     expect(failed).toMatchObject({ stage: 'build', status: 'needs-human' });

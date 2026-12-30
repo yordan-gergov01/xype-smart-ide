@@ -21,7 +21,8 @@ export type Recording =
   | 'shell'
   | 'no-box'
   | 'no-tools'
-  | 'slow';
+  | 'slow'
+  | 'repeats';
 
 export function recordingPath(name: Recording): string {
   return fileURLToPath(new URL(`./recordings/${name}.jsonl`, import.meta.url));
@@ -61,10 +62,10 @@ export function runnerContract(name: string, make: (recording: Recording) => Cla
     it('tells of the tools as they are used, never what is in them', async () => {
       const uses: ToolUse[] = [];
       await make('success').run(SAMPLE_STAGE, live(), (use) => uses.push(use));
-      expect(uses).toEqual([
-        { tool: 'Edit', path: 'src/a.ts' },
-        { tool: 'mcp__box__run', command: 'test' },
-        { tool: 'Grep', path: 'src' },
+      expect(uses.map(({ call, ...use }) => [use, call.length])).toEqual([
+        [{ tool: 'Edit', path: 'src/a.ts' }, 64],
+        [{ tool: 'mcp__box__run', command: 'test' }, 64],
+        [{ tool: 'Grep', path: 'src' }, 64],
       ]);
     });
 

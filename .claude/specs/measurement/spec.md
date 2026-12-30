@@ -23,7 +23,7 @@ The Dafny pilot (`docs/plan.md`, follow-ups) needs its own ADR and the owner's d
 | Spec approved as first written | the first event at `spec-approval` is `spec.approved` | those a person decided on; a cancel there is a no |
 | Checks passed the first time | the first event at `gate` is `gate.passed` | those the gate ended for; a stage that broke down is a no |
 | Review passed in its first round | the first event at `review` is `review.passed` | those the review ended for; a stage that broke down is a no |
-| Merged with no other help                                   | no `resume` and no `spec.changes-requested`                              | merged ones (`merge.done`)   |
+| Merged with no other help                                   | no `resume`, `spec.changes-requested`, `limit.raised` or `checks.again`  | merged ones (`merge.done`)   |
 | Stops that needed a person                                  | history entries with the status `needs-human`                            | all                          |
 | Median cost of a merged job; spent on stopped jobs          | `runs.jsonl`                                                             | merged; refused or cancelled |
 | Per agent: runs, failed, hit a limit, median turns, cost    | `runs.jsonl`                                                             | all                          |
@@ -41,7 +41,7 @@ The Dafny pilot (`docs/plan.md`, follow-ups) needs its own ADR and the owner's d
 ### Limits
 
 - Only the jobs on this machine, all of them, without a period.
-- A run that broke off without a result (a crash, Ctrl+C) leaves no line in `runs.jsonl`, so it is in neither the runs nor the costs; the output says so. A run whose document the spine refused is not a failed run.
+- A run that broke off without a result (a crash, Ctrl+C) leaves a line without a result in `runs.jsonl`, which counts only for the job's limits (ADR-0061), so it is in neither the runs nor the costs; the output says so. A run whose document the spine refused is not a failed run.
 - When the host refuses a pull request for good, the job waits without the status `needs-human`; that is not counted as a stop.
 - The scores say how the factory's own steps went, not whether merged code was right. Defects found after the merge count once `verify` (7.1) records them.
 

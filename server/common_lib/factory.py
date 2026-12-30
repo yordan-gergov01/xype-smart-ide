@@ -82,6 +82,9 @@ class TransitionName(StrEnum):
     VERIFY_SKIPPED = "verify.skipped"
     VERIFY_WAIVED = "verify.waived"
     STAGE_FAILED = "stage.failed"
+    LIMIT_REACHED = "limit.reached"
+    LIMIT_RAISED = "limit.raised"
+    CHECKS_AGAIN = "checks.again"
     RESUME = "resume"
     CANCEL = "cancel"
 

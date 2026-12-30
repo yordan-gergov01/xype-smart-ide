@@ -7,7 +7,13 @@ import { assertValidJob } from '#spine/job-file.ts';
 import { newJob, RISK_BANDS, type Job } from '#spine/job.ts';
 import { bandRank } from '#spine/risk.ts';
 import { T0 } from '#spine/testing/apply.ts';
-import { actorOf, applyEvent, EVENT_TYPES, type FactoryEvent } from '#spine/transitions.ts';
+import {
+  actorOf,
+  applyEvent,
+  atLimit,
+  EVENT_TYPES,
+  type FactoryEvent,
+} from '#spine/transitions.ts';
 
 /** `deep-checks.sh` asks for many more runs than the ordinary tests. */
 const numRuns = Number(process.env.XYPE_PROPERTY_RUNS ?? 500);
@@ -40,6 +46,7 @@ const move = fc.oneof(
     arbitrary: fc
       .record({ pick: fc.nat(), band: fc.constantFrom(...RISK_BANDS) })
       .map(({ pick, band }) => (job: Job): FactoryEvent => {
+        if (atLimit(job)) return { type: 'limit.raised' };
         if (job.status === 'needs-human') return { type: 'resume' };
         const types = forward[job.stage];
         const type = types[pick % types.length] ?? 'cancel';

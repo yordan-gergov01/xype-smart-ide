@@ -10,7 +10,7 @@ export const SIGNALS = {
   'review-sent-back': 'the first review asked for changes',
   'tests-disputed': 'the builder refused the tests it was given',
   'findings-refuted': 'reviewers raised blockers or majors that were refuted',
-  'limit-reached': 'an agent used up its turns or its budget',
+  'limit-reached': 'an agent or the whole job used up its turns, budget or time',
   'needed-person': 'the job stopped until a person stepped in',
   'verify-failed': 'not every criterion was proven after the merge',
 } as const;
@@ -27,7 +27,7 @@ const SHOWS: Readonly<Record<Signal, (record: JobRecord) => boolean>> = {
   'review-sent-back': ({ job }) => REVIEW_EVENTS.includes(firstLeft(job, 'review') ?? ''),
   'tests-disputed': ({ job }) => has(job, 'build.disputed'),
   'findings-refuted': ({ reviews }) => reviews.lenses.some((lens) => lens.refuted > 0),
-  'limit-reached': ({ runs }) => runs.some(hitLimit),
+  'limit-reached': ({ job, runs }) => has(job, 'limit.reached') || runs.some(hitLimit),
   'needed-person': ({ job }) => stopsOf(job) > 0,
   'verify-failed': ({ job }) => has(job, 'verify.failed'),
 };

@@ -2,7 +2,13 @@
 // page's own style and script. Agents' and issues' text is made readable by `markdown.ts`,
 // which never hides or loads anything; the text as it is stays one click away.
 
-import { STAGES, type ActivityLine, type JobDetails, type JobDocument } from 'factory-spine';
+import {
+  STAGES,
+  usageText,
+  type ActivityLine,
+  type JobDetails,
+  type JobDocument,
+} from 'factory-spine';
 import { PANEL } from 'xype-config';
 
 import { activityHtml } from './activity-view.ts';
@@ -49,16 +55,18 @@ ${reader(details)}
 </html>`;
 }
 
-function facts({ job, running, cost, ...rest }: JobDetails): string {
+function facts({ job, running, cost, usage, ...rest }: JobDetails): string {
   const state = running ? `${job.stage}: running` : stateOf({ job, running, ...rest });
   const band = job.riskBand ?? job.ruleBand;
   return [
     job.id,
     state,
     ...(band === null ? [] : [`${band} risk`]),
-    ...(cost.runs === 0
+    // The numbers of the whole job hold the cost too, also of runs that broke off.
+    ...(cost.runs === 0 || usage !== undefined
       ? []
       : [`estimated cost $${cost.estimatedUsd.toFixed(2)} in ${String(cost.runs)} runs`]),
+    ...(usage === undefined ? [] : [`used ${usageText(usage.used, usage.allowed)}`]),
   ]
     .map((fact) => `<span>${escapeHtml(fact)}</span>`)
     .join('');

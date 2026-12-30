@@ -1,12 +1,18 @@
 import { PROGRAMS } from 'xype-config';
 
-const FORCED = 130;
+/**
+ * Ends this program at once. `process.exit` first waits for file calls that are under way, and
+ * one that hangs is why the program is ended; its lock would go on naming a live process.
+ */
+export function endNow(): void {
+  process.kill(process.pid, 'SIGKILL');
+}
 
 export interface StopActions {
   /** Aborts the running stage; the command then cleans up and returns by itself. */
   readonly abort: () => void;
   readonly say: (text: string) => void;
-  readonly end: (code: number) => void;
+  readonly end: () => void;
   /** Milliseconds of a clock that never goes back. */
   readonly now: () => number;
 }
@@ -33,6 +39,6 @@ export function stopHandler({ abort, say, end, now }: StopActions): () => void {
       return;
     }
     say('Ended before the clean-up was done. If a lock stayed behind, the next command names it.');
-    end(FORCED);
+    end();
   };
 }

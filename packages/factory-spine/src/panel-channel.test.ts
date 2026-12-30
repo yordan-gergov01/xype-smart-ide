@@ -1,8 +1,9 @@
 import { EventEmitter } from 'node:events';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 import { describe, expect, it } from 'vitest';
 
-import { panelSide, type FromProgram } from '#spine/panel-channel.ts';
+import { endWhenGone, panelSide, type FromProgram } from '#spine/panel-channel.ts';
 
 /** The channel as Node gives it; `heard` is what reached the panel. */
 class FakeChannel extends EventEmitter {
@@ -73,6 +74,21 @@ describe('the program’s side of the channel', () => {
     expect(channel.connected).toBe(false);
     await expect(side.questions.ask('Why?')).rejects.toThrow('terminal');
     await expect(side.questions.line('Password', true)).rejects.toThrow('terminal');
+  });
+
+  it('ends the program some time after its IDE is gone, not before', async () => {
+    const channel = new FakeChannel();
+    let ends = 0;
+    const end = (): void => {
+      ends += 1;
+    };
+    endWhenGone(channel, end, 20);
+    await sleep(40);
+    expect(ends).toBe(0);
+    channel.disconnect();
+    expect(ends).toBe(0);
+    await sleep(60);
+    expect(ends).toBe(1);
   });
 
   it('is refused without a channel', () => {

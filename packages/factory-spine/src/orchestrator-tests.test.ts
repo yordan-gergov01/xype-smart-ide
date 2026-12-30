@@ -291,7 +291,7 @@ describe('independent tests', { timeout: 120_000 }, () => {
     const { orchestrator, agents } = await throughApproval({
       answers: WRITES,
       agents: { testFiles: () => ({ [TEST]: 'x\n' }) },
-      gate: ['fail', 'fail', 'fail', 'pass'],
+      gate: ['fail', 'fail', 'pass'],
     });
     await requestSpecChanges(spine, folder, 'issue-5', 'Smaller.');
     await orchestrator.run('issue-5', live());

@@ -10,7 +10,11 @@ export type Decision =
   | { readonly kind: 'send-back'; readonly id: string; readonly text: string }
   /** `seen` is the pull request the page showed, as `mergeTarget` writes it. */
   | { readonly kind: 'merge'; readonly id: string; readonly seen: string }
-  | { readonly kind: 'resume' | 'record-merge' | 'cancel' | 'recover'; readonly id: string }
+  | {
+      readonly kind:
+        'resume' | 'record-merge' | 'cancel' | 'recover' | 'allow-more' | 'check-again';
+      readonly id: string;
+    }
   /** `seen` is the report of the browser checks, empty when there is none. */
   | { readonly kind: 'finish'; readonly id: string; readonly seen: string }
   | { readonly kind: 'create'; readonly issue: string };
@@ -31,6 +35,8 @@ const COMMANDS = {
   answer: 'resume',
   'send-back': 'request-spec-changes',
   resume: 'resume',
+  'allow-more': 'allow-more',
+  'check-again': 'check-again',
   merge: 'merge',
   'record-merge': 'mark-merged',
   finish: 'finish-unverified',
@@ -71,6 +77,8 @@ function answerTo(
     const words = `Approve the spec of ${decision.id} as you just read it?`;
     return ['Approve', [words, ...notes].join('\n\n')];
   }
+  if (decision.kind === 'allow-more') return ['Allow more', [question, ...notes].join('\n\n')];
+  if (decision.kind === 'check-again') return ['Check again', question];
   // The page shows the browser checks; a dialog is too small for them.
   if (decision.kind === 'finish') return ['Finish', question];
   const seen = decision.kind === 'merge' ? printable(decision.seen) : '';

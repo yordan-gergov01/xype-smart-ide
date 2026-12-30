@@ -70,6 +70,14 @@ export const has = (job: Job, type: EventType): boolean =>
 export const stopsOf = (job: Job): number =>
   job.history.filter((h) => h.status === 'needs-human').length;
 
+/** What a person decides about a job that did not go on by itself. */
+const HELPED: readonly EventType[] = [
+  'resume',
+  'spec.changes-requested',
+  'limit.raised',
+  'checks.again',
+];
+
 const share = (jobs: readonly Job[], good: (job: Job) => boolean): Share => ({
   hits: jobs.filter(good).length,
   of: jobs.length,
@@ -133,7 +141,7 @@ export function scoresOf(records: readonly JobRecord[]): Scores {
     reviewFirstTime: firstTime(jobs, 'review', 'review.passed'),
     mergedUntouched: share(
       merged.map(({ job }) => job),
-      (job) => !has(job, 'resume') && !has(job, 'spec.changes-requested'),
+      (job) => !HELPED.some((event) => has(job, event)),
     ),
     stops: sum(jobs.map((job) => stopsOf(job))),
     medianMergedUsd: median(merged.map(costOf)),

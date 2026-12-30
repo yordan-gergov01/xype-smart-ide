@@ -63,6 +63,7 @@ Measurement (Phase 9):
 | [0058](0058-closed-box.md) | Agents run commands only in a closed Docker box | Proposed | §2.9, §4.4, §5.3 |
 | [0059](0059-settings-in-one-place.md) | The values of the code in one place | Proposed | §7.1, §7.3 |
 | [0060](0060-runs-without-a-terminal.md) | Runs without a terminal: a program of its own behind the panel | Proposed | §1.3, §2.1 |
+| [0061](0061-limits-of-a-job.md) | Limits hold for a whole job, and only a person raises them | Proposed | §2.2, §3.14 |
 
 Planned (written in the phase that makes the decision):
 

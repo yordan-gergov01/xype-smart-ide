@@ -1,5 +1,8 @@
 import { isRecord } from '#spine/fields.ts';
 
+/** Metadata lines: when an agent began, what it used, and how long the checks took. */
+export const RUNS_FILE = 'runs.jsonl';
+
 /** One agent run as `runs.jsonl` keeps it: ids, counts and cost, never text. */
 export interface RunLine {
   readonly agent: string;

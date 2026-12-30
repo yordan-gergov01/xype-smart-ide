@@ -2,9 +2,8 @@ import { HOLD_FILE } from '#spine/cut-off-steps.ts';
 import { UnsafePathError } from '#spine/errors.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
 import type { Job } from '#spine/job.ts';
-import { RUNS_FILE } from '#spine/orchestrator.ts';
 import { reviewTally } from '#spine/review-tally.ts';
-import { runLines } from '#spine/run-lines.ts';
+import { RUNS_FILE, runLines } from '#spine/run-lines.ts';
 import { scoresOf, type JobRecord, type Scores, type Share } from '#spine/scores.ts';
 
 const usd = (value: number): string => `$${value.toFixed(2)}`;

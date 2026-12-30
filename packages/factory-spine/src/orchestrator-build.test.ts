@@ -91,7 +91,7 @@ describe('a build', { timeout: 120_000 }, () => {
   it('starts the branch over when a stuck build sends the spec back', async () => {
     const { orchestrator, trees, agents } = await throughApproval({
       answers: { 'spec-writer': [SAMPLE_SPEC, `${SAMPLE_SPEC}\nSecond.\n`] },
-      gate: ['fail', 'fail', 'fail', 'pass'],
+      gate: ['fail', 'fail', 'pass'],
     });
     expect((await spine.get('issue-5')).status).toBe('needs-human');
     await requestSpecChanges(spine, folder, 'issue-5', 'Test it.');
@@ -101,6 +101,6 @@ describe('a build', { timeout: 120_000 }, () => {
     expect(agents.inputs.get('spec-writer')?.[1]).toContain('previous-spec.md');
     const base = await trees.projectHead();
     const paths = await trees.changedPaths(await trees.ensure('issue-5', base), base);
-    expect(paths).toEqual(['src/change-4.ts']);
+    expect(paths).toEqual(['src/change-3.ts']);
   });
 });

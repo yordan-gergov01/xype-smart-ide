@@ -3,7 +3,7 @@ import type { GateResult, GateRun, GateRunner } from '#spine/gate.ts';
 import { loadBox, type JobBase } from '#spine/job-base.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
 import type { Job, RiskBand } from '#spine/job.ts';
-import type { ClaudeRunner, StageResult, StageRun } from '#spine/runner.ts';
+import type { ClaudeRunner, OnTool, StageResult, StageRun } from '#spine/runner.ts';
 import type { Worktree, Worktrees } from '#spine/worktrees.ts';
 
 /** Whether a job at this stage can still come to one that runs commands. */
@@ -42,12 +42,17 @@ async function orderOf({ folder, trees }: BoxDeps, at: BoxAt): Promise<BoxOrder>
 }
 
 /** Runs an agent that works on the project's files, with a box for its commands. */
-export async function runInBox(deps: BoxDeps, at: BoxAt, stage: StageRun): Promise<StageResult> {
+export async function runInBox(
+  deps: BoxDeps,
+  at: BoxAt,
+  stage: StageRun,
+  onTool: OnTool,
+): Promise<StageResult> {
   const { signal, tree, report } = at;
   const box: Box = await deps.boxes.open(await orderOf(deps, at), report, signal);
   try {
     if (box.installed.exitCode !== 0) report('install.sh failed; the agent is told');
-    return await deps.runner.run({ ...stage, box: box.server(tree.path) }, signal);
+    return await deps.runner.run({ ...stage, box: box.server(tree.path) }, signal, onTool);
   } finally {
     await box.close();
   }

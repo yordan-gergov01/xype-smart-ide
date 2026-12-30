@@ -17,6 +17,12 @@ function stuckNote({ id, stage, history }: Job): string | undefined {
       `the spec, resume ${id} builds once more with the tests as they are`
     );
   }
+  if (last === 'limit.reached') {
+    return `${id}: the job used up its limits; allow-more ${id} shows them and asks`;
+  }
+  if (stage === 'gate') {
+    return `${id}: resume ${id} runs the checks again without a new build`;
+  }
   if (stage === 'verify') {
     return (
       `${id}: the merged change is not proven; resume ${id} checks again, ` +

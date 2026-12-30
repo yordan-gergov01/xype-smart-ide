@@ -13,7 +13,7 @@
   "scripts": {
     "format": "prettier --write . --ignore-path .gitignore --ignore-path .prettierignore",
     "format:check": "prettier --check . --ignore-path .gitignore --ignore-path .prettierignore",
-    "lint": "eslint . --max-warnings=0",
+    "lint": "node --max-old-space-size=2048 node_modules/eslint/bin/eslint.js . --max-warnings=0",
     "typecheck": "tsc -p tsconfig.json && tsc -p clients/xype-ai && tsc -p clients/xype-home && tsc -p clients/webview-ui && tsc -p packages/config && tsc -p packages/design-tokens && tsc -p packages/factory-spine && tsc -p packages/factory-pack",
     "build": "npm run --silent build -w xype-ai && npm run --silent build -w xype-home && npm run --silent build -w webview-ui",
     "test": "node --test .claude/hooks/hooks.test.mjs fork/scripts/fork.test.mjs && npm test --workspaces --if-present",

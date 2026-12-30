@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect } from 'vitest';
 
 import { FsJobStore } from '#spine/fs-job-store.ts';
 import type { BrowserChecker } from '#spine/browser-checker.ts';
+import type { Clock } from '#spine/clock.ts';
 import type { GateRunner } from '#spine/gate.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { Orchestrator } from '#spine/orchestrator.ts';
@@ -17,7 +18,7 @@ import { fakeAgents, type Answers, type FakeAgentsOptions } from '#spine/testing
 import { FakeBoxes } from '#spine/testing/fake-boxes.ts';
 import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
-import { FakeGate, type GateScript } from '#spine/testing/fake-gate.ts';
+import { FakeGate, type FakeScript } from '#spine/testing/fake-gate.ts';
 import type { TestAccountStore } from '#spine/test-account.ts';
 import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
@@ -56,13 +57,14 @@ export function useSampleFactory(more: () => Readonly<Record<string, string>> = 
 export interface Setup {
   readonly answers?: Answers;
   readonly agents?: FakeAgentsOptions;
-  readonly gate?: readonly GateScript[];
+  readonly gate?: readonly FakeScript[];
   readonly recording?: Recording;
   readonly host?: MemoryCodeHost;
   readonly browser?: BrowserChecker;
   readonly accounts?: TestAccountStore;
   readonly boxes?: FakeBoxes;
   readonly activity?: Activity;
+  readonly clock?: Clock;
 }
 
 export async function factory(setup: Setup = {}) {
@@ -87,7 +89,7 @@ export async function factory(setup: Setup = {}) {
       browser: setup.browser ?? new FakeBrowserChecker(),
       accounts: setup.accounts ?? new MemoryAccountStore(),
       host,
-      clock: new FakeClock(),
+      clock: setup.clock ?? new FakeClock(),
       report: (line) => lines.push(line),
     });
   return { orchestrator: withGate(gate), withGate, runner, gate, boxes, agents, trees, host };

@@ -1,5 +1,5 @@
 import type { AgentConfigStage } from 'factory-pack';
-import { DOCUMENTS, EXPLORER, JOBS, RETRO } from 'xype-config';
+import { DOCUMENTS, EXPLORER, JOBS, PROJECT_DEFAULTS, RETRO } from 'xype-config';
 
 import { ConfigInvalidError } from '#spine/errors.ts';
 import { isRecord, onlyKeys, type Fields } from '#spine/fields.ts';
@@ -62,11 +62,21 @@ export interface RetroConfig extends StageLimits {
   readonly maxProposals: number;
 }
 
+/** What all runs of a job may use together, whatever is tried again. */
+export interface JobLimits {
+  readonly maxTurns: number;
+  readonly maxBudgetUsd: number;
+  readonly maxMinutes: number;
+  /** Builds after failed checks before a person is asked. */
+  readonly maxCorrections: number;
+}
+
 /** A project's `.factory/config.json`, validated. */
 export interface FactoryConfig {
   readonly pack: string;
   readonly parallelJobs: number;
   readonly reviewRounds: number;
+  readonly job: JobLimits;
   readonly stages: Readonly<Record<AgentStage, StageLimits>>;
   /** Undefined when the project names no address: the verify stage is skipped. */
   readonly verify: VerifyConfig | undefined;
@@ -97,13 +107,10 @@ function integer(value: unknown, min: number, max: number, what: string): number
   return value;
 }
 
-function budget(value: unknown, what: string): number {
+function budget(value: unknown, what: string, max: number = JOBS.maxBudgetUsd): number {
   const cents = typeof value === 'number' ? value * 100 : NaN;
-  if (
-    !(cents >= 1 && cents <= JOBS.maxBudgetUsd * 100) ||
-    Math.abs(cents - Math.round(cents)) > 1e-9
-  ) {
-    fail(`${what} must be from 0.01 to ${String(JOBS.maxBudgetUsd)} with at most two decimals`);
+  if (!(cents >= 1 && cents <= max * 100) || Math.abs(cents - Math.round(cents)) > 1e-9) {
+    fail(`${what} must be from 0.01 to ${String(max)} with at most two decimals`);
   }
   return value as number;
 }
@@ -263,6 +270,32 @@ function retroOf(value: unknown): RetroConfig | undefined {
   };
 }
 
+const JOB_KEYS = ['max_turns', 'max_budget_usd', 'max_minutes', 'max_corrections'];
+
+/** A config from before there were limits for a whole job has no such block. */
+function jobOf(value: unknown = PROJECT_DEFAULTS.job): JobLimits {
+  if (!isRecord(value) || !onlyKeys(value, JOB_KEYS)) {
+    fail(`job must have the fields ${JOB_KEYS.join(', ')}`);
+  }
+  return {
+    maxTurns: integer(value.max_turns, 1, JOBS.maxJobTurns, 'job.max_turns'),
+    maxBudgetUsd: budget(value.max_budget_usd, 'job.max_budget_usd', JOBS.maxJobBudgetUsd),
+    maxMinutes: integer(value.max_minutes, 1, JOBS.maxJobMinutes, 'job.max_minutes'),
+    maxCorrections: integer(value.max_corrections, 0, JOBS.maxCorrections, 'job.max_corrections'),
+  };
+}
+
+const KEYS = [
+  'pack',
+  'parallel_jobs',
+  'review_rounds',
+  'job',
+  'stages',
+  'verify',
+  'explore',
+  'retro',
+];
+
 /** Validates `.factory/config.json`; errors name the problem, never the file's content. */
 export function parseFactoryConfig(text: string): FactoryConfig {
   if (Buffer.byteLength(text, 'utf8') > DOCUMENTS.maxConfigBytes) fail('the file is too large');
@@ -272,8 +305,7 @@ export function parseFactoryConfig(text: string): FactoryConfig {
   } catch {
     fail('the file is not JSON');
   }
-  const keys = ['pack', 'parallel_jobs', 'review_rounds', 'stages', 'verify', 'explore', 'retro'];
-  if (!isRecord(value) || !onlyKeys(value, keys)) fail('unknown or missing top-level fields');
+  if (!isRecord(value) || !onlyKeys(value, KEYS)) fail('unknown or missing top-level fields');
   if (typeof value.pack !== 'string' || !VERSION.test(value.pack)) {
     fail('pack must be a version like 1.2.3');
   }
@@ -282,6 +314,7 @@ export function parseFactoryConfig(text: string): FactoryConfig {
     pack: value.pack,
     parallelJobs: integer(value.parallel_jobs, 1, JOBS.maxParallel, 'parallel_jobs'),
     reviewRounds: integer(value.review_rounds, 1, JOBS.maxReviewRounds, 'review_rounds'),
+    job: jobOf(value.job),
     stages: stagesOf(value.stages),
     verify,
     explore: exploreOf(value.explore, verify),

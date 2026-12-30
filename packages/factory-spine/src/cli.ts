@@ -28,9 +28,15 @@ import { initProject } from '#spine/init.ts';
 import { serializeJob } from '#spine/job-file.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { assertNothingRuns } from '#spine/owner-decisions.ts';
-import { PANEL_COMMANDS, PANEL_WORD, panelSide, type PanelSide } from '#spine/panel-channel.ts';
+import {
+  endWhenGone,
+  PANEL_COMMANDS,
+  PANEL_WORD,
+  panelSide,
+  type PanelSide,
+} from '#spine/panel-channel.ts';
 import { Spine } from '#spine/spine.ts';
-import { stopHandler } from '#spine/stop-signals.ts';
+import { endNow, stopHandler } from '#spine/stop-signals.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
 import { Worktrees } from '#spine/worktrees.ts';
 
@@ -83,6 +89,8 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
   save-test-account            keep a test account for the browser checks (human)
   forget-test-account          delete it from this machine (human)
   recover <id>                 make a job ready again whose run was cut off (human)
+  allow-more <id>              let a job that used up its limits go on (human)
+  check-again <id>             run failed checks again without a new build (human)
   resume <id>                  resume a job that needs a human, or answer intake (human)
   cancel <id>                  stop a job (human)
 `;
@@ -184,6 +192,8 @@ const NEEDS_CLEAN_RECORD = new Set([
   'approve-spec',
   'request-spec-changes',
   'resume',
+  'allow-more',
+  'check-again',
   'check-preview',
   'merge',
   'mark-merged',
@@ -283,6 +293,19 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
   }
 }
 
+/** The IDE at the other end; undefined, with the reason said, when nobody is there. */
+function openPanel(stop: () => void, say: (text: string) => void): PanelSide | undefined {
+  try {
+    const panel = panelSide(process, stop);
+    endWhenGone(process, endNow);
+    return panel;
+  } catch (error) {
+    if (!(error instanceof FactoryError)) throw error;
+    say(error.message);
+    return undefined;
+  }
+}
+
 /** The command line as a program: in a terminal, or started by the IDE's panel. */
 async function program(words: readonly string[]): Promise<number> {
   const stop = new AbortController();
@@ -298,7 +321,7 @@ async function program(words: readonly string[]): Promise<number> {
     say: (text) => {
       say(text);
     },
-    end: (code) => process.exit(code),
+    end: endNow,
     now: () => performance.now(),
   });
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, onSignal);
@@ -313,14 +336,8 @@ async function program(words: readonly string[]): Promise<number> {
     say(`${PANEL_WORD} is only for ${[...PANEL_COMMANDS].join(', ')}`);
     return 2;
   }
-  let panel: PanelSide;
-  try {
-    panel = panelSide(process, onSignal);
-  } catch (error) {
-    if (!(error instanceof FactoryError)) throw error;
-    say(error.message);
-    return 2;
-  }
+  const panel = openPanel(onSignal, say);
+  if (panel === undefined) return 2;
   say = panel.say;
   const asked = { ...wiring, ...panel.questions };
   try {

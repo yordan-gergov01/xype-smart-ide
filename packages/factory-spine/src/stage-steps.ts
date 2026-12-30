@@ -1,16 +1,12 @@
-import { JOBS } from 'xype-config';
-
 import { DocumentRefusedError, StageOutputError } from '#spine/errors.ts';
-import { escapeHatches } from '#spine/escape-hatches.ts';
-import type { RiskBand, Stage } from '#spine/job.ts';
-import { causeOf, hasOpenReview, sinceBuildStart } from '#spine/job-history.ts';
+import type { Stage } from '#spine/job.ts';
+import { causeOf, hasOpenReview } from '#spine/job-history.ts';
 import { approvedSpec, PREVIOUS_SPEC } from '#spine/owner-decisions.ts';
+import { gate } from '#spine/gate-step.ts';
 import { pr } from '#spine/pr-step.ts';
 import { pullTitle } from '#spine/public-text.ts';
 import { leaksIn, leaksOf } from '#spine/leaks.ts';
 import { review, reviewInputs, risk } from '#spine/review-steps.ts';
-import { reachBand, reachLine, reachOf, readFirst } from '#spine/reach.ts';
-import { higherBand, ruleBand } from '#spine/risk.ts';
 import { projectDocs } from '#spine/project-docs.ts';
 import { checkIntake, checkSpec, riskGuess } from '#spine/stage-docs.ts';
 import { firstWord } from '#spine/stage-io.ts';
@@ -25,7 +21,6 @@ import {
   document,
   need,
   OPEN_FINDINGS,
-  READ_FIRST,
   TESTS_DOC,
   type StageContext,
   type Step,
@@ -33,12 +28,9 @@ import {
 } from '#spine/step-context.ts';
 import { protectedTests, readRecord } from '#spine/tests-record.ts';
 import { startOver, tests } from '#spine/tests-step.ts';
-import { isTestPath } from '#spine/test-paths.ts';
 import { verify } from '#spine/verify-step.ts';
 import type { FileRange } from '#spine/work-commit.ts';
 
-/** The last failed run of the checks; `gate.log` holds the last run, which mostly passed. */
-export const FAILED_CHECKS = 'gate-failed.log';
 const intake: Step = async (ctx) => {
   const inputs = await issueInputs(ctx);
   const run = { agent: 'intake', inputs, expect: 'decision', saveAs: 'intake.md' } as const;
@@ -139,59 +131,6 @@ const build: Step = async (ctx) => {
   };
   await checked(ctx, commit, BUILD_PROBLEM);
   return { type: 'build.done' };
-};
-
-/** True when the builder changed or removed a test the project already had. */
-async function builderChangedTests(ctx: StageContext): Promise<boolean> {
-  const { tests: from } = await readRecord(ctx);
-  const known = new Set(await ctx.basePaths());
-  const changed = await ctx.changedPaths(from);
-  return changed.some((path) => isTestPath(path) && known.has(path));
-}
-
-/** The band the rules, the reach and the escape hatches give the change, with the reasons. */
-async function bandOfChange(ctx: StageContext): Promise<RiskBand> {
-  const { rules } = ctx.base;
-  const paths = await ctx.changedPaths();
-  const ruled = ruleBand(paths, rules);
-  const lines = await ctx.additions();
-  const reach = reachOf({ paths, removed: lines.removed, rules }, await ctx.baseCode());
-  const wide = reachBand(reach);
-  const hatches = [
-    ...escapeHatches(lines),
-    ...((await builderChangedTests(ctx)) ? ['changed-test'] : []),
-  ].map((name) => `escape hatch ${name}`);
-  const now = hatches.length > 0 ? 'high' : higherBand(ruled.band, wide);
-  // The band never drops, also when a later build takes the risky part out again.
-  const band = higherBand(ctx.job.ruleBand, now);
-  const kept = band === now ? [] : ['kept from an earlier build of this job'];
-  const used = wide === 'low' ? [] : ['a changed file many others use'];
-  const reasons = [...ruled.reasons, ...used, ...hatches, ...kept];
-  const why = reasons.length === 0 ? 'no rule matched' : reasons.join(', ');
-  await ctx.write('rule-band.md', `BAND: ${band}\n\nRules: ${why}\n\nReach: ${reachLine(reach)}\n`);
-  await ctx.write(READ_FIRST, readFirst(reach));
-  return band;
-}
-
-const gate: Step = async (ctx) => {
-  const before = await ctx.head();
-  const band = await bandOfChange(ctx);
-  const result = await ctx.runGate(band);
-  await ctx.write('gate.log', result.log);
-  const after = await ctx.state();
-  if (after.head !== before || !after.onBranch) {
-    throw new StageOutputError('the checks changed the branch');
-  }
-  if (!result.passed) {
-    await ctx.write(FAILED_CHECKS, result.log);
-    const failures = sinceBuildStart(ctx.job).filter((event) => event === 'gate.failed').length;
-    if (failures + 1 >= JOBS.maxGateFailures) {
-      throw new StageOutputError(`the gate failed ${String(JOBS.maxGateFailures)} times in a row`);
-    }
-    return { type: 'gate.failed' };
-  }
-  await ctx.write(GATE_HEAD, `${before}\n`);
-  return { type: 'gate.passed', band };
 };
 
 export const STEPS: Readonly<Record<StepStage, Step>> = {

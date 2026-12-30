@@ -65,6 +65,8 @@ After the merge `run` checks the spec's acceptance criteria in an installed brow
 
 `models` shows the model each step uses and the models your Claude Code has. `set-model <step>=<model>`, or `all=<model>`, chooses another for this person and project, from the next run on; `=default` goes back to the project's. The choices are in `<XYPE_HOME>/models/` ([ADR-0043](../../docs/adr/0043-standards-pack.md)).
 
+A job has limits over all its runs (the config's `job` block: turns, estimated cost, minutes, corrections). At one of them it needs a person: `allow-more` shows what was used and allows as much once more. `check-again` repeats failed checks before another build is paid for ([ADR-0061](../../docs/adr/0061-limits-of-a-job.md)).
+
 `scores` prints how well the factory works on the project, counted from its jobs' records; it reads only ([spec](../../.claude/specs/measurement/spec.md)).
 
 `retro` lets an agent read the jobs behind repeated trouble and proposes changes to `.factory/` as issues; it needs the config's `retro` block, asks before it spends and before each issue, and spends nothing when no trouble repeats ([runbook](../../docs/runbooks/retro.md)).
@@ -73,7 +75,7 @@ After the merge `run` checks the spec's acceptance criteria in an installed brow
 
 `approve-spec` shows the spec (invisible characters as codes) and asks; `request-spec-changes` asks what should change; `resume` after intake's questions asks for the answers. The words, finished with a line that holds only a dot, go to `owner-notes.md` in the job folder.
 
-`approve-spec`, `request-spec-changes`, `merge`, `mark-merged`, `finish-unverified`, `check-preview`, `save-test-account`, `forget-test-account`, `set-model`, `recover`, `resume` and `cancel` are human decisions and run only at an interactive terminal or behind the panel's dialogs. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Every stage run carries the pack's stage guard, which refuses writes to `.factory/` and every shell; what agents run, runs in the box.
+`approve-spec`, `request-spec-changes`, `merge`, `mark-merged`, `finish-unverified`, `check-preview`, `save-test-account`, `forget-test-account`, `set-model`, `recover`, `allow-more`, `check-again`, `resume` and `cancel` are human decisions and run only at an interactive terminal or behind the panel's dialogs. That check catches mistakes; it is not a security boundary, because a pseudo-terminal fakes it and an agent with file access could edit `job.json`. Every stage run carries the pack's stage guard, which refuses writes to `.factory/` and every shell; what agents run, runs in the box.
 
 `hub` shows whether jobs are reported to the hub and sends the events that wait. Reporting is off until `XYPE_HUB_URL`, `XYPE_HUB_CLIENT_ID` and `XYPE_HUB_CLIENT_SECRET` are set, and no job waits for it, fails or changes because of it ([runbook](../../docs/runbooks/hub-events.md)).
 

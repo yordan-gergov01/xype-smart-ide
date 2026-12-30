@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { defaultConfig } from 'factory-pack';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -120,6 +121,17 @@ describe('approving a spec', () => {
     const outcome = await take({ kind: 'approve', id, seen: SPEC });
     expect(outcome.done).toBe(false);
     expect(await stage()).toBe('spec-approval');
+  });
+
+  it('allows more only after a yes to what was used', async () => {
+    await spine.create(7);
+    await spine.send('issue-7', { type: 'limit.reached' });
+    await folder.write('issue-7', 'base/config.json', JSON.stringify(defaultConfig()));
+    await folder.write('issue-7', 'runs.jsonl', '{"turns":600}\n');
+    const outcome = await take({ kind: 'allow-more', id: 'issue-7' });
+    expect(outcome.done).toBe(true);
+    expect(questions.at(-1)).toContain('600 of 600 turns');
+    expect((await spine.get('issue-7')).status).toBe('active');
   });
 
   it('refuses every decision while a job runs', async () => {

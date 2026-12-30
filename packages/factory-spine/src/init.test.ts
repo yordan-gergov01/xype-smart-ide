@@ -164,6 +164,14 @@ describe('config', () => {
     expect(tests).toEqual(build);
   });
 
+  it('has limits for a whole job, also in a config from before them', () => {
+    const config = valid();
+    const { job } = parseFactoryConfig(JSON.stringify(config));
+    expect(job).toEqual({ maxTurns: 600, maxBudgetUsd: 60, maxMinutes: 480, maxCorrections: 3 });
+    delete config.job;
+    expect(parseFactoryConfig(JSON.stringify(config)).job).toEqual(job);
+  });
+
   const broken: readonly [string, (c: Record<string, unknown>) => void][] = [
     ['an unknown field', (c) => (c.notes = 'x')],
     ['a missing field', (c) => delete c.stages],
@@ -178,6 +186,8 @@ describe('config', () => {
     ['a budget under a cent', (c) => (stage(c, 'spec').max_budget_usd = 0.001)],
     ['a budget with three decimals', (c) => (stage(c, 'spec').max_budget_usd = 1.234)],
     ['a high-risk model outside review', (c) => (stage(c, 'build').model_high_risk = 'x')],
+    ['a job without a budget', (c) => (c.job = { max_turns: 5 })],
+    ['endless corrections', (c) => (c.job = { ...(c.job as object), max_corrections: 11 })],
     ['an unknown stage field', (c) => (stage(c, 'build').prompt = 'x')],
   ];
 

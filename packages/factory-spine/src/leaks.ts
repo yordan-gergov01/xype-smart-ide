@@ -21,6 +21,10 @@ export function leaksIn(text: string): readonly string[] {
   return SHAPES.filter(([, shape]) => shape.test(text)).map(([kind]) => kind);
 }
 
+/** The text, or a note in its place: an agent chooses names, so one could carry such a value. */
+export const withoutLeaks = (text: string): string =>
+  leaksIn(text).length > 0 ? 'withheld: it looks like it holds a sign-in value' : text;
+
 /** The text with its JSON escapes (`\\u005f`) read, which would hide a value from `leaksIn`. */
 function unescaped(text: string): string {
   return text.replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) =>

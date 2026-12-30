@@ -227,6 +227,11 @@ export class StageOutputError extends FactoryError {
   override name = 'StageOutputError';
 }
 
+/** The job used up what all its runs may use together; a person may allow more. */
+export class JobLimitError extends FactoryError {
+  override name = 'JobLimitError';
+}
+
 /** An agent's document has the wrong form; the agent can be asked for it once more. */
 export class DocumentRefusedError extends StageOutputError {
   override name = 'DocumentRefusedError';

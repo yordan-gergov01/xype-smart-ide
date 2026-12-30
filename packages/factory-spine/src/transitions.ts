@@ -27,6 +27,9 @@ export type FactoryEvent =
   | { readonly type: 'verify.skipped' }
   | { readonly type: 'verify.waived' }
   | { readonly type: 'stage.failed' }
+  | { readonly type: 'limit.reached' }
+  | { readonly type: 'limit.raised' }
+  | { readonly type: 'checks.again' }
   | { readonly type: 'resume' }
   | { readonly type: 'cancel' };
 
@@ -111,6 +114,16 @@ function resumeAt({ stage, history }: Job): Stage {
   return last === 'review.tests-weak' ? 'tests' : stage;
 }
 
+const lastEvent = ({ history }: Job): string | undefined => history.at(-1)?.event;
+
+/** The job used up its limits, and only a person can allow more. */
+export const atLimit = (job: Job): boolean =>
+  job.status === 'needs-human' && lastEvent(job) === 'limit.reached';
+
+/** The checks failed and no other build came of it yet: they can be run again as they were. */
+export const canCheckAgain = (job: Job): boolean =>
+  job.stage === 'build' && job.status === 'active' && lastEvent(job) === 'gate.failed';
+
 /** Merged work a person may close without a full check. */
 export function canWaive(job: Job): boolean {
   return job.stage === 'verify' && (job.status === 'active' || job.status === 'needs-human');
@@ -193,9 +206,28 @@ const RULES: Readonly<Record<EventType, Rule>> = {
     refuse: (job) => (job.status === 'active' ? undefined : 'the job is not active'),
     to: (job) => ({ stage: job.stage, status: 'needs-human' }),
   },
+  // The limits hold for all runs of the job together, so it stays there until a person decides.
+  'limit.reached': {
+    actor: 'spine',
+    refuse: (job) => (job.status === 'active' ? undefined : 'the job is not active'),
+    to: (job) => ({ stage: job.stage, status: 'needs-human' }),
+  },
+  'limit.raised': {
+    actor: 'human',
+    refuse: (job) => (atLimit(job) ? undefined : 'the job has not used up its limits'),
+    to: (job) => ({ stage: job.stage, status: 'active' }),
+  },
+  'checks.again': {
+    actor: 'human',
+    refuse: (job) => (canCheckAgain(job) ? undefined : 'the last thing was no failed check'),
+    to: () => ({ stage: 'gate', status: 'active' }),
+  },
   resume: {
     actor: 'human',
-    refuse: (job) => (job.status === 'needs-human' ? undefined : 'the job does not need a human'),
+    refuse: (job) => {
+      if (job.status !== 'needs-human') return 'the job does not need a human';
+      return atLimit(job) ? 'the job used up its limits; allow-more raises them' : undefined;
+    },
     to: (job) => ({ stage: resumeAt(job), status: 'active' }),
   },
   cancel: {

@@ -1,6 +1,6 @@
 // What the person does now with a job, in a sentence or two.
 
-import type { JobDetails, Stage } from 'factory-spine';
+import { canCheckAgain, usageText, type JobDetails, type Stage } from 'factory-spine';
 
 import { STAGE_NAMES } from './board.ts';
 
@@ -11,8 +11,12 @@ const WAITS: Readonly<Partial<Record<Stage, string>>> = {
     'The pull request is ready. Read the evidence and the code changes, then merge it or send the work back.',
 };
 
-function stuck({ job, needsAnswers }: JobDetails): string {
+function stuck({ job, needsAnswers, usage }: JobDetails): string {
   const last = job.history.at(-1)?.event;
+  if (last === 'limit.reached') {
+    const used = usage === undefined ? '' : `: ${usageText(usage.used, usage.allowed)}`;
+    return `The job used up what all its runs may use together${used}. Everything it made is kept. “Allow more” lets it use as much once more.`;
+  }
   if (needsAnswers) return 'The factory has questions about the task. Your answers let it go on.';
   if (last === 'verify.failed') {
     return 'The change is merged, but not every criterion was seen to work in a browser. Read the browser checks, then try again or finish without proof.';
@@ -22,6 +26,9 @@ function stuck({ job, needsAnswers }: JobDetails): string {
   }
   if (last === 'build.disputed') {
     return 'The builder says for the second time that a test does not fit the spec. Read “Refused tests” and “Tests”: “Send back” settles it in the spec, “Try again” builds once more with the tests as they are.';
+  }
+  if (job.stage === 'gate') {
+    return 'The checks need you. The last problem says why, and the checks log shows it. “Try again” runs the checks once more without a new build, “Send back” changes the spec.';
   }
   return 'The factory stopped here and needs you. The last problem says why; once it is solved, try again.';
 }
@@ -53,5 +60,8 @@ function guideAtRest(details: JobDetails): string {
   if (job.status === 'rejected') return 'This job was stopped and will not go on.';
   if (job.status === 'needs-human') return stuck(details);
   if (job.status === 'waiting-human') return WAITS[job.stage] ?? 'The job waits for you.';
+  if (canCheckAgain(job)) {
+    return 'The checks failed. “Run” lets the builder mend it; “Check again without a build” only repeats the checks, for a failure that had nothing to do with the change.';
+  }
   return `Ready to go on with: ${STAGE_NAMES[job.stage] ?? job.stage}. “Run” shows the models and the cost limits before it starts.`;
 }

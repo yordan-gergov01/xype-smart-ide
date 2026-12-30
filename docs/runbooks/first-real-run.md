@@ -43,7 +43,7 @@ The first time the factory runs your own `claude`: one small job up to spec appr
 | The terminal | Two lines per agent (model and caps, then outcome, turns and cost); no `failed` line (a failed line names the reason) |
 | `.factory/jobs/issue-<n>/intake.md` | Starts with `DECISION: accept` and has a summary, affected areas and a risk guess. With `needs-info`, `resume issue-<n>` asks for your answers |
 | `.factory/jobs/issue-<n>/spec.md` | Has a title, numbered acceptance criteria and the other sections of the template |
-| `.factory/jobs/issue-<n>/runs.jsonl` | Two lines, metadata only (ids, turns, cost), no text from the issue or the spec |
+| `.factory/jobs/issue-<n>/runs.jsonl` | Two lines per agent, one when it began and one when it ended, metadata only (ids, turns, cost), no text from the issue or the spec |
 | `git status` in the repo | Clean: the job wrote nothing outside the git-ignored `.factory/jobs/` |
 | `git worktree list` | One extra worktree under `~/.xype/worktrees/` on `factory/issue-<n>` |
 

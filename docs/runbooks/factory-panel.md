@@ -22,6 +22,8 @@ For the owner's check at the end. It uses your Claude plan only where a dialog a
 | Stop on that page | Within a minute the job is back under "Ready to run" at the same stage; Run goes on with it |
 | Close the IDE while an agent works, wait a minute, open it again | The job is ready to run; no `claude` and no `xype-box` container is left |
 | End the factory's `node` in the Task Manager while an agent works | The page says that the run was cut off; Recover makes the job ready again |
+| Run a job in a project whose `job.max_turns` is 2, stop it twice while an agent works, run it again | The page says that the job used up its limits, and with which numbers; "Try again" is not there, "Allow more" lets it go on |
+| Run a job whose checks fail, press Stop while the builder works, then Check again without a build | Only the checks run |
 | Open the job when its spec waits | The spec is open and reads like a document, a sentence says what to do, and the list on the left opens the issue, intake and the rest |
 | Show original | The same document line by line as it is, hidden characters as codes |
 | Send back with a sentence, then run again | The new spec answers it |

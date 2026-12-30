@@ -3,9 +3,12 @@ import { jobLine, reportMerged, type FactoryCommand } from '#spine/cli-run.ts';
 import { FactoryError } from '#spine/errors.ts';
 import { proofText, REPORT_FILE } from '#spine/verify-report.ts';
 import { JobFolder } from '#spine/job-folder.ts';
+import { jobUsage, usageText } from '#spine/job-usage.ts';
 import {
+  allowMore,
   answerIntake,
   approveSpec,
+  checkAgain,
   finishUnverified,
   needsAnswers,
   recordMerge,
@@ -16,7 +19,7 @@ import {
 } from '#spine/owner-decisions.ts';
 import { previewNote } from '#spine/preview-check.ts';
 import { printable } from '#spine/printable.ts';
-import { canSendSpecBack, canWaive } from '#spine/transitions.ts';
+import { atLimit, canCheckAgain, canSendSpecBack, canWaive } from '#spine/transitions.ts';
 
 /** Undefined when the plain transition is still to be made. */
 type Decide = (
@@ -169,11 +172,41 @@ const resume: Decide = async (id, folder, { spine, out, wiring }) => {
   return 0;
 };
 
+const allow: Decide = async (id, folder, { spine, out, wiring }) => {
+  const job = await spine.get(id);
+  const usage = atLimit(job) ? await jobUsage(folder, job) : undefined;
+  if (usage === undefined) throw new FactoryError(`${id} has not used up its limits`);
+  out(`${id} used ${usageText(usage.used, usage.allowed)}.`);
+  const once = 'as much once more as its settings give a job';
+  if (!(await wiring.confirm(`Allow ${id} ${once}? [y/N] `))) {
+    out('Nothing more is allowed; the job stays where it was.');
+    return 0;
+  }
+  out(jobLine(await allowMore(spine, folder, id)));
+  return 0;
+};
+
+const again: Decide = async (id, folder, { spine, out, wiring }) => {
+  if (!canCheckAgain(await spine.get(id))) {
+    throw new FactoryError(`${id} has no failed checks to run again`);
+  }
+  const lost =
+    'What a stopped build made is dropped, and every other edit in the worktree of the job.';
+  if (!(await wiring.confirm(`Check ${id} again without a new build? ${lost} [y/N] `))) {
+    out('Nothing changed; the next run builds.');
+    return 0;
+  }
+  out(jobLine(await checkAgain(spine, folder, id)));
+  return 0;
+};
+
 const DECISIONS: ReadonlyMap<string, Decide> = new Map<string, Decide>([
   ['approve-spec', approve],
   ['request-spec-changes', sendBack],
   ['resume', resume],
   ['merge', merge],
+  ['allow-more', allow],
+  ['check-again', again],
   ['finish-unverified', closeUnverified],
   [
     'mark-merged',
@@ -186,8 +219,8 @@ const DECISIONS: ReadonlyMap<string, Decide> = new Map<string, Decide>([
 
 /**
  * The decisions that carry text between the person and the agents: approving a spec,
- * sending it back, answering intake; merging or recording a merge, and closing merged work
- * that is not proven.
+ * sending it back, answering intake; allowing a job more, checking again; merging or
+ * recording a merge, and closing merged work that is not proven.
  * Undefined when the plain transition is enough.
  */
 export async function decideWithText(

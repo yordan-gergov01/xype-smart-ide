@@ -1,6 +1,6 @@
 # Spec: runs without a terminal (stage 1, slice 4.9)
 
-Covers requirements 3.2, 6t (limit of 100 turns), 7r (retry policy) and 3.1-18 (abandoned locks) of the [list](../roadmap/requirements.md). Builds on the panel (`factory-panel`), the orchestrator and the closed box. Decision: ADR-0060.
+Covers requirements 3.2, 6t (limit of 100 turns), 7r (retry policy) and 3.1-18 (abandoned locks) of the [list](../roadmap/requirements.md). Builds on the panel (`factory-panel`), the orchestrator and the closed box. Decisions: ADR-0060, ADR-0061 (limits).
 
 ## Slices
 
@@ -14,7 +14,7 @@ Covers requirements 3.2, 6t (limit of 100 turns), 7r (retry policy) and 3.1-18 (
 
 - The command line decides everything. The panel already takes decisions by running its commands with dialogs in the place of the terminal's questions (`decisions.ts`). A run gets the same treatment: no second way to start a job.
 - `run.lock` is held for a run and for every decision, and the integrity check compares a step that was cut off with its record before anything goes on (`checkCutOffSteps`). Recovery removes a lock nobody holds, then does the same comparing.
-- After three failed gates `resume` runs the checks again without a build.
+- After checks that needed a person `resume` runs them again without a build.
 
 ## 1a
 
@@ -48,7 +48,7 @@ While a job runs, the spine writes `activity.jsonl` in the job's folder, new for
 - It never holds what an agent writes, reads or thinks, no contents of files, no search patterns and no words of a command, which can hold anything. Paths outside the worktree show as "outside the project". Text is made printable and cut, and a line that looks like it holds a sign-in value is replaced by a note.
 - It stays on this machine, like every file of a job, and never goes to the hub.
 - At most 2000 lines and 512 KiB a run; then only `now` and `stop` are added.
-- The integrity check expects the file, as it does `runs.jsonl`: nothing is decided from it.
+- The integrity check expects the file to change: nothing is decided from it.
 - The page shows the agent at work and since when, and the last 200 lines. Activity reaches the open page as a message, so the page is drawn anew only when the job itself changes: no click is lost, and git is not asked again for every line.
 
 ### Stop
@@ -67,11 +67,13 @@ While a job runs, the spine writes `activity.jsonl` in the job's folder, new for
 ## 1b
 
 - **100 turns** per agent run is the default for the builder (120 before, in this repository's own config too); smaller defaults stay. A project may set up to `JOBS.maxTurns`.
-- **The whole job** has limits too: turns, cost and working time over all its runs, from `job` in `.factory/config.json`, with defaults in `packages/config`. A retry, a new spec and a resume never start them anew. When one is reached the job needs a person, who sees what was used and may allow one more portion; that decision is an event of its own in the job's history.
-- **No progress**: an agent that makes the same call of a tool again and again, or a build after which the same checks fail in the same way twice, is stopped, with the reason.
+- **The whole job** has limits too: turns, cost and working time over all its runs, from `job` in `.factory/config.json`, with defaults in `packages/config`. A retry, a new spec, a stop and a resume never start them anew. When one is reached the job needs a person, who sees what was used and may allow as much once more ("Allow more", `allow-more`); that decision is an event of its own in the job's history.
+- **Every run is counted**, also one that was stopped (with the calls that were seen) or killed (with all turns and money it was allowed, and an hour at most). The page and the plan show what is used.
+- **No progress**: an agent that makes the same call of a tool eight times with nothing new written in between is stopped. When the checks fail in the same way as before the last build, a person is asked.
 - **Three corrections** after the first failed checks by default, from the project's config at the base commit, so no agent can change it.
-- **Checks once more**: while the last thing that happened is failed checks, a person can run them again instead of a build. Checks that ran out of time stop for a person at once, since a build cannot repair a busy machine.
-- At every limit the worktree, the change, the logs and the reason stay.
+- **Checks once more**: while the last thing that happened is failed checks, a person can run them again instead of a build ("Check again without a build", `check-again`). What a stopped build made since is dropped, with every other edit in the job's worktree, which the question says. Checks that ran out of time stop for a person at once, since a build cannot repair a busy machine; "Try again" there runs only the checks.
+- **A clean-up that hangs** after the IDE is gone ends after five minutes, since nobody is left to stop it.
+- At every limit the worktree, the change, the logs and the reason (`last-problem.md`) stay.
 
 ## 1c
 
