@@ -3,7 +3,8 @@ import type { GateResult, GateRun, GateRunner } from '#spine/gate.ts';
 import { loadBox, type JobBase } from '#spine/job-base.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
 import type { Job, RiskBand } from '#spine/job.ts';
-import type { ClaudeRunner, OnTool, StageResult, StageRun } from '#spine/runner.ts';
+import { factsOf, type OnBox } from '#spine/run-facts.ts';
+import type { ClaudeRunner, OnBusy, OnTool, StageResult, StageRun } from '#spine/runner.ts';
 import type { Worktree, Worktrees } from '#spine/worktrees.ts';
 
 /** Whether a job at this stage can still come to one that runs commands. */
@@ -41,33 +42,47 @@ async function orderOf({ folder, trees }: BoxDeps, at: BoxAt): Promise<BoxOrder>
   return { ...box, label: trees.key, repository: trees.root, base: base.sha, head };
 }
 
+/** Who hears what happens while an agent works. */
+export interface Watched {
+  readonly onTool: OnTool;
+  readonly onBusy: OnBusy;
+  readonly onBox: OnBox;
+}
+
 /** Runs an agent that works on the project's files, with a box for its commands. */
 export async function runInBox(
   deps: BoxDeps,
   at: BoxAt,
   stage: StageRun,
-  onTool: OnTool,
+  { onTool, onBusy, onBox }: Watched,
 ): Promise<StageResult> {
   const { signal, tree, report } = at;
   const box: Box = await deps.boxes.open(await orderOf(deps, at), report, signal);
   try {
     if (box.installed.exitCode !== 0) report('install.sh failed; the agent is told');
-    return await deps.runner.run({ ...stage, box: box.server(tree.path) }, signal, onTool);
+    return await deps.runner.run({ ...stage, box: box.server(tree.path) }, signal, onTool, onBusy);
   } finally {
+    onBox(await factsOf(box));
     await box.close();
   }
+}
+
+export interface ChecksOrder {
+  readonly band: RiskBand;
+  readonly timeoutMs: number;
+  readonly onBox: OnBox;
 }
 
 /** The checks, then from the medium band on the deep checks, each in a box of its own. */
 export async function runChecks(
   deps: BoxDeps,
   at: BoxAt,
-  { band, timeoutMs }: { readonly band: RiskBand; readonly timeoutMs: number },
+  { band, timeoutMs, onBox }: ChecksOrder,
 ): Promise<GateResult> {
   const { base, signal, report } = at;
   const order = await orderOf(deps, at);
   const run = (checksFile: string): Promise<GateResult> => {
-    const gate: GateRun = { checksFile, order, timeoutMs, band, report };
+    const gate: GateRun = { checksFile, order, timeoutMs, band, report, onBox };
     return deps.gate.run(gate, signal);
   };
   const checks = await run(base.checksFile);

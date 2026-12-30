@@ -11,7 +11,17 @@ from backend.dal.runs.reports import cycle_time, spending
 from backend.dal.runs.rows import card_of, event_of
 from backend.dal.transactions import transaction
 from common_lib.factory import OPEN_STATUSES, EventType, JobRef, Stage
-from common_lib.models import AgentRun, Job, JobEvent, Project, ReviewVerdict, StageTransition
+from common_lib.models import (
+    AgentRun,
+    BoxUse,
+    ChecksRun,
+    Job,
+    JobEvent,
+    Project,
+    ReviewVerdict,
+    StageTransition,
+    TroubleRecorded,
+)
 from common_lib.runs import (
     HISTORY_RANK,
     Board,
@@ -125,12 +135,18 @@ class SqlRunQueries:
                 StageTransition,
                 AgentRun,
                 ReviewVerdict,
+                ChecksRun,
+                TroubleRecorded,
+                BoxUse,
             )
             .join(Job, Job.id == JobEvent.job_id)
             .join(Project, Project.id == Job.project_id)
             .outerjoin(StageTransition, StageTransition.position == JobEvent.position)
             .outerjoin(AgentRun, AgentRun.position == JobEvent.position)
             .outerjoin(ReviewVerdict, ReviewVerdict.position == JobEvent.position)
+            .outerjoin(ChecksRun, ChecksRun.position == JobEvent.position)
+            .outerjoin(TroubleRecorded, TroubleRecorded.position == JobEvent.position)
+            .outerjoin(BoxUse, BoxUse.position == JobEvent.position)
             .where(*mine)
             .order_by(*_HISTORY_ORDER)
             .limit(limit)
@@ -143,9 +159,14 @@ class SqlRunQueries:
         return [
             HistoryEntry(
                 ledger.position,
-                event_of(ledger, JobRef(name, issue, created), step or run or verdict),
+                event_of(
+                    ledger,
+                    JobRef(name, issue, created),
+                    step or run or verdict or checks or trouble,
+                    box,
+                ),
             )
-            for ledger, name, issue, created, step, run, verdict in rows
+            for ledger, name, issue, created, step, run, verdict, checks, trouble, box in rows
         ]
 
     async def feed(

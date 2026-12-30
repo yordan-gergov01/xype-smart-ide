@@ -9,7 +9,9 @@ import type { BrowserChecker } from '#spine/browser-checker.ts';
 import type { CodeHost } from '#spine/code-host.ts';
 import { refuseAfterTrial } from '#spine/checks-trial.ts';
 import { AgentRuns } from '#spine/agent-runs.ts';
+import { troubleOf, type Trouble } from '#spine/run-facts.ts';
 import { RUNS_FILE } from '#spine/run-lines.ts';
+import { noteTrouble } from '#spine/troubles.ts';
 import type { Clock } from '#spine/clock.ts';
 import {
   checkCutOffSteps,
@@ -226,9 +228,22 @@ export class Orchestrator {
 
   /** What every step of a job needs, once nothing stands in the way of going on with it. */
   async #open(id: string, signal: AbortSignal, baseSha?: string): Promise<Omit<At, 'job'>> {
-    const { folder, spine, trees, watch } = this.#deps;
+    const { trees, watch } = this.#deps;
     await refuseAfterTrial(trees, watch ?? new Map<string, string>());
+    // Until the cut-off steps are compared, a note in this job would look like their change.
     await checkCutOffSteps(this.#deps);
+    try {
+      return await this.#prepare(id, signal, baseSha);
+    } catch (error) {
+      const note = async (trouble: Trouble): Promise<void> =>
+        noteTrouble(this.#deps, await this.#deps.spine.get(id), trouble);
+      if (!signal.aborted) await this.#troubled(error, note);
+      throw error;
+    }
+  }
+
+  async #prepare(id: string, signal: AbortSignal, baseSha?: string): Promise<Omit<At, 'job'>> {
+    const { folder, spine, trees } = this.#deps;
     await refuseHeld(folder, id, await spine.list());
     await refuseFilters(trees.root);
     await snapshotBase(folder, trees, id, baseSha);
@@ -239,6 +254,17 @@ export class Orchestrator {
     this.#lastAfter = undefined;
     await this.#agents.open(id);
     return { base, tree, signal };
+  }
+
+  /** Notes a trouble as well as it can: why the work failed matters more than the note. */
+  async #troubled(error: unknown, note: (trouble: Trouble) => Promise<void>): Promise<void> {
+    const trouble = troubleOf(error);
+    if (trouble === undefined) return;
+    try {
+      await note(trouble);
+    } catch {
+      this.#deps.report('a trouble could not be noted for the evaluation');
+    }
   }
 
   /** Notes how far the step is, for the comparison after a run that was cut off. */
@@ -321,6 +347,7 @@ export class Orchestrator {
     } catch (error) {
       if (signal.aborted) throw new RunnerAbortedError('the run was stopped');
       if (error instanceof RunnerAbortedError || error instanceof GateAbortedError) throw error;
+      await this.#troubled(error, (trouble) => this.#agents.trouble(job, trouble));
       const why = whyFailed(error);
       if (why === undefined) throw error;
       if (error instanceof JobLimitError) this.#failure = { type: 'limit.reached' };
@@ -415,8 +442,8 @@ export class Orchestrator {
     const full = this.#deps.gateTimeoutMs ?? GATE.timeoutMs;
     this.#deps.activity?.note('now', 'the checks run');
     const box = this.#boxAt(at);
-    const result = await this.#agents.checked(box, full, (timeoutMs) =>
-      runChecks(this.#deps, box, { band, timeoutMs }),
+    const result = await this.#agents.checked(box, full, (timeoutMs, onBox) =>
+      runChecks(this.#deps, box, { band, timeoutMs, onBox }),
     );
     this.#deps.report(`${at.job.id} gate: ${endingOf(result)}`);
     await this.#assertGitConfig(at.tree);

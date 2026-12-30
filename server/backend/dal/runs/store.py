@@ -8,7 +8,7 @@ from sqlalchemy import insert, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from backend.dal.runs.rows import detail_row, state_of
+from backend.dal.runs.rows import detail_rows, state_of
 from backend.dal.transactions import transaction
 from common_lib.auth import Principal
 from common_lib.factory import FactoryEvent, JobRef, JobState, event_seq, event_type
@@ -159,9 +159,7 @@ async def _insert_events(
     )
     details: dict[type, list[Mapping[str, object]]] = {}
     for position, event in zip(positions.all(), events, strict=True):
-        detail = detail_row(position, event)
-        if detail is not None:
-            table, row = detail
+        for table, row in detail_rows(position, event):
             details.setdefault(table, []).append(row)
     for table, rows in details.items():
         await session.execute(insert(table), rows)

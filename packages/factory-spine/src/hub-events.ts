@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto';
 
 import type { AgentName, ReviewLens } from 'factory-pack';
 
-import type { AgentRun, ReviewWord } from '#spine/job-observer.ts';
+import type { AgentRun, ChecksRun, ReviewWord } from '#spine/job-observer.ts';
 import type { Actor, Job, RiskBand, Stage, Status } from '#spine/job.ts';
+import { TOOL_WORDS, type BoxFacts, type ToolWord, type Trouble } from '#spine/run-facts.ts';
+import { BUSY, type Busy } from '#spine/runner.ts';
 import { actorOf, type EventType, type FactoryEvent } from '#spine/transitions.ts';
 
 // The hub's event contract (docs/interfaces.md, ADR-0047). Every field is built here from a
@@ -16,13 +18,31 @@ const OUTCOMES = [
   'error_max_budget_usd',
   'error_during_execution',
 ] as const;
-type Outcome = (typeof OUTCOMES)[number] | 'other';
+/** How the spine names a run that ended without a result, and the hub's word for it. */
+const ENDINGS = {
+  'no-progress': 'no_progress',
+  time: 'time_limit',
+  'broke-off': 'broke_off',
+} as const;
+type Ending = keyof typeof ENDINGS;
+type Outcome = (typeof OUTCOMES)[number] | (typeof ENDINGS)[Ending] | 'other';
 
 const MODEL = /^(?:claude-[a-z0-9.-]{1,56}|fable|opus|sonnet|haiku)$/;
 /** The hub's limits; a value beyond them would only get the event refused. */
 const MAX_COUNT = 100_000;
 const MAX_DURATION_MS = 366 * 86_400_000;
 const MAX_COST_USD = 10_000;
+const MAX_TOKENS = 1_000_000_000_000;
+const MAX_MB = 100_000_000;
+
+interface HubBox {
+  readonly install_ms: number;
+  readonly installed: boolean;
+  /** All three or none: the kernel does not tell them on every machine. */
+  readonly peak_mb?: number;
+  readonly cpu_ms?: number;
+  readonly out_of_memory?: boolean;
+}
 
 interface Common {
   /** The same on every retry, so the hub stores the event once. */
@@ -59,7 +79,26 @@ export type HubEvent = Common &
         readonly turns: number;
         readonly duration_ms: number;
         readonly estimated_cost_usd: number;
+        readonly tools: Readonly<Record<ToolWord, number>>;
+        readonly busy: Readonly<Record<Busy, number>>;
+        readonly instructions: string;
+        readonly claude_version?: string;
+        readonly tokens?: {
+          readonly input: number;
+          readonly output: number;
+          readonly cache_read: number;
+          readonly cache_write: number;
+        };
+        readonly box?: HubBox;
       }
+    | {
+        readonly type: 'checks.finished';
+        readonly stage: Stage;
+        readonly outcome: 'passed' | 'failed' | 'timed_out' | 'stopped';
+        readonly duration_ms: number;
+        readonly box?: HubBox;
+      }
+    | { readonly type: 'trouble.recorded'; readonly stage: Stage; readonly trouble: Trouble }
     | {
         readonly type: 'verdict.recorded';
         readonly lens: ReviewLens;
@@ -114,21 +153,81 @@ function hubModel(name: string): string {
   return MODEL.test(model) ? model : 'other';
 }
 
+const whole = (value: number, max: number): number => within(Math.round(value), max);
+
+/** Every word of a vocabulary with its count: what did not happen is a 0, not a gap. */
+const counts = <Word extends string>(
+  words: readonly Word[],
+  of: Readonly<Partial<Record<Word, number>>>,
+): Readonly<Record<Word, number>> =>
+  Object.fromEntries(words.map((word) => [word, whole(of[word] ?? 0, MAX_COUNT)])) as Record<
+    Word,
+    number
+  >;
+
+function hubBox({ installMs, installed, peakMb, cpuMs, outOfMemory }: BoxFacts): HubBox {
+  const known = peakMb !== undefined && cpuMs !== undefined && outOfMemory !== undefined;
+  return {
+    install_ms: whole(installMs, MAX_DURATION_MS),
+    installed,
+    ...(known && {
+      peak_mb: whole(peakMb, MAX_MB),
+      cpu_ms: whole(cpuMs, MAX_DURATION_MS),
+      out_of_memory: outOfMemory,
+    }),
+  };
+}
+
+const outcomeOf = (subtype: string): Outcome =>
+  Object.hasOwn(ENDINGS, subtype)
+    ? ENDINGS[subtype as Ending]
+    : (OUTCOMES.find((word) => word === subtype) ?? 'other');
+
 /** One agent run without its session id, which only means something on this machine. */
 export function agentEvent(repository: string, job: Job, run: AgentRun): HubEvent {
-  const { result } = run;
+  const { result, facts } = run;
+  const { tokens, box, claude } = facts;
   return {
     ...common(repository, job, run.at.toISOString()),
     type: 'agent.finished',
     stage: job.stage,
     agent: run.agent,
     model: hubModel(run.model),
-    outcome: OUTCOMES.find((word) => word === result.subtype) ?? 'other',
+    outcome: outcomeOf(result.subtype),
     is_error: result.isError,
-    turns: within(Math.round(result.numTurns), MAX_COUNT),
-    duration_ms: within(Math.round(result.durationMs), MAX_DURATION_MS),
+    turns: whole(result.numTurns, MAX_COUNT),
+    duration_ms: whole(result.durationMs, MAX_DURATION_MS),
     estimated_cost_usd: within(result.estimatedCostUsd, MAX_COST_USD),
+    tools: counts(TOOL_WORDS, facts.tools),
+    busy: counts(BUSY, facts.busy),
+    instructions: facts.instructions,
+    ...(claude !== undefined && { claude_version: claude }),
+    ...(tokens !== undefined && {
+      tokens: {
+        input: whole(tokens.input, MAX_TOKENS),
+        output: whole(tokens.output, MAX_TOKENS),
+        cache_read: whole(tokens.cacheRead, MAX_TOKENS),
+        cache_write: whole(tokens.cacheWrite, MAX_TOKENS),
+      },
+    }),
+    ...(box !== undefined && { box: hubBox(box) }),
   };
+}
+
+export function checksEvent(repository: string, job: Job, run: ChecksRun): HubEvent {
+  return {
+    ...common(repository, job, run.at.toISOString()),
+    type: 'checks.finished',
+    stage: job.stage,
+    outcome: run.checks === 'timed-out' ? 'timed_out' : run.checks,
+    duration_ms: whole(run.durationMs, MAX_DURATION_MS),
+    ...(run.box !== undefined && { box: hubBox(run.box) }),
+  };
+}
+
+export function troubleEvent(repository: string, job: Job, trouble: Trouble, at: Date): HubEvent {
+  const about = common(repository, job, at.toISOString());
+  return { ...about, type: 'trouble.recorded', stage: job.stage, trouble };
 }
 
 export function verdictEvent(

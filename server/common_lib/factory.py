@@ -17,6 +17,9 @@ from enum import StrEnum
 # `folder/file`, so the sender takes the name from the git remote only (docs/privacy.md).
 REPOSITORY_PATTERN = "^[a-z0-9_-]{1,39}/[a-z0-9._-]{1,100}$"
 MODEL_PATTERN = "^(claude-[a-z0-9.-]{1,56}|fable|opus|sonnet|haiku|other)$"
+# A digest of an agent's instructions, and the version of Claude Code.
+INSTRUCTIONS_PATTERN = "^[0-9a-f]{12}$"
+VERSION_PATTERN = "^[0-9]{1,5}([.][0-9]{1,5}){1,3}(-[a-z0-9.]{1,20})?$"
 
 
 class Stage(StrEnum):
@@ -108,13 +111,35 @@ class AgentName(StrEnum):
 
 
 class RunOutcome(StrEnum):
-    """How an agent run ended: the runner's `subtype`; an unknown one is sent as `other`."""
+    """How an agent run ended: the runner's `subtype`, or why it has none; an unknown one is
+    sent as `other`."""
 
     SUCCESS = "success"
     MAX_TURNS = "error_max_turns"
     MAX_BUDGET = "error_max_budget_usd"
     DURING_EXECUTION = "error_during_execution"
+    NO_PROGRESS = "no_progress"
+    TIME_LIMIT = "time_limit"
+    BROKE_OFF = "broke_off"
     OTHER = "other"
+
+
+class ChecksOutcome(StrEnum):
+    PASSED = "passed"
+    FAILED = "failed"
+    TIMED_OUT = "timed_out"
+    STOPPED = "stopped"
+
+
+class Trouble(StrEnum):
+    """What outside the agents' work failed, or had to be mended."""
+
+    DOCKER = "docker"
+    GIT = "git"
+    CODE_HOST = "code-host"
+    BROWSER = "browser"
+    CLAUDE = "claude"
+    LOCK = "lock"
 
 
 class Lens(StrEnum):
@@ -134,6 +159,8 @@ class EventType(StrEnum):
     JOB_TRANSITION = "job.transition"
     AGENT_FINISHED = "agent.finished"
     VERDICT_RECORDED = "verdict.recorded"
+    CHECKS_FINISHED = "checks.finished"
+    TROUBLE_RECORDED = "trouble.recorded"
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,6 +206,47 @@ class StageTransition:
 
 
 @dataclass(frozen=True, slots=True)
+class ToolCalls:
+    """Calls by tool; `command` is the closed box's."""
+
+    read: int
+    grep: int
+    glob: int
+    edit: int
+    write: int
+    command: int
+
+
+@dataclass(frozen=True, slots=True)
+class BusyCalls:
+    """Requests Claude Code had to make again, by why the service did not answer."""
+
+    rate_limit: int
+    overloaded: int
+    server_error: int
+    other: int
+
+
+@dataclass(frozen=True, slots=True)
+class Tokens:
+    input: int
+    output: int
+    cache_read: int
+    cache_write: int
+
+
+@dataclass(frozen=True, slots=True)
+class BoxUse:
+    """The closed box of a run. The last three are known together or not at all."""
+
+    install_ms: int
+    installed: bool
+    peak_mb: int | None = None
+    cpu_ms: int | None = None
+    out_of_memory: bool | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class AgentRun:
     event_id: uuid.UUID
     job: JobRef
@@ -191,6 +259,33 @@ class AgentRun:
     turns: int
     duration_ms: int
     estimated_cost_usd: Decimal
+    # None in what a spine from before 2026-12-30 sent, and where it could not be told.
+    tools: ToolCalls | None = None
+    busy: BusyCalls | None = None
+    instructions: str | None = None
+    claude_version: str | None = None
+    tokens: Tokens | None = None
+    box: BoxUse | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ChecksRun:
+    event_id: uuid.UUID
+    job: JobRef
+    at: datetime
+    stage: Stage
+    outcome: ChecksOutcome
+    duration_ms: int
+    box: BoxUse | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class TroubleRecorded:
+    event_id: uuid.UUID
+    job: JobRef
+    at: datetime
+    stage: Stage
+    trouble: Trouble
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,7 +298,9 @@ class ReviewVerdict:
     verdict: Verdict
 
 
-type FactoryEvent = JobCreated | StageTransition | AgentRun | ReviewVerdict
+type FactoryEvent = (
+    JobCreated | StageTransition | AgentRun | ReviewVerdict | ChecksRun | TroubleRecorded
+)
 
 
 def event_type(event: FactoryEvent) -> EventType:
@@ -216,6 +313,10 @@ def event_type(event: FactoryEvent) -> EventType:
             return EventType.AGENT_FINISHED
         case ReviewVerdict():
             return EventType.VERDICT_RECORDED
+        case ChecksRun():
+            return EventType.CHECKS_FINISHED
+        case TroubleRecorded():
+            return EventType.TROUBLE_RECORDED
 
 
 def event_seq(event: FactoryEvent) -> int | None:

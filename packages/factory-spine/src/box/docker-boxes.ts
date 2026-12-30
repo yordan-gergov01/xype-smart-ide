@@ -28,6 +28,7 @@ import type { ServerOrder } from '#spine/box/server.ts';
 import { BoxError } from '#spine/errors.ts';
 import type { Env } from '#spine/find-program.ts';
 import { gitPack } from '#spine/git.ts';
+import type { BoxUse } from '#spine/run-facts.ts';
 
 const NOT_FOUND =
   'Docker was not found. Agents only run commands in a closed Docker box: install Docker ' +
@@ -241,6 +242,10 @@ class DockerBox implements Box {
   async script({ text, env, timeoutMs }: BoxScript, signal: AbortSignal): Promise<BoxEnding> {
     const path = await this.#container.place(`${randomUUID()}.sh`, text);
     return this.#container.run(['sh', path], { env, timeoutMs }, signal);
+  }
+
+  use(): Promise<BoxUse | undefined> {
+    return this.#container.use();
   }
 
   close(): Promise<void> {

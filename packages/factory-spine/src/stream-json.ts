@@ -2,7 +2,8 @@ import { BOX_TOOL, FILE_TOOLS } from 'factory-pack';
 
 import { RunnerError, RunnerRefusedError } from '#spine/errors.ts';
 import { isRecord, type Fields } from '#spine/fields.ts';
-import type { OnTool, StageResult } from '#spine/runner.ts';
+import { tokensOf } from '#spine/run-facts.ts';
+import { BUSY, type OnBusy, type OnTool, type StageResult } from '#spine/runner.ts';
 import { toolUses } from '#spine/tool-use.ts';
 
 /**
@@ -37,6 +38,7 @@ function resultOf(message: Fields, version: string | null): StageResult {
   ) {
     throw new RunnerError('claude sent a result in an unknown shape');
   }
+  const tokens = tokensOf(message.modelUsage);
   return {
     sessionId: session_id,
     claudeCodeVersion: version,
@@ -45,18 +47,20 @@ function resultOf(message: Fields, version: string | null): StageResult {
     numTurns: num_turns as number,
     durationMs: duration_ms,
     estimatedCostUsd: total_cost_usd,
+    ...(tokens !== undefined && { tokens }),
   };
 }
 
 /** Only these lines are parsed; every other message is counted, never held. */
 function mayMatter(line: string): boolean {
-  return ['"init"', '"result"', '"tool_use"'].some((word) => line.includes(word));
+  return ['"init"', '"result"', '"tool_use"', '"api_retry"'].some((word) => line.includes(word));
 }
 
 export interface SessionOptions {
   /** The session must have the box's tool. */
   readonly boxed: boolean;
   readonly onTool?: OnTool | undefined;
+  readonly onBusy?: OnBusy | undefined;
 }
 
 /**
@@ -68,14 +72,16 @@ export interface SessionOptions {
 export class SessionReader {
   readonly #boxed: boolean;
   readonly #onTool: OnTool | undefined;
+  readonly #onBusy: OnBusy | undefined;
   #initialised = false;
   #version: string | null = null;
   #result: StageResult | undefined;
   #lines = 0;
 
-  constructor({ boxed, onTool }: SessionOptions) {
+  constructor({ boxed, onTool, onBusy }: SessionOptions) {
     this.#boxed = boxed;
     this.#onTool = onTool;
+    this.#onBusy = onBusy;
   }
 
   /**
@@ -93,10 +99,8 @@ export class SessionReader {
     const message = parseLine(line);
     if (message === undefined) return;
     for (const use of toolUses(message)) this.#onTool?.(use);
-    if (message.type === 'result') {
-      if (this.#result !== undefined) throw new RunnerError('claude sent a second result');
-      this.#result = resultOf(message, this.#version);
-    }
+    if (message.type === 'system') this.#system(message);
+    if (message.type === 'result') this.#end(message);
   }
 
   get result(): StageResult | undefined {
@@ -105,6 +109,17 @@ export class SessionReader {
 
   get lines(): number {
     return this.#lines;
+  }
+
+  /** After init, only a wait for a busy service is of interest. */
+  #system(message: Fields): void {
+    if (message.subtype !== 'api_retry') return;
+    this.#onBusy?.(BUSY.find((why) => why === message.error) ?? 'other');
+  }
+
+  #end(message: Fields): void {
+    if (this.#result !== undefined) throw new RunnerError('claude sent a second result');
+    this.#result = resultOf(message, this.#version);
   }
 
   /** Until init, every line is read: only `system` messages may come before it. */

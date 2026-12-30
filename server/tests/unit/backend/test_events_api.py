@@ -9,10 +9,10 @@ from typing import Any
 import pytest
 from support.backend import Harness, HarnessFactory, bearer, emitted
 from support.clock import FakeClock
-from support.runs import JobScript, whole_job
+from support.runs import BOX, JobScript, measured, whole_job
 from support.wire import batch, wire
 
-from common_lib.factory import AgentName, Lens, Verdict
+from common_lib.factory import AgentName, ChecksOutcome, Lens, Trouble, Verdict
 from common_lib.runs import JobFilter
 
 START = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
@@ -39,8 +39,8 @@ async def test_a_batch_is_stored_once(hub: Harness) -> None:
         first = await http.post(URL, json=body, headers=headers)
         again = await http.post(URL, json=body, headers=headers)
         listed = (await http.get("/api/v1/jobs", headers=headers)).json()["jobs"]
-    assert (first.status_code, first.json()) == (200, {"accepted": 17, "ignored": 0})
-    assert again.json() == {"accepted": 0, "ignored": 17}
+    assert (first.status_code, first.json()) == (200, {"accepted": 19, "ignored": 0})
+    assert again.json() == {"accepted": 0, "ignored": 19}
     assert [(job["issue"], job["status"]) for job in listed] == [(7, "done")]
 
 
@@ -61,6 +61,9 @@ def _samples() -> dict[str, dict[str, Any]]:  # reason: JSON built by hand
         "gate": by_name["gate.passed"],
         "pr": by_name["pr.opened"],
         "verdict": wire(job.verdict(Lens.CODE, Verdict.PASS)),
+        "measured": wire(measured(job.ran(AgentName.BUILDER, "opus", "1"))),
+        "checks": wire(job.checked(ChecksOutcome.FAILED, BOX)),
+        "trouble": wire(job.troubled(Trouble.DOCKER)),
     }
 
 
@@ -103,6 +106,23 @@ FUTURE = (NOW + timedelta(hours=1)).isoformat()
         ("created", "at", "2026-12-01T09:00:00"),
         ("created", "at", "0001-01-01T00:00:00+14:00"),
         ("step", "seq", 0),
+        # What a run used: numbers and fixed words, whole groups, and nothing else.
+        ("measured", "tools.bash", 1),
+        ("measured", "tools.read", "11"),
+        ("measured", "tools.read", MISSING),
+        ("measured", "busy.overloaded", -1),
+        ("measured", "tokens.input", 1.5),
+        ("measured", "tokens.model", SECRET),
+        ("measured", "instructions", "You are a careful builder"),
+        ("measured", "instructions", "0123456789AB"),
+        ("measured", "claude_version", "2.1.353 src/billing.py"),
+        ("measured", "box.installed", 1),
+        ("measured", "box.log", SECRET),
+        ("measured", "box.cpu_ms", MISSING),
+        ("checks", "outcome", SECRET),
+        ("checks", "log", SECRET),
+        ("trouble", "trouble", "coffee"),
+        ("trouble", "message", SECRET),
         # Fields that belong to other transitions, or are missing.
         ("step", "band", "low"),
         ("gate", "band", MISSING),
@@ -135,7 +155,9 @@ async def test_anything_outside_the_contract_refuses_the_batch(
     assert "SECRET" not in emitted(hub)
 
 
-@pytest.mark.parametrize("sample", ["created", "run", "step", "gate", "pr", "verdict"])
+@pytest.mark.parametrize(
+    "sample", ["created", "run", "step", "gate", "pr", "verdict", "measured", "checks", "trouble"]
+)
 async def test_every_sample_is_valid_on_its_own(hub: Harness, sample: str) -> None:
     status, body = await _post(hub, {"events": [_samples()[sample]]})
     assert (status, body) == (200, {"accepted": 1, "ignored": 0})
@@ -160,7 +182,7 @@ async def test_a_batch_has_1_to_100_events(hub: Harness, count: int) -> None:
 async def test_a_full_batch_fits_the_size_limit(hub: Harness) -> None:
     job = JobScript(START, repository=f"{'o' * 39}/{'r' * 100}", issue=9_999_999_999)
     events = [
-        job.ran(AgentName.REVIEWER_SECURITY, "claude-" + "x" * 56, "9999.123456")
+        measured(job.ran(AgentName.REVIEWER_SECURITY, "claude-" + "x" * 56, "9999.123456"))
         for _ in range(100)
     ]
     assert (await _post(hub, batch(events)))[0] == 200
@@ -203,8 +225,8 @@ async def test_accepted_events_are_counted_once(hub: Harness) -> None:
             await http.post(URL, json=body, headers=headers)
         metrics = (await http.get("/metrics")).text
     for line in (
-        'xype_factory_events_total{outcome="accepted"} 17.0',
-        'xype_factory_events_total{outcome="ignored"} 17.0',
+        'xype_factory_events_total{outcome="accepted"} 19.0',
+        'xype_factory_events_total{outcome="ignored"} 19.0',
         'xype_factory_transitions_total{outcome="waiting-human",stage="spec"} 1.0',
         'xype_factory_transitions_total{outcome="active",stage="merge"} 1.0',
         'xype_factory_stage_duration_seconds_sum{stage="spec-approval",status="waiting-human"} '

@@ -264,6 +264,11 @@ export class BrowserCheckError extends FactoryError {
   override name = 'BrowserCheckError';
 }
 
+/** The address works and shows another commit: nothing failed, it is only too early. */
+export class NotDeployedError extends BrowserCheckError {
+  override name = 'NotDeployedError';
+}
+
 /** The store of the test account could not be used, or has none that fits; never says more. */
 export class AccountStoreError extends FactoryError {
   override name = 'AccountStoreError';

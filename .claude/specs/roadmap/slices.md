@@ -14,8 +14,8 @@ Approved by the owner on 2026-12-30. Every one of the owner's 797 points has exa
 
 | Slice | Content | Done when | Points |
 |---|---|---|---|
-| 2.1 | The name XYPE Factory everywhere, with old settings and data kept | in progress; a search finds the old name only in listed exceptions | 1 (1); 3.3 |
-| 2.2 | Record what the evaluation needs: tool calls, version of the instructions, resources, Docker, locks, installs, connections, provider; numbers only | a test per number, and one that no text leaves the machine | 3.4e; 3.4s (1 to 8) |
+| 2.1 | The name XYPE Factory everywhere, with old settings and data kept | merged (PR 82) | 1 (1); 3.3 |
+| 2.2 | Record what the evaluation needs: tool calls, version of the instructions, resources, Docker, locks, installs, connections, provider; numbers only | in progress; a test per number, and one that no text leaves the machine | 3.4e; 3.4s (1 to 8) |
 | 2.3 | Dashboard: agents, quality and reviews | the numbers match jobs counted by hand | 3.4a (1 to 8, 10 to 11); 3.4q (1 to 7); 3.4r |
 | 2.4 | Dashboard: system, filters, trends, evidence behind a number, a written definition for each score, where a poor result comes from | from a weak number to its job by clicks; no score without definition and source | 3.4; 3.4s (9 to 20) |
 | 2.5 | README for senior engineers, only what is really there | every command in it was run; an independent review looks for claims without code | 3.5 (1 to 31, 33 to 40) |

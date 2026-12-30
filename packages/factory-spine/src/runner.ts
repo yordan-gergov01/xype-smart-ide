@@ -5,6 +5,7 @@ import { CLAUDE } from 'xype-config';
 
 import type { BoxServer } from '#spine/box/box.ts';
 import { RunnerRefusedError } from '#spine/errors.ts';
+import type { Tokens } from '#spine/run-facts.ts';
 import type { ToolUse } from '#spine/tool-use.ts';
 
 export const PERMISSION_MODES = ['default', 'acceptEdits', 'plan', 'dontAsk'] as const;
@@ -34,14 +35,22 @@ export interface StageResult {
   readonly numTurns: number;
   readonly durationMs: number;
   readonly estimatedCostUsd: number;
+  /** Undefined when Claude Code did not say. */
+  readonly tokens?: Tokens;
 }
 
 /** Told of every tool the agent uses, as it uses it. It must not throw. */
 export type OnTool = (use: ToolUse) => void;
 
+/** Why Anthropic's service did not answer at once. Claude Code asks again by itself. */
+export const BUSY = ['rate_limit', 'overloaded', 'server_error', 'other'] as const;
+export type Busy = (typeof BUSY)[number];
+/** Told of every request Claude Code has to make again. It must not throw. */
+export type OnBusy = (why: Busy) => void;
+
 /** Runs one stage's agent: the user's own `claude -p`, or a fake in tests (ADR-0041). */
 export interface ClaudeRunner {
-  run(stage: StageRun, signal: AbortSignal, onTool?: OnTool): Promise<StageResult>;
+  run(stage: StageRun, signal: AbortSignal, onTool?: OnTool, onBusy?: OnBusy): Promise<StageResult>;
 }
 
 function refuse(why: string): never {

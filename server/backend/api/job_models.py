@@ -11,6 +11,10 @@ from common_lib.factory import (
     Actor,
     AgentName,
     AgentRun,
+    BoxUse,
+    BusyCalls,
+    ChecksOutcome,
+    ChecksRun,
     EventType,
     JobCreated,
     Lens,
@@ -20,7 +24,11 @@ from common_lib.factory import (
     Stage,
     StageTransition,
     Status,
+    Tokens,
+    ToolCalls,
     TransitionName,
+    Trouble,
+    TroubleRecorded,
     Verdict,
 )
 from common_lib.runs import (
@@ -147,6 +155,27 @@ class AgentEntry(_Entry):
     turns: int
     duration_ms: int
     estimated_cost_usd: float
+    # Null where the spine did not say.
+    tools: ToolCalls | None
+    busy: BusyCalls | None
+    instructions: str | None
+    claude_version: str | None
+    tokens: Tokens | None
+    box: BoxUse | None
+
+
+class ChecksEntry(_Entry):
+    type: Literal[EventType.CHECKS_FINISHED] = EventType.CHECKS_FINISHED
+    stage: Stage
+    outcome: ChecksOutcome
+    duration_ms: int
+    box: BoxUse | None
+
+
+class TroubleEntry(_Entry):
+    type: Literal[EventType.TROUBLE_RECORDED] = EventType.TROUBLE_RECORDED
+    stage: Stage
+    trouble: Trouble
 
 
 class VerdictEntry(_Entry):
@@ -156,7 +185,30 @@ class VerdictEntry(_Entry):
     verdict: Verdict
 
 
-type EntryBody = CreatedEntry | TransitionEntry | AgentEntry | VerdictEntry
+type EntryBody = (
+    CreatedEntry | TransitionEntry | AgentEntry | VerdictEntry | ChecksEntry | TroubleEntry
+)
+
+
+def _agent_entry(position: str, event: AgentRun) -> AgentEntry:
+    return AgentEntry(
+        position=position,
+        at=event.at,
+        stage=event.stage,
+        agent=event.agent,
+        model=event.model,
+        outcome=event.outcome,
+        is_error=event.is_error,
+        turns=event.turns,
+        duration_ms=event.duration_ms,
+        estimated_cost_usd=float(event.estimated_cost_usd),
+        tools=event.tools,
+        busy=event.busy,
+        instructions=event.instructions,
+        claude_version=event.claude_version,
+        tokens=event.tokens,
+        box=event.box,
+    )
 
 
 def _entry(entry: HistoryEntry) -> EntryBody:
@@ -179,17 +231,19 @@ def _entry(entry: HistoryEntry) -> EntryBody:
                 pr=event.pr,
             )
         case AgentRun():
-            return AgentEntry(
+            return _agent_entry(position, event)
+        case ChecksRun():
+            return ChecksEntry(
                 position=position,
                 at=event.at,
                 stage=event.stage,
-                agent=event.agent,
-                model=event.model,
                 outcome=event.outcome,
-                is_error=event.is_error,
-                turns=event.turns,
                 duration_ms=event.duration_ms,
-                estimated_cost_usd=float(event.estimated_cost_usd),
+                box=event.box,
+            )
+        case TroubleRecorded():
+            return TroubleEntry(
+                position=position, at=event.at, stage=event.stage, trouble=event.trouble
             )
         case ReviewVerdict():
             return VerdictEntry(

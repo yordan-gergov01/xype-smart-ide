@@ -17,6 +17,10 @@ from common_lib.factory import (
     Actor,
     AgentName,
     AgentRun,
+    BoxUse,
+    BusyCalls,
+    ChecksOutcome,
+    ChecksRun,
     FactoryEvent,
     JobCreated,
     JobRef,
@@ -28,7 +32,11 @@ from common_lib.factory import (
     Stage,
     StageTransition,
     Status,
+    Tokens,
+    ToolCalls,
     TransitionName,
+    Trouble,
+    TroubleRecorded,
     Verdict,
     event_seq,
     event_type,
@@ -300,8 +308,30 @@ class JobScript:
             estimated_cost_usd=Decimal(cost),
         )
 
+    def checked(self, outcome: ChecksOutcome, box: BoxUse | None = None) -> ChecksRun:
+        return ChecksRun(uuid.uuid4(), self.ref, self.now, self._at[0], outcome, 45_000, box)
+
+    def troubled(self, trouble: Trouble) -> TroubleRecorded:
+        return TroubleRecorded(uuid.uuid4(), self.ref, self.now, self._at[0], trouble)
+
     def verdict(self, lens: Lens, verdict: Verdict) -> ReviewVerdict:
         return ReviewVerdict(uuid.uuid4(), self.ref, self.now, lens, self._round, verdict)
+
+
+BOX = BoxUse(install_ms=30_000, installed=True, peak_mb=812, cpu_ms=64_000, out_of_memory=False)
+
+
+def measured(run: AgentRun) -> AgentRun:
+    """The run with all that a spine of today tells of it; every number is another one."""
+    return replace(
+        run,
+        tools=ToolCalls(read=11, grep=12, glob=13, edit=14, write=15, command=16),
+        busy=BusyCalls(rate_limit=1, overloaded=2, server_error=3, other=4),
+        instructions="0123456789ab",
+        claude_version="2.1.353",
+        tokens=Tokens(input=1_000, output=2_000, cache_read=3_000_000_000, cache_write=4_000),
+        box=BOX,
+    )
 
 
 OPUS, SONNET = "claude-opus-5-5", "claude-sonnet-5-5"
@@ -320,9 +350,11 @@ def whole_job(created_at: datetime, *, issue: int = 7) -> list[FactoryEvent]:
         job.move(name.SPEC_WRITTEN, Stage.SPEC_APPROVAL, Status.WAITING_HUMAN),
         job.wait(20).move(name.SPEC_APPROVED, Stage.TESTS, actor=Actor.HUMAN),
         job.wait(5).move(name.TESTS_WRITTEN, Stage.BUILD),
-        job.wait(10).ran(AgentName.BUILDER, OPUS, "2.00"),
+        measured(job.wait(10).ran(AgentName.BUILDER, OPUS, "2.00")),
         job.move(name.BUILD_DONE, Stage.GATE),
-        job.wait(5).move(name.GATE_PASSED, Stage.REVIEW, band=RiskBand.MEDIUM),
+        job.wait(5).checked(ChecksOutcome.PASSED, BoxUse(install_ms=31_000, installed=True)),
+        job.troubled(Trouble.DOCKER),
+        job.move(name.GATE_PASSED, Stage.REVIEW, band=RiskBand.MEDIUM),
         job.wait(4).ran(AgentName.REVIEWER_CODE, SONNET, "0.50"),
         job.verdict(Lens.CODE, Verdict.PASS),
         job.move(name.REVIEW_PASSED, Stage.RISK),

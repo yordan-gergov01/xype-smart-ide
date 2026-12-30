@@ -75,7 +75,7 @@ async def test_the_board_shows_open_jobs_by_stage(hub: Harness) -> None:
         "updated_at": "2026-12-01T09:13:00Z",
         "finished_at": None,
     }
-    assert board["position"] == "27"
+    assert board["position"] == "29"
     assert sum(column["total"] for column in board["columns"]) == 2
 
 
@@ -103,11 +103,22 @@ async def test_a_jobs_history_is_paged(hub: Harness) -> None:
         first = await _get(http, headers, path, limit=11)
         rest = await _get(http, headers, path, limit=11, after=first["next"])
     entries = [*first["entries"], *rest["entries"]]
-    assert (len(entries), rest["next"]) == (17, None)
+    assert (len(entries), rest["next"]) == (19, None)
     assert [e["type"] for e in entries[:3]] == ["job.created", "agent.finished", "job.transition"]
     assert entries[1]["estimated_cost_usd"] == 0.25
     gate = next(e for e in entries if e.get("name") == "gate.passed")
     assert (gate["band"], gate["duration_ms"], gate["from_stage"]) == ("medium", 300_000, "gate")
+    built = next(e for e in entries if e.get("agent") == "builder")
+    assert (built["tools"]["command"], built["busy"]["overloaded"]) == (16, 2)
+    assert (built["tokens"]["cache_read"], built["box"]["peak_mb"]) == (3_000_000_000, 812)
+    assert (built["instructions"], built["claude_version"]) == ("0123456789ab", "2.1.353")
+    # Nobody counted for the first agent: that is not the same as nothing.
+    assert (entries[1]["tools"], entries[1]["tokens"], entries[1]["box"]) == (None, None, None)
+    checks = next(e for e in entries if e["type"] == "checks.finished")
+    assert (checks["outcome"], checks["box"]["installed"]) == ("passed", True)
+    assert checks["box"]["peak_mb"] is None
+    trouble = next(e for e in entries if e["type"] == "trouble.recorded")
+    assert (trouble["trouble"], trouble["stage"]) == ("docker", "gate")
     verdict = next(e for e in entries if e["type"] == "verdict.recorded")
     assert (verdict["lens"], verdict["verdict"], verdict["review_round"]) == ("code", "pass", 1)
 

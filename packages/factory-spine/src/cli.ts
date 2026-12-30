@@ -218,6 +218,9 @@ const CHANGES_JOBS = new Set([
   'save-test-account',
 ]);
 
+/** What the hub hears of; `recover` changes no job, but notes that a run was cut off. */
+const REPORTS = new Set([...CHANGES_JOBS, 'recover']);
+
 /** Before a command that changes jobs: nothing else runs and no step or trial left a doubt. */
 async function refuseUnsafeStart({ command, arg }: Parsed, wiring: FactoryCommand): Promise<void> {
   const folder = new JobFolder(wiring.root);
@@ -274,7 +277,7 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
   try {
     const parsed = parse(argv);
     const root = resolve(io.cwd, parsed.root ?? '.');
-    const hub = await hubReporting(root, CHANGES_JOBS.has(parsed.command) ? io.wiring : undefined);
+    const hub = await hubReporting(root, REPORTS.has(parsed.command) ? io.wiring : undefined);
     const spine = new Spine(new FsJobStore(root), io.clock ?? systemClock, hub.observer);
     try {
       return await run(spine, parsed, io, root);

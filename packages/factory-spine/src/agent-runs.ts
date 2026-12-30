@@ -9,6 +9,8 @@ import type { Clock } from '#spine/clock.ts';
 import { BoxError, DocumentRefusedError, JobLimitError, StageOutputError } from '#spine/errors.ts';
 import { promptText } from '#spine/job-base.ts';
 import type { GateResult } from '#spine/gate.ts';
+import type { ChecksRun, RunFacts } from '#spine/job-observer.ts';
+import type { Job } from '#spine/job.ts';
 import {
   allowedFor,
   leftOf,
@@ -19,6 +21,14 @@ import {
 } from '#spine/job-usage.ts';
 import { leaksInJson } from '#spine/leaks.ts';
 import { docsList, PROJECT_DOCS } from '#spine/project-docs.ts';
+import {
+  allBoxes,
+  instructionsDigest,
+  versionOf,
+  type BoxFacts,
+  type OnBox,
+  type Trouble,
+} from '#spine/run-facts.ts';
 import { RUNS_FILE } from '#spine/run-lines.ts';
 import { RunGuard } from '#spine/run-guard.ts';
 import {
@@ -32,6 +42,7 @@ import type { Spine } from '#spine/spine.ts';
 import { prepareExchange, readOutput, type FirstLine, type StageOutput } from '#spine/stage-io.ts';
 import { markOf, type Mark } from '#spine/step-record.ts';
 import { stageRunOf } from '#spine/stage-run.ts';
+import { troubleLine } from '#spine/troubles.ts';
 import type { Worktree } from '#spine/worktrees.ts';
 
 const WRITES_FILES: ReadonlySet<AgentName> = new Set(['test-writer', 'builder']);
@@ -55,6 +66,30 @@ interface Started {
   readonly at: BoxAt;
   readonly name: AgentName;
   readonly stage: StageRun;
+  /** Which instructions it has. */
+  readonly instructions: string;
+}
+
+/** A run that began. */
+interface Begun extends Started {
+  readonly run: string;
+  readonly began: Date;
+  readonly guard: RunGuard;
+  readonly boxes: readonly BoxFacts[];
+}
+
+/** What is told of a run however it ended. */
+function factsOf({ guard, boxes, instructions }: Begun, result?: StageResult): RunFacts {
+  const claude = versionOf(result?.claudeCodeVersion ?? null);
+  const box = allBoxes(boxes);
+  return {
+    tools: guard.used,
+    busy: guard.busy,
+    instructions,
+    ...(claude !== undefined && { claude }),
+    ...(result?.tokens !== undefined && { tokens: result.tokens }),
+    ...(box !== undefined && { box }),
+  };
 }
 
 const NO_LIMIT: Usage = { turns: Infinity, costUsd: Infinity, ms: Infinity };
@@ -122,7 +157,7 @@ export class AgentRuns {
   async checked(
     at: BoxAt,
     fullMs: number,
-    work: (timeoutMs: number) => Promise<GateResult>,
+    work: (timeoutMs: number, onBox: OnBox) => Promise<GateResult>,
   ): Promise<GateResult> {
     const { job } = at;
     const left = this.#left(at, ({ ms }) => ms <= 0);
@@ -130,16 +165,21 @@ export class AgentRuns {
     const about = { stage: job.stage, run: randomUUID() };
     const began = this.#deps.clock.now();
     await this.#note(job.id, { at: began.toISOString(), ...about, began: true, maxMs: timeoutMs });
-    let checks = 'stopped';
+    let checks: ChecksRun['checks'] = 'stopped';
+    const boxes: BoxFacts[] = [];
     try {
-      const result = await work(timeoutMs);
+      const result = await work(timeoutMs, (box) => boxes.push(box));
       checks = result.passed ? 'passed' : result.timedOut ? 'timed-out' : 'failed';
       // An install can run out of its own time while the job has some left.
       const jobIsOut = timeoutMs < fullMs && this.#since(began).durationMs >= timeoutMs;
       if (result.timedOut && jobIsOut) throw new JobLimitError(this.#limitText(at));
       return result;
     } finally {
-      await this.#note(job.id, { ...this.#since(began), ...about, checks });
+      const box = allBoxes(boxes);
+      const ended = { ...this.#since(began), ...(box !== undefined && { box }) };
+      await this.#note(job.id, { ...ended, ...about, checks });
+      const at = this.#deps.clock.now();
+      await this.#deps.spine.observer.checksRan(job, { ...ended, at, checks });
     }
   }
 
@@ -157,36 +197,42 @@ export class AgentRuns {
     await this.#guard.noted(id);
   }
 
+  /** Notes, inside a step, what outside the agents' work failed. */
+  async trouble(job: Job, trouble: Trouble): Promise<void> {
+    const at = this.#deps.clock.now();
+    await this.#note(job.id, troubleLine(job, trouble, at));
+    await this.#deps.spine.observer.troubled(job, trouble, at);
+  }
+
   /**
    * Runs the agent under the spine's own watch. It is noted before it begins, so one whose
    * spine is killed is counted too, and one that ends without a result with what was seen.
    */
-  async #watched({ at, name, stage }: Started, leftMs: number): Promise<StageResult> {
-    const { job, signal } = at;
+  async #watched(started: Started, leftMs: number): Promise<StageResult> {
+    const { at, name, stage } = started;
+    const { signal } = at;
     const run = randomUUID();
-    const about = { stage: job.stage, agent: name, model: stage.model, run };
     const began = this.#deps.clock.now();
     const { maxTurns, maxBudgetUsd } = stage;
     const maxMs = Math.min(leftMs, JOBS.killedRunMs);
     const limits = { maxTurns, maxBudgetUsd, maxMs };
-    const start = { at: began.toISOString(), ...about, began: true, ...limits };
-    await this.#note(job.id, start);
+    const about = this.#about(started, run);
+    await this.#note(at.job.id, { at: began.toISOString(), ...about, began: true, ...limits });
     const guard = new RunGuard(signal, leftMs);
+    const boxes: BoxFacts[] = [];
+    const begun: Begun = { ...started, run, began, guard, boxes };
+    const { onTool, onBusy } = guard;
     try {
       const { runner } = this.#deps;
       const watched = { ...at, signal: guard.signal };
+      const onBox: OnBox = (box) => boxes.push(box);
       const result = await (WRITES_FILES.has(name)
-        ? runInBox(this.#deps, watched, stage, guard.onTool)
-        : runner.run(stage, guard.signal, guard.onTool));
-      await this.#noteRun({ at, name, stage }, { run, began }, result);
+        ? runInBox(this.#deps, watched, stage, { onTool, onBusy, onBox })
+        : runner.run(stage, guard.signal, onTool, onBusy));
+      await this.#noteRun(begun, result);
       return result;
     } catch (error) {
-      // Without a box the agent never began.
-      const least = error instanceof BoxError ? 0 : 1;
-      const countedTurns = Math.min(guard.tools + least, maxTurns);
-      const countedUsd = (maxBudgetUsd * countedTurns) / maxTurns;
-      const end = guard.halt ?? 'broke-off';
-      await this.#note(job.id, { ...this.#since(began), ...about, end, countedTurns, countedUsd });
+      await this.#noteEnd(begun, error);
       if (signal.aborted || guard.halt === undefined) throw error;
       if (guard.halt === 'time') throw new JobLimitError(this.#limitText(at));
       throw new StageOutputError(
@@ -197,6 +243,10 @@ export class AgentRuns {
     }
   }
 
+  #about({ at, name, stage }: Started, run: string): object {
+    return { stage: at.job.stage, agent: name, model: stage.model, run };
+  }
+
   async run(
     at: BoxAt,
     name: AgentName,
@@ -204,11 +254,8 @@ export class AgentRuns {
     output: { expect: FirstLine; saveAs: string },
   ): Promise<StageOutput> {
     const { job, tree, report } = at;
-    const promptFile = await this.#guard.write(
-      job.id,
-      `prompts/${name}.md`,
-      await promptText(this.#deps.folder, job.id, name),
-    );
+    const prompt = await promptText(this.#deps.folder, job.id, name);
+    const promptFile = await this.#guard.write(job.id, `prompts/${name}.md`, prompt);
     const full = stageRunOf(at, name, promptFile);
     const left = this.#left(at, (rest) => usedUpLimit(rest) !== undefined);
     const stage = within(full, left);
@@ -221,7 +268,10 @@ export class AgentRuns {
     );
     this.#deps.activity?.note('now', `${name} works (${stage.model})`);
     const before = await this.#deps.trees.state(tree);
-    const result = await this.#watched({ at, name, stage }, left.ms);
+    const result = await this.#watched(
+      { at, name, stage, instructions: instructionsDigest(prompt) },
+      left.ms,
+    );
     await this.#guard.assertGitConfig(tree);
     report(
       `${name} ${result.subtype}, ${String(result.numTurns)} turns, $${result.estimatedCostUsd.toFixed(2)}`,
@@ -260,28 +310,46 @@ export class AgentRuns {
   }
 
   /** One metadata line per agent run (ids, counts, cost); never text (brief §5). */
-  async #noteRun(
-    { at: { job }, name, stage }: Started,
-    { run, began }: { readonly run: string; readonly began: Date },
-    result: StageResult,
-  ): Promise<void> {
+  async #noteRun(begun: Begun, result: StageResult): Promise<void> {
+    const { job } = begun.at;
+    const facts = factsOf(begun, result);
     const at = this.#deps.clock.now();
-    const line = {
+    await this.#note(job.id, {
       at: at.toISOString(),
-      stage: job.stage,
-      agent: name,
-      model: stage.model,
-      run,
+      ...this.#about(begun, begun.run),
       sessionId: result.sessionId,
       subtype: result.subtype,
       isError: result.isError,
       turns: result.numTurns,
       durationMs: result.durationMs,
       // With the time its box took, which Claude Code does not know.
-      tookMs: at.getTime() - began.getTime(),
+      tookMs: at.getTime() - begun.began.getTime(),
       costUsd: result.estimatedCostUsd,
-    };
-    await this.#note(job.id, line);
-    await this.#deps.spine.observer.agentRan(job, { at, agent: name, model: stage.model, result });
+      ...facts,
+    });
+    const { name: agent, stage } = begun;
+    await this.#deps.spine.observer.agentRan(job, { at, agent, model: stage.model, result, facts });
+  }
+
+  /** The same for a run without a result: what the spine counted, at most what it might use. */
+  async #noteEnd(begun: Begun, error: unknown): Promise<void> {
+    const { at: where, name: agent, stage, guard } = begun;
+    // Without a box the agent never began.
+    const least = error instanceof BoxError ? 0 : 1;
+    const countedTurns = Math.min(guard.tools + least, stage.maxTurns);
+    const countedUsd = (stage.maxBudgetUsd * countedTurns) / stage.maxTurns;
+    const end = guard.halt ?? 'broke-off';
+    const facts = factsOf(begun);
+    const { at, durationMs } = this.#since(begun.began);
+    const about = this.#about(begun, begun.run);
+    await this.#note(where.job.id, {
+      ...{ at, durationMs, ...about, end, countedTurns, countedUsd },
+      ...facts,
+    });
+    if (countedTurns === 0) return;
+    const counted = { numTurns: countedTurns, durationMs, estimatedCostUsd: countedUsd };
+    const result = { subtype: end, isError: true, ...counted } as const;
+    const ran = { at: new Date(at), agent, model: stage.model, result, facts };
+    await this.#deps.spine.observer.agentRan(where.job, ran);
   }
 }

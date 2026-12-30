@@ -1,4 +1,5 @@
 import type { BoxSettings } from '#spine/box/settings.ts';
+import type { BoxUse } from '#spine/run-facts.ts';
 
 /** How the project wants its box, from the job's base commit, never from a worktree. */
 export interface BoxFiles {
@@ -51,6 +52,8 @@ export interface Box {
   server(worktree: string): BoxServer;
   /** Runs a shell script in the project, without a network; no process of it survives. */
   script(script: BoxScript, signal: AbortSignal): Promise<BoxEnding>;
+  /** What it used so far; undefined when that cannot be told. It never fails. */
+  use(): Promise<BoxUse | undefined>;
   /** Removes the box and all it holds. */
   close(): Promise<void>;
 }

@@ -50,6 +50,7 @@ describe('recover', { timeout: 60_000 }, () => {
     await folder.write(ID, 'run.lock', LEFT);
     const { code, said, boxes } = await recover();
     expect([code, said]).toEqual([0, `${ID}\tintake\tactive`]);
+    expect(await folder.read(ID, 'runs.jsonl')).toContain('"stage":"intake","trouble":"lock"');
     expect(boxes.swept).toHaveLength(1);
     expect(await lstatIfAny(folder.path(ID, 'run.lock'))).toBeUndefined();
     // Cut off while it removed the lock.

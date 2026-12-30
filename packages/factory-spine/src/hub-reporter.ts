@@ -3,15 +3,18 @@ import type { ReviewLens } from 'factory-pack';
 import { parsePull, PULL_FILE } from '#spine/code-host.ts';
 import {
   agentEvent,
+  checksEvent,
   createdEvent,
   transitionEvent,
+  troubleEvent,
   verdictEvent,
   type HubEvent,
 } from '#spine/hub-events.ts';
 import type { HubSender } from '#spine/hub-sender.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
-import type { AgentRun, JobObserver, ReviewWord } from '#spine/job-observer.ts';
+import type { AgentRun, ChecksRun, JobObserver, ReviewWord } from '#spine/job-observer.ts';
 import type { Job } from '#spine/job.ts';
+import type { Trouble } from '#spine/run-facts.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
 
 export interface HubReporterDeps {
@@ -46,6 +49,14 @@ export class HubReporter implements JobObserver {
 
   agentRan(job: Job, run: AgentRun): Promise<void> {
     return this.#report(() => agentEvent(this.#deps.repository, job, run));
+  }
+
+  checksRan(job: Job, run: ChecksRun): Promise<void> {
+    return this.#report(() => checksEvent(this.#deps.repository, job, run));
+  }
+
+  troubled(job: Job, trouble: Trouble, at: Date): Promise<void> {
+    return this.#report(() => troubleEvent(this.#deps.repository, job, trouble, at));
   }
 
   reviewed(job: Job, lens: ReviewLens, verdict: ReviewWord, at: Date): Promise<void> {

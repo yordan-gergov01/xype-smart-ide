@@ -1,6 +1,7 @@
 import { JOBS } from 'xype-config';
 
-import type { OnTool } from '#spine/runner.ts';
+import { toolWord, type ToolCounts, type ToolWord } from '#spine/run-facts.ts';
+import type { Busy, OnBusy, OnTool } from '#spine/runner.ts';
 
 /** Why the spine itself stopped an agent. */
 export type Halt = 'no-progress' | 'time';
@@ -22,6 +23,8 @@ export class RunGuard {
   /** By the digest of the call; edits are kept apart, since the same one twice is nothing new. */
   readonly #calls = new Map<string, number>();
   readonly #changes = new Map<string, number>();
+  readonly #used: Partial<Record<ToolWord, number>> = {};
+  readonly #busy: Partial<Record<Busy, number>> = {};
   #tools = 0;
   #halt: Halt | undefined;
 
@@ -44,8 +47,24 @@ export class RunGuard {
     return this.#tools;
   }
 
+  /** The same calls by tool. */
+  get used(): ToolCounts {
+    return this.#used;
+  }
+
+  /** Requests Claude Code had to make again, by why. */
+  get busy(): Readonly<Partial<Record<Busy, number>>> {
+    return this.#busy;
+  }
+
+  readonly onBusy: OnBusy = (why) => {
+    this.#busy[why] = (this.#busy[why] ?? 0) + 1;
+  };
+
   readonly onTool: OnTool = ({ tool, call }) => {
     this.#tools += 1;
+    const word = toolWord(tool);
+    if (word !== undefined) this.#used[word] = (this.#used[word] ?? 0) + 1;
     const changes = CHANGES.has(tool);
     if (changes && !this.#changes.has(call)) this.#calls.clear();
     const seen = changes ? this.#changes : this.#calls;

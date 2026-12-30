@@ -1,4 +1,5 @@
-import { mkdtemp, readdir, readFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -48,7 +49,7 @@ async function setUp(): Promise<void> {
       models: new FakeClaudeModels(),
       runner: new FakeRunner(recordingPath('success'), fakeAgents({}).act),
     },
-    boxes: new FakeBoxes(),
+    boxes: new FakeBoxes({ use: { peakMb: 812, cpuMs: 64_000, outOfMemory: false } }),
     gate: new FakeGate('pass'),
     browser: new FakeBrowserChecker(),
     xypeHome: home,
@@ -102,6 +103,10 @@ const numbered = (events: readonly HubEvent[]): unknown[] =>
   events.map((event, index) => ({
     ...event,
     event_id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+    // Else every change of a prompt would change the recording.
+    ...('instructions' in event && {
+      instructions: event.instructions.replace(/^[0-9a-f]{12}$/, '0123456789ab'),
+    }),
   }));
 
 describe('jobs reported to the hub', { timeout: 120_000 }, () => {
@@ -136,6 +141,19 @@ describe('jobs reported to the hub', { timeout: 120_000 }, () => {
       { name: 'verify.failed', actor: 'spine', entered: { status: 'needs-human' } },
       { name: 'verify.waived', actor: 'human', entered: { stage: 'verify', status: 'done' } },
     ]);
+  });
+
+  it('reports that a run was cut off once it is recovered', async () => {
+    expect(await cli('create', '5')).toBe(0);
+    const { pid } = spawnSync(process.execPath, ['-e', '']);
+    const lock = join(repo, '.factory', 'jobs', 'issue-5', 'run.lock');
+    await writeFile(lock, `${String(pid)} 1000 x\n`);
+    expect(await cli('recover', 'issue-5'), out.join('\n')).toBe(0);
+    expect(sink.stored.at(-1)).toMatchObject({
+      type: 'trouble.recorded',
+      stage: 'intake',
+      trouble: 'lock',
+    });
   });
 
   it('ends with the same job when the hub is down, and says nothing about it', async () => {
