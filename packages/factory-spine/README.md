@@ -65,7 +65,7 @@ After the merge `run` checks the spec's acceptance criteria in an installed brow
 
 `models` shows the model each step uses and the models your Claude Code has. `set-model <step>=<model>`, or `all=<model>`, chooses another for this person and project, from the next run on; `=default` goes back to the project's. The choices are in `<XYPE_HOME>/models/` ([ADR-0043](../../docs/adr/0043-standards-pack.md)).
 
-A job has limits over all its runs (the config's `job` block: turns, estimated cost, minutes, corrections). At one of them it needs a person: `allow-more` shows what was used and allows as much once more. `check-again` repeats failed checks before another build is paid for ([ADR-0061](../../docs/adr/0061-limits-of-a-job.md)).
+A job has limits over all its runs (the config's `job` block: turns, estimated cost, minutes, corrections). At one of them it needs a person: for turns, cost and minutes `allow-more` shows what was used and allows as much once more; after the last correction `resume` runs the checks again and the count of corrections starts anew. `check-again` repeats failed checks before another build is paid for ([ADR-0061](../../docs/adr/0061-limits-of-a-job.md)).
 
 `scores` prints how well the factory works on the project, counted from its jobs' records; it reads only ([spec](../../.claude/specs/measurement/spec.md)).
 
