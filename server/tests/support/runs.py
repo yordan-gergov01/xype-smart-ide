@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from common_lib.auth import Principal
 from common_lib.errors import DependencyUnavailableError
-from common_lib.evaluation import Evaluation
+from common_lib.evaluation import Behind, Evaluation, EvaluationFilter
 from common_lib.factory import (
     HUMAN_STATUSES,
     OPEN_STATUSES,
@@ -60,8 +60,10 @@ from common_lib.runs import (
     Window,
     history_order,
 )
+from common_lib.system import SystemReport, SystemSign
 from common_lib.tuning import TOP_MODELS
-from support.evaluation import evaluate, percentile
+from support import system
+from support.evaluation import ended, evaluate, is_behind, percentile
 
 
 @dataclass(frozen=True)
@@ -234,13 +236,66 @@ class FakeRunStore:
         ]
         return CycleTime(len(merges), _spread(totals), _spread(waits), stages)
 
-    async def evaluation(self, team_id: uuid.UUID, window: Window) -> Evaluation:
-        self._check()
-        jobs: dict[uuid.UUID, list[FactoryEvent]] = defaultdict(list)
+    def _histories(self, team_id: uuid.UUID) -> list[tuple[JobCard, list[FactoryEvent]]]:
+        """Every job of the team with its events, newest first."""
+        events: dict[uuid.UUID, list[FactoryEvent]] = defaultdict(list)
         for stored in self._events:
-            if stored.team_id == team_id:
-                jobs[stored.job_id].append(stored.event)
-        return evaluate(jobs.values(), lambda at: _within(at, window))
+            events[stored.job_id].append(stored.event)
+        return [(card, events[card.id]) for card in self._cards(team_id)]
+
+    async def evaluation(
+        self, team_id: uuid.UUID, window: Window, where: EvaluationFilter
+    ) -> Evaluation:
+        self._check()
+        return evaluate([events for _, events in self._histories(team_id)], window, where)
+
+    async def evaluated(
+        self,
+        team_id: uuid.UUID,
+        window: Window,
+        where: EvaluationFilter,
+        behind: Behind | None,
+        *,
+        after: uuid.UUID | None,
+        limit: int,
+    ) -> Sequence[JobCard]:
+        self._check()
+        found = [
+            card
+            for card, events in self._histories(team_id)
+            if any(is_behind(job, behind) for job in ended([events], window, where))
+        ]
+        return self._page(team_id, found, after, limit)
+
+    async def system(
+        self, team_id: uuid.UUID, window: Window, repository: str | None
+    ) -> SystemReport:
+        self._check()
+        return system.report(self._histories(team_id), window, repository)
+
+    async def showing(
+        self,
+        team_id: uuid.UUID,
+        window: Window,
+        sign: SystemSign,
+        *,
+        repository: str | None,
+        after: uuid.UUID | None,
+        limit: int,
+    ) -> Sequence[JobCard]:
+        self._check()
+        seen = system.happened(self._histories(team_id), window, repository)
+        found = [card for card, events in seen if system.shows(events, sign)]
+        return self._page(team_id, found, after, limit)
+
+    def _page(
+        self, team_id: uuid.UUID, found: Sequence[JobCard], after: uuid.UUID | None, limit: int
+    ) -> Sequence[JobCard]:
+        ids = [card.id for card in self._cards(team_id)]
+        if after is not None:
+            later = set(ids[ids.index(after) + 1 :]) if after in ids else set()
+            found = [card for card in found if card.id in later]
+        return found[:limit]
 
 
 def _within(at: datetime, window: Window) -> bool:

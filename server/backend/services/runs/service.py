@@ -2,7 +2,8 @@
 
 import asyncio
 import uuid
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -12,7 +13,8 @@ from backend.services.auth import RateLimiter
 from backend.services.runs.ports import FactoryMetrics, RunQueries, RunStore
 from common_lib.auth import Principal, RateLimitedError
 from common_lib.clock import Clock
-from common_lib.evaluation import Evaluation
+from common_lib.errors import DependencyUnavailableError
+from common_lib.evaluation import Behind, Evaluation, EvaluationFilter
 from common_lib.factory import FactoryEvent, StageTransition
 from common_lib.runs import (
     Appended,
@@ -26,7 +28,14 @@ from common_lib.runs import (
     Spending,
     Window,
 )
-from common_lib.tuning import CLOCK_AHEAD, CONCURRENT_REPORTS, DEFAULT_WINDOW_DAYS, MAX_WINDOW_DAYS
+from common_lib.system import SystemReport, SystemSign
+from common_lib.tuning import (
+    CLOCK_AHEAD,
+    CONCURRENT_REPORTS,
+    DEFAULT_WINDOW_DAYS,
+    MAX_WINDOW_DAYS,
+    REPORT_SECONDS,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -56,6 +65,7 @@ class RunService:
         metrics: FactoryMetrics,
         clock: Clock,
         events_per_minute: int,
+        report_seconds: float = REPORT_SECONDS,
     ) -> None:
         self._deps = deps
         self._limiter = limiter
@@ -64,6 +74,16 @@ class RunService:
         self._events_per_minute = events_per_minute
         # Reports read a year of a team's events; logins share the same few connections.
         self._reports = asyncio.Semaphore(CONCURRENT_REPORTS)
+        self._report_seconds = report_seconds
+
+    @asynccontextmanager
+    async def _report(self) -> AsyncIterator[RunQueries]:
+        """A place to read a report from. One that takes too long gives its place back."""
+        try:
+            async with asyncio.timeout(self._report_seconds), self._reports:
+                yield self._deps.queries
+        except TimeoutError:
+            raise DependencyUnavailableError("report") from None
 
     async def ingest(self, reporter: Principal, events: Sequence[FactoryEvent]) -> Appended:
         """Stores a batch, all or nothing. Late, repeated and out-of-order events are fine;
@@ -113,16 +133,54 @@ class RunService:
         return await self._deps.queries.history(caller.team_id, job_id, after=after, limit=limit)
 
     async def spending(self, caller: Principal, window: Window) -> Spending:
-        async with self._reports:
-            return await self._deps.queries.spending(caller.team_id, window)
+        async with self._report() as queries:
+            return await queries.spending(caller.team_id, window)
 
     async def cycle_time(self, caller: Principal, window: Window) -> CycleTime:
-        async with self._reports:
-            return await self._deps.queries.cycle_time(caller.team_id, window)
+        async with self._report() as queries:
+            return await queries.cycle_time(caller.team_id, window)
 
-    async def evaluation(self, caller: Principal, window: Window) -> Evaluation:
-        async with self._reports:
-            return await self._deps.queries.evaluation(caller.team_id, window)
+    async def evaluation(
+        self, caller: Principal, window: Window, where: EvaluationFilter
+    ) -> Evaluation:
+        async with self._report() as queries:
+            return await queries.evaluation(caller.team_id, window, where)
+
+    async def evaluated(
+        self,
+        caller: Principal,
+        window: Window,
+        where: EvaluationFilter,
+        behind: Behind | None,
+        *,
+        after: uuid.UUID | None,
+        limit: int,
+    ) -> Sequence[JobCard]:
+        async with self._report() as queries:
+            return await queries.evaluated(
+                caller.team_id, window, where, behind, after=after, limit=limit
+            )
+
+    async def system(
+        self, caller: Principal, window: Window, repository: str | None
+    ) -> SystemReport:
+        async with self._report() as queries:
+            return await queries.system(caller.team_id, window, repository)
+
+    async def showing(
+        self,
+        caller: Principal,
+        window: Window,
+        sign: SystemSign,
+        *,
+        repository: str | None,
+        after: uuid.UUID | None,
+        limit: int,
+    ) -> Sequence[JobCard]:
+        async with self._report() as queries:
+            return await queries.showing(
+                caller.team_id, window, sign, repository=repository, after=after, limit=limit
+            )
 
     def window(self, first: date | None, last: date | None) -> Window:
         """The asked days, or the 30 up to `last` (today when it is not given)."""

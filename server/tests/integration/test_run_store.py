@@ -9,15 +9,23 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import select
+from prometheus_client import CollectorRegistry
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from support.auth import FakeRateLimiter
+from support.clock import FakeClock
+from support.contracts import reports
 from support.contracts import runs as contract
 from support.database import Database, alembic, app_sessions, postgres
 from support.runs import JobScript, whole_job
 
+from backend.core.metrics import PrometheusFactoryMetrics
 from backend.dal.auth import SqlUserStore
 from backend.dal.runs import SqlRunQueries, SqlRunStore
-from common_lib.errors import InvalidValueError
+from backend.dal.transactions import report
+from backend.services.runs import RunDependencies, RunService
+from common_lib.errors import DependencyUnavailableError, InvalidValueError
+from common_lib.evaluation import Evaluation, EvaluationFilter
 from common_lib.factory import (
     AgentName,
     ChecksOutcome,
@@ -31,6 +39,7 @@ from common_lib.factory import (
     Verdict,
 )
 from common_lib.models import Team
+from common_lib.runs import Window
 
 pytestmark = pytest.mark.integration
 
@@ -53,7 +62,7 @@ def world(sessions: async_sessionmaker[AsyncSession]) -> contract.World:
     return contract.World(SqlRunStore(sessions), SqlRunQueries(sessions), SqlUserStore(sessions))
 
 
-@pytest.mark.parametrize("check", contract.CONTRACT, ids=lambda c: c.__name__)
+@pytest.mark.parametrize("check", [*contract.CONTRACT, *reports.CONTRACT], ids=lambda c: c.__name__)
 async def test_run_store_contract(
     world: contract.World, check: Callable[[contract.World], Awaitable[None]]
 ) -> None:
@@ -170,3 +179,57 @@ async def test_a_full_batch_is_quick(world: contract.World) -> None:
     await world.store.append(who, batch)
     assert asyncio.get_running_loop().time() - started < 5
     assert (await world.only_job(who)).state.updated_at > contract.START + timedelta(minutes=9)
+
+
+class _Stuck(SqlRunQueries):
+    """Its evaluation waits in the database, as one over too many events would."""
+
+    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+        super().__init__(sessions)
+        self._own = sessions
+
+    async def evaluation(
+        self, team_id: uuid.UUID, window: Window, where: EvaluationFilter
+    ) -> Evaluation:
+        async with report(self._own) as session:
+            await session.execute(text("SELECT pg_sleep(30)"))
+        raise AssertionError("the deadline did not come")
+
+
+async def test_a_report_past_its_deadline_leaves_nothing_behind(
+    world: contract.World, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    who, stuck = await world.member(), _Stuck(sessions)
+    service = RunService(
+        RunDependencies(world.store, stuck),
+        limiter=FakeRateLimiter(),
+        metrics=PrometheusFactoryMetrics(CollectorRegistry()),
+        clock=FakeClock(contract.START),
+        events_per_minute=1,
+        report_seconds=0.5,
+    )
+    with pytest.raises(DependencyUnavailableError):
+        await service.evaluation(who, contract.DAY, EvaluationFilter())
+    sleeping = text(
+        "SELECT count(*) FROM pg_stat_activity"
+        " WHERE query LIKE 'SELECT pg_sleep%' AND state <> 'idle'"
+    )
+    async with asyncio.timeout(5):
+        while True:
+            async with sessions() as session:
+                if (await session.execute(sleeping)).scalar_one() == 0:
+                    break
+            await asyncio.sleep(0.05)
+    assert (await service.spending(who, contract.DAY)).total.runs == 0
+
+
+async def test_the_database_ends_a_report_that_nobody_waits_for(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    async with report(sessions) as session:
+        limit = await session.execute(text("SHOW statement_timeout"))
+        isolation = await session.execute(text("SHOW transaction_isolation"))
+        assert (limit.scalar_one(), isolation.scalar_one()) == ("12s", "repeatable read")
+    async with sessions() as session:
+        # Only for that transaction: the next user of the connection has none.
+        assert (await session.execute(text("SHOW statement_timeout"))).scalar_one() == "0"

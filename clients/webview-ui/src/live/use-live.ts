@@ -11,23 +11,26 @@ export interface Changes {
   readonly spending: number;
   readonly cycleTime: number;
   readonly evaluation: number;
+  readonly system: number;
+  /** One job, or the jobs behind a number. */
+  readonly jobs: number;
 }
 
-const NOTHING: Changes = { board: 0, spending: 0, cycleTime: 0, evaluation: 0 };
+const NOTHING: Changes = { board: 0, spending: 0, cycleTime: 0, evaluation: 0, system: 0, jobs: 0 };
 
 const AFFECTED: Readonly<Record<LiveItem, readonly (keyof Changes)[]>> = {
   // A new stream starts from now: whatever happened before it opened is read again.
-  ready: ['board', 'spending', 'cycleTime', 'evaluation'],
-  'job.created': ['board'],
-  // A job is evaluated once it ended, and what it did is told before that.
-  'job.transition': ['board', 'cycleTime', 'evaluation'],
-  'agent.finished': ['board', 'spending'],
+  ready: ['board', 'spending', 'cycleTime', 'evaluation', 'system', 'jobs'],
   // Events arrive in any order, and any of them can be the first the hub hears of a job.
-  'verdict.recorded': ['board'],
-  'checks.finished': ['board'],
-  'trouble.recorded': ['board'],
-  'findings.settled': ['board'],
-  'answer.checked': ['board'],
+  'job.created': ['board', 'system', 'jobs'],
+  // A job is evaluated once it ended, and what it did is told before that.
+  'job.transition': ['board', 'cycleTime', 'evaluation', 'system', 'jobs'],
+  'agent.finished': ['board', 'spending', 'system', 'jobs'],
+  'verdict.recorded': ['board', 'jobs'],
+  'checks.finished': ['board', 'system', 'jobs'],
+  'trouble.recorded': ['board', 'system', 'jobs'],
+  'findings.settled': ['board', 'jobs'],
+  'answer.checked': ['board', 'jobs'],
 };
 
 function countChange(changes: Changes, item: LiveItem): Changes {

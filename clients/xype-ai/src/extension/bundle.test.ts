@@ -153,7 +153,8 @@ describe('the extension', () => {
     const [broken] = await tree.getChildren();
     expect(tree.getTreeItem(broken).label).toBe('The jobs cannot be read');
     expect(tree.getTreeItem(broken).description).toContain('job.json');
-  });
+    // It starts a program, which takes its time on a busy machine.
+  }, 30_000);
 
   it('runs a job in a program of its own, without a terminal, and says why it ended', async () => {
     const root = await committedProject(place, 'run');

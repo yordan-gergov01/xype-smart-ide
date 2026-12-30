@@ -1,23 +1,39 @@
-import { HubUnavailableError, SignedOutError, SignInRefusedError } from '@/hub/errors.ts';
+import {
+  HubUnavailableError,
+  NotFoundError,
+  SignedOutError,
+  SignInRefusedError,
+} from '@/hub/errors.ts';
 import type {
   Board,
   Credentials,
   CycleTime,
-  Evaluation,
   EventType,
   Hub,
   LiveItem,
   Period,
+  ReportName,
   Spending,
 } from '@/hub/hub.ts';
+import type { Params } from '@/hub/params.ts';
+import type { Evaluation, JobRecord, JobsPage, SystemReport } from '@/hub/reports.ts';
 import type { HubWorld } from './hub-contract.ts';
 import {
   SAMPLE_BOARD,
   SAMPLE_CREDENTIALS,
   SAMPLE_CYCLE_TIME,
   SAMPLE_EVALUATION,
+  SAMPLE_JOBS,
+  SAMPLE_RECORD,
   SAMPLE_SPENDING,
+  SAMPLE_SYSTEM,
 } from './samples.ts';
+
+/** `from=2026-12-01 agent=builder`, as `asked` keeps it. */
+const words = (asked: Params): string =>
+  Object.entries(asked)
+    .map(([name, value]) => `${name}=${value}`)
+    .join(' ');
 
 /** The hub in memory, and the world behind it: what it answers and when it breaks. */
 export class MemoryHub implements Hub, HubWorld {
@@ -26,6 +42,8 @@ export class MemoryHub implements Hub, HubWorld {
   spendingAnswer: Spending = SAMPLE_SPENDING;
   cycleTimeAnswer: CycleTime = SAMPLE_CYCLE_TIME;
   evaluationAnswer: Evaluation = SAMPLE_EVALUATION;
+  systemAnswer: SystemReport = SAMPLE_SYSTEM;
+  jobsAnswer: JobsPage = SAMPLE_JOBS;
   /** What was asked, oldest first: `board`, `spending 2026-12-07 2026-12-20`, `follow`. */
   readonly asked: string[] = [];
   #down = false;
@@ -75,8 +93,23 @@ export class MemoryHub implements Hub, HubWorld {
     return this.#answer(`cycle-time ${first} ${last}`, signal, () => this.cycleTimeAnswer);
   }
 
-  evaluation({ first, last }: Period, signal: AbortSignal): Promise<Evaluation> {
-    return this.#answer(`evaluation ${first} ${last}`, signal, () => this.evaluationAnswer);
+  evaluation(asked: Params, signal: AbortSignal): Promise<Evaluation> {
+    return this.#answer(`evaluation ${words(asked)}`, signal, () => this.evaluationAnswer);
+  }
+
+  system(asked: Params, signal: AbortSignal): Promise<SystemReport> {
+    return this.#answer(`system ${words(asked)}`, signal, () => this.systemAnswer);
+  }
+
+  jobsBehind(report: ReportName, asked: Params, signal: AbortSignal): Promise<JobsPage> {
+    return this.#answer(`${report}/jobs ${words(asked)}`, signal, () => this.jobsAnswer);
+  }
+
+  job(id: string, signal: AbortSignal): Promise<JobRecord> {
+    return this.#answer(`job ${id}`, signal, () => {
+      if (id !== SAMPLE_RECORD.job.id) throw new NotFoundError('no such job');
+      return SAMPLE_RECORD;
+    });
   }
 
   async *follow(signal: AbortSignal): AsyncGenerator<LiveItem> {

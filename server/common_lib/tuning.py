@@ -22,6 +22,12 @@ DEFAULT_WINDOW_DAYS = 30
 # The dashboard refuses a longer window too (`clients/webview-ui/src/hub/answers.ts`).
 MAX_WINDOW_DAYS = 366
 CONCURRENT_REPORTS = 2
+# From the question to the answer, the wait for a free place included. The dashboard gives up
+# after `DASHBOARD.answerMs` (packages/config), so this must be shorter.
+REPORT_SECONDS = 12
+# Projects and models offered as filters, and versions of agents shown.
+MAX_CHOICES = 200
+MAX_VERSIONS = 100
 
 # The live feed.
 FEED_PAGE = 100

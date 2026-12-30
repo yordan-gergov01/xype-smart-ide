@@ -332,50 +332,305 @@
     "stages": []
   },
   "evaluation": {
-    "first": "2026-12-07",
-    "last": "2026-12-20",
+    "first": "2026-12-01",
+    "last": "2026-12-01",
     "jobs": {
       "merged": 4,
       "rejected": 1,
-      "first_time": {
-        "spec": {
+      "shares": {
+        "spec_first": {
           "hits": 3,
           "of": 4
         },
-        "checks": {
+        "checks_first": {
           "hits": 2,
           "of": 4
         },
-        "review": {
+        "review_first": {
           "hits": 3,
+          "of": 4
+        },
+        "rebuilt": {
+          "hits": 2,
+          "of": 4
+        },
+        "stopped": {
+          "hits": 3,
+          "of": 5
+        },
+        "untouched": {
+          "hits": 2,
+          "of": 4
+        },
+        "escaped": {
+          "hits": 1,
+          "of": 3
+        },
+        "run_failed": {
+          "hits": 2,
+          "of": 4
+        },
+        "no_progress": {
+          "hits": 1,
+          "of": 3
+        },
+        "used_up": {
+          "hits": 1,
+          "of": 4
+        },
+        "answer_refused": {
+          "hits": 1,
+          "of": 3
+        },
+        "needs_info": {
+          "hits": 0,
+          "of": 5
+        },
+        "spec_returned": {
+          "hits": 1,
+          "of": 4
+        },
+        "tests_disputed": {
+          "hits": 0,
+          "of": 4
+        },
+        "tests_weak": {
+          "hits": 0,
+          "of": 4
+        },
+        "trouble": {
+          "hits": 2,
+          "of": 3
+        },
+        "install_failed": {
+          "hits": 0,
+          "of": 3
+        },
+        "out_of_memory": {
+          "hits": 0,
+          "of": 3
+        },
+        "job_limit": {
+          "hits": 0,
+          "of": 5
+        },
+        "checks_failed": {
+          "hits": 2,
+          "of": 4
+        },
+        "findings_refuted": {
+          "hits": 1,
           "of": 4
         }
       },
-      "untouched": {
-        "hits": 2,
-        "of": 4
-      },
-      "stopped": {
-        "hits": 3,
-        "of": 5
-      },
-      "rebuilt": {
-        "hits": 2,
-        "of": 4
-      },
       "extra_builds": 2,
-      "escaped": {
-        "hits": 1,
-        "of": 3
+      "merged_work": {
+        "jobs": 3,
+        "turns": 48.0,
+        "agent_seconds": 360.0,
+        "estimated_cost_usd": 3.75
+      },
+      "rejected_cost_usd": 1.0
+    },
+    "before": {
+      "merged": 1,
+      "rejected": 0,
+      "shares": {
+        "spec_first": {
+          "hits": 1,
+          "of": 1
+        },
+        "checks_first": {
+          "hits": 1,
+          "of": 1
+        },
+        "review_first": {
+          "hits": 1,
+          "of": 1
+        },
+        "rebuilt": {
+          "hits": 0,
+          "of": 1
+        },
+        "stopped": {
+          "hits": 0,
+          "of": 1
+        },
+        "untouched": {
+          "hits": 1,
+          "of": 1
+        },
+        "escaped": {
+          "hits": 0,
+          "of": 1
+        },
+        "run_failed": {
+          "hits": 0,
+          "of": 1
+        },
+        "no_progress": {
+          "hits": 0,
+          "of": 1
+        },
+        "used_up": {
+          "hits": 0,
+          "of": 1
+        },
+        "answer_refused": {
+          "hits": 0,
+          "of": 1
+        },
+        "needs_info": {
+          "hits": 0,
+          "of": 1
+        },
+        "spec_returned": {
+          "hits": 0,
+          "of": 1
+        },
+        "tests_disputed": {
+          "hits": 0,
+          "of": 1
+        },
+        "tests_weak": {
+          "hits": 0,
+          "of": 1
+        },
+        "trouble": {
+          "hits": 1,
+          "of": 1
+        },
+        "install_failed": {
+          "hits": 0,
+          "of": 1
+        },
+        "out_of_memory": {
+          "hits": 0,
+          "of": 1
+        },
+        "job_limit": {
+          "hits": 0,
+          "of": 1
+        },
+        "checks_failed": {
+          "hits": 0,
+          "of": 1
+        },
+        "findings_refuted": {
+          "hits": 0,
+          "of": 1
+        }
+      },
+      "extra_builds": 0,
+      "merged_work": {
+        "jobs": 1,
+        "turns": 48.0,
+        "agent_seconds": 360.0,
+        "estimated_cost_usd": 3.75
+      },
+      "rejected_cost_usd": null
+    },
+    "weeks": [
+      {
+        "merged": 4,
+        "rejected": 1,
+        "shares": {
+          "spec_first": {
+            "hits": 3,
+            "of": 4
+          },
+          "checks_first": {
+            "hits": 2,
+            "of": 4
+          },
+          "review_first": {
+            "hits": 3,
+            "of": 4
+          },
+          "rebuilt": {
+            "hits": 2,
+            "of": 4
+          },
+          "stopped": {
+            "hits": 3,
+            "of": 5
+          },
+          "untouched": {
+            "hits": 2,
+            "of": 4
+          },
+          "escaped": {
+            "hits": 1,
+            "of": 3
+          },
+          "run_failed": {
+            "hits": 2,
+            "of": 4
+          },
+          "no_progress": {
+            "hits": 1,
+            "of": 3
+          },
+          "used_up": {
+            "hits": 1,
+            "of": 4
+          },
+          "answer_refused": {
+            "hits": 1,
+            "of": 3
+          },
+          "needs_info": {
+            "hits": 0,
+            "of": 5
+          },
+          "spec_returned": {
+            "hits": 1,
+            "of": 4
+          },
+          "tests_disputed": {
+            "hits": 0,
+            "of": 4
+          },
+          "tests_weak": {
+            "hits": 0,
+            "of": 4
+          },
+          "trouble": {
+            "hits": 2,
+            "of": 3
+          },
+          "install_failed": {
+            "hits": 0,
+            "of": 3
+          },
+          "out_of_memory": {
+            "hits": 0,
+            "of": 3
+          },
+          "job_limit": {
+            "hits": 0,
+            "of": 5
+          },
+          "checks_failed": {
+            "hits": 2,
+            "of": 4
+          },
+          "findings_refuted": {
+            "hits": 1,
+            "of": 4
+          }
+        },
+        "extra_builds": 2,
+        "merged_work": {
+          "jobs": 3,
+          "turns": 48.0,
+          "agent_seconds": 360.0,
+          "estimated_cost_usd": 3.75
+        },
+        "rejected_cost_usd": 1.0,
+        "monday": "2026-11-30"
       }
-    },
-    "merged_work": {
-      "jobs": 3,
-      "turns": 48.0,
-      "agent_seconds": 360.0,
-      "estimated_cost_usd": 3.75
-    },
-    "rejected_cost_usd": 1.0,
+    ],
     "checks": {
       "passed": 5,
       "failed": 1,
@@ -398,7 +653,17 @@
         },
         "median_turns": 12.0,
         "median_seconds": 90.0,
-        "estimated_cost_usd": 0.5
+        "estimated_cost_usd": 0.5,
+        "use": {
+          "counted": 0,
+          "tools": null,
+          "busy": null,
+          "tokens_told": 0,
+          "tokens": null,
+          "boxes_told": 0,
+          "peak_mb": null,
+          "cpu_seconds": null
+        }
       },
       {
         "agent": "spec-writer",
@@ -415,7 +680,17 @@
         },
         "median_turns": 36.0,
         "median_seconds": 90.0,
-        "estimated_cost_usd": 3.0
+        "estimated_cost_usd": 3.0,
+        "use": {
+          "counted": 0,
+          "tools": null,
+          "busy": null,
+          "tokens_told": 0,
+          "tokens": null,
+          "boxes_told": 0,
+          "peak_mb": null,
+          "cpu_seconds": null
+        }
       },
       {
         "agent": "builder",
@@ -432,7 +707,34 @@
         },
         "median_turns": 12.0,
         "median_seconds": 90.0,
-        "estimated_cost_usd": 10.0
+        "estimated_cost_usd": 10.0,
+        "use": {
+          "counted": 4,
+          "tools": {
+            "read": 44,
+            "grep": 48,
+            "glob": 52,
+            "edit": 56,
+            "write": 60,
+            "command": 64
+          },
+          "busy": {
+            "rate_limit": 4,
+            "overloaded": 8,
+            "server_error": 12,
+            "other": 16
+          },
+          "tokens_told": 4,
+          "tokens": {
+            "input": 4000,
+            "output": 8000,
+            "cache_read": 12000000000,
+            "cache_write": 16000
+          },
+          "boxes_told": 4,
+          "peak_mb": 812,
+          "cpu_seconds": 256.0
+        }
       },
       {
         "agent": "reviewer-code",
@@ -449,7 +751,17 @@
         },
         "median_turns": 12.0,
         "median_seconds": 90.0,
-        "estimated_cost_usd": 1.0
+        "estimated_cost_usd": 1.0,
+        "use": {
+          "counted": 0,
+          "tools": null,
+          "busy": null,
+          "tokens_told": 0,
+          "tokens": null,
+          "boxes_told": 0,
+          "peak_mb": null,
+          "cpu_seconds": null
+        }
       },
       {
         "agent": "refuter",
@@ -466,7 +778,115 @@
         },
         "median_turns": 12.0,
         "median_seconds": 90.0,
-        "estimated_cost_usd": 0.5
+        "estimated_cost_usd": 0.5,
+        "use": {
+          "counted": 0,
+          "tools": null,
+          "busy": null,
+          "tokens_told": 0,
+          "tokens": null,
+          "boxes_told": 0,
+          "peak_mb": null,
+          "cpu_seconds": null
+        }
+      }
+    ],
+    "versions": [
+      {
+        "agent": "builder",
+        "model": "claude-opus-5-5",
+        "instructions": "0123456789ab",
+        "first": "2026-12-01",
+        "last": "2026-12-01",
+        "runs": 2,
+        "failed": 0,
+        "median_turns": 12.0,
+        "median_seconds": 90.0,
+        "median_cost_usd": 2.0
+      },
+      {
+        "agent": "intake",
+        "model": "claude-fable-5-2",
+        "instructions": null,
+        "first": "2026-12-01",
+        "last": "2026-12-01",
+        "runs": 2,
+        "failed": 0,
+        "median_turns": 12.0,
+        "median_seconds": 90.0,
+        "median_cost_usd": 0.25
+      },
+      {
+        "agent": "reviewer-code",
+        "model": "claude-sonnet-5-5",
+        "instructions": null,
+        "first": "2026-12-01",
+        "last": "2026-12-01",
+        "runs": 2,
+        "failed": 0,
+        "median_turns": 12.0,
+        "median_seconds": 90.0,
+        "median_cost_usd": 0.5
+      },
+      {
+        "agent": "spec-writer",
+        "model": "claude-opus-5-5",
+        "instructions": null,
+        "first": "2026-12-01",
+        "last": "2026-12-01",
+        "runs": 2,
+        "failed": 0,
+        "median_turns": 12.0,
+        "median_seconds": 90.0,
+        "median_cost_usd": 1.0
+      },
+      {
+        "agent": "spec-writer",
+        "model": "claude-sonnet-5-5",
+        "instructions": null,
+        "first": "2026-12-01",
+        "last": "2026-12-01",
+        "runs": 2,
+        "failed": 2,
+        "median_turns": 70.0,
+        "median_seconds": 90.0,
+        "median_cost_usd": 0.5
+      },
+      {
+        "agent": "builder",
+        "model": "claude-sonnet-5-5",
+        "instructions": "0123456789ab",
+        "first": "2026-11-29",
+        "last": "2026-11-29",
+        "runs": 2,
+        "failed": 1,
+        "median_turns": 26.0,
+        "median_seconds": 345.0,
+        "median_cost_usd": 2.5
+      },
+      {
+        "agent": "builder",
+        "model": "claude-sonnet-5-5",
+        "instructions": null,
+        "first": "2026-11-29",
+        "last": "2026-11-29",
+        "runs": 1,
+        "failed": 0,
+        "median_turns": 12.0,
+        "median_seconds": 90.0,
+        "median_cost_usd": 1.0
+      },
+      {
+        "agent": "refuter",
+        "model": "claude-sonnet-5-5",
+        "instructions": null,
+        "first": "2026-11-29",
+        "last": "2026-11-29",
+        "runs": 1,
+        "failed": 0,
+        "median_turns": 12.0,
+        "median_seconds": 90.0,
+        "median_cost_usd": 0.5
       }
     ],
     "lenses": [
@@ -498,7 +918,11 @@
           "refuted": 3
         }
       }
-    ]
+    ],
+    "choices": {
+      "repositories": ["acme/shop"],
+      "models": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5"]
+    }
   },
   "no_evaluation": {
     "first": "2025-02-01",
@@ -506,40 +930,190 @@
     "jobs": {
       "merged": 0,
       "rejected": 0,
-      "first_time": {
-        "spec": {
+      "shares": {
+        "spec_first": {
           "hits": 0,
           "of": 0
         },
-        "checks": {
+        "checks_first": {
           "hits": 0,
           "of": 0
         },
-        "review": {
+        "review_first": {
+          "hits": 0,
+          "of": 0
+        },
+        "rebuilt": {
+          "hits": 0,
+          "of": 0
+        },
+        "stopped": {
+          "hits": 0,
+          "of": 0
+        },
+        "untouched": {
+          "hits": 0,
+          "of": 0
+        },
+        "escaped": {
+          "hits": 0,
+          "of": 0
+        },
+        "run_failed": {
+          "hits": 0,
+          "of": 0
+        },
+        "no_progress": {
+          "hits": 0,
+          "of": 0
+        },
+        "used_up": {
+          "hits": 0,
+          "of": 0
+        },
+        "answer_refused": {
+          "hits": 0,
+          "of": 0
+        },
+        "needs_info": {
+          "hits": 0,
+          "of": 0
+        },
+        "spec_returned": {
+          "hits": 0,
+          "of": 0
+        },
+        "tests_disputed": {
+          "hits": 0,
+          "of": 0
+        },
+        "tests_weak": {
+          "hits": 0,
+          "of": 0
+        },
+        "trouble": {
+          "hits": 0,
+          "of": 0
+        },
+        "install_failed": {
+          "hits": 0,
+          "of": 0
+        },
+        "out_of_memory": {
+          "hits": 0,
+          "of": 0
+        },
+        "job_limit": {
+          "hits": 0,
+          "of": 0
+        },
+        "checks_failed": {
+          "hits": 0,
+          "of": 0
+        },
+        "findings_refuted": {
           "hits": 0,
           "of": 0
         }
       },
-      "untouched": {
-        "hits": 0,
-        "of": 0
-      },
-      "stopped": {
-        "hits": 0,
-        "of": 0
-      },
-      "rebuilt": {
-        "hits": 0,
-        "of": 0
+      "extra_builds": 0,
+      "merged_work": null,
+      "rejected_cost_usd": null
+    },
+    "before": {
+      "merged": 0,
+      "rejected": 0,
+      "shares": {
+        "spec_first": {
+          "hits": 0,
+          "of": 0
+        },
+        "checks_first": {
+          "hits": 0,
+          "of": 0
+        },
+        "review_first": {
+          "hits": 0,
+          "of": 0
+        },
+        "rebuilt": {
+          "hits": 0,
+          "of": 0
+        },
+        "stopped": {
+          "hits": 0,
+          "of": 0
+        },
+        "untouched": {
+          "hits": 0,
+          "of": 0
+        },
+        "escaped": {
+          "hits": 0,
+          "of": 0
+        },
+        "run_failed": {
+          "hits": 0,
+          "of": 0
+        },
+        "no_progress": {
+          "hits": 0,
+          "of": 0
+        },
+        "used_up": {
+          "hits": 0,
+          "of": 0
+        },
+        "answer_refused": {
+          "hits": 0,
+          "of": 0
+        },
+        "needs_info": {
+          "hits": 0,
+          "of": 0
+        },
+        "spec_returned": {
+          "hits": 0,
+          "of": 0
+        },
+        "tests_disputed": {
+          "hits": 0,
+          "of": 0
+        },
+        "tests_weak": {
+          "hits": 0,
+          "of": 0
+        },
+        "trouble": {
+          "hits": 0,
+          "of": 0
+        },
+        "install_failed": {
+          "hits": 0,
+          "of": 0
+        },
+        "out_of_memory": {
+          "hits": 0,
+          "of": 0
+        },
+        "job_limit": {
+          "hits": 0,
+          "of": 0
+        },
+        "checks_failed": {
+          "hits": 0,
+          "of": 0
+        },
+        "findings_refuted": {
+          "hits": 0,
+          "of": 0
+        }
       },
       "extra_builds": 0,
-      "escaped": {
-        "hits": 0,
-        "of": 0
-      }
+      "merged_work": null,
+      "rejected_cost_usd": null
     },
-    "merged_work": null,
-    "rejected_cost_usd": null,
+    "weeks": [],
     "checks": {
       "passed": 0,
       "failed": 0,
@@ -547,7 +1121,873 @@
       "stopped": 0
     },
     "agents": [],
-    "lenses": []
+    "versions": [],
+    "lenses": [],
+    "choices": {
+      "repositories": [],
+      "models": []
+    }
   },
+  "system": {
+    "first": "2026-12-01",
+    "last": "2026-12-01",
+    "stages": [
+      {
+        "stage": "intake",
+        "jobs": 4,
+        "active": {
+          "median_seconds": 60.0,
+          "p90_seconds": 120.0
+        },
+        "waiting": {
+          "median_seconds": 0.0,
+          "p90_seconds": 0.0
+        }
+      },
+      {
+        "stage": "spec",
+        "jobs": 4,
+        "active": {
+          "median_seconds": 240.0,
+          "p90_seconds": 480.0
+        },
+        "waiting": {
+          "median_seconds": 0.0,
+          "p90_seconds": 0.0
+        }
+      },
+      {
+        "stage": "spec-approval",
+        "jobs": 3,
+        "active": {
+          "median_seconds": 0.0,
+          "p90_seconds": 0.0
+        },
+        "waiting": {
+          "median_seconds": 1200.0,
+          "p90_seconds": 1200.0
+        }
+      },
+      {
+        "stage": "tests",
+        "jobs": 3,
+        "active": {
+          "median_seconds": 300.0,
+          "p90_seconds": 300.0
+        },
+        "waiting": {
+          "median_seconds": 0.0,
+          "p90_seconds": 0.0
+        }
+      },
+      {
+        "stage": "build",
+        "jobs": 3,
+        "active": {
+          "median_seconds": 600.0,
+          "p90_seconds": 600.0
+        },
+        "waiting": {
+          "median_seconds": 0.0,
+          "p90_seconds": 0.0
+        }
+      },
+      {
+        "stage": "gate",
+        "jobs": 3,
+        "active": {
+          "median_seconds": 300.0,
+          "p90_seconds": 300.0
+        },
+        "waiting": {
+          "median_seconds": 0.0,
+          "p90_seconds": 0.0
+        }
+      },
+      {
+        "stage": "review",
+        "jobs": 3,
+        "active": {
+          "median_seconds": 240.0,
+          "p90_seconds": 240.0
+        },
+        "waiting": {
+          "median_seconds": 0.0,
+          "p90_seconds": 0.0
+        }
+      },
+      {
+        "stage": "risk",
+        "jobs": 3,
+        "active": {
+          "median_seconds": 180.0,
+          "p90_seconds": 180.0
+        },
+        "waiting": {
+          "median_seconds": 0.0,
+          "p90_seconds": 0.0
+        }
+      },
+      {
+        "stage": "pr",
+        "jobs": 3,
+        "active": {
+          "median_seconds": 180.0,
+          "p90_seconds": 180.0
+        },
+        "waiting": {
+          "median_seconds": 0.0,
+          "p90_seconds": 0.0
+        }
+      },
+      {
+        "stage": "merge",
+        "jobs": 4,
+        "active": {
+          "median_seconds": 0.0,
+          "p90_seconds": 0.0
+        },
+        "waiting": {
+          "median_seconds": 2400.0,
+          "p90_seconds": 121680.0
+        }
+      },
+      {
+        "stage": "verify",
+        "jobs": 3,
+        "active": {
+          "median_seconds": 3600.0,
+          "p90_seconds": 3600.0
+        },
+        "waiting": {
+          "median_seconds": 0.0,
+          "p90_seconds": 0.0
+        }
+      }
+    ],
+    "queue": [
+      {
+        "stage": "intake",
+        "status": "active",
+        "jobs": 1,
+        "oldest": "2026-12-01T09:00:00Z"
+      },
+      {
+        "stage": "verify",
+        "status": "needs-human",
+        "jobs": 1,
+        "oldest": "2026-12-02T09:00:00Z"
+      }
+    ],
+    "signs": {
+      "docker": {
+        "times": 2,
+        "jobs": 2,
+        "of": null
+      },
+      "git": {
+        "times": 0,
+        "jobs": 0,
+        "of": null
+      },
+      "code-host": {
+        "times": 0,
+        "jobs": 0,
+        "of": null
+      },
+      "browser": {
+        "times": 0,
+        "jobs": 0,
+        "of": null
+      },
+      "claude": {
+        "times": 0,
+        "jobs": 0,
+        "of": null
+      },
+      "lock": {
+        "times": 0,
+        "jobs": 0,
+        "of": null
+      },
+      "install_failed": {
+        "times": 0,
+        "jobs": 0,
+        "of": 4
+      },
+      "out_of_memory": {
+        "times": 0,
+        "jobs": 0,
+        "of": 2
+      },
+      "job_limit": {
+        "times": 0,
+        "jobs": 0,
+        "of": null
+      },
+      "max_turns": {
+        "times": 1,
+        "jobs": 1,
+        "of": 11
+      },
+      "max_budget": {
+        "times": 1,
+        "jobs": 1,
+        "of": 11
+      },
+      "time_limit": {
+        "times": 0,
+        "jobs": 0,
+        "of": 2
+      },
+      "rate_limit": {
+        "times": 2,
+        "jobs": 2,
+        "of": 2
+      },
+      "overloaded": {
+        "times": 2,
+        "jobs": 2,
+        "of": 2
+      },
+      "server_error": {
+        "times": 2,
+        "jobs": 2,
+        "of": 2
+      },
+      "other_refusal": {
+        "times": 2,
+        "jobs": 2,
+        "of": 2
+      }
+    },
+    "repeated": {
+      "rate_limit": 2,
+      "overloaded": 4,
+      "server_error": 6,
+      "other": 8
+    },
+    "median_install_seconds": 30.5,
+    "repositories": ["acme/shop"]
+  },
+  "no_system": {
+    "first": "2025-02-01",
+    "last": "2025-02-07",
+    "stages": [],
+    "queue": [],
+    "signs": {
+      "docker": {
+        "times": 0,
+        "jobs": 0,
+        "of": null
+      },
+      "git": {
+        "times": 0,
+        "jobs": 0,
+        "of": null
+      },
+      "code-host": {
+        "times": 0,
+        "jobs": 0,
+        "of": null
+      },
+      "browser": {
+        "times": 0,
+        "jobs": 0,
+        "of": null
+      },
+      "claude": {
+        "times": 0,
+        "jobs": 0,
+        "of": null
+      },
+      "lock": {
+        "times": 0,
+        "jobs": 0,
+        "of": null
+      },
+      "install_failed": {
+        "times": 0,
+        "jobs": 0,
+        "of": 0
+      },
+      "out_of_memory": {
+        "times": 0,
+        "jobs": 0,
+        "of": 0
+      },
+      "job_limit": {
+        "times": 0,
+        "jobs": 0,
+        "of": null
+      },
+      "max_turns": {
+        "times": 0,
+        "jobs": 0,
+        "of": 0
+      },
+      "max_budget": {
+        "times": 0,
+        "jobs": 0,
+        "of": 0
+      },
+      "time_limit": {
+        "times": 0,
+        "jobs": 0,
+        "of": 0
+      },
+      "rate_limit": {
+        "times": 0,
+        "jobs": 0,
+        "of": 0
+      },
+      "overloaded": {
+        "times": 0,
+        "jobs": 0,
+        "of": 0
+      },
+      "server_error": {
+        "times": 0,
+        "jobs": 0,
+        "of": 0
+      },
+      "other_refusal": {
+        "times": 0,
+        "jobs": 0,
+        "of": 0
+      }
+    },
+    "repeated": null,
+    "median_install_seconds": null,
+    "repositories": []
+  },
+  "jobs_behind": {
+    "jobs": [
+      {
+        "id": "cf3f1751-0233-4caf-871a-a79e6851dd21",
+        "repository": "acme/shop",
+        "issue": 6,
+        "issue_url": "https://github.com/acme/shop/issues/6",
+        "pr": 54,
+        "pr_url": "https://github.com/acme/shop/pull/54",
+        "stage": "verify",
+        "status": "done",
+        "review_round": 2,
+        "rule_band": "low",
+        "risk_band": "low",
+        "estimated_cost_usd": 0.0,
+        "created_at": "2026-12-01T09:00:00Z",
+        "updated_at": "2026-12-01T09:00:00Z",
+        "finished_at": "2026-12-01T09:00:00Z"
+      },
+      {
+        "id": "dd48bd4a-e2c9-42ee-965a-91db03088e0c",
+        "repository": "acme/shop",
+        "issue": 2,
+        "issue_url": "https://github.com/acme/shop/issues/2",
+        "pr": 53,
+        "pr_url": "https://github.com/acme/shop/pull/53",
+        "stage": "verify",
+        "status": "needs-human",
+        "review_round": 1,
+        "rule_band": "low",
+        "risk_band": "low",
+        "estimated_cost_usd": 6.5,
+        "created_at": "2026-11-29T09:00:00Z",
+        "updated_at": "2026-12-02T09:00:00Z",
+        "finished_at": null
+      }
+    ],
+    "next": null
+  },
+  "job": {
+    "id": "dd48bd4a-e2c9-42ee-965a-91db03088e0c",
+    "repository": "acme/shop",
+    "issue": 2,
+    "issue_url": "https://github.com/acme/shop/issues/2",
+    "pr": 53,
+    "pr_url": "https://github.com/acme/shop/pull/53",
+    "stage": "verify",
+    "status": "needs-human",
+    "review_round": 1,
+    "rule_band": "low",
+    "risk_band": "low",
+    "estimated_cost_usd": 6.5,
+    "created_at": "2026-11-29T09:00:00Z",
+    "updated_at": "2026-12-02T09:00:00Z",
+    "finished_at": null
+  },
+  "history": [
+    {
+      "entries": [
+        {
+          "position": "22",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "job.created"
+        },
+        {
+          "position": "29",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "agent.finished",
+          "stage": "build",
+          "agent": "builder",
+          "model": "claude-sonnet-5-5",
+          "outcome": "no_progress",
+          "is_error": true,
+          "turns": 40,
+          "duration_ms": 600000,
+          "estimated_cost_usd": 3.0,
+          "tools": {
+            "read": 11,
+            "grep": 12,
+            "glob": 13,
+            "edit": 14,
+            "write": 15,
+            "command": 16
+          },
+          "busy": {
+            "rate_limit": 1,
+            "overloaded": 2,
+            "server_error": 3,
+            "other": 4
+          },
+          "instructions": "0123456789ab",
+          "claude_version": "2.1.353",
+          "tokens": {
+            "input": 1000,
+            "output": 2000,
+            "cache_read": 3000000000,
+            "cache_write": 4000
+          },
+          "box": {
+            "install_ms": 30000,
+            "installed": true,
+            "peak_mb": 812,
+            "cpu_ms": 64000,
+            "out_of_memory": false
+          }
+        },
+        {
+          "position": "36",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "agent.finished",
+          "stage": "build",
+          "agent": "builder",
+          "model": "claude-sonnet-5-5",
+          "outcome": "success",
+          "is_error": false,
+          "turns": 12,
+          "duration_ms": 90000,
+          "estimated_cost_usd": 1.0,
+          "tools": null,
+          "busy": null,
+          "instructions": null,
+          "claude_version": null,
+          "tokens": null,
+          "box": null
+        },
+        {
+          "position": "42",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "agent.finished",
+          "stage": "review",
+          "agent": "refuter",
+          "model": "claude-sonnet-5-5",
+          "outcome": "success",
+          "is_error": false,
+          "turns": 12,
+          "duration_ms": 90000,
+          "estimated_cost_usd": 0.5,
+          "tools": null,
+          "busy": null,
+          "instructions": null,
+          "claude_version": null,
+          "tokens": null,
+          "box": null
+        },
+        {
+          "position": "32",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "agent.finished",
+          "stage": "build",
+          "agent": "builder",
+          "model": "claude-sonnet-5-5",
+          "outcome": "success",
+          "is_error": false,
+          "turns": 12,
+          "duration_ms": 90000,
+          "estimated_cost_usd": 2.0,
+          "tools": {
+            "read": 11,
+            "grep": 12,
+            "glob": 13,
+            "edit": 14,
+            "write": 15,
+            "command": 16
+          },
+          "busy": {
+            "rate_limit": 1,
+            "overloaded": 2,
+            "server_error": 3,
+            "other": 4
+          },
+          "instructions": "0123456789ab",
+          "claude_version": "2.1.353",
+          "tokens": {
+            "input": 1000,
+            "output": 2000,
+            "cache_read": 3000000000,
+            "cache_write": 4000
+          },
+          "box": {
+            "install_ms": 30000,
+            "installed": true,
+            "peak_mb": 812,
+            "cpu_ms": 64000,
+            "out_of_memory": false
+          }
+        },
+        {
+          "position": "43",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "answer.checked",
+          "stage": "review",
+          "agent": "refuter",
+          "accepted": false
+        },
+        {
+          "position": "44",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "answer.checked",
+          "stage": "review",
+          "agent": "refuter",
+          "accepted": true
+        },
+        {
+          "position": "40",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "verdict.recorded",
+          "lens": "code",
+          "review_round": 1,
+          "verdict": "pass"
+        },
+        {
+          "position": "41",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "verdict.recorded",
+          "lens": "tests",
+          "review_round": 1,
+          "verdict": "changes"
+        },
+        {
+          "position": "34",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "checks.finished",
+          "stage": "gate",
+          "outcome": "failed",
+          "duration_ms": 45000,
+          "box": null
+        },
+        {
+          "position": "38",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "checks.finished",
+          "stage": "gate",
+          "outcome": "passed",
+          "duration_ms": 45000,
+          "box": null
+        },
+        {
+          "position": "45",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "findings.settled",
+          "lens": "tests",
+          "review_round": 1,
+          "blockers": 1,
+          "majors": 2,
+          "minors": 1,
+          "refuted": 3
+        },
+        {
+          "position": "23",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "job.transition",
+          "seq": 1,
+          "name": "intake.accepted",
+          "actor": "spine",
+          "from_stage": "intake",
+          "from_status": "active",
+          "to_stage": "spec",
+          "to_status": "active",
+          "duration_ms": 0,
+          "review_round": 0,
+          "band": null,
+          "pr": null
+        },
+        {
+          "position": "24",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "job.transition",
+          "seq": 2,
+          "name": "spec.written",
+          "actor": "spine",
+          "from_stage": "spec",
+          "from_status": "active",
+          "to_stage": "spec-approval",
+          "to_status": "waiting-human",
+          "duration_ms": 0,
+          "review_round": 0,
+          "band": null,
+          "pr": null
+        },
+        {
+          "position": "25",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "job.transition",
+          "seq": 3,
+          "name": "spec.changes-requested",
+          "actor": "human",
+          "from_stage": "spec-approval",
+          "from_status": "waiting-human",
+          "to_stage": "spec",
+          "to_status": "active",
+          "duration_ms": 0,
+          "review_round": 0,
+          "band": null,
+          "pr": null
+        },
+        {
+          "position": "26",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "job.transition",
+          "seq": 4,
+          "name": "spec.written",
+          "actor": "spine",
+          "from_stage": "spec",
+          "from_status": "active",
+          "to_stage": "spec-approval",
+          "to_status": "waiting-human",
+          "duration_ms": 0,
+          "review_round": 0,
+          "band": null,
+          "pr": null
+        },
+        {
+          "position": "27",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "job.transition",
+          "seq": 5,
+          "name": "spec.approved",
+          "actor": "human",
+          "from_stage": "spec-approval",
+          "from_status": "waiting-human",
+          "to_stage": "tests",
+          "to_status": "active",
+          "duration_ms": 0,
+          "review_round": 0,
+          "band": null,
+          "pr": null
+        },
+        {
+          "position": "28",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "job.transition",
+          "seq": 6,
+          "name": "tests.written",
+          "actor": "spine",
+          "from_stage": "tests",
+          "from_status": "active",
+          "to_stage": "build",
+          "to_status": "active",
+          "duration_ms": 0,
+          "review_round": 0,
+          "band": null,
+          "pr": null
+        },
+        {
+          "position": "30",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "job.transition",
+          "seq": 7,
+          "name": "stage.failed",
+          "actor": "spine",
+          "from_stage": "build",
+          "from_status": "active",
+          "to_stage": "build",
+          "to_status": "needs-human",
+          "duration_ms": 0,
+          "review_round": 0,
+          "band": null,
+          "pr": null
+        },
+        {
+          "position": "31",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "job.transition",
+          "seq": 8,
+          "name": "resume",
+          "actor": "human",
+          "from_stage": "build",
+          "from_status": "needs-human",
+          "to_stage": "build",
+          "to_status": "active",
+          "duration_ms": 0,
+          "review_round": 0,
+          "band": null,
+          "pr": null
+        }
+      ],
+      "next": "31"
+    },
+    {
+      "entries": [
+        {
+          "position": "33",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "job.transition",
+          "seq": 9,
+          "name": "build.done",
+          "actor": "spine",
+          "from_stage": "build",
+          "from_status": "active",
+          "to_stage": "gate",
+          "to_status": "active",
+          "duration_ms": 0,
+          "review_round": 0,
+          "band": null,
+          "pr": null
+        },
+        {
+          "position": "35",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "job.transition",
+          "seq": 10,
+          "name": "gate.failed",
+          "actor": "spine",
+          "from_stage": "gate",
+          "from_status": "active",
+          "to_stage": "build",
+          "to_status": "active",
+          "duration_ms": 0,
+          "review_round": 0,
+          "band": null,
+          "pr": null
+        },
+        {
+          "position": "37",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "job.transition",
+          "seq": 11,
+          "name": "build.done",
+          "actor": "spine",
+          "from_stage": "build",
+          "from_status": "active",
+          "to_stage": "gate",
+          "to_status": "active",
+          "duration_ms": 0,
+          "review_round": 0,
+          "band": null,
+          "pr": null
+        },
+        {
+          "position": "39",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "job.transition",
+          "seq": 12,
+          "name": "gate.passed",
+          "actor": "spine",
+          "from_stage": "gate",
+          "from_status": "active",
+          "to_stage": "review",
+          "to_status": "active",
+          "duration_ms": 0,
+          "review_round": 1,
+          "band": "low",
+          "pr": null
+        },
+        {
+          "position": "46",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "job.transition",
+          "seq": 13,
+          "name": "review.passed",
+          "actor": "spine",
+          "from_stage": "review",
+          "from_status": "active",
+          "to_stage": "risk",
+          "to_status": "active",
+          "duration_ms": 0,
+          "review_round": 1,
+          "band": null,
+          "pr": null
+        },
+        {
+          "position": "47",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "job.transition",
+          "seq": 14,
+          "name": "risk.assessed",
+          "actor": "spine",
+          "from_stage": "risk",
+          "from_status": "active",
+          "to_stage": "pr",
+          "to_status": "active",
+          "duration_ms": 0,
+          "review_round": 1,
+          "band": "low",
+          "pr": null
+        },
+        {
+          "position": "48",
+          "at": "2026-11-29T09:00:00Z",
+          "type": "job.transition",
+          "seq": 15,
+          "name": "pr.opened",
+          "actor": "spine",
+          "from_stage": "pr",
+          "from_status": "active",
+          "to_stage": "merge",
+          "to_status": "waiting-human",
+          "duration_ms": 0,
+          "review_round": 1,
+          "band": null,
+          "pr": 53
+        },
+        {
+          "position": "49",
+          "at": "2026-12-01T09:00:00Z",
+          "type": "job.transition",
+          "seq": 16,
+          "name": "merge.done",
+          "actor": "human",
+          "from_stage": "merge",
+          "from_status": "waiting-human",
+          "to_stage": "verify",
+          "to_status": "active",
+          "duration_ms": 172800000,
+          "review_round": 1,
+          "band": null,
+          "pr": null
+        },
+        {
+          "position": "50",
+          "at": "2026-12-02T09:00:00Z",
+          "type": "job.transition",
+          "seq": 17,
+          "name": "verify.failed",
+          "actor": "spine",
+          "from_stage": "verify",
+          "from_status": "active",
+          "to_stage": "verify",
+          "to_status": "needs-human",
+          "duration_ms": 86400000,
+          "review_round": 1,
+          "band": null,
+          "pr": null
+        }
+      ],
+      "next": null
+    }
+  ],
   "stream": "event: ready\ndata: {}\nid: 64\n\nevent: job\ndata: {\"type\":\"job.transition\",\"at\":\"2026-12-19T12:50:00Z\",\"job\":{\"id\":\"77133e46-8395-43a3-902e-e08bb99ec776\",\"repository\":\"acme/shop\",\"issue\":5,\"issue_url\":\"https://github.com/acme/shop/issues/5\",\"pr\":null,\"pr_url\":null,\"stage\":\"review\",\"status\":\"needs-human\",\"review_round\":1,\"rule_band\":\"high\",\"risk_band\":null,\"estimated_cost_usd\":3.254,\"created_at\":\"2026-12-19T12:00:00Z\",\"updated_at\":\"2026-12-19T12:54:00Z\",\"finished_at\":null}}\nid: 65\n\nevent: job\ndata: {\"type\":\"job.transition\",\"at\":\"2026-12-19T12:54:00Z\",\"job\":{\"id\":\"77133e46-8395-43a3-902e-e08bb99ec776\",\"repository\":\"acme/shop\",\"issue\":5,\"issue_url\":\"https://github.com/acme/shop/issues/5\",\"pr\":null,\"pr_url\":null,\"stage\":\"review\",\"status\":\"needs-human\",\"review_round\":1,\"rule_band\":\"high\",\"risk_band\":null,\"estimated_cost_usd\":3.254,\"created_at\":\"2026-12-19T12:00:00Z\",\"updated_at\":\"2026-12-19T12:54:00Z\",\"finished_at\":null}}\nid: 66\n\n"
 }

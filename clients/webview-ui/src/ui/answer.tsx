@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
-import { HubBusyError, InvalidAnswerError, type HubError } from '@/hub/errors.ts';
+import { HubBusyError, InvalidAnswerError, NotFoundError, type HubError } from '@/hub/errors.ts';
 import type { LiveAnswer } from '@/live/use-live.ts';
 
 interface AnswerProps<T> {
@@ -56,9 +56,10 @@ function Notice({ error, outdated, trying, onRetry }: NoticeProps) {
 }
 
 export function explain(error: HubError): string {
+  if (error instanceof NotFoundError) return 'There is no such job.';
   if (error instanceof HubBusyError) return 'The hub gets too many requests right now.';
   if (error instanceof InvalidAnswerError) {
     return 'The hub’s answer was not understood. This page may be older or newer than the hub.';
   }
-  return 'The hub cannot be reached.';
+  return 'The hub cannot be reached, or could not answer in time.';
 }

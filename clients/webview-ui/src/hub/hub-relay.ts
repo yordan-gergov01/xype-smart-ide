@@ -103,11 +103,25 @@ export class HubRelay {
       case 'cycle-time':
         return this.#hub.cycleTime({ first: call.first, last: call.last }, signal);
       case 'evaluation':
-        return this.#hub.evaluation({ first: call.first, last: call.last }, signal);
+        return this.#hub.evaluation(call.asked, signal);
+      case 'system':
+        return this.#hub.system(call.asked, signal);
+      case 'jobs-behind':
+        return this.#hub.jobsBehind(call.report, call.asked, signal);
+      case 'job':
+        return this.#hub.job(call.job, signal);
       case 'follow':
-        for await (const item of this.#hub.follow(signal)) tell({ kind: 'item', id, item });
-        return null;
+        return this.#follow(id, signal, tell);
     }
+  }
+
+  async #follow(
+    id: number,
+    signal: AbortSignal,
+    tell: (message: HubMessage) => void,
+  ): Promise<null> {
+    for await (const item of this.#hub.follow(signal)) tell({ kind: 'item', id, item });
+    return null;
   }
 
   #tellSession(): void {

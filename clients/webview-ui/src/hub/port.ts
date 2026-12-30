@@ -1,7 +1,8 @@
 // What the page and the extension say to each other in the IDE (ADR-0054). Everything is
 // plain JSON; no message carries a token.
 
-import type { LiveItem } from './hub.ts';
+import type { LiveItem, ReportName } from './hub.ts';
+import { ID, readParams, type Params } from './params.ts';
 
 /** One end of the channel between the page and the extension. */
 export interface Port {
@@ -11,16 +12,19 @@ export interface Port {
 }
 
 /** The calls that ask about a period. */
-const REPORTS = ['spending', 'cycle-time', 'evaluation'] as const;
+const PERIOD_CALLS = ['spending', 'cycle-time'] as const;
 
 /** `id` names one call; the page counts them up. */
 export type PageCall =
   | { readonly kind: 'sign-in'; readonly clientId: string; readonly clientSecret: string }
   | {
-      readonly kind: (typeof REPORTS)[number];
+      readonly kind: (typeof PERIOD_CALLS)[number];
       readonly first: string;
       readonly last: string;
     }
+  | { readonly kind: ReportName; readonly asked: Params }
+  | { readonly kind: 'jobs-behind'; readonly report: ReportName; readonly asked: Params }
+  | { readonly kind: 'job'; readonly job: string }
   | { readonly kind: 'board' | 'follow' };
 
 export type PageMessage =
@@ -73,17 +77,33 @@ function parseCall(kind: unknown, parts: Record<string, unknown>): PageCall | un
         ? { kind, clientId, clientSecret }
         : undefined;
     }
+    case 'job':
+      return typeof parts.job === 'string' && ID.test(parts.job)
+        ? { kind, job: parts.job }
+        : undefined;
     default:
-      return parseReport(kind, parts);
+      return parseReport(kind, parts) ?? parsePeriodCall(kind, parts);
   }
 }
 
-function parseReport(
+function parsePeriodCall(
   kind: unknown,
   { first, last }: Record<string, unknown>,
 ): PageCall | undefined {
-  const report = REPORTS.find((known) => known === kind);
+  const report = PERIOD_CALLS.find((known) => known === kind);
   return report !== undefined && isDay(first) && isDay(last)
     ? { kind: report, first, last }
+    : undefined;
+}
+
+const isReport = (value: unknown): value is ReportName =>
+  value === 'evaluation' || value === 'system';
+
+function parseReport(kind: unknown, parts: Record<string, unknown>): PageCall | undefined {
+  const asked = readParams(parts.asked);
+  if (asked === undefined) return undefined;
+  if (isReport(kind)) return { kind, asked };
+  return kind === 'jobs-behind' && isReport(parts.report)
+    ? { kind, report: parts.report, asked }
     : undefined;
 }

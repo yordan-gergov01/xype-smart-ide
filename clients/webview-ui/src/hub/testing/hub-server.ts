@@ -114,10 +114,19 @@ export class HubServer implements HubWorld {
       return path === 'auth/token' ? this.#login(sent) : this.#rotate(sent);
     }
     if (!this.#allowed(request)) return [401, { error: 'invalid_token' }];
-    if (path === 'board') return [200, ANSWERS.board];
-    if (path === 'spending') return [200, ANSWERS.spending];
-    if (path === 'evaluation') return [200, ANSWERS.evaluation];
-    return path === 'cycle-time' ? [200, ANSWERS.cycle_time] : [404, { error: 'not_found' }];
+    // The history comes in two pages.
+    const page = request.url?.includes('after=') === true ? 1 : 0;
+    const answers: Readonly<Record<string, unknown>> = {
+      board: ANSWERS.board,
+      spending: ANSWERS.spending,
+      'cycle-time': ANSWERS.cycle_time,
+      evaluation: ANSWERS.evaluation,
+      system: ANSWERS.system,
+      'evaluation/jobs': ANSWERS.jobs_behind,
+      [`jobs/${ANSWERS.job.id}`]: ANSWERS.job,
+      [`jobs/${ANSWERS.job.id}/history`]: ANSWERS.history[page],
+    };
+    return path in answers ? [200, answers[path]] : [404, { error: 'not_found' }];
   }
 
   #allowed(request: IncomingMessage): boolean {

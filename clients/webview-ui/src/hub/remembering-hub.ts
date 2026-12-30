@@ -3,12 +3,14 @@ import type {
   Board,
   Credentials,
   CycleTime,
-  Evaluation,
   Hub,
   LiveItem,
   Period,
+  ReportName,
   Spending,
 } from './hub.ts';
+import type { Params } from './params.ts';
+import type { Evaluation, JobRecord, JobsPage, SystemReport } from './reports.ts';
 
 /** Where the client id and secret outlive the window. It reports its own failures. */
 export interface CredentialStore {
@@ -80,8 +82,20 @@ export class RememberingHub implements Hub {
     return this.#read(signal, () => this.#hub.cycleTime(period, signal));
   }
 
-  evaluation(period: Period, signal: AbortSignal): Promise<Evaluation> {
-    return this.#read(signal, () => this.#hub.evaluation(period, signal));
+  evaluation(asked: Params, signal: AbortSignal): Promise<Evaluation> {
+    return this.#read(signal, () => this.#hub.evaluation(asked, signal));
+  }
+
+  system(asked: Params, signal: AbortSignal): Promise<SystemReport> {
+    return this.#read(signal, () => this.#hub.system(asked, signal));
+  }
+
+  jobsBehind(report: ReportName, asked: Params, signal: AbortSignal): Promise<JobsPage> {
+    return this.#read(signal, () => this.#hub.jobsBehind(report, asked, signal));
+  }
+
+  job(id: string, signal: AbortSignal): Promise<JobRecord> {
+    return this.#read(signal, () => this.#hub.job(id, signal));
   }
 
   async *follow(signal: AbortSignal): AsyncGenerator<LiveItem> {

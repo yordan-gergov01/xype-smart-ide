@@ -144,6 +144,12 @@ _Avoid_: quota
 
 **Evaluation report**: the hub's counts of how agents, checks and reviews did in the jobs that ended in a period; no total score.
 
+**Measure**: one question about a job with the answer yes, no or not known (`checks_first`, `trouble`, ...); a share counts the yeses of the known, and the same measure lists the jobs.
+
+**System report**: the hub's counts of what went on around the agents in a period, in open jobs too, and of the jobs that are open now.
+
+**Sign**: something that went wrong around the agents, counted by the system report (`docker`, `install_failed`, `rate_limit`, ...). Not a cause by itself.
+
 **Refuter**: the agent that tries to refute each finding before it counts.
 
 **Contested finding**: a security finding the refuter rejected on the medium or high band; it makes the change high risk and stays for the person who merges.
