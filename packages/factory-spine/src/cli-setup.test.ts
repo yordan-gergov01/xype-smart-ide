@@ -18,6 +18,7 @@ import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
 import { FakeClaudeModels } from '#spine/testing/fake-claude-models.ts';
 import { FakeClock } from '#spine/testing/fake-clock.ts';
 import { FakeGate } from '#spine/testing/fake-gate.ts';
+import { FakeGitHubAccess } from '#spine/testing/fake-github-access.ts';
 import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { commitFiles, removeTestDir, sampleRepo } from '#spine/testing/git-repo.ts';
 import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
@@ -56,6 +57,7 @@ interface World {
   /** The person's answer to a question; default yes. */
   readonly says?: (question: string) => boolean;
   readonly types?: string;
+  readonly github?: FakeGitHubAccess;
 }
 
 function wiring(world: World): FactoryWiring {
@@ -75,6 +77,7 @@ function wiring(world: World): FactoryWiring {
     accounts: new MemoryAccountStore(),
     xypeHome: home,
     login: () => Promise.resolve(0),
+    github: world.github,
     confirm: (question) => {
       asked.push(question);
       return Promise.resolve(world.says?.(question) ?? true);
@@ -119,6 +122,21 @@ describe('xype-factory setup', { timeout: 60_000 }, () => {
     expect(said()).toContain('to do  GitHub: the project has no origin remote');
     expect(said()).toContain('ok     Claude sign-in');
     expect(said()).toContain('Not ready yet');
+  });
+
+  it('tells a missing sign-in to GitHub from a GitHub that does not answer', async () => {
+    const root = await project(NPM);
+    const refuses = (): MemoryCodeHost => new MemoryCodeHost({ broken: true });
+    const offline = { host: refuses(), github: new FakeGitHubAccess(true) };
+    await cli(root, ['setup'], offline);
+    expect(said()).toContain('to do  GitHub: facts failed');
+    // A sign-in from elsewhere, such as the environment, is as good.
+    await cli(root, ['setup'], { host: new MemoryCodeHost(), github: new FakeGitHubAccess(false) });
+    expect(said()).not.toContain('GitHub sign-in');
+    const world = { host: refuses(), github: new FakeGitHubAccess(false) };
+    expect(await cli(root, ['setup'], world)).toBe(1);
+    expect(said()).toContain('to do  GitHub sign-in: sign in to GitHub');
+    expect(out.at(-1)).toMatch(/^Not ready yet: settings committed, GitHub sign-in\./);
   });
 
   it('takes the commands a person types for a project it does not know', async () => {
@@ -229,7 +247,7 @@ describe('xype-factory setup', { timeout: 60_000 }, () => {
     const plain = await mkdtemp(join(tmpdir(), 'xype-plain-'));
     folders.push(plain);
     expect(await cli(plain, ['setup'])).toBe(1);
-    expect(said()).toContain('git init');
+    expect(said()).toContain('not a git repository');
     await git(plain, ['init', '-q']);
     expect(await cli(plain, ['setup'])).toBe(1);
     expect(said()).toContain('no commit yet');

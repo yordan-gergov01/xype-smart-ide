@@ -145,22 +145,33 @@ export function assertSubscription(status: AuthStatus): void {
   }
 }
 
+export interface LoginPlace {
+  /** In this terminal; otherwise only the browser shows anything. */
+  readonly terminal: boolean;
+  readonly signal: AbortSignal;
+}
+
 /**
- * Starts `claude auth login` in this terminal. The sign-in happens in Anthropic's own
- * flow; nothing is captured. Resolves with the exit code.
+ * Starts `claude auth login`. The sign-in happens in Anthropic's own flow, in the browser;
+ * nothing is captured. Resolves with the exit code.
  */
 export function startLogin(
   executable: Executable,
   env: Readonly<Record<string, string | undefined>>,
+  { terminal, signal }: LoginPlace,
 ): Promise<number> {
   return new Promise((done, fail) => {
     const child = spawn(executable.file, [...executable.args, 'auth', 'login'], {
       env: childEnv(env),
-      stdio: 'inherit',
+      // The input stays open, since an ended one could be taken for an answer.
+      stdio: terminal ? 'inherit' : ['pipe', 'ignore', 'ignore'],
       shell: false,
+      windowsHide: !terminal,
+      // In a terminal, Ctrl+C reaches it anyway.
+      ...(!terminal && { signal }),
     });
     child.once('error', () => {
-      fail(new ClaudeAuthError('claude could not start'));
+      fail(new ClaudeAuthError(signal.aborted ? 'Stopped.' : 'claude could not start'));
     });
     child.once('close', (code) => {
       done(code ?? 1);

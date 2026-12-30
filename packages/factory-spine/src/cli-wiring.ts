@@ -23,8 +23,9 @@ import {
   FactoryError,
 } from '#spine/errors.ts';
 import { envValue, findProgram, pathDirs, type Env } from '#spine/find-program.ts';
-import type { GhOptions } from '#spine/gh-cli.ts';
+import { NO_GH, type GhOptions } from '#spine/gh-cli.ts';
 import { GhCodeHost } from '#spine/gh-code-host.ts';
+import { GhAccess } from '#spine/gh-login.ts';
 import { GhIssueSource } from '#spine/gh-issue-source.ts';
 import { GhProposalHost } from '#spine/gh-proposal-host.ts';
 import type { ProposalHost } from '#spine/proposal-host.ts';
@@ -69,6 +70,9 @@ function watchedFiles(env: Env, home: string): ReadonlyMap<string, string> {
   ]);
 }
 
+const ghProgram = (env: Env): string | undefined =>
+  findProgram(process.platform === 'win32' ? 'gh.exe' : 'gh', pathDirs(env));
+
 /**
  * GitHub through `gh` (by absolute path) for the repository the project's `origin` names
  * on github.com; anything else has no issue source or code host yet.
@@ -78,10 +82,8 @@ async function github(
   root: string,
   fail: (message: string) => FactoryError,
 ): Promise<GhOptions> {
-  const gh = findProgram(process.platform === 'win32' ? 'gh.exe' : 'gh', pathDirs(env));
-  if (gh === undefined) {
-    throw fail('gh was not found: install GitHub CLI and run `gh auth login`');
-  }
+  const gh = ghProgram(env);
+  if (gh === undefined) throw fail(NO_GH);
   let remote: string;
   try {
     remote = await gitValue(root, ['remote', 'get-url', 'origin']);
@@ -185,8 +187,11 @@ export function askLine(
   });
 }
 
-/** The real adapters, built only by a composition root: the CLI's entry or the Factory panel. */
-export function realWiring(all: Env, signal: AbortSignal): FactoryWiring {
+/**
+ * The real adapters, built only by a composition root: the CLI's entry or the Factory panel.
+ * Without a terminal, a sign-in shows itself only in the browser.
+ */
+export function realWiring(all: Env, signal: AbortSignal, hasTerminal = true): FactoryWiring {
   // Only the hub's adapter sees the hub's variables.
   const env = withoutHub(all);
   const home = homedir();
@@ -199,6 +204,8 @@ export function realWiring(all: Env, signal: AbortSignal): FactoryWiring {
     file = undefined;
   }
   const executable = file === undefined ? undefined : { file, args: [] };
+  const place = { terminal: hasTerminal, signal };
+  const gh = ghProgram(env);
   const named = env.XYPE_HOME;
   const xypeHome = named !== undefined && isAbsolute(named) ? named : join(home, '.xype');
   const config = join(xypeHome, 'docker');
@@ -216,7 +223,9 @@ export function realWiring(all: Env, signal: AbortSignal): FactoryWiring {
     gate: new BoxGate(boxes),
     browser: browserChecker(env),
     xypeHome,
-    login: () => (executable === undefined ? Promise.resolve(1) : startLogin(executable, env)),
+    login: () =>
+      executable === undefined ? Promise.resolve(1) : startLogin(executable, env, place),
+    github: gh === undefined ? undefined : new GhAccess({ file: gh, args: [] }, env),
     confirm: (question) => askYesNo(terminal, question),
     ask: (question) => askText(terminal, question),
     line: (question, hidden) => askLine(terminal, question, hidden),

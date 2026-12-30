@@ -11,6 +11,7 @@ const ide = vi.hoisted(() => ({
   said: [] as string[],
   opened: [] as string[],
   answer: undefined as string | undefined,
+  cancel: undefined as (() => void) | undefined,
 }));
 
 vi.mock('vscode', () => {
@@ -22,19 +23,26 @@ vi.mock('vscode', () => {
     };
   return {
     EventEmitter: class {
-      event = () => ({ dispose: () => undefined });
-      fire = () => undefined;
+      readonly #all: (() => void)[] = [];
+      event = listen(this.#all);
+      fire = (): void => {
+        for (const tell of this.#all) tell();
+      };
       dispose = () => undefined;
     },
-    ProgressLocation: { Window: 10 },
+    ProgressLocation: { Window: 10, Notification: 15 },
     Uri: { parse: (address: string) => address },
     commands: { executeCommand: () => Promise.resolve() },
     env: { openExternal: (address: string) => Promise.resolve(ide.opened.push(address)) },
     window: {
       onDidCloseTerminal: listen(ide.closed),
       onDidChangeWindowState: listen(ide.focused),
-      withProgress: (_options: unknown, work: () => Promise<unknown>) => work(),
-      showInformationMessage: (text: string) => Promise.resolve(void ide.said.push(text)),
+      withProgress: (_options: unknown, work: (...of: unknown[]) => Promise<unknown>) =>
+        work(undefined, { onCancellationRequested: (tell: () => void) => (ide.cancel = tell) }),
+      showInformationMessage: (text: string) => {
+        ide.said.push(text);
+        return Promise.resolve(ide.answer);
+      },
       showWarningMessage: (text: string) => {
         ide.said.push(text);
         return Promise.resolve(ide.answer);
@@ -54,6 +62,8 @@ let status: () => Promise<AuthStatus>;
 let checks: number;
 let lists: number;
 let terminals: { show: () => void }[];
+/** The sign-ins in the browser; each ends when a test says how. */
+let browsers: { end: (code: number | null) => void }[];
 
 function account(installed = true): InstanceType<typeof ClaudeAccount> {
   return new ClaudeAccount({
@@ -74,7 +84,18 @@ function account(installed = true): InstanceType<typeof ClaudeAccount> {
             },
           }
         : undefined,
-    openSignIn: () => {
+    signIn: () => {
+      let end: (code: number | null) => void = () => undefined;
+      const ended = new Promise<number | null>((done) => (end = done));
+      browsers.push({ end });
+      return Promise.resolve({
+        ended,
+        stop: () => {
+          end(1);
+        },
+      });
+    },
+    openTerminal: () => {
       terminals.push({ show: () => undefined });
       return Promise.resolve(terminals.at(-1) as never);
     },
@@ -84,31 +105,65 @@ function account(installed = true): InstanceType<typeof ClaudeAccount> {
 beforeEach(() => {
   for (const all of [ide.closed, ide.focused, ide.said, ide.opened]) all.length = 0;
   ide.answer = undefined;
-  [checks, lists, terminals] = [0, 0, []];
+  [checks, lists, terminals, browsers] = [0, 0, [], []];
+  ide.cancel = undefined;
   status = () => Promise.resolve(OUT);
 });
 
-it('says signed in after the terminal, though a check from before is still on its way', async () => {
+const opened = (count: number): Promise<void> =>
+  vi.waitFor(() => {
+    expect(browsers).toHaveLength(count);
+  });
+
+it('says signed in after the browser, though a check from before is still on its way', async () => {
   const mine = account();
-  await mine.signIn();
+  const signing = mine.signIn();
+  await opened(1);
   let late: (status: AuthStatus) => void = () => undefined;
   status = () => new Promise((done) => (late = done));
   // The person comes back from the browser before the sign-in is written.
   ide.focused[0]?.({ focused: true });
   status = () => Promise.resolve(IN);
-  ide.closed[0]?.(terminals[0]);
+  browsers[0]?.end(0);
   late(OUT);
-  await vi.waitFor(() => {
-    expect(ide.said).toEqual(['Signed in as me@example.invalid.']);
-  });
+  await signing;
+  expect(ide.said).toEqual(['Signed in as me@example.invalid.']);
   expect(mine.now.state).toBe('signed-in');
 });
 
-it('opens one terminal for two clicks, and shows it again after', async () => {
+it('starts one sign-in for two clicks', async () => {
   const mine = account();
-  await Promise.all([mine.signIn(), mine.signIn()]);
+  const both = [mine.signIn(), mine.signIn()];
+  await opened(1);
+  browsers[0]?.end(0);
+  await Promise.all(both);
+  expect(browsers).toHaveLength(1);
+});
+
+it('offers a terminal when no browser came, and shows that one again after', async () => {
+  const mine = account();
+  let signedIn = 0;
+  mine.onDidSignIn(() => (signedIn += 1));
+  ide.answer = 'Try in a Terminal';
+  const signing = mine.signIn();
+  await opened(1);
+  ide.cancel?.();
+  await signing;
+  await vi.waitFor(() => {
+    expect(terminals).toHaveLength(1);
+  });
+  expect(ide.said).toEqual(['The sign-in to Claude did not finish.']);
   await mine.signIn();
-  expect(terminals).toHaveLength(1);
+  expect([browsers.length, terminals.length]).toEqual([1, 1]);
+  status = () => Promise.resolve(IN);
+  ide.closed[0]?.(terminals[0]);
+  await vi.waitFor(() => {
+    expect(mine.now.state).toBe('signed-in');
+  });
+  // The Setup view looks again after every way in.
+  await vi.waitFor(() => {
+    expect(signedIn).toBe(1);
+  });
 });
 
 it('asks before it changes the account of the whole computer', async () => {
@@ -117,17 +172,19 @@ it('asks before it changes the account of the whole computer', async () => {
     await account().signIn();
     expect(ide.said.at(-1)).toContain('Sign in with another Claude account?');
   }
-  expect(terminals).toHaveLength(0);
+  expect(browsers).toHaveLength(0);
   ide.answer = 'Sign in again';
-  await account().signIn();
-  expect(terminals).toHaveLength(1);
+  const signing = account().signIn();
+  await opened(1);
+  browsers[0]?.end(0);
+  await signing;
 });
 
 it('leads to the install page when there is no Claude Code', async () => {
   const mine = account(false);
   await mine.signIn();
   await mine.act();
-  expect(terminals).toHaveLength(0);
+  expect(browsers).toHaveLength(0);
   expect(ide.opened).toHaveLength(2);
   await expect(mine.models()).rejects.toThrow('not found');
 });

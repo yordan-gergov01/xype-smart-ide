@@ -111,6 +111,11 @@ export default tseslint.config(
     },
   },
   {
+    // Its tests may use the fakes, as everywhere.
+    files: ['clients/*/src/extension/**/*.test.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [CROSS_FOLDER] }] },
+  },
+  {
     files: ['**/*.test.{ts,tsx,mjs}'],
     rules: { 'max-lines-per-function': 'off' },
   },

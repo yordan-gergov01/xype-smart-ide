@@ -44,6 +44,7 @@ class Panel extends EventEmitter {
       this.said.push(message.say);
       return;
     }
+    if (!('ask' in message)) return;
     this.asked.push(message.ask);
     setImmediate(() => this.emit('message', { answer: this.#yes, id: message.id }));
   }

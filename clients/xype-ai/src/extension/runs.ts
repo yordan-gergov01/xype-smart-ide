@@ -1,6 +1,5 @@
-// The factory's commands that use the person's Claude plan, started from the IDE without a
-// terminal. The questions are dialogs; everything a command says is in the output "XYPE
-// Factory" too.
+// The factory's commands, started from the IDE without a terminal. The questions are dialogs;
+// everything a command says is in the output "XYPE Factory" too.
 
 import { join } from 'node:path';
 
@@ -10,15 +9,18 @@ import { printable } from 'factory-spine';
 
 import { signInEnvironment } from '@/factory/environment';
 import { findNode, NO_NODE } from '@/factory/node';
-import { startRun, type PanelRun } from '@/factory/panel-run';
+import { startRun, type PanelPerson, type PanelRun } from '@/factory/panel-run';
 
 import { showError } from './dialogs.ts';
+import { confirm, provideTexts, showCode, typed } from './questions.ts';
 
 /** What the yes of a question is called on its button. */
 const YES: Readonly<Record<string, string>> = {
   run: 'Run',
   watch: 'Watch',
   'check-preview': 'Check',
+  explore: 'Yes',
+  retro: 'Yes',
 };
 
 /** A job at work, with the process its lock names. */
@@ -31,11 +33,14 @@ export class Runs implements vscode.Disposable {
   readonly #dist: string;
   readonly #root: string;
   readonly #output = vscode.window.createOutputChannel('XYPE Factory');
+  readonly #texts = provideTexts();
   readonly #changed = new vscode.EventEmitter<void>();
   /** By the words of the command; undefined while its program starts. */
   readonly #running = new Map<string, PanelRun | undefined>();
   /** The ones the person stopped: how they end is no error. */
   readonly #stopped = new WeakSet<PanelRun>();
+  /** Closes the box a program waits for, once that program is stopped. */
+  readonly #boxes = new WeakMap<PanelRun, vscode.CancellationTokenSource>();
   #disposed = false;
 
   constructor(dist: string, root: string) {
@@ -63,9 +68,23 @@ export class Runs implements vscode.Disposable {
     await vscode.window.withProgress({ location: Notification, title }, () => run.ended);
   }
 
+  /** Starts the command and shows that it works until it ends; true when it went well. */
+  async follow(title: string, ...words: readonly string[]): Promise<boolean> {
+    const run = await this.start(...words);
+    const { Notification } = vscode.ProgressLocation;
+    const options = { location: Notification, title, cancellable: true };
+    return vscode.window.withProgress(options, async (_progress, cancelled) => {
+      cancelled.onCancellationRequested(() => {
+        this.end(run);
+      });
+      return (await run.ended) === 0;
+    });
+  }
+
   /** Tells the program to stop, as the person asked: how it ends is no error. */
   end(run: PanelRun): void {
     this.#stopped.add(run);
+    this.#boxes.get(run)?.cancel();
     run.stop();
   }
 
@@ -92,26 +111,46 @@ export class Runs implements vscode.Disposable {
   }
 
   async #spawn(name: string, words: readonly string[]): Promise<PanelRun> {
-    const node = await findNode(this.#dist, process.env, process.platform);
-    if (node === undefined) throw new Error(NO_NODE);
-    const cli = join(this.#dist, 'xype-factory', 'cli.mjs');
     let last = '';
+    let closed = false;
+    const gone = new vscode.CancellationTokenSource();
     this.#write(`> ${name}`);
-    const run = await startRun(
-      // Of the IDE itself: no setting of a project takes part, and no terminal's.
-      { node, cli, words, root: this.#root, env: runEnvironment(process.env) },
-      {
-        say: (text) => {
-          last = text;
-          this.#write(printable(text));
-        },
-        confirm: (question, before) => ask(YES[words[0] ?? ''] ?? 'Yes', question, before),
+    const run: PanelRun = await startProgram(this.#dist, this.#root, words, {
+      say: (text) => {
+        last = text;
+        this.#write(printable(text));
       },
-    );
+      confirm: (question, before) =>
+        confirm(YES[words[0] ?? ''] ?? 'Yes', question, before, gone.token),
+      type: async (question, before, as) => {
+        const answer = await typed(question, before, { as, gone: gone.token });
+        closed ||= answer === undefined;
+        return answer;
+      },
+      showCode: (code) => {
+        const stop = (): void => {
+          // Without the code there is nothing to wait for.
+          closed = true;
+          run.stop();
+        };
+        showCode(code).then(
+          (opened) => {
+            if (!opened) stop();
+          },
+          (error: unknown) => {
+            showError(error);
+            stop();
+          },
+        );
+      },
+    });
+    this.#boxes.set(run, gone);
     void run.ended.then((code) => {
+      gone.cancel();
+      gone.dispose();
       this.#running.delete(name);
       if (this.#disposed) return;
-      const stopped = this.#stopped.has(run);
+      const stopped = closed || this.#stopped.has(run);
       this.#write(`> ${name}: ${stopped ? 'stopped' : code === 0 ? 'ended' : 'failed'}`);
       this.#changed.fire();
       if (code !== 0 && !stopped) {
@@ -133,6 +172,7 @@ export class Runs implements vscode.Disposable {
     this.#disposed = true;
     for (const run of this.#running.values()) run?.stop();
     this.#output.dispose();
+    this.#texts.dispose();
     this.#changed.dispose();
   }
 }
@@ -145,8 +185,20 @@ function runEnvironment(env: NodeJS.ProcessEnv): Record<string, string> {
   return { ...signInEnvironment(env), ...Object.fromEntries(hub) };
 }
 
-async function ask(yes: string, question: string, before: readonly string[]): Promise<boolean> {
-  const detail = printable(before.join('\n'));
-  const options = { modal: true, detail };
-  return (await vscode.window.showWarningMessage(printable(question), options, yes)) === yes;
+/** They have no use for the hub's secret. */
+const SIGN_INS: ReadonlySet<string> = new Set(['login', 'github-login']);
+
+/** Starts the command line in `root` for the person who answers. */
+export async function startProgram(
+  dist: string,
+  root: string,
+  words: readonly string[],
+  person: PanelPerson,
+): Promise<PanelRun> {
+  const node = await findNode(dist, process.env, process.platform);
+  if (node === undefined) throw new Error(NO_NODE);
+  const cli = join(dist, 'xype-factory', 'cli.mjs');
+  // Of the IDE itself: no setting of a project takes part, and no terminal's.
+  const environment = SIGN_INS.has(words[0] ?? '') ? signInEnvironment : runEnvironment;
+  return startRun({ node, cli, words, root, env: environment(process.env) }, person);
 }

@@ -6,7 +6,13 @@ export {
   type ActivityKind,
   type ActivityLine,
 } from '#spine/activity.ts';
-export { PANEL_WORD, type FromPanel, type FromProgram } from '#spine/panel-channel.ts';
+export {
+  PANEL_WORD,
+  type AnswerKind,
+  type FromPanel,
+  type FromProgram,
+} from '#spine/panel-channel.ts';
+export { projectNeeds, type Need } from '#spine/readiness.ts';
 export {
   BrowserCheckError,
   ClaudeAuthError,

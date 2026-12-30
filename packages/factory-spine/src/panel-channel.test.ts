@@ -65,15 +65,53 @@ describe('the program’s side of the channel', () => {
     await side.finish();
   });
 
-  it('closes only after the last line was sent, and asks for no typed words', async () => {
+  it('hands on what the person types, and takes a closed box for a stop', async () => {
+    const { channel, side } = open();
+    const name = side.questions.line('Name: ', false);
+    const password = side.questions.line('Password: ', true);
+    const commands = side.questions.ask('Which commands?');
+    channel.emit('message', { answer: ' as typed ', id: 1 });
+    channel.emit('message', { answer: false, id: 2 });
+    channel.emit('message', { answer: 'one\ntwo\n', id: 3 });
+    expect(await name).toBe(' as typed ');
+    await expect(password).rejects.toThrow('Stopped.');
+    expect(await commands).toBe('one\ntwo');
+    side.showCode('ABCD-1234');
+    const long = side.questions.line('Long: ', false);
+    channel.emit('message', { answer: 'x'.repeat(40_000), id: 4 });
+    await expect(long).rejects.toThrow('too long');
+    // A word is no yes.
+    const yes = side.questions.confirm('Sure?');
+    channel.emit('message', { answer: 'true', id: 5 });
+    expect(await yes).toBe(false);
+    await side.finish();
+    expect(channel.heard.map((said) => ('as' in said ? said.as : said))).toEqual([
+      'line',
+      'hidden',
+      'lines',
+      { code: 'ABCD-1234' },
+      'line',
+      'yes',
+    ]);
+    await expect(side.questions.ask('Anyone?')).rejects.toThrow('Stopped.');
+  });
+
+  it('takes no answer after a stop, neither to an open question nor to a new one', async () => {
+    const { channel, side } = open();
+    const password = side.questions.line('Password: ', true);
+    channel.emit('message', { stop: true });
+    channel.emit('message', { answer: 'typed too late', id: 1 });
+    await expect(password).rejects.toThrow('Stopped.');
+    expect(await side.questions.confirm('Go on?')).toBe(false);
+  });
+
+  it('closes only after the last line was sent', async () => {
     const { channel, side } = open();
     side.say('one');
     side.say('two');
     await side.finish();
     expect(channel.heard).toEqual([{ say: 'one' }, { say: 'two' }]);
     expect(channel.connected).toBe(false);
-    await expect(side.questions.ask('Why?')).rejects.toThrow('terminal');
-    await expect(side.questions.line('Password', true)).rejects.toThrow('terminal');
   });
 
   it('ends the program some time after its IDE is gone, not before', async () => {

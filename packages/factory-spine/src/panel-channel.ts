@@ -1,4 +1,4 @@
-import { PROGRAMS } from 'xype-config';
+import { DOCUMENTS, PROGRAMS } from 'xype-config';
 
 import type { FactoryWiring } from '#spine/cli-run.ts';
 import { FactoryError } from '#spine/errors.ts';
@@ -7,13 +7,32 @@ import { isRecord } from '#spine/fields.ts';
 /** The first word of a command line the IDE's panel starts, which talks over a channel. */
 export const PANEL_WORD = '--panel';
 /** The only commands it starts so; decisions about a job have dialogs of their own. */
-export const PANEL_COMMANDS: ReadonlySet<string> = new Set(['run', 'watch', 'check-preview']);
+export const PANEL_COMMANDS: ReadonlySet<string> = new Set([
+  'run',
+  'watch',
+  'check-preview',
+  'setup',
+  'login',
+  'github-login',
+  'save-test-account',
+  'forget-test-account',
+  'explore',
+  'retro',
+]);
+
+/** What a question wants: a yes, one line, one line that does not show, or several lines. */
+export type AnswerKind = 'yes' | 'line' | 'hidden' | 'lines';
 
 /** What the program tells the panel. */
-export type FromProgram = { readonly say: string } | { readonly ask: string; readonly id: number };
+export type FromProgram =
+  | { readonly say: string }
+  | { readonly ask: string; readonly id: number; readonly as: AnswerKind }
+  /** The short code for GitHub's sign-in page; never a line of the output. */
+  | { readonly code: string };
 
-/** What the panel tells the program. */
-export type FromPanel = { readonly answer: boolean; readonly id: number } | { readonly stop: true };
+/** What the panel tells the program; `false` also for a question the person closed. */
+export type FromPanel =
+  { readonly answer: boolean | string; readonly id: number } | { readonly stop: true };
 
 /** The channel Node gives a program that was started with one: `process` itself. */
 export interface Channel {
@@ -27,12 +46,58 @@ export interface Channel {
 export interface PanelSide {
   readonly say: (text: string) => void;
   readonly questions: Pick<FactoryWiring, 'confirm' | 'ask' | 'line'>;
+  readonly showCode: (code: string) => void;
   /** Waits until everything was sent, and closes the channel, which would keep the program alive. */
   readonly finish: () => Promise<void>;
 }
 
-const written = (): Promise<never> =>
-  Promise.reject(new FactoryError('this step needs typed words: run it in a terminal'));
+type Tell = (message: FromProgram) => void;
+
+/** Asks one question at a time to a number; `settle` takes the answer to it, once. */
+class OpenQuestions {
+  readonly #channel: Channel;
+  readonly #tell: Tell;
+  readonly #open = new Map<number, (answer: unknown) => void>();
+  #asked = 0;
+  #closed = false;
+
+  constructor(channel: Channel, tell: Tell) {
+    this.#channel = channel;
+    this.#tell = tell;
+  }
+
+  settle(id: number, answer: unknown): void {
+    this.#open.get(id)?.(answer);
+    this.#open.delete(id);
+  }
+
+  /** The person stopped the command, or is gone: no answer counts any more. */
+  close(): void {
+    this.#closed = true;
+    for (const id of [...this.#open.keys()]) this.settle(id, false);
+  }
+
+  #put(ask: string, as: AnswerKind): Promise<unknown> {
+    if (this.#closed || this.#channel.connected !== true) return Promise.resolve(false);
+    const id = (this.#asked += 1);
+    return new Promise((done) => {
+      this.#open.set(id, done);
+      this.#tell({ ask, id, as });
+    });
+  }
+
+  async confirm(ask: string): Promise<boolean> {
+    return (await this.#put(ask, 'yes')) === true;
+  }
+
+  async typed(ask: string, as: AnswerKind): Promise<string> {
+    const answer = await this.#put(ask, as);
+    // Closing the box is no empty answer: the command ends, as after Ctrl+C.
+    if (typeof answer !== 'string') throw new FactoryError('Stopped.');
+    if (answer.length > DOCUMENTS.maxChars) throw new FactoryError('the answer is too long');
+    return answer;
+  }
+}
 
 /**
  * The person at the other end of the channel. `stop` is called when they stop the run, and
@@ -40,10 +105,8 @@ const written = (): Promise<never> =>
  */
 export function panelSide(channel: Channel, stop: () => void): PanelSide {
   if (channel.send === undefined) throw new FactoryError(`${PANEL_WORD} is for the IDE only`);
-  const open = new Map<number, (answer: boolean) => void>();
-  let asked = 0;
   let last: Promise<void> = Promise.resolve();
-  const tell = (message: FromProgram): void => {
+  const tell: Tell = (message) => {
     // Nobody hears a message after the channel closed.
     if (channel.connected !== true) return;
     last = new Promise((done) => {
@@ -52,17 +115,17 @@ export function panelSide(channel: Channel, stop: () => void): PanelSide {
       });
     });
   };
-  const settle = (id: number, answer: boolean): void => {
-    open.get(id)?.(answer);
-    open.delete(id);
-  };
+  const open = new OpenQuestions(channel, tell);
   channel.on('message', (message) => {
     if (!isRecord(message)) return;
-    if (message.stop === true) stop();
-    if (typeof message.id === 'number') settle(message.id, message.answer === true);
+    if (message.stop === true) {
+      open.close();
+      stop();
+    }
+    if (typeof message.id === 'number') open.settle(message.id, message.answer);
   });
   channel.on('disconnect', () => {
-    for (const id of [...open.keys()]) settle(id, false);
+    open.close();
     stop();
   });
   return {
@@ -70,16 +133,12 @@ export function panelSide(channel: Channel, stop: () => void): PanelSide {
       tell({ say: text });
     },
     questions: {
-      confirm: (question) => {
-        if (channel.connected !== true) return Promise.resolve(false);
-        const id = (asked += 1);
-        return new Promise((done) => {
-          open.set(id, done);
-          tell({ ask: question, id });
-        });
-      },
-      ask: written,
-      line: written,
+      confirm: (ask) => open.confirm(ask),
+      ask: async (ask) => (await open.typed(ask, 'lines')).trim(),
+      line: (ask, hidden) => open.typed(ask, hidden ? 'hidden' : 'line'),
+    },
+    showCode: (code) => {
+      tell({ code });
     },
     finish: async () => {
       await last;

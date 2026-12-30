@@ -1,7 +1,7 @@
 // The open project's factory for the views: its jobs as the spine reads them, and an event
 // when a job file changes.
 
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import * as vscode from 'vscode';
@@ -15,6 +15,8 @@ import {
   jobDetails,
   JobFolder,
   modelSettings,
+  parseFactoryConfig,
+  projectNeeds,
   realWiring,
   Spine,
   systemClock,
@@ -24,6 +26,7 @@ import {
   type JobSummary,
   type ModelSetting,
   type ModelStep,
+  type Need,
 } from 'factory-spine';
 import { PANEL } from 'xype-config';
 
@@ -41,6 +44,7 @@ export class Factory implements vscode.Disposable {
   readonly #watchers: readonly vscode.FileSystemWatcher[];
   readonly #focus: vscode.Disposable;
   #timer: NodeJS.Timeout | undefined;
+  #needs: readonly Need[] = [];
   #actedTimer: NodeJS.Timeout | undefined;
 
   constructor(root: string) {
@@ -91,6 +95,35 @@ export class Factory implements vscode.Disposable {
 
   isSetUp(): boolean {
     return existsSync(join(this.root, '.factory', 'config.json'));
+  }
+
+  /** What a first job still lacked when it was last looked at. */
+  get needs(): readonly Need[] {
+    return this.#needs;
+  }
+
+  /** Looks again: it asks Claude Code, Docker and GitHub, so only when the person wants it. */
+  async checkNeeds(): Promise<readonly Need[]> {
+    const all = await projectNeeds(this.root, realWiring(process.env, this.#stop.signal));
+    this.#needs = all.filter(({ fix, optional }) => fix !== undefined && optional !== true);
+    this.refresh();
+    return this.#needs;
+  }
+
+  /** Looks again only while something was missing: a sign-in or a commit may have settled it. */
+  async checkAgain(): Promise<void> {
+    if (this.#needs.length > 0) await this.checkNeeds();
+  }
+
+  /** Whether the browser checks sign in, so a test account is of use. */
+  signsIn(): boolean {
+    try {
+      const text = readFileSync(join(this.root, '.factory', 'config.json'), 'utf8');
+      return parseFactoryConfig(text).verify?.signIn !== undefined;
+    } catch {
+      // Missing or broken settings have a row of their own.
+      return false;
+    }
   }
 
   jobs(): Promise<readonly JobSummary[]> {

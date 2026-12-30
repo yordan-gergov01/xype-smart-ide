@@ -9,7 +9,7 @@ Statuses: not started, in progress, blocked, implemented, tested, merged, verifi
 | # | Slice | Status | Exists | Missing |
 |---|---|---|---|---|
 | 1 | 4.10 Isolation, and the settings in one place | merged, not verified | ADR-0058, `packages/factory-spine/src/box/`, `.factory/box.*`, tests with real Docker, an independent security review | a run with a real `claude` (owner) |
-| 2 | 4.9 Runs without a terminal | in progress (1a of [its spec](../no-terminal/spec.md)) | job page, documents, approve, reject and cancel in the panel (4.6, 4.7) | failed checks once more without a build, limits for the whole job, a stop without progress, setup without a terminal |
+| 2 | 4.9 Runs without a terminal | implemented ([its spec](../no-terminal/spec.md)), not verified | job page, documents, approve, reject and cancel in the panel (4.6, 4.7) | real use in the installed program (owner) |
 | 3 | 8.2 The name XYPE Factory | not started | | rename with a move of the installed program's settings; ids in the database and in migrations stay |
 | 4 | 9.6 Evaluation of the agents | not started | `scores` and `retro` in the CLI; Board, Spending and Cycle time in the dashboard | the view, a version of the instructions per run, tool calls, box and lock events; every number with its definition and source |
 | 5 | 3.8 README | not started | module READMEs | the root README |

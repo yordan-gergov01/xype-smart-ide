@@ -1,0 +1,50 @@
+// Getting a project ready for its first job, with buttons alone: setup, GitHub's sign-in, the
+// test account, and what to do about each thing that is still missing.
+
+import * as vscode from 'vscode';
+
+import type { Need } from 'factory-spine';
+
+import { showInformation } from './dialogs.ts';
+import type { Factory } from './factory.ts';
+import type { Runs } from './runs.ts';
+
+type Command = (of: unknown) => Promise<unknown>;
+
+async function setUp(factory: Factory, runs: Runs): Promise<void> {
+  const ready = await runs.follow('Factory: setting up this project', 'setup');
+  if (ready) void showInformation('This project is ready. Start a job from a GitHub issue.');
+  if (factory.isSetUp()) await factory.checkNeeds();
+}
+
+/** What a row of the Setup view passes along. */
+const isNeed = (of: unknown): of is Need =>
+  typeof of === 'object' && of !== null && 'name' in of && 'fix' in of;
+
+async function explain(factory: Factory, of: unknown): Promise<void> {
+  if (!isNeed(of) || of.fix === undefined) return;
+  const [commit, again] = ['Open Source Control', 'Check Again'];
+  const buttons = of.by === 'commit' ? [commit, again] : [again];
+  const picked = await showInformation(`${of.name}: ${of.fix}`, ...buttons);
+  if (picked === commit) await vscode.commands.executeCommand('workbench.view.scm');
+  if (picked === again) await factory.checkNeeds();
+}
+
+export function projectSetup(factory: Factory, runs: Runs): Readonly<Record<string, Command>> {
+  return {
+    setup: () => setUp(factory, runs),
+    githubLogin: async () => {
+      await runs.follow('Factory: waiting for GitHub’s page', 'github-login');
+      await factory.checkAgain();
+    },
+    testAccount: async () => {
+      const saved = await runs.follow('Factory: saving the test account', 'save-test-account');
+      if (saved) void showInformation('The test account is saved on this computer.');
+    },
+    forgetTestAccount: async () => {
+      const gone = await runs.follow('Factory: deleting the account', 'forget-test-account');
+      if (gone) void showInformation('No test account is kept for this project any more.');
+    },
+    need: (of) => explain(factory, of),
+  };
+}

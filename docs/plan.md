@@ -41,6 +41,8 @@ Owner's decisions of 2026-12-29. Every requirement of the owner's final roadmap 
 | 8 | Proof of the whole: different kinds of projects, attacks, crashes, recovery; every requirement ticked with its evidence | |
 | 9 | 8.3 macOS, and AWS as an option | |
 
+The 50 slices of these stages, with the points each covers and what proves it, are in [slices.md](../.claude/specs/roadmap/slices.md) (approved by the owner on 2026-12-30).
+
 The order of the steps stays code in the spine. No agent, old or new, skips a step, approves its own work or merges.
 
 Owner's decisions of 2026-12-28. The order of the work that is left (these lists of decisions extend the table below):

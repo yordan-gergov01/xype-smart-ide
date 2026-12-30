@@ -61,7 +61,7 @@ After the merge `run` checks the spec's acceptance criteria in an installed brow
 
 `explore` looks for problems at the same address and proposes the reproduced ones as issues without the label `factory`; it asks before it spends and before it creates any. `explore-unattended` does it without questions once a person allowed it with `allow-unattended-explore` ([runbook](../../docs/runbooks/explore.md), [spec](../../.claude/specs/explorer/spec.md)).
 
-`setup` gets any project on github.com ready for its first job and says what is missing ([runbook](../../docs/runbooks/new-project.md)): it proposes `checks.sh` and the closed box from the project's manifests or takes what a person types, and tries them in that box. `run` and `watch` refuse a project whose `checks.sh` is still the template.
+`setup` gets any project on github.com ready for its first job and says what is missing ([runbook](../../docs/runbooks/new-project.md)): it proposes `checks.sh` and the closed box from the project's manifests or takes what a person types, and tries them in that box. `run` and `watch` refuse a project whose `checks.sh` is still the template. In the IDE it runs behind the panel like a job (ADR-0062); `projectNeeds` gives a view the same list of what is missing, and `github-login` signs in to GitHub through `gh`, with a short code for its page.
 
 `models` shows the model each step uses and the models your Claude Code has. `set-model <step>=<model>`, or `all=<model>`, chooses another for this person and project, from the next run on; `=default` goes back to the project's. The choices are in `<XYPE_HOME>/models/` ([ADR-0043](../../docs/adr/0043-standards-pack.md)).
 

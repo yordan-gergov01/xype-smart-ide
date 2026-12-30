@@ -1,39 +1,28 @@
 // The built extension on its own, in a folder outside the repository: what the installed
 // IDE gets. A file the build forgot, or code that only works in the checkout, fails here.
 
-import { execFile, execFileSync } from 'node:child_process';
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
+import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { dashboardPage } from '@/dashboard/page.ts';
 
-const BUILD = fileURLToPath(new URL('../../scripts/build-extension.mjs', import.meta.url));
+import {
+  builtExtension,
+  committedProject,
+  loadExtension,
+  node,
+  type Ended,
+  type Loaded,
+} from './testing/built-extension.ts';
+import type { Stub } from './testing/vscode-stub.ts';
+
 let place: string;
 let dist: string;
 
-interface Ended {
-  readonly code: number;
-  readonly out: string;
-}
-
-function node(args: readonly string[], input = ''): Promise<Ended> {
-  return new Promise((done) => {
-    const child = execFile(process.execPath, args, { windowsHide: true }, (error, out, err) => {
-      done({ code: error === null ? 0 : Number(error.code), out: `${out}${err}` });
-    });
-    child.stdin?.end(input);
-  });
-}
-
 beforeAll(async () => {
-  place = await mkdtemp(join(tmpdir(), 'xype-bundle-'));
-  dist = join(place, 'dist');
-  expect(await node([BUILD, dist])).toEqual({ code: 0, out: '' });
+  ({ place, dist } = await builtExtension());
 }, 60_000);
 
 afterAll(() => rm(place, { recursive: true, force: true }));
@@ -111,152 +100,16 @@ describe('the browser checks', () => {
     const ended = await node([program, input]);
     expect(ended.code).toBe(2);
     expect(ended.out).toContain('"problem":"browser"');
-  });
+  }, 30_000);
 });
-
-/** A project whose factory settings are committed, as setup leaves it. */
-async function committedProject(name: string): Promise<string> {
-  const root = join(place, name);
-  await mkdir(root);
-  await node([join(dist, 'xype-factory', 'cli.mjs'), 'init', '--root', root]);
-  const git = (...args: string[]): Buffer => execFileSync('git', ['-C', root, ...args]);
-  git('init', '-q');
-  git('add', '-A');
-  git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'chore: set up');
-  return root;
-}
-
-/** Enough of `vscode` to activate; it records what the extension registers. */
-const VSCODE_STUB = `
-const made = { asked: [], output: [], commands: [], views: [], contexts: [], panels: [], run: {}, settings: {}, changed: [], opened: [], picks: [], offered: [], typed: '' };
-const panel = () => {
-  const on = { gone: [], heard: [] };
-  return {
-    on, posted: [], visible: true, reveals: 0,
-    reveal() { this.reveals += 1; },
-    dispose() { const gone = on.gone.splice(0); this.gone = true; for (const tell of gone) tell(); },
-    onDidDispose: (tell) => { on.gone.push(tell); }, onDidChangeViewState: (tell) => { on.seen = tell; },
-    webview: {
-      html: '', cspSource: 'https://ide.example',
-      asWebviewUri: ({ fsPath }) => 'https://ide.example/' + fsPath.split(/[\\\\/]/).slice(-2).join('/'),
-      postMessage(message) { on.posted?.(message); },
-      onDidReceiveMessage: (tell) => { on.heard.push(tell); return new Disposable(); },
-    },
-  };
-};
-class EventEmitter { event = () => new Disposable(); fire() {} dispose() {} }
-class Disposable { dispose() {} }
-const watcher = () => ({ onDidChange: () => {}, onDidCreate: () => {}, onDidDelete: () => {}, dispose() {} });
-module.exports = {
-  made, EventEmitter, Disposable,
-  env: { remoteName: undefined, openExternal: async ({ address }) => { made.opened.push(address); } },
-  Uri: { file: (fsPath) => ({ fsPath }), parse: (address) => ({ address }) },
-  ViewColumn: { Active: -1 },
-  RelativePattern: class {},
-  TreeItem: class { constructor(label) { this.label = label; } },
-  ThemeIcon: class {},
-  ProgressLocation: { Window: 10, Notification: 15 },
-  TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
-  window: {
-    createTreeView: (id, options) => { made.views.push([id, options.treeDataProvider]); return new Disposable(); },
-    createWebviewPanel: () => { made.panels.push(panel()); return made.panels.at(-1); },
-    onDidCloseTerminal: () => new Disposable(),
-    createOutputChannel: () => ({ appendLine: (text) => { made.output.push(text); }, dispose() {} }),
-    onDidChangeWindowState: () => new Disposable(),
-    withProgress: (options, work) => work(),
-    setStatusBarMessage: () => new Disposable(),
-    showInputBox: async () => made.typed,
-    showQuickPick: async (given) => { const items = await given; made.offered.push(items.map(({ label }) => label)); const pick = made.picks.shift(); return items.find(({ label }) => label === pick); },
-    showWarningMessage: async (text, { detail }, yes) => { made.asked.push([text, detail]); return made.picks.shift() === yes ? yes : undefined; },
-    showInformationMessage: async (text) => { made.contexts.push(text); },
-    showErrorMessage: (text) => { made.contexts.push(text); },
-  },
-  workspace: {
-    onDidChangeConfiguration: (tell) => { made.changed.push(tell); return new Disposable(); },
-    getConfiguration: () => ({ get: (name, other) => made.settings[name] ?? other }),
-    workspaceFolders: undefined,
-    createFileSystemWatcher: watcher,
-    registerTextDocumentContentProvider: () => new Disposable(),
-  },
-  commands: {
-    registerCommand: (id, run) => { made.commands.push(id); made.run[id] = run; return new Disposable(); },
-    executeCommand: async (...args) => { made.contexts.push(args.at(-1)); },
-  },
-};
-`;
-
-interface Panel {
-  readonly on: {
-    readonly heard: ((message: unknown) => void)[];
-    posted?: (message: unknown) => void;
-    seen?: (change: unknown) => void;
-  };
-  readonly webview: { readonly html: string };
-  readonly reveals: number;
-  readonly gone?: boolean;
-  dispose(): void;
-}
-interface Stub {
-  made: {
-    /** Every question with what stands below it. */
-    asked: [string, string][];
-    /** What the factory's commands said. */
-    output: string[];
-    commands: string[];
-    views: [string, Tree][];
-    contexts: unknown[];
-    panels: Panel[];
-    run: Record<string, (of?: unknown) => Promise<unknown>>;
-    settings: Record<string, string>;
-    changed: ((change: unknown) => void)[];
-    opened: string[];
-    /** The labels the person clicks, in order, and what every list offered. */
-    picks: string[];
-    offered: string[][];
-    /** What the person writes in an input box. */
-    typed: string;
-  };
-  env: { remoteName: string | undefined };
-  workspace: { workspaceFolders: unknown };
-}
-interface Tree {
-  getChildren(node?: unknown): Promise<unknown[]>;
-  getTreeItem(node: unknown): { label: string; description: string };
-}
 
 describe('the extension', () => {
   let vscode: Stub;
-  let extension: { activate(context: unknown): void };
+  let activate: Loaded['activate'];
 
   beforeAll(async () => {
-    const stub = join(place, 'node_modules', 'vscode', 'index.js');
-    await mkdir(join(place, 'node_modules', 'vscode'), { recursive: true });
-    await writeFile(stub, VSCODE_STUB);
-    const require = createRequire(join(dist, 'extension.cjs'));
-    vscode = require('vscode') as Stub;
-    extension = require('./extension.cjs') as typeof extension;
+    ({ vscode, activate } = await loadExtension(place, dist));
   });
-
-  // No test may start the real `claude`; with this address none is found.
-  beforeAll(() => {
-    process.env.XYPE_CLAUDE_PATH = join(place, 'no-claude.exe');
-    process.env.XYPE_HOME = join(place, 'home');
-  });
-
-  const remembered = new Map<string, unknown>();
-  const activate = (folder: string | undefined, extensionPath = place): Tree => {
-    vscode.workspace.workspaceFolders =
-      folder === undefined ? undefined : [{ uri: { scheme: 'file', fsPath: folder } }];
-    const secrets = { get: () => Promise.resolve(undefined) };
-    const globalState = {
-      get: (name: string) => remembered.get(name),
-      update: (name: string, value: unknown) => Promise.resolve(void remembered.set(name, value)),
-    };
-    extension.activate({ subscriptions: [], extensionPath, secrets, globalState });
-    const tree = vscode.made.views.at(-1)?.[1];
-    if (tree === undefined) throw new Error('no view');
-    return tree;
-  };
 
   it('starts without a project and in one the factory does not know', async () => {
     expect(await activate(undefined).getChildren()).toEqual([]);
@@ -303,7 +156,7 @@ describe('the extension', () => {
   });
 
   it('runs a job in a program of its own, without a terminal, and says why it ended', async () => {
-    const root = await committedProject('run');
+    const root = await committedProject(place, 'run');
     const { FsJobStore, Spine, systemClock } = await import('factory-spine');
     await new Spine(new FsJobStore(root), systemClock).create(5);
     activate(root);
@@ -320,7 +173,7 @@ describe('the extension', () => {
   }, 60_000);
 
   it('stops a run of this window from the job’s page, and starts none twice', async () => {
-    const root = await committedProject('stop');
+    const root = await committedProject(place, 'stop');
     const { FsJobStore, JobFolder, Spine, systemClock } = await import('factory-spine');
     await new Spine(new FsJobStore(root), systemClock).create(5);
     const lock = new JobFolder(root).path('issue-5', 'run.lock');
@@ -401,7 +254,7 @@ describe('the extension', () => {
     });
 
     it('shows the model of every step and lets the person choose another', async () => {
-      const root = await committedProject('models');
+      const root = await committedProject(place, 'models');
       activate(root);
       expect(await setupRows()).toMatchObject({
         Project: 'Set up',

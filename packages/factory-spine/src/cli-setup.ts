@@ -36,7 +36,7 @@ async function assertUsable(root: string): Promise<void> {
     prefix = await gitValue(root, ['rev-parse', '--show-prefix']);
   } catch (error) {
     if (!(error instanceof GitError)) throw error;
-    throw new FactoryError('this folder is not a git repository yet: run `git init` and commit');
+    throw new FactoryError('this folder is not a git repository yet: make it one, and commit');
   }
   if (prefix !== '') {
     throw new FactoryError('this folder is inside a git repository: open its top folder instead');
@@ -93,6 +93,7 @@ export function overlayWith(files: Scripts): readonly OverlayFile[] {
 /** What was found, for the person to agree to; otherwise what they type. */
 async function chooseChecks({ wiring, out }: FactoryCommand, detected: Found): Promise<Scripts> {
   describeChecks(detected).forEach(out);
+  if (detected.found.length > 0) out('With a no you type your own commands next.');
   if (detected.found.length === 0) out('No known way to check this project was found.');
   else if (await wiring.confirm('Check every build with these commands? [y/N] ')) {
     return detected.files;
@@ -191,7 +192,7 @@ async function trial(command: FactoryCommand): Promise<boolean> {
     out('The checks were not tried.');
     return true;
   }
-  out('Trying the checks; this can take minutes. Ctrl+C stops them.');
+  out('Trying the checks; this can take minutes.');
   const result = await tryChecks(command);
   if (result.passed) {
     out(`The checks pass (${String(Math.round(result.durationMs / 1000))} s).`);
@@ -234,7 +235,7 @@ function describeNeed({ name, fix, optional }: Need): string {
  */
 export async function setUpProject(command: FactoryCommand): Promise<number> {
   const { root, out, wiring, interactive } = command;
-  if (!interactive) throw new FactoryError('setup needs a person at an interactive terminal');
+  if (!interactive) throw new FactoryError('setup needs a person');
   await assertUsable(root);
   const checks = await settle(command);
   const trees = await Worktrees.open(root, wiring.xypeHome);
@@ -246,7 +247,8 @@ export async function setUpProject(command: FactoryCommand): Promise<number> {
   }
   const passes = checks === '' || (await trial(command));
   if (open.length > 0 || !passes) {
-    out('Not ready yet. Do what is listed above, then run setup again.');
+    const left = [...open.map(({ name }) => name), ...(passes ? [] : ['checks that pass'])];
+    out(`Not ready yet: ${left.join(', ')}. Do what is listed above, then run setup again.`);
     return 1;
   }
   out(`Ready. Give a GitHub issue the label ${JOBS.label} and start a job from it.`);
