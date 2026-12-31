@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { JOBS, WATCH } from 'xype-config';
+import { GITHUB, JOBS, WATCH } from 'xype-config';
 
 import { assertSubscription } from '#spine/claude-auth.ts';
 import { requirePublishedBase } from '#spine/code-host.ts';
@@ -11,19 +11,38 @@ import {
   runPlan,
   type FactoryCommand,
 } from '#spine/cli-run.ts';
-import { FactoryError, IssueRefusedError, IssueSourceError } from '#spine/errors.ts';
-import { admitIssue, issueFile, type IssueSource } from '#spine/issues.ts';
+import { FactoryError, IssueRefusedError, InboundSourceError } from '#spine/errors.ts';
+import { eventKey, waitingAt, type InboundEvent, type InboundSource } from '#spine/inbound.ts';
+import { admitIssue, issueFile } from '#spine/issues.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import type { Job } from '#spine/job.ts';
 import { assertNothingRuns } from '#spine/owner-decisions.ts';
 import type { Orchestrator } from '#spine/orchestrator.ts';
 
+/** The event a job began with: jobs are numbered like the issues of GitHub. */
+const beganWith = (issue: number): InboundEvent => ({ source: GITHUB.source, ref: String(issue) });
+
+/**
+ * The number of the job for an event. Only here is a ref turned into a job, and only for
+ * GitHub: the same number at another source would be another job's folder and branch.
+ */
+function jobNumber(event: InboundEvent): number {
+  const issue = Number(event.ref);
+  if (!Number.isSafeInteger(issue) || eventKey(beganWith(issue)) !== eventKey(event)) {
+    throw new IssueRefusedError(
+      `issue ${event.ref} is not from GitHub, and jobs come only from there`,
+    );
+  }
+  return issue;
+}
+
 /**
  * A job for an issue the source admits: open, labelled `factory`, opened by a writer. Its
- * text is fetched once, here, into `issue.md`; later edits on GitHub never reach the job.
+ * text is fetched once, here, into `issue.md`; later edits at the source never reach the job.
  */
-async function jobFor(source: IssueSource, issue: number, command: FactoryCommand): Promise<Job> {
-  const text = issueFile(await admitIssue(source, issue, command.wiring.signal));
+async function jobFor(source: InboundSource, ref: string, command: FactoryCommand): Promise<Job> {
+  const issue = jobNumber({ source: source.name, ref });
+  const text = issueFile(await admitIssue(source, ref, command.wiring.signal));
   const folder = new JobFolder(command.root);
   await assertNothingRuns(command.spine, folder);
   const job = await command.spine.create(issue);
@@ -33,41 +52,42 @@ async function jobFor(source: IssueSource, issue: number, command: FactoryComman
 
 /** `create <issue>` with the project's issue source. */
 export async function createFromIssue(issue: number, command: FactoryCommand): Promise<Job> {
-  return jobFor(await command.wiring.issues(command.root), issue, command);
+  return jobFor(await command.wiring.issues(command.root), String(issue), command);
 }
 
 interface Watch {
   readonly command: FactoryCommand;
-  readonly source: IssueSource;
+  readonly source: InboundSource;
   readonly orchestrator: Orchestrator;
   readonly sha: string;
-  /** Issues refused or unreadable in this watch; the next watch asks again. */
-  readonly skipped: Set<number>;
-  /** Failed reads per issue so far. */
-  readonly unread: Map<number, number>;
+  /** Keys of the events refused or unreadable in this watch; the next watch asks again. */
+  readonly skipped: Set<string>;
+  /** Failed reads per key so far. */
+  readonly unread: Map<string, number>;
 }
 
 /**
  * A new job for the issue, or undefined: a refused issue is skipped for this watch, one
  * that could not be read is tried again at the next poll, up to WATCH.maxFailedReads.
  */
-async function newJob(watch: Watch, issue: number): Promise<Job | undefined> {
+async function newJob(watch: Watch, event: InboundEvent): Promise<Job | undefined> {
   const { command } = watch;
+  const key = eventKey(event);
   try {
-    return await jobFor(watch.source, issue, command);
+    return await jobFor(watch.source, event.ref, command);
   } catch (error) {
     if (command.wiring.signal.aborted) throw error;
     if (error instanceof IssueRefusedError) {
-      watch.skipped.add(issue);
-      command.out(`issue-${String(issue)} skipped: ${error.message}`);
+      watch.skipped.add(key);
+      command.out(`issue-${event.ref} skipped: ${error.message}`);
       return undefined;
     }
-    if (!(error instanceof IssueSourceError)) throw error;
-    const failed = (watch.unread.get(issue) ?? 0) + 1;
-    watch.unread.set(issue, failed);
-    if (failed >= WATCH.maxFailedReads) watch.skipped.add(issue);
+    if (!(error instanceof InboundSourceError)) throw error;
+    const failed = (watch.unread.get(key) ?? 0) + 1;
+    watch.unread.set(key, failed);
+    if (failed >= WATCH.maxFailedReads) watch.skipped.add(key);
     const next = failed >= WATCH.maxFailedReads ? 'skipped' : 'trying again later';
-    command.out(`issue-${String(issue)} not read: ${error.message}; ${next}`);
+    command.out(`issue-${event.ref} not read: ${error.message}; ${next}`);
     return undefined;
   }
 }
@@ -76,13 +96,15 @@ async function newJob(watch: Watch, issue: number): Promise<Job | undefined> {
 async function poll(watch: Watch, room: number): Promise<number> {
   const { command, source, skipped } = watch;
   const { signal } = command.wiring;
-  const labelled = await source.labelled(JOBS.label, signal);
-  const known = new Set((await command.spine.list()).map((job) => job.issue));
-  const fresh = [...labelled].filter((n) => !known.has(n) && !skipped.has(n));
+  const waiting = await waitingAt(source, signal);
+  const jobs = await command.spine.list();
+  const known = new Set(jobs.map((job) => eventKey(beganWith(job.issue))));
+  const isNew = (key: string): boolean => !known.has(key) && !skipped.has(key);
+  const fresh = waiting.filter((event) => isNew(eventKey(event)));
   let started = 0;
-  for (const issue of fresh.sort((a, b) => a - b).slice(0, room)) {
+  for (const event of fresh.slice(0, room)) {
     if (signal.aborted) break;
-    const job = await newJob(watch, issue);
+    const job = await newJob(watch, event);
     if (job === undefined) continue;
     started += 1;
     command.out(jobLine(await watch.orchestrator.run(job.id, signal, watch.sha)));
@@ -113,7 +135,7 @@ async function loop(watch: Watch): Promise<number> {
       started += await poll(watch, WATCH.maxJobs - started);
       failed = 0;
     } catch (error) {
-      if (!(error instanceof IssueSourceError)) throw error;
+      if (!(error instanceof InboundSourceError)) throw error;
       if (wiring.signal.aborted) break;
       failed += 1;
       out(`watch: ${error.message}; trying again`);

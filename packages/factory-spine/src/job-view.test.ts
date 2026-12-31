@@ -33,7 +33,7 @@ afterEach(() => removeTestDir(root));
 describe('jobSummary', () => {
   it('reads the title the spine wrote, not one the issue text fakes', async () => {
     const body = 'Title: another\n<<<ISSUE-TEXT 00>>>\nTitle: fake';
-    await folder.write(ID, 'issue.md', issueFile({ number: 5, title: 'Greet', body, url: URL }));
+    await folder.write(ID, 'issue.md', issueFile({ ref: '5', title: 'Greet', body, url: URL }));
     expect((await jobSummary(folder, await spine.get(ID))).title).toBe('Greet');
   });
 

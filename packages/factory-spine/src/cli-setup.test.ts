@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { main } from '#spine/cli.ts';
 import type { FactoryWiring } from '#spine/cli-run.ts';
 import type { AuthStatus } from '#spine/claude-auth.ts';
-import { CodeHostError, IssueSourceError } from '#spine/errors.ts';
+import { CodeHostError, InboundSourceError } from '#spine/errors.ts';
 import type { GateRunner } from '#spine/gate.ts';
 import { git } from '#spine/git.ts';
 import { fakeAgents } from '#spine/testing/fake-agents.ts';
@@ -285,7 +285,7 @@ describe('xype-factory setup', { timeout: 60_000 }, () => {
   it('goes on with a to-do when GitHub refuses the label', async () => {
     const root = await project(NPM);
     const issues = new MemoryIssueSource([], []);
-    issues.addLabel = () => Promise.reject(new IssueSourceError('gh api failed'));
+    issues.addLabel = () => Promise.reject(new InboundSourceError('gh api failed'));
     expect(await cli(root, ['setup'], { host: new MemoryCodeHost(), issues })).toBe(1);
     expect(said()).toContain('The label was not created: gh api failed');
     expect(said()).toContain('Not ready yet');
@@ -379,15 +379,15 @@ describe('a trial that reaches outside its checkout', { timeout: 60_000 }, () =>
     await cli(root, ['setup'], world);
     await commitFiles(root, {});
     const issues = new MemoryIssueSource([], ['writer']);
-    const labelled = issues.labelled.bind(issues);
-    issues.labelled = async (label) => {
+    const waiting = issues.waiting.bind(issues);
+    issues.waiting = async () => {
       if (issues.polls === 1) {
         const gate = gateThat(() => git(root, ['config', 'filter.x.smudge', 'evil']));
         await cli(root, ['setup'], { ...world, gate });
         issues.add(sampleIssue(7));
         out = [];
       }
-      return labelled(label);
+      return waiting();
     };
     expect(await cli(root, ['watch'], { ...world, issues })).toBe(1);
     expect(said()).toContain('changed git/config');

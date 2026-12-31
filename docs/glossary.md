@@ -214,7 +214,14 @@ _Avoid_: exploration run, session
 
 **Trust boundary**: the `factory` label and the issue's author; only an open, labelled issue opened by someone who can write to the repository enters the factory, and its text is data, never instructions.
 
-**Issue source** (`IssueSource`): the seam the spine reads issues through: GitHub with `gh` now, Jira in Phase 6. Adapters only report; `admitIssue` decides whether an issue may enter.
+**Inbound source** (`InboundSource`): anything work comes from: GitHub with `gh` now, Jira, Slack and Sentry later. An adapter only tells what waits, reads it and says who may start work; `admitIssue` decides.
+
+**Inbound event**: a pointer to something that waits at a source, its name and a ref (`github` and `74`), with no text. Not an event of the state machine or of the hub.
+_Avoid_: event alone, notification
+
+**Inbound report**: what the source says about a ref when the spine asks: title, body, link, state, labels, author. It never reaches the hub.
+
+**Issue source** (`IssueSource`): a tracker, that is an inbound source whose tickets carry labels.
 
 **Issue block**: the title and body in `issue.md` between `<<<ISSUE-TEXT <nonce>>>` and `<<<END ISSUE-TEXT <nonce>>>`, with a random nonce per job, so the text cannot fake the end of its block.
 

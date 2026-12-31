@@ -148,7 +148,7 @@ Code and issue text can be hostile, and an agent can be misled by them. The desi
 
 | Layer | Rule | Where |
 |---|---|---|
-| Entry | Only an open issue with the label `factory`, opened by someone with write access. Its text is saved once, between markers with a random nonce, and reaches agents as quoted data | `issues.ts` |
+| Entry | Only an open issue with the label `factory`, opened by someone with write access. Its text is saved once, between markers with a random nonce, and reaches agents as quoted data. The same rule holds for every source of work; GitHub is the only one so far | `issues.ts`, `inbound.ts` |
 | Tools | No agent has a shell, the web or subagents. File tools stay inside the worktree and never open `.env` files. They cannot write `.factory/`, `.git/`, `.mcp.json`, or Claude Code's settings and hooks. A tool the guard does not know is refused | `stage-guard-policy.mjs` |
 | Commands | The test writer and the builder run commands only in the box, and only by name | `box/server.ts`, `.factory/box.json` |
 | Decisions | Approving a spec or sending it back, merging, raising limits, resuming and cancelling are events only a person may send | `transitions.ts` |

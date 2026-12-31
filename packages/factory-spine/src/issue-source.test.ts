@@ -5,23 +5,28 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { IssueSourceError } from '#spine/errors.ts';
+import { InboundSourceError } from '#spine/errors.ts';
 import { GhIssueSource } from '#spine/gh-issue-source.ts';
-import type { IssueRecord } from '#spine/issues.ts';
+import type { InboundReport } from '#spine/inbound.ts';
 import {
-  CONTRACT_ISSUES,
+  contractReports,
   CONTRACT_WRITERS,
-  issueSourceContract,
-} from '#spine/testing/issue-source-contract.ts';
+  inboundSourceContract,
+  type MakeSource,
+} from '#spine/testing/inbound-source-contract.ts';
+import { issueSourceContract } from '#spine/testing/issue-source-contract.ts';
 import { MemoryIssueSource, sampleIssue } from '#spine/testing/memory-issue-source.ts';
 
 const FAKE = fileURLToPath(new URL('./testing/fake-gh.mjs', import.meta.url));
 const REPO = 'sample/repo';
+/** How GitHub names its issues, and how a tracker with a key per project does. */
+const github = (n: number): string => String(n);
+const keyed = (n: number): string => `ABC-${String(n)}`;
 
 /** The JSON `gh issue view` prints for a record. */
-function ghShape(issue: IssueRecord): Record<string, unknown> {
+function ghShape(issue: InboundReport): Record<string, unknown> {
   return {
-    number: issue.number,
+    number: Number(issue.ref),
     title: issue.title,
     body: issue.body,
     url: issue.url,
@@ -35,13 +40,13 @@ function ghShape(issue: IssueRecord): Record<string, unknown> {
 function fakeGh(
   broken: boolean,
   env: Record<string, string> = {},
-  extra: readonly IssueRecord[] = [],
+  extra: readonly InboundReport[] = [],
   repo = REPO,
 ): { source: GhIssueSource; log: string } {
   const dir = mkdtempSync(join(tmpdir(), 'xype-fake-gh-'));
   const data = join(dir, 'data.json');
   const log = join(dir, 'calls.jsonl');
-  const issues = [...CONTRACT_ISSUES, ...extra].map(ghShape);
+  const issues = [...contractReports(github), ...extra].map(ghShape);
   writeFileSync(data, JSON.stringify({ repo, issues, writers: CONTRACT_WRITERS, broken }));
   const source = new GhIssueSource({
     executable: { file: process.execPath, args: [FAKE] },
@@ -53,17 +58,27 @@ function fakeGh(
 
 const live = (): AbortSignal => new AbortController().signal;
 
-issueSourceContract('GhIssueSource', (broken) => fakeGh(broken).source);
-issueSourceContract(
-  'MemoryIssueSource',
-  (broken) => new MemoryIssueSource(CONTRACT_ISSUES, CONTRACT_WRITERS, broken),
+const memory = (ref: (n: number) => string, name: string): MakeSource<MemoryIssueSource> => {
+  return (broken) => new MemoryIssueSource(contractReports(ref), CONTRACT_WRITERS, broken, name);
+};
+
+inboundSourceContract('GhIssueSource', github, (broken) => fakeGh(broken).source);
+inboundSourceContract('MemoryIssueSource', github, memory(github, 'github'));
+inboundSourceContract('MemoryIssueSource with keys', keyed, memory(keyed, 'tracker'));
+inboundSourceContract(
+  'a source that vouches for nobody',
+  keyed,
+  (broken) => new MemoryIssueSource(contractReports(keyed), [], broken, 'alerts'),
 );
+issueSourceContract('GhIssueSource', github, (broken) => fakeGh(broken).source);
+issueSourceContract('MemoryIssueSource', github, memory(github, 'github'));
+issueSourceContract('MemoryIssueSource with keys', keyed, memory(keyed, 'tracker'));
 
 describe('GhIssueSource', () => {
   it('names the repository and runs outside the project', async () => {
     const { source, log } = fakeGh(false, { GH_REPO: 'other/repo', GH_HOST: 'example.invalid' });
-    await source.labelled('factory', live());
-    await source.get(1, live());
+    await source.waiting(live());
+    await source.read('1', live());
     const calls = readFileSync(log, 'utf8')
       .trim()
       .split('\n')
@@ -79,27 +94,36 @@ describe('GhIssueSource', () => {
       sampleIssue(5, { url: 'https://github.com/sample/repo/pull/5' }),
       sampleIssue(6, { url: 'https://github.com/other/repo/issues/6' }),
     ]);
-    await expect(source.get(5, live())).rejects.toBeInstanceOf(IssueSourceError);
-    await expect(source.get(6, live())).rejects.toBeInstanceOf(IssueSourceError);
+    await expect(source.read('5', live())).rejects.toBeInstanceOf(InboundSourceError);
+    await expect(source.read('6', live())).rejects.toBeInstanceOf(InboundSourceError);
   });
 
   it('matches the repository without regard to case', async () => {
     const { source } = fakeGh(false, {}, [], 'Sample/Repo');
-    await expect(source.get(1, live())).resolves.toMatchObject({ number: 1 });
+    await expect(source.read('1', live())).resolves.toMatchObject({ ref: '1' });
   });
 
   it('never asks about a bot or an unusual login', async () => {
     const { source, log } = fakeGh(false);
-    await expect(source.canWrite('app/sample-bot', live())).resolves.toBe(false);
-    await expect(source.canWrite('../x', live())).resolves.toBe(false);
+    await expect(source.mayStart('app/sample-bot', live())).resolves.toBe(false);
+    await expect(source.mayStart('../x', live())).resolves.toBe(false);
     expect(() => readFileSync(log, 'utf8')).toThrow();
   });
+
+  it.each(['ABC-1', '-R', '0', '1/2', 'https://github.com/other/repo/issues/1', ''])(
+    'never asks gh for %j, which is no issue number',
+    async (ref) => {
+      const { source, log } = fakeGh(false);
+      await expect(source.read(ref, live())).rejects.toBeInstanceOf(InboundSourceError);
+      expect(() => readFileSync(log, 'utf8')).toThrow();
+    },
+  );
 
   it('refuses a relative gh or a repository that is not owner/name', () => {
     const env = {};
     expect(
       () => new GhIssueSource({ executable: { file: 'gh', args: [] }, repo: REPO, env }),
-    ).toThrow(IssueSourceError);
+    ).toThrow(InboundSourceError);
     expect(
       () =>
         new GhIssueSource({
@@ -107,6 +131,6 @@ describe('GhIssueSource', () => {
           repo: 'a/b/c',
           env,
         }),
-    ).toThrow(IssueSourceError);
+    ).toThrow(InboundSourceError);
   });
 });

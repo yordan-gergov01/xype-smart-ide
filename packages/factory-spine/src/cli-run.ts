@@ -65,7 +65,7 @@ export interface FactoryWiring {
   readonly signal: AbortSignal;
   /** Files the integrity check also watches (the pack's hooks, user-level settings). */
   readonly watch: ReadonlyMap<string, string>;
-  /** The project's issue source; IssueSourceError when it has none (no gh, not GitHub). */
+  /** The project's issue source; InboundSourceError when it has none (no gh, not GitHub). */
   readonly issues: (root: string) => Promise<IssueSource>;
   /** Where the project's work is published; CodeHostError when it has no such place. */
   readonly host: (root: string) => Promise<CodeHost>;

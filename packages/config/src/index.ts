@@ -281,8 +281,18 @@ export const PROJECT = /* @__PURE__ */ settings({
   trialLogLines: 40,
 });
 
+/** What comes in from any source of work. */
+export const INBOUND = /* @__PURE__ */ settings({
+  /** The most the factory reads of one report; GitHub allows no more either. */
+  maxTitle: 256,
+  maxBody: 65_536,
+  maxUrl: 2048,
+});
+
 /** GitHub, through the person's `gh`. */
 export const GITHUB = /* @__PURE__ */ settings({
+  /** Its name as a source of work. */
+  source: 'github',
   host: 'github.com',
   /** Where a person types the short code of a sign-in; no other page is opened for it. */
   signInPage: 'https://github.com/login/device',

@@ -19,7 +19,7 @@ import {
   BrowserCheckError,
   CodeHostError,
   GitError,
-  IssueSourceError,
+  InboundSourceError,
   FactoryError,
 } from '#spine/errors.ts';
 import { envValue, findProgram, pathDirs, type Env } from '#spine/find-program.ts';
@@ -30,7 +30,8 @@ import { GhIssueSource } from '#spine/gh-issue-source.ts';
 import { GhProposalHost } from '#spine/gh-proposal-host.ts';
 import type { ProposalHost } from '#spine/proposal-host.ts';
 import { gitValue } from '#spine/git.ts';
-import { githubRepo, type IssueSource } from '#spine/issues.ts';
+import { githubRepo } from '#spine/github-repo.ts';
+import type { IssueSource } from '#spine/issues.ts';
 import { withoutHub } from '#spine/hub-settings.ts';
 import { BROWSER_PROGRAM, findBrowser, PlaywrightChecker } from '#spine/playwright-checker.ts';
 import { STEP_FILES } from '#spine/process-group.ts';
@@ -99,7 +100,7 @@ async function github(
 }
 
 async function githubIssues(env: Env, root: string): Promise<IssueSource> {
-  return new GhIssueSource(await github(env, root, (message) => new IssueSourceError(message)));
+  return new GhIssueSource(await github(env, root, (message) => new InboundSourceError(message)));
 }
 
 async function githubProposals(env: Env, root: string): Promise<ProposalHost> {

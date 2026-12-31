@@ -21,7 +21,7 @@ Conventions:
 | dashboard      | `Hub`, `Host`                                                                                                           | `clients/webview-ui/src/hub/hub.ts`, `clients/webview-ui/src/host/host.ts` (ADR-0051); `HttpHub` adapter, `MemoryHub`, a loopback hub and the contract suite in `src/hub/testing/`; for the IDE `MessageHub`, `HubRelay` and `RememberingHub` with the seams `Port` and `CredentialStore` (ADR-0054) | implemented                           |
 | gate           | `Gate`                                                                                                                  | `packages/factory-spine`                                                                                                                                                                                                                                                                             | planned (3.6)                         |
 | risk           | `RiskRules`                                                                                                             | `packages/factory-spine` (ADR-0044)                                                                                                                                                                                                                                                                  | planned (3.6)                         |
-| issues         | `IssueSource`; `admitIssue`, `issueFile`                                                                                | `packages/factory-spine/src/issues.ts` (ADR-0042); `GhIssueSource` adapter, `MemoryIssueSource`, `fake-gh.mjs` and the contract suite in `src/testing/`                                                                                                                                              | implemented (GitHub; Jira in Phase 6) |
+| inbound, issues | `InboundSource`, `InboundEvent`, `InboundReport`, `IssueSource`; `admitIssue`, `issueFile` | `packages/factory-spine/src/inbound.ts`, `issues.ts` (ADR-0042, ADR-0065); `GhIssueSource` adapter, `MemoryIssueSource`, `fake-gh.mjs` and the contract suites in `src/testing/` | implemented (GitHub; Jira in slice 3.2) |
 | code host      | `CodeHost`                                                                                                              | `packages/factory-spine/src/code-host.ts` (ADR-0042); `GhCodeHost` adapter, `MemoryCodeHost`, `fake-gh.mjs` and the contract suite in `src/testing/`                                                                                                                                                 | implemented (GitHub)                  |
 | browser checks | `BrowserChecker`, `BrowserExplorer`                                                                                     | `packages/factory-spine/src/browser-checker.ts` (ADR-0052); `PlaywrightChecker` adapter, `FakeBrowserChecker` and the contract suite in `src/testing/`                                                                                                                                               | implemented                           |
 | test account   | `TestAccountStore`                                                                                                      | `packages/factory-spine/src/test-account.ts` (ADR-0056); `WindowsAccountStore` adapter, `MemoryAccountStore` and the contract suite in `src/testing/`                                                                                                                                                | implemented (Windows)                 |
@@ -404,41 +404,47 @@ interface JobStore {
 
 Every method refuses an id other than `issue-<n>` (`InvalidJobIdError`) before it touches storage. `Spine.send(id, event)` is `update` with the transition table (`applyEvent`).
 
-## issues (ADR-0042, slice 4.1)
+## issues and inbound events (ADR-0042, ADR-0065)
 
 ```ts
-interface IssueRecord {
-  // as the source reports it
-  readonly number: number;
+interface InboundEvent {
+  // points only: safe for the metadata-only hub
+  readonly source: string; // github
+  readonly ref: string; // 74, ABC-12
+}
+
+interface InboundReport {
+  // as the source reports it, before anything is decided
+  readonly ref: string;
   readonly title: string;
   readonly body: string;
   readonly url: string;
   readonly open: boolean;
   readonly labels: readonly string[];
-  readonly author: string; // login of the person who opened it
+  readonly author: string; // the account that wrote it
 }
 
-interface Issue {
-  // admitted
-  readonly number: number;
-  readonly title: string;
-  readonly body: string;
-  readonly url: string;
+interface InboundSource {
+  // every source; InboundSourceError when it cannot answer
+  readonly name: string;
+  waiting(signal: AbortSignal): Promise<readonly InboundEvent[]>; // GitHub: open, labelled, at most 100
+  read(ref: string, signal: AbortSignal): Promise<InboundReport>;
+  mayStart(author: string, signal: AbortSignal): Promise<boolean>; // and all who can edit; GitHub: write, maintain or admin
 }
 
-interface IssueSource {
-  labelled(label: string, signal: AbortSignal): Promise<readonly number[]>; // open, at most 100
+interface IssueSource extends InboundSource {
+  // a tracker
   hasLabel(label: string, signal: AbortSignal): Promise<boolean>;
   addLabel(label: string, about: string, signal: AbortSignal): Promise<void>; // only `setup`, after a yes
-  get(issue: number, signal: AbortSignal): Promise<IssueRecord>; // IssueSourceError if missing
-  canWrite(login: string, signal: AbortSignal): Promise<boolean>; // write, maintain or admin
 }
 
-function admitIssue(source: IssueSource, issue: number, signal: AbortSignal): Promise<Issue>;
+type Issue = Pick<InboundReport, 'ref' | 'title' | 'body' | 'url'>; // admitted
+
+function admitIssue(source: InboundSource, ref: string, signal: AbortSignal): Promise<Issue>;
 function issueFile(issue: Issue, nonce?: string): string; // issue.md with the issue block
 ```
 
-`admitIssue` refuses (`IssueRefusedError`) an issue that is closed, lacks the `factory` label, exceeds GitHub's sizes, has no https link, or was opened by someone without write access. `GhIssueSource({ executable, repo, env })` runs `gh` by absolute path without a shell, in an empty temporary folder, always naming the host (`--repo github.com/owner/name`, `api --hostname github.com`; the repository from the project's `origin` on github.com), without `GH_HOST` and `GH_REPO`, and refuses an answer whose link is not an issue of that repository; errors name the command only. Both adapters pass `src/testing/issue-source-contract.ts`.
+`waitingAt(source, signal)` (inside the spine) checks the form of each event and gives each once, in order. `admitIssue` refuses (`IssueRefusedError`) an issue that is closed, lacks the `factory` label, is longer than `INBOUND` allows (GitHub's own sizes), has no usable https link, or was opened by someone who may not start work. `GhIssueSource({ executable, repo, env })` runs `gh` by absolute path without a shell, in an empty temporary folder, always naming the host (`--repo github.com/owner/name`, `api --hostname github.com`; the repository from the project's `origin` on github.com), without `GH_HOST` and `GH_REPO`, and refuses an answer whose link is not an issue of that repository; errors name the command only. Every adapter passes `src/testing/inbound-source-contract.ts`, a tracker also `issue-source-contract.ts`.
 
 ## events (ADR-0053, slice 5.2)
 

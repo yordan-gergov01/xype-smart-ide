@@ -249,9 +249,9 @@ export class IssueRefusedError extends FactoryError {
   override name = 'IssueRefusedError';
 }
 
-/** The issue source could not answer (gh missing, signed out, offline, bad output). */
-export class IssueSourceError extends FactoryError {
-  override name = 'IssueSourceError';
+/** A source of work could not answer (gh missing, signed out, offline, bad output). */
+export class InboundSourceError extends FactoryError {
+  override name = 'InboundSourceError';
 }
 
 /** The code host could not do what the spine asked (gh missing, signed out, offline, refused). */

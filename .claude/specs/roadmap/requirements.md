@@ -24,11 +24,11 @@ The stages are in [docs/plan.md](../../../docs/plan.md), their slices in [slices
 | 3.4s | Slow stages, failed connections, queue, Docker, recovered locks, failed installs, limits, providers | 20 | 2 | shown since 2.4; signs for the architecture and for missing context come in 5.6 and 7.3 |
 | 3.5 | A README for senior engineers about what is really there: structure, engine, agents, states, security, checks, dashboard, setup, build, tests, platforms, limits, ADRs | 40 | 2; the parts on macOS in 9 | [README](../../../README.md) since 2.5 |
 | 3.6 | An installer under the new name, tried fresh, as an upgrade and at removal; then one real task from issue to checked result, with its evidence and every step a person had to help with | 17 | 2 | installer there, the test is not |
-| 3.7 | Jira beside GitHub Issues behind one seam: tickets, states, comments, attachments, priorities, links, sign-in, duplicates, retries and webhooks | 13 | 3 | only the seam for issue sources |
+| 3.7 | Jira beside GitHub Issues behind one seam: tickets, states, comments, attachments, priorities, links, sign-in, duplicates, retries and webhooks | 13 | 3 | the contract for all sources since 3.1 (ADR-0065) |
 | 3.8 | Formal checks that fit any technology: tools compared, a trial first, none forced on a project; specifications in version control; a proof of a model is not called a proof of the code | 25 | 4 | property tests there |
 | 3.9 | macOS as a full platform: paths, processes, Docker, rights, packaging, updates; the same rules of security | 18 | 9: after everything else is tested | not started |
 | 3.10 | Many projects kept apart, teams and rights, shared rules, scheduled maintenance, health and quality over time, merging of low risk after real use has shown the risk rules hold | 16 | 6 | not started |
-| 3.11 | Slack and Sentry after the formal checks; one contract for events from every source, designed early | 4 | 7; the common event contract in 3 | not started |
+| 3.11 | Slack and Sentry after the formal checks; one contract for events from every source, designed early | 4 | 7; the common event contract in 3 | the contract since 3.1 (ADR-0065) |
 | 4 | Nothing assumed about language, tools or tracker; a project is discovered, its profile proposed and approved by a person; layers of settings with a said order; what is unknown gets a careful general way | 38 | 5 | partly there: `setup` |
 | 4a | One contract for what a technology can do, from build to deployment, with its commands and evidence; a missing part does not stop the rest | 16 | 5 | partly there: `toolchains.ts` |
 | 5 | Three more agents, each with a contract of its own | 2 | 3 | not started |

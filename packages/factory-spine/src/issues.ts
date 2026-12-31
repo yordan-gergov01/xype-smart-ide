@@ -1,74 +1,52 @@
 import { randomBytes } from 'node:crypto';
 
-import { JOBS } from 'xype-config';
+import { INBOUND, JOBS } from 'xype-config';
 
 import { IssueRefusedError } from '#spine/errors.ts';
-
-/** GitHub's own limits: a title of 256 characters, a body of 65,536. */
-const MAX_TITLE = 256;
-const MAX_BODY = 65_536;
-
-/** An issue as the source reports it, before the spine decides whether it may enter. */
-export interface IssueRecord {
-  readonly number: number;
-  readonly title: string;
-  readonly body: string;
-  readonly url: string;
-  readonly open: boolean;
-  readonly labels: readonly string[];
-  /** The login of the person who opened it. */
-  readonly author: string;
-}
+import { isRef, type InboundReport, type InboundSource } from '#spine/inbound.ts';
 
 /** An issue that may enter the factory. */
-export interface Issue {
-  readonly number: number;
-  readonly title: string;
-  readonly body: string;
-  readonly url: string;
-}
+export type Issue = Pick<InboundReport, 'ref' | 'title' | 'body' | 'url'>;
 
-/**
- * Where issues come from: GitHub through `gh` now, Jira in Phase 6. Adapters only report;
- * `admitIssue` decides.
- */
-export interface IssueSource {
-  /** Numbers of the open issues that carry `label`, at most 100. */
-  labelled(label: string, signal: AbortSignal): Promise<readonly number[]>;
+/** A tracker: a source whose tickets carry labels, one of which lets them in. */
+export interface IssueSource extends InboundSource {
   hasLabel(label: string, signal: AbortSignal): Promise<boolean>;
   addLabel(label: string, about: string, signal: AbortSignal): Promise<void>;
-  /** One issue; IssueSourceError when it does not exist or the source cannot answer. */
-  get(issue: number, signal: AbortSignal): Promise<IssueRecord>;
-  /** The person can write to the repository (write, maintain or admin). */
-  canWrite(login: string, signal: AbortSignal): Promise<boolean>;
 }
 
-function refuse(issue: number, why: string): never {
-  throw new IssueRefusedError(`issue ${String(issue)} ${why}`);
+/** Printable ASCII only: the link stands outside the block of quoted text in `issue.md`. */
+const LINK = /^https:\/\/[\x21-\x7e]+$/;
+
+function refuse(ref: string, why: string): never {
+  throw new IssueRefusedError(`issue ${ref} ${why}`);
 }
 
 /**
- * The trust boundary: the issue is open, labelled `factory`, within size, and opened by
- * someone who can write to the repository. Only they (and other writers) can edit its text,
- * so a label added by a triager or an issue template never lets an outsider's text in.
+ * The trust boundary, the same for every source: the issue is open, labelled `factory`,
+ * within size, and written by someone the source lets start work. Only they (and others
+ * with that right) can edit its text, so a label added by a triager or an issue template
+ * never lets an outsider's text in.
  */
 export async function admitIssue(
-  source: IssueSource,
-  issue: number,
+  source: InboundSource,
+  ref: string,
   signal: AbortSignal,
 ): Promise<Issue> {
-  const record = await source.get(issue, signal);
-  if (record.number !== issue) refuse(issue, 'came back as another issue');
-  if (!record.open) refuse(issue, 'is closed');
-  if (!record.labels.includes(JOBS.label)) refuse(issue, `has no ${JOBS.label} label`);
-  if (record.title.length > MAX_TITLE || record.body.length > MAX_BODY) {
-    refuse(issue, 'is longer than GitHub allows');
+  if (!isRef(ref)) throw new IssueRefusedError('an issue is named in an unknown form');
+  const report = await source.read(ref, signal);
+  if (report.ref !== ref) refuse(ref, 'came back as another issue');
+  if (!report.open) refuse(ref, 'is closed');
+  if (!report.labels.includes(JOBS.label)) refuse(ref, `has no ${JOBS.label} label`);
+  if (report.title.length > INBOUND.maxTitle || report.body.length > INBOUND.maxBody) {
+    refuse(ref, 'is longer than the factory takes');
   }
-  if (!/^https:\/\/\S+$/.test(record.url)) refuse(issue, 'has no https link');
-  if (!(await source.canWrite(record.author, signal))) {
-    refuse(issue, 'was opened by someone without write access to the repository');
+  if (report.url.length > INBOUND.maxUrl || !LINK.test(report.url)) {
+    refuse(ref, 'has no usable https link');
   }
-  return { number: record.number, title: record.title, body: record.body, url: record.url };
+  if (!(await source.mayStart(report.author, signal))) {
+    refuse(ref, 'was opened by someone without write access to the repository');
+  }
+  return { ref: report.ref, title: report.title, body: report.body, url: report.url };
 }
 
 /**
@@ -79,10 +57,10 @@ export function issueFile(issue: Issue, nonce = randomBytes(16).toString('hex'))
   const begin = `<<<ISSUE-TEXT ${nonce}>>>`;
   const end = `<<<END ISSUE-TEXT ${nonce}>>>`;
   if (`${issue.title}\n${issue.body}`.includes(nonce)) {
-    refuse(issue.number, 'contains the block marker');
+    refuse(issue.ref, 'contains the block marker');
   }
   return [
-    `# Issue ${String(issue.number)}`,
+    `# Issue ${issue.ref}`,
     '',
     `Link: ${issue.url}`,
     '',
@@ -96,15 +74,4 @@ export function issueFile(issue: Issue, nonce = randomBytes(16).toString('hex'))
     end,
     '',
   ].join('\n');
-}
-
-const GITHUB_REMOTE =
-  /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([A-Za-z0-9-]{1,39})\/([A-Za-z0-9._-]{1,100}?)(?:\.git)?\/?$/;
-
-/** `owner/name` of a github.com remote URL, or undefined for any other host or shape. */
-export function githubRepo(remote: string): string | undefined {
-  const match = GITHUB_REMOTE.exec(remote.trim());
-  const [, owner, name] = match ?? [];
-  if (owner === undefined || name === undefined || /^\.+$/.test(name)) return undefined;
-  return `${owner}/${name}`;
 }
