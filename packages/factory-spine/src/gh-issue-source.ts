@@ -1,15 +1,17 @@
-import { GITHUB } from 'xype-config';
+import { GITHUB, JOBS } from 'xype-config';
 
-import { IssueSourceError } from '#spine/errors.ts';
+import { InboundSourceError } from '#spine/errors.ts';
 import { isRecord } from '#spine/fields.ts';
 import { GhCli, type GhOptions } from '#spine/gh-cli.ts';
-import type { IssueRecord, IssueSource } from '#spine/issues.ts';
+import type { InboundEvent, InboundReport } from '#spine/inbound.ts';
+import type { IssueSource } from '#spine/issues.ts';
 
+const NUMBER = /^[1-9][0-9]{0,9}$/;
 const LOGIN = /^[A-Za-z0-9-]{1,39}$/;
 
-function record(value: unknown): IssueRecord {
+function reportOf(value: unknown): InboundReport {
   const bad = (): never => {
-    throw new IssueSourceError('gh issue view printed an issue in an unknown shape');
+    throw new InboundSourceError('gh issue view printed an issue in an unknown shape');
   };
   if (!isRecord(value)) return bad();
   const { number, title, body, url, state, labels, author } = value;
@@ -23,30 +25,34 @@ function record(value: unknown): IssueRecord {
   const names = labels.map((label: unknown) =>
     isRecord(label) && typeof label.name === 'string' ? label.name : bad(),
   );
-  return { number, title, body, url, open: state === 'OPEN', labels: names, author: author.login };
+  const open = state === 'OPEN';
+  return { ref: String(number), title, body, url, open, labels: names, author: author.login };
 }
 
 /** The GitHub adapter over the user's `gh`, always naming the repository. */
 export class GhIssueSource implements IssueSource {
+  readonly name = GITHUB.source;
   readonly #gh: GhCli;
 
   constructor(options: GhOptions) {
-    this.#gh = new GhCli(options, (message) => new IssueSourceError(message));
+    this.#gh = new GhCli(options, (message) => new InboundSourceError(message));
   }
 
-  async labelled(label: string, signal: AbortSignal): Promise<readonly number[]> {
-    const args = ['issue', 'list', '--repo', `${GITHUB.host}/${this.#gh.repo}`, '--label', label];
+  /** The open issues with the factory's label. */
+  async waiting(signal: AbortSignal): Promise<readonly InboundEvent[]> {
+    const repo = `${GITHUB.host}/${this.#gh.repo}`;
+    const args = ['issue', 'list', '--repo', repo, '--label', JOBS.label];
     const list = await this.#gh.json(
       [...args, '--state', 'open', '--limit', String(GITHUB.maxWaitingIssues), '--json', 'number'],
       signal,
     );
-    if (!Array.isArray(list)) throw new IssueSourceError('gh issue list printed no list');
+    if (!Array.isArray(list)) throw new InboundSourceError('gh issue list printed no list');
     return list.map((item: unknown) => {
       const value = isRecord(item) ? item.number : undefined;
       if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
-        throw new IssueSourceError('gh issue list printed an unknown issue number');
+        throw new InboundSourceError('gh issue list printed an unknown issue number');
       }
-      return value;
+      return { source: this.name, ref: String(value) };
     });
   }
 
@@ -60,7 +66,7 @@ export class GhIssueSource implements IssueSource {
     });
     if (isRecord(answer) && answer.status === '404') return false;
     if (isRecord(answer) && typeof answer.name === 'string') return true;
-    throw new IssueSourceError(`${what} failed`);
+    throw new InboundSourceError(`${what} failed`);
   }
 
   async addLabel(label: string, about: string, signal: AbortSignal): Promise<void> {
@@ -73,21 +79,26 @@ export class GhIssueSource implements IssueSource {
     return ['api', '--hostname', GITHUB.host, `repos/${this.#gh.repo}/labels${rest}`];
   }
 
-  async get(issue: number, signal: AbortSignal): Promise<IssueRecord> {
+  async read(ref: string, signal: AbortSignal): Promise<InboundReport> {
+    // `gh` would also take a link or a branch here.
+    if (!NUMBER.test(ref)) throw new InboundSourceError('GitHub has only issues with a number');
     const fields = 'number,title,body,url,state,labels,author';
     const repo = `${GITHUB.host}/${this.#gh.repo}`;
-    const args = ['issue', 'view', String(issue), '--repo', repo, '--json', fields];
-    const found = record(await this.#gh.json(args, signal));
+    const args = ['issue', 'view', ref, '--repo', repo, '--json', fields];
+    const found = reportOf(await this.#gh.json(args, signal));
     // Also refuses a pull request, whose link has `/pull/`.
     // GitHub names owners and repositories without regard to case.
     const prefix = `https://${GITHUB.host}/${this.#gh.repo}/issues/`.toLowerCase();
     if (!found.url.toLowerCase().startsWith(prefix)) {
-      throw new IssueSourceError('gh issue view answered for another repository or a pull request');
+      throw new InboundSourceError(
+        'gh issue view answered for another repository or a pull request',
+      );
     }
     return found;
   }
 
-  async canWrite(login: string, signal: AbortSignal): Promise<boolean> {
+  /** Whoever can write to the repository: write, maintain or admin. */
+  async mayStart(login: string, signal: AbortSignal): Promise<boolean> {
     // A bot's login (`app/…`) or anything else unusual is never a writer.
     if (!LOGIN.test(login)) return false;
     const path = `repos/${this.#gh.repo}/collaborators/${login}/permission`;

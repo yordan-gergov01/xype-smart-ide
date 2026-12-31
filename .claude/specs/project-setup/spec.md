@@ -49,4 +49,4 @@ Ctrl+C at a question stops the command. Exit code 0 only when nothing is left to
 
 ## Tests
 
-`detect-checks.test.ts` (each toolchain, `sh -n` on every script, hostile names), `cli-setup.test.ts` (each step, partial overlays, the trial's integrity check, the spend guard), the `CodeHost` and `IssueSource` contracts.
+`detect-checks.test.ts` (each toolchain, `sh -n` on every script, hostile names), `cli-setup.test.ts` (each step, partial overlays, the trial's integrity check, the spend guard), the `CodeHost`, `InboundSource` and `IssueSource` contracts.

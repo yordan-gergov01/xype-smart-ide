@@ -1,16 +1,26 @@
-import { IssueSourceError } from '#spine/errors.ts';
-import type { IssueRecord, IssueSource } from '#spine/issues.ts';
+import { InboundSourceError } from '#spine/errors.ts';
+import type { InboundEvent, InboundReport } from '#spine/inbound.ts';
+import type { IssueSource } from '#spine/issues.ts';
 
-/** The in-memory `IssueSource`: fixed issues and writers; `broken` fails every call. */
+const LABEL = 'factory';
+
+/** The in-memory `IssueSource`: fixed reports and writers; `broken` fails every call. */
 export class MemoryIssueSource implements IssueSource {
-  readonly #issues: IssueRecord[];
+  readonly name: string;
+  readonly #issues: InboundReport[];
   readonly #writers: ReadonlySet<string>;
   readonly #broken: boolean;
-  /** Calls to `labelled`, so a test can stop a watch after some polls. */
+  /** Calls to `waiting`, so a test can stop a watch after some polls. */
   polls = 0;
   readonly labels: Set<string>;
 
-  constructor(issues: readonly IssueRecord[], writers: readonly string[], broken = false) {
+  constructor(
+    issues: readonly InboundReport[],
+    writers: readonly string[],
+    broken = false,
+    name = 'github',
+  ) {
+    this.name = name;
     this.#issues = [...issues];
     this.#writers = new Set(writers);
     this.#broken = broken;
@@ -18,14 +28,16 @@ export class MemoryIssueSource implements IssueSource {
   }
 
   /** A new issue arrives between polls. */
-  add(issue: IssueRecord): void {
+  add(issue: InboundReport): void {
     this.#issues.push(issue);
   }
 
-  labelled(label: string): Promise<readonly number[]> {
+  waiting(): Promise<readonly InboundEvent[]> {
     this.polls += 1;
     return this.#answer(() =>
-      this.#issues.filter((i) => i.open && i.labels.includes(label)).map((i) => i.number),
+      this.#issues
+        .filter((i) => i.open && i.labels.includes(LABEL))
+        .map(({ ref }) => ({ source: this.name, ref })),
     );
   }
 
@@ -39,20 +51,20 @@ export class MemoryIssueSource implements IssueSource {
     });
   }
 
-  get(issue: number): Promise<IssueRecord> {
+  read(ref: string): Promise<InboundReport> {
     return this.#answer(() => {
-      const found = this.#issues.find((i) => i.number === issue);
-      if (found === undefined) throw new IssueSourceError(`no issue ${String(issue)}`);
+      const found = this.#issues.find((i) => i.ref === ref);
+      if (found === undefined) throw new InboundSourceError(`no issue ${ref}`);
       return found;
     });
   }
 
-  canWrite(login: string): Promise<boolean> {
+  mayStart(login: string): Promise<boolean> {
     return this.#answer(() => this.#writers.has(login));
   }
 
   #answer<T>(value: () => T): Promise<T> {
-    if (this.#broken) return Promise.reject(new IssueSourceError('the source is broken'));
+    if (this.#broken) return Promise.reject(new InboundSourceError('the source is broken'));
     try {
       return Promise.resolve(value());
     } catch (error) {
@@ -62,14 +74,18 @@ export class MemoryIssueSource implements IssueSource {
 }
 
 /** A labelled, open issue opened by `writer`, for tests. */
-export function sampleIssue(number: number, overrides: Partial<IssueRecord> = {}): IssueRecord {
+export function sampleIssue(
+  id: number | string,
+  overrides: Partial<InboundReport> = {},
+): InboundReport {
+  const ref = String(id);
   return {
-    number,
-    title: `Sample issue ${String(number)}`,
+    ref,
+    title: `Sample issue ${ref}`,
     body: 'Add a greeting.\n',
-    url: `https://github.com/sample/repo/issues/${String(number)}`,
+    url: `https://github.com/sample/repo/issues/${ref}`,
     open: true,
-    labels: ['factory'],
+    labels: [LABEL],
     author: 'writer',
     ...overrides,
   };

@@ -10,7 +10,7 @@ import { HubEventSink } from '#spine/hub-event-sink.ts';
 import { HubReporter } from '#spine/hub-reporter.ts';
 import { HubSender } from '#spine/hub-sender.ts';
 import { hubSettings } from '#spine/hub-settings.ts';
-import { githubRepo } from '#spine/issues.ts';
+import { githubRepo } from '#spine/github-repo.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { NO_OBSERVER, type JobObserver } from '#spine/job-observer.ts';
 

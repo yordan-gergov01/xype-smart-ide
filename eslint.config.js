@@ -28,6 +28,15 @@ const HUB_ADAPTER = {
   ],
   message: 'Only a host builds the hub adapter; use the Hub interface.',
 };
+const SOURCES = {
+  group: ['**/*-source.ts'],
+  message: 'Only cli-wiring.ts builds a source of work; use InboundSource (ADR-0065).',
+};
+// All a source may import: no agent, job, orchestrator or program of its own is in it.
+const BEYOND_A_SOURCE = {
+  regex: '^(?!(?:xype-config|#spine/(?:errors|fields|gh-cli|inbound|issues)\\.ts)$)',
+  message: 'A source only tells what waits and starts nothing (ADR-0065).',
+};
 const VSCODE_BAN = {
   name: 'vscode',
   message: 'Only src/extension imports vscode, so the rest stays testable without it.',
@@ -77,6 +86,26 @@ export default tseslint.config(
           paths: [VSCODE_BAN],
           patterns: [CROSS_FOLDER, FAKES],
         },
+      ],
+    },
+  },
+  {
+    // Sources of work and what the spine does with them stay apart (ADR-0065).
+    files: ['packages/factory-spine/src/**/*.ts'],
+    ignores: ['packages/factory-spine/src/cli-wiring.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [VSCODE_BAN], patterns: [CROSS_FOLDER, FAKES, SOURCES] },
+      ],
+    },
+  },
+  {
+    files: ['packages/factory-spine/src/**/*-source.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [VSCODE_BAN], patterns: [CROSS_FOLDER, FAKES, BEYOND_A_SOURCE] },
       ],
     },
   },

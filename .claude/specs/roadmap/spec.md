@@ -14,10 +14,10 @@ Statuses: not started, in progress, blocked, implemented, tested, merged, verifi
 | 4 | 9.6 Evaluation of the agents | not started | `scores` and `retro` in the CLI; Board, Spending and Cycle time in the dashboard | the view, a version of the instructions per run, tool calls, box and lock events; every number with its definition and source |
 | 5 | 3.8 README | not started | module READMEs | the root README |
 | 6 | Installer and the first complete real job | not started | `ide-installer.yml`; real runs so far reached the build | fresh install, upgrade, removal, one real issue to a merged pull request with its evidence |
-| 7 | 6.2 Jira | not started | the `IssueSource` seam (4.1) | the adapter, its sign-in, states and comments |
+| 7 | 6.2 Jira | not started | one contract for all sources, with GitHub behind it (roadmap 3.1, ADR-0065) | the adapter, its sign-in, states and comments |
 | 8 | 9.7 Mathematical validation | not started | property tests, CrossHair, mutation testing, semgrep (ADR-0055) | a trial with planted mistakes, then an ADR |
 | 9 | 10 Many projects and teams | not started | any project on github.com (3.7) | its scope, written before the work |
-| 10 | 6.1, 6.3, 6.4 Inbox, Slack, Sentry | not started | | one event contract for all sources, designed with slice 7 |
+| 10 | 6.1, 6.3, 6.4 Inbox, Slack, Sentry | not started | the contract for all sources (roadmap 3.1, ADR-0065) | the adapters, proposals to a person |
 | 11 | 8.3 macOS | not started | process groups for POSIX; the box needs only Docker | an audit of paths, processes, packaging; CI on macOS; a Mac to try it on |
 
 ## 2. Requirements beyond the agreed slices

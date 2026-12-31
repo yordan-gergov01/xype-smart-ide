@@ -19,14 +19,14 @@ Approved by the owner on 2026-12-30. Every one of the owner's 797 points has exa
 | 2.3 | Dashboard: agents, quality and reviews | merged (PR 84); the numbers match jobs counted by hand | 3.4a (1 to 8, 10 to 11); 3.4q (1, 5); 3.4r (1 to 5) |
 | 2.4 | Dashboard: system, filters, trends, evidence behind a number, a written definition for each score, where a poor result comes from | merged (PR 85); from a weak number to its job by clicks; no score without definition and source | 3.4; 3.4e (9 to 10, 12); 3.4s |
 | 2.5 | README for senior engineers, only what is really there | merged (PR 86); every command in it was run; an independent review looks for claims without code | 3.5 (1 to 31, 33 to 40) |
-| 2.6 | Installer under the new name: fresh, upgrade, data, Docker, update, removal | in progress; a filled-in [protocol](../installer/protocol.md) for each | 3.6 (1 to 13) |
-| 2.7 | The first complete real job, with all its evidence | a record of the whole job and of every step that needed a person | 3.1 (1); 3.6 (14 to 17); 20w |
+| 2.6 | Installer under the new name: fresh, upgrade, data, Docker, update, removal | the automatic part merged (PR 88); the checks by hand put off by the owner on 2026-12-31, no date yet; a filled-in [protocol](../installer/protocol.md) for each | 3.6 (1 to 13) |
+| 2.7 | The first complete real job, with all its evidence | after the checks by hand of 2.6; a record of the whole job and of every step that needed a person | 3.1 (1); 3.6 (14 to 17); 20w |
 
 ## Stage 3: Jira and three new agents
 
 | Slice | Content | Done when | Points |
 |---|---|---|---|
-| 3.1 | One event contract for every source | the same tests pass for each source | 3.7 (13); 3.11 (2 to 4) |
+| 3.1 | One event contract for every source | in progress; the same tests pass for each source ([spec](../inbound-events/spec.md)) | 3.7 (13); 3.11 (2 to 4) |
 | 3.2 | Jira in: sign-in, mapping, priorities, duplicates; GitHub Issues stay equal | tests with a fake Jira, then a real test project | 3.7 (1 to 2, 8 to 11) |
 | 3.3 | Jira out: states, comments, evidence, attachments, links, webhooks, retries | a cut connection or a repeated webhook does nothing twice | 3.7 (3 to 7, 12) |
 | 3.4 | Triage agent; runs no code | reports with known answers, and attempts to mislead it | 5; 5.1 (1, 4 to 5, 8 to 17) |

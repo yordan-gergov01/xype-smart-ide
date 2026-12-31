@@ -67,9 +67,10 @@ Measurement (Phase 9):
 | [0062](0062-setup-without-a-terminal.md) | Setup and sign-ins without a terminal: typed answers over the channel | Proposed | §2.1 |
 | [0063](0063-one-name.md) | One name, XYPE Factory, and the old settings come along | Proposed | §2.7, §8.1 |
 | [0064](0064-evaluation-data.md) | What the evaluation counts: numbers and fixed words, noted where they happen | Proposed | §2.8, §3.11, §5.1 |
+| [0065](0065-inbound-events.md) | One contract for every source of work: an event points, the spine reads | Proposed | §1.2, §3.11, §5.1, §5.2, §6 |
 
 Planned (written in the phase that makes the decision):
 
 | Topic | Phase |
 |---|---|
-| Webhook intake and inbox proposals (Jira, Slack, Sentry) | 6 |
+| Webhooks through the hub, and proposals from Slack and Sentry | roadmap 3.3 and 7.1 |

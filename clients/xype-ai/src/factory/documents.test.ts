@@ -17,7 +17,7 @@ const event = (name: string): Job['history'][number] => ({
   status: 'active',
 });
 const url = 'https://github.com/o/r/issues/5';
-const issue = (body: string): string => issueFile({ number: 5, title: 'Greet <b>', body, url });
+const issue = (body: string): string => issueFile({ ref: '5', title: 'Greet <b>', body, url });
 
 describe('the documents of a job', () => {
   it('shows an issue without the lines meant for agents', () => {

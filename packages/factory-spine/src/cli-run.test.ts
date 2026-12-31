@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AuthStatus } from '#spine/claude-auth.ts';
 import { main } from '#spine/cli.ts';
 import type { FactoryWiring } from '#spine/cli-run.ts';
-import { IssueSourceError } from '#spine/errors.ts';
+import { InboundSourceError } from '#spine/errors.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
 import { gitValue } from '#spine/git.ts';
 import { lstatIfAny } from '#spine/fs-paths.ts';
@@ -98,7 +98,7 @@ function wiring(options: Options): FactoryWiring {
     watch: new Map(),
     issues: (root) =>
       options.issues === undefined || root !== repo
-        ? Promise.reject(new IssueSourceError('gh was not found'))
+        ? Promise.reject(new InboundSourceError('gh was not found'))
         : Promise.resolve(options.issues),
     host: () => Promise.resolve(host),
     proposals: () => Promise.reject(new Error('unused')),
@@ -369,15 +369,15 @@ function pollingSource(
   then: (poll: number, source: MemoryIssueSource) => void,
 ): MemoryIssueSource {
   const source = new MemoryIssueSource(issues, ['writer']);
-  const labelled = source.labelled.bind(source);
-  source.labelled = (label: string) => {
+  const waiting = source.waiting.bind(source);
+  source.waiting = () => {
     try {
       then(source.polls + 1, source);
     } catch (error) {
       source.polls += 1;
       return Promise.reject(error instanceof Error ? error : new Error(String(error)));
     }
-    return labelled(label);
+    return waiting();
   };
   return source;
 }
@@ -402,6 +402,28 @@ describe('xype-factory watch', { timeout: 120_000 }, () => {
     expect(out.at(-1)).toBe('Stopped watching.');
   });
 
+  it('makes no job from another source yet, not even with the number of an issue', async () => {
+    const stop = new AbortController();
+    const source = new MemoryIssueSource(
+      [sampleIssue('ABC-12'), sampleIssue(6)],
+      ['writer'],
+      false,
+      'tracker',
+    );
+    const waiting = source.waiting.bind(source);
+    source.waiting = () => {
+      if (source.polls === 1) stop.abort();
+      return waiting();
+    };
+    expect(await cli(['watch'], { issues: source, stop })).toBe(0);
+    expect(out.filter((l) => l.includes(' skipped: '))).toEqual([
+      'issue-6 skipped: issue 6 is not from GitHub, and jobs come only from there',
+      'issue-ABC-12 skipped: issue ABC-12 is not from GitHub, and jobs come only from there',
+    ]);
+    expect(await cli(['list'])).toBe(0);
+    expect(out.at(-1)).toBe('issue-5\tintake\tactive');
+  });
+
   it('stops after five new jobs', async () => {
     runner = new FakeRunner(recordingPath('success'), fakeAgents({ intake: [SAMPLE_REJECT] }).act);
     const source = new MemoryIssueSource(
@@ -416,16 +438,16 @@ describe('xype-factory watch', { timeout: 120_000 }, () => {
   it('retries a failed poll and an issue it could not read, but gives up on a dead source', async () => {
     const stop = new AbortController();
     const source = pollingSource([sampleIssue(8)], (poll) => {
-      if (poll === 1) throw new IssueSourceError('gh issue list failed');
+      if (poll === 1) throw new InboundSourceError('gh issue list failed');
       if (poll === 4) stop.abort();
     });
-    const get = source.get.bind(source);
+    const read = source.read.bind(source);
     let reads = 0;
-    source.get = (issue: number) => {
+    source.read = (ref: string) => {
       reads += 1;
       return reads === 1
-        ? Promise.reject(new IssueSourceError('gh issue view failed'))
-        : get(issue);
+        ? Promise.reject(new InboundSourceError('gh issue view failed'))
+        : read(ref);
     };
     expect(await cli(['watch'], { issues: source, stop })).toBe(0);
     expect(
@@ -447,9 +469,9 @@ describe('xype-factory watch', { timeout: 120_000 }, () => {
       if (poll === 5) stop.abort();
     });
     let reads = 0;
-    source.get = () => {
+    source.read = () => {
       reads += 1;
-      return Promise.reject(new IssueSourceError('gh issue view failed'));
+      return Promise.reject(new InboundSourceError('gh issue view failed'));
     };
     expect(await cli(['watch'], { issues: source, stop })).toBe(0);
     expect(reads).toBe(3);
