@@ -2,7 +2,7 @@
 
 Slice 2.6 of the [roadmap](../roadmap/slices.md), points 3.6 (1 to 13). How to build, install and update: [ide-build](../../../docs/runbooks/ide-build.md).
 
-"Runner" is a fresh Windows machine in the workflow `ide-installer`; "PC" is a Windows 11 machine with 8 GB of memory that had XYPE IDE with a person's own settings. A line without a result was not tried.
+"Runner" is a fresh Windows machine in the workflow `ide-installer`; "PC" is a Windows 11 machine with 8 GB of memory that had XYPE IDE with a person's own settings. A line without a result was not tried: on 2026-12-31 the owner put the checks by hand (5, 9, 10, 11) and the first whole job (8) off until later.
 
 | # | Check | Where | Pass when | Result |
 |---|---|---|---|---|
@@ -18,8 +18,8 @@ Slice 2.6 of the [roadmap](../roadmap/slices.md), points 3.6 (1 to 13). How to b
 | 9 | Dashboard | PC | Its views open against a hub on the same machine | |
 | 10 | Errors | PC | A missing sign-in, project or hub is said in words, with a next step | |
 | 11 | Recovery | PC | A run that was cut off can be recovered from the job's page | |
-| 12 | Uninstall | Runner | Program, shortcut, registry entry and `PATH` entry are gone; settings stay | |
-| 13 | Update | Runner | The installer over the same program ends with 0 and keeps marker files in the settings folders, the shortcut and the `PATH` entry | |
+| 12 | Uninstall | Runner | Program, shortcut, registry entry and `PATH` entry are gone; settings stay | Passed 2026-12-31: run 52900862734 |
+| 13 | Update | Runner | The installer over the same program ends with 0 and keeps marker files in the settings folders, the shortcut and the `PATH` entry | Passed 2026-12-31: the same run |
 
 ## State of the PC before the upgrade (2026-12-30)
 
