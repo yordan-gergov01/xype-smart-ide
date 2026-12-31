@@ -44,7 +44,7 @@ const commandsIn = (text: string): readonly string[] =>
   text
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter((line) => line !== '' && !/^(?:#|set\s)/.test(line));
+    .filter((line) => line !== '' && !/^(?:#|set\s[^;&|]*$)/.test(line));
 
 /**
  * `checks.sh` from the commands a person typed, one per line; undefined when none does
@@ -61,9 +61,15 @@ export const typedInstall = (text: string): string => `${INSTALL_HEAD}${typed(co
 const typed = (commands: readonly string[]): string =>
   commands.map((line) => `\n(\n  ${line}\n)\n`).join('');
 
-/** Nobody has said yet how the project is checked, so no build could ever pass the gate. */
-export function isUnfilled(checks: string): boolean {
-  const template = overlayFiles().find(({ name }) => name === 'checks.sh');
-  const commands = commandsIn(checks).join('\n');
+/**
+ * Nobody has filled in the script since the pack wrote it. An unfilled `checks.sh` fails every
+ * build; an unfilled `deep-checks.sh` passes without having looked at anything.
+ */
+export function isUnfilled(
+  script: string,
+  file: 'checks.sh' | 'deep-checks.sh' = 'checks.sh',
+): boolean {
+  const template = overlayFiles().find(({ name }) => name === file);
+  const commands = commandsIn(script).join('\n');
   return commands === '' || commands === commandsIn(template?.content ?? '').join('\n');
 }

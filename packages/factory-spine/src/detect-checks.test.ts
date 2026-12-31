@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 
+import { overlayFiles } from 'factory-pack';
 import { describe, expect, it } from 'vitest';
 
 import { boxJson, dockerfileFor, dockerfileFrom, isImage } from '#spine/box-setup.ts';
@@ -305,7 +306,16 @@ describe('checks.sh', () => {
     expect(isUnfilled('')).toBe(true);
     expect(isUnfilled('#!/bin/sh\n# later\n\r\nset -eu\n')).toBe(true);
     expect(typedScript('# later\n\n')).toBeUndefined();
+    expect(isUnfilled('set -eu; npm test\n')).toBe(false);
+    expect(isUnfilled('set -e && npm test\n')).toBe(false);
     expect(isUnfilled(typedScript('zig build test') ?? '')).toBe(false);
+  });
+
+  it('knows the template of the deep checks from filled in ones', () => {
+    const text = overlayFiles().find(({ name }) => name === 'deep-checks.sh')?.content ?? '';
+    expect(isUnfilled(text, 'deep-checks.sh')).toBe(true);
+    expect(isUnfilled(text.replaceAll('\n', '\r\n'), 'deep-checks.sh')).toBe(true);
+    expect(isUnfilled(`${text}npx stryker run\n`, 'deep-checks.sh')).toBe(false);
   });
 
   it.runIf(shell !== undefined)('stops at the first command that fails', () => {

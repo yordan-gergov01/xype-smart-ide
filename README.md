@@ -186,7 +186,7 @@ Every box also has `list`, `show`, `search`, `remove`, `move` and `install`. The
 
 ## Checks, review and risk
 
-**The gate** runs the base commit's `install.sh` and `checks.sh` on the job's commit in a new box. Only exit code 0 within the timeout passes; no agent's claim counts. A failure goes back to the builder with the log, until one of the stops [above](#life-of-a-job). When the rules put the change in the medium or high band, `deep-checks.sh` runs too, if the project has one.
+**The gate** runs the base commit's `install.sh` and `checks.sh` on the job's commit in a new box. Only exit code 0 within the timeout passes; no agent's claim counts. A failure goes back to the builder with the log, until one of the stops [above](#life-of-a-job). When the rules put the change in the medium or high band, `deep-checks.sh` runs too, if the project has filled it in; if not, the pull request says so.
 
 **The risk band** starts with rules, not with a model. The highest of these wins:
 
@@ -404,7 +404,6 @@ More: [new-project.md](docs/runbooks/new-project.md), [factory-panel.md](docs/ru
 - **github.com only.** No GitHub Enterprise, GitLab or Bitbucket.
 - **Reach** is counted for JavaScript, TypeScript and Python only, by reading import lines and not with a compiler; dynamic uses are missed.
 - **Long changes.** Reviewers get the first 200 KiB of a diff; the pull request says when it was cut.
-- **Deep checks** pass until a project fills in `deep-checks.sh`, and the pull request then still says that they passed.
 - **Checks need a Linux container.** Projects that can be built only on Windows or macOS are not supported, and neither are checks that need Docker or a database server of their own.
 - **The installer is unsigned** and there is no update service.
 - **The hub is meant for a trusted network**: local certificates, no encryption at rest, clients created by an admin on the command line.
