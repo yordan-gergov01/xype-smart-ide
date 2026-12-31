@@ -375,7 +375,7 @@ Files have at most 500 lines, functions 50 lines and a complexity of 10; the lim
 |---|---|---|
 | `ci` | every pull request and push to `master`; weekly dependency scan | the checks above, integration tests, the real box, commit messages, secret scan, workflow lint, dependency scan, SBOM on `master`. All on Linux. On a pull request the tests of the hub and of the box, and the dependency scan, run only when files they depend on changed. `ci-ok` is the one required check |
 | `deep-checks` | weekly, by hand | mutation testing (Stryker, mutmut), CrossHair, semgrep |
-| `ide-installer` | by hand | builds the installer, installs it on a second machine over the old name, starts it, checks the extensions |
+| `ide-installer` | by hand | builds the installer, installs it on a second machine over the old name, starts it, checks the extensions, updates and removes it |
 
 There is no continuous deployment: nothing is released or deployed by a workflow. For a pull request of the factory itself, `ci` also requires the status `factory/evidence` on its head commit.
 

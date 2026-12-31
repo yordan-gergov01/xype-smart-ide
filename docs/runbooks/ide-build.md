@@ -10,7 +10,7 @@ The installer comes from the GitHub workflow `ide-installer`; nobody builds it b
    gh workflow run ide-installer.yml --ref master
    ```
 
-2. It takes about 20 minutes. `build` makes the installer; `smoke` installs it on a second, fresh machine, starts it and checks that both XYPE extensions are active and that the Factory is first in the activity bar.
+2. It takes about 20 minutes. `build` makes the installer; `smoke` installs it on a second, fresh machine, starts it and checks that both XYPE extensions are active and that the Factory is first in the activity bar. Then it installs the program over itself and removes it, and checks that marker files in the folders of the settings and extensions stay. What was tried by hand is in the [protocol](../../.claude/specs/installer/protocol.md).
 3. Artifacts, kept 14 days: `xype-factory-installer` (the installer and `SHA256SUMS`) and `xype-factory-smoke` (install log, IDE logs, `home.png`).
 
 If `smoke` fails, open `home.png` and `logs/**/exthost.log` before you change anything.

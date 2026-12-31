@@ -133,13 +133,30 @@ jobs:
           & "$env:IDE_WORK\app\bin\xype.cmd" @folders --install-extension EditorConfig.EditorConfig
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if (-not (Get-ChildItem "$env:IDE_WORK\ext" -Filter 'editorconfig.editorconfig-*')) { throw 'Not installed' }
+      # An update is the next installer over the program: there is no update service (ADR-0048).
+      - name: Install over itself
+        run: |
+          $options = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/MERGETASKS=!runcode',
+            "/DIR=$env:IDE_WORK\app", "/LOG=$env:IDE_WORK\smoke\update.log"
+          $setup = Start-Process "$env:IDE_WORK\out\$env:INSTALLER" $options -Wait -PassThru
+          if ($setup.ExitCode) { throw "Setup ended with $($setup.ExitCode)" }
+          node fork/scripts/upgrade-check.mjs --verify --app "$env:IDE_WORK\app"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Uninstall
+        run: |
+          $options = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
+            "/LOG=$env:IDE_WORK\smoke\uninstall.log"
+          $setup = Start-Process "$env:IDE_WORK\app\unins000.exe" $options -Wait -PassThru
+          if ($setup.ExitCode) { throw "The uninstaller ended with $($setup.ExitCode)" }
+          node fork/scripts/upgrade-check.mjs --removed --app "$env:IDE_WORK\app"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: xype-factory-smoke
           path: |
             D:\ide\blocked.log
-            D:\ide\smoke\install.log
+            D:\ide\smoke\*.log
             D:\ide\smoke\home.png
             D:\ide\smoke\logs
           retention-days: 14

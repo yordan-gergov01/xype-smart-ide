@@ -4,6 +4,8 @@
 //     expects that nothing was installed and nothing moved
 //   node fork/scripts/upgrade-check.mjs --verify --app <folder>
 //     after an installation: everything is under the new name and nothing under the old one
+//   node fork/scripts/upgrade-check.mjs --removed --app <folder>
+//     after the uninstaller: the program is gone, and the person's folders are still there
 
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -37,6 +39,9 @@ function oldFiles(app) {
   ];
 }
 
+const shortcut = path.join(menu, product.nameLong, `${product.nameLong}.lnk`);
+const uninstallKey = `${UNINSTALL}\\${product.win32x64UserAppId.slice(1)}_is1`;
+
 const OLD_KEYS = [
   `${CLASSES}\\XYPEIDE.ts`,
   `${CLASSES}\\XYPEIDESourceFile`,
@@ -61,13 +66,12 @@ function leaveOldProgram(app) {
   }
   for (const { from } of folders) writeMark(path.join(from, MARK));
   for (const file of oldFiles(app)) writeMark(file);
-  const uninstall = `${UNINSTALL}\\${product.win32x64UserAppId.slice(1)}_is1`;
   const written = [
     ...OLD_KEYS.map((key) => reg('add', key, '/f')),
     reg('add', ...OLD_VALUE, '/f'),
     // What makes Setup see an upgrade and offer the old Start menu folder again.
-    reg('add', uninstall, '/v', 'Inno Setup: App Path', '/d', app, '/f'),
-    reg('add', uninstall, '/v', 'Inno Setup: Icon Group', '/d', OLD_GROUP, '/f'),
+    reg('add', uninstallKey, '/v', 'Inno Setup: App Path', '/d', app, '/f'),
+    reg('add', uninstallKey, '/v', 'Inno Setup: Icon Group', '/d', OLD_GROUP, '/f'),
   ];
   if (written.includes(false)) throw new Error('Could not write the registry');
 }
@@ -105,12 +109,38 @@ function checkBlocked(installer, app, logFile) {
   log('A setup that cannot move the settings installs nothing.');
 }
 
-/** @param {string} app */
-function verify(app) {
+/** Stops when a folder of the person did not come through with what was in it. */
+function checkKept() {
   const lost = folders.filter(({ from, to }) => {
     const file = path.join(to, MARK);
     return !existsSync(file) || readFileSync(file, 'utf8') !== path.basename(from);
   });
+  if (lost.length > 0) throw new Error(`Not kept: ${lost.map(({ to }) => to).join(', ')}`);
+}
+
+/**
+ * What Windows knows of the program: all of it after an installation, nothing after its removal.
+ *
+ * @param {string} app
+ * @returns {Map<string, boolean>}
+ */
+function tracesOf(app) {
+  const bin = path.join(app, 'bin');
+  const found = spawnSync('reg.exe', ['query', 'HKCU\\Environment', '/v', 'Path'], {
+    encoding: 'utf8',
+  });
+  if (found.status !== 0) throw new Error('Could not read the PATH');
+  const files = [path.join(app, `${product.nameShort}.exe`), path.join(bin, 'xype.cmd'), shortcut];
+  return new Map([
+    ...files.map((file) => /** @type {const} */ ([file, existsSync(file)])),
+    [uninstallKey, reg('query', uninstallKey)],
+    [`${bin} in the PATH`, found.stdout.toLowerCase().includes(bin.toLowerCase())],
+  ]);
+}
+
+/** @param {string} app */
+function verify(app) {
+  checkKept();
   const left = [
     ...[...folders.map(({ from }) => from), ...oldFiles(app), path.join(menu, OLD_GROUP)].filter(
       (file) => existsSync(file),
@@ -118,17 +148,25 @@ function verify(app) {
     ...OLD_KEYS.filter((key) => reg('query', key)),
     ...(reg('query', ...OLD_VALUE) ? ['XYPEIDE.ts in .ts'] : []),
   ];
-  const shortcut = path.join(menu, product.nameLong, `${product.nameLong}.lnk`);
-  if (!existsSync(shortcut)) throw new Error(`No ${shortcut}`);
-  if (lost.length > 0) throw new Error(`Not moved: ${lost.map(({ to }) => to).join(', ')}`);
+  const missing = [...tracesOf(app)].filter(([, there]) => !there).map(([what]) => what);
+  if (missing.length > 0) throw new Error(`Missing: ${missing.join(', ')}`);
   if (left.length > 0) throw new Error(`Still there: ${left.join(', ')}`);
   log(`${product.nameLong} took over the old settings; nothing of the old name is left.`);
+}
+
+/** @param {string} app */
+function checkRemoved(app) {
+  checkKept();
+  const left = [...tracesOf(app)].filter(([, there]) => there).map(([what]) => what);
+  if (left.length > 0) throw new Error(`Still there: ${left.join(', ')}`);
+  log(`${product.nameLong} is gone; the person's settings and extensions are kept.`);
 }
 
 const { values } = parseArgs({
   options: {
     blocked: { type: 'boolean', default: false },
     verify: { type: 'boolean', default: false },
+    removed: { type: 'boolean', default: false },
     installer: { type: 'string' },
     app: { type: 'string' },
     log: { type: 'string' },
@@ -136,9 +174,10 @@ const { values } = parseArgs({
 });
 // It writes to the profile and the registry of whoever runs it.
 if (!process.env['GITHUB_ACTIONS']) throw new Error('Only for a CI runner.');
-if (!values.app || values.blocked === values.verify) {
-  throw new Error('Pass --app and either --blocked or --verify.');
+if (!values.app || [values.blocked, values.verify, values.removed].filter(Boolean).length !== 1) {
+  throw new Error('Pass --app and one of --blocked, --verify or --removed.');
 }
 if (values.verify) verify(values.app);
+else if (values.removed) checkRemoved(values.app);
 else if (values.installer && values.log) checkBlocked(values.installer, values.app, values.log);
 else throw new Error('Pass --installer <exe> and --log <file>.');
