@@ -105,7 +105,7 @@ interface Common {
   event_id: string; // UUID, the same on every retry of this event
   job: {
     repository: string; // GitHub owner/name in LOWERCASE
-    issue: number;
+    issue: number | string; // a GitHub number, or a Jira key like ABC-12; its `issue_url` is null
     created_at: string; // job.json createdAt; part of the job's identity
   };
   at: string; // ISO 8601 with an offset (Date.toISOString())
@@ -402,7 +402,7 @@ interface JobStore {
 }
 ```
 
-Every method refuses an id other than `issue-<n>` (`InvalidJobIdError`) before it touches storage. `Spine.send(id, event)` is `update` with the transition table (`applyEvent`).
+Every method refuses an id other than `issue-<n>` and `jira-<key>` (`InvalidJobIdError`) before it touches storage. `Spine.send(id, event)` is `update` with the transition table (`applyEvent`).
 
 ## issues and inbound events (ADR-0042, ADR-0065)
 
@@ -422,6 +422,9 @@ interface InboundReport {
   readonly open: boolean;
   readonly labels: readonly string[];
   readonly author: string; // the account that wrote it
+  readonly type?: string;
+  readonly priority?: string;
+  readonly duplicateOf?: string; // the ref of the original
 }
 
 interface InboundSource {
@@ -438,13 +441,23 @@ interface IssueSource extends InboundSource {
   addLabel(label: string, about: string, signal: AbortSignal): Promise<void>; // only `setup`, after a yes
 }
 
-type Issue = Pick<InboundReport, 'ref' | 'title' | 'body' | 'url'>; // admitted
+interface TicketSource extends InboundSource {
+  // Jira: a person picks a ticket and reads it (ADR-0066)
+  tickets(signal: AbortSignal): Promise<readonly WaitingTicket[]>; // ref, title, priority
+  check(signal: AbortSignal): Promise<{ readonly limited: boolean }>; // fails when it cannot read here; limited: a token with scopes
+}
+
+type Issue = Pick<InboundReport, 'ref' | 'title' | 'body' | 'url'> &
+  Partial<Pick<InboundReport, 'labels' | 'type' | 'priority'>>;
+
+// fit to work on; says nothing about who wrote it
+function readIssue(source: InboundSource, ref: string, signal: AbortSignal): Promise<InboundReport>;
 
 function admitIssue(source: InboundSource, ref: string, signal: AbortSignal): Promise<Issue>;
 function issueFile(issue: Issue, nonce?: string): string; // issue.md with the issue block
 ```
 
-`waitingAt(source, signal)` (inside the spine) checks the form of each event and gives each once, in order. `admitIssue` refuses (`IssueRefusedError`) an issue that is closed, lacks the `factory` label, is longer than `INBOUND` allows (GitHub's own sizes), has no usable https link, or was opened by someone who may not start work. `GhIssueSource({ executable, repo, env })` runs `gh` by absolute path without a shell, in an empty temporary folder, always naming the host (`--repo github.com/owner/name`, `api --hostname github.com`; the repository from the project's `origin` on github.com), without `GH_HOST` and `GH_REPO`, and refuses an answer whose link is not an issue of that repository; errors name the command only. Every adapter passes `src/testing/inbound-source-contract.ts`, a tracker also `issue-source-contract.ts`.
+`waitingAt(source, signal)` (inside the spine) checks the form of each event and gives each once, in the source's order. `readIssue` refuses (`IssueRefusedError`) an issue that is closed, lacks the `factory` label, is longer than `INBOUND` allows (GitHub's own sizes), has no usable https link or is marked as a duplicate; `admitIssue` also one opened by someone who may not start work. `GhIssueSource({ executable, repo, env })` runs `gh` by absolute path without a shell, in an empty temporary folder, always naming the host (`--repo github.com/owner/name`, `api --hostname github.com`; the repository from the project's `origin` on github.com), without `GH_HOST` and `GH_REPO`, and refuses an answer whose link is not an issue of that repository; errors name the command only. Every adapter passes `src/testing/inbound-source-contract.ts`, a tracker also `issue-source-contract.ts`.
 
 ## events (ADR-0053, slice 5.2)
 

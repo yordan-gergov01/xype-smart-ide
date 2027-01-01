@@ -38,7 +38,7 @@ export class GhIssueSource implements IssueSource {
     this.#gh = new GhCli(options, (message) => new InboundSourceError(message));
   }
 
-  /** The open issues with the factory's label. */
+  /** The open issues with the factory's label, the oldest first. */
   async waiting(signal: AbortSignal): Promise<readonly InboundEvent[]> {
     const repo = `${GITHUB.host}/${this.#gh.repo}`;
     const args = ['issue', 'list', '--repo', repo, '--label', JOBS.label];
@@ -47,13 +47,14 @@ export class GhIssueSource implements IssueSource {
       signal,
     );
     if (!Array.isArray(list)) throw new InboundSourceError('gh issue list printed no list');
-    return list.map((item: unknown) => {
+    const numbers = list.map((item: unknown) => {
       const value = isRecord(item) ? item.number : undefined;
       if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
         throw new InboundSourceError('gh issue list printed an unknown issue number');
       }
-      return { source: this.name, ref: String(value) };
+      return value;
     });
+    return numbers.sort((a, b) => a - b).map((n) => ({ source: this.name, ref: String(n) }));
   }
 
   async hasLabel(label: string, signal: AbortSignal): Promise<boolean> {

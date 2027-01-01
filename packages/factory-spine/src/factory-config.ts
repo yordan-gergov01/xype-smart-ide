@@ -71,6 +71,14 @@ export interface JobLimits {
   readonly maxCorrections: number;
 }
 
+/** The Jira project this project works for. Whose sign-in is used is not in the file. */
+export interface JiraPlace {
+  /** An address like `https://acme.atlassian.net`. */
+  readonly site: string;
+  /** The `ABC` of `ABC-12`. */
+  readonly project: string;
+}
+
 /** A project's `.factory/config.json`, validated. */
 export interface FactoryConfig {
   readonly pack: string;
@@ -84,6 +92,8 @@ export interface FactoryConfig {
   readonly explore: ExploreConfig | undefined;
   /** Undefined when the project does not want proposals from its own jobs. */
   readonly retro: RetroConfig | undefined;
+  /** Undefined when the project's work comes from GitHub alone. */
+  readonly jira: JiraPlace | undefined;
 }
 
 /** The model and caps an agent runs with. */
@@ -270,6 +280,29 @@ function retroOf(value: unknown): RetroConfig | undefined {
   };
 }
 
+/** Atlassian's own addresses only: a person's sign-in goes there. */
+const SITE = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.atlassian\.net$/;
+const PROJECT_KEY = /^[A-Z][A-Z0-9_]{1,19}$/;
+
+export const isJiraSite = (value: unknown): value is string =>
+  typeof value === 'string' && SITE.test(value);
+export const isJiraProject = (value: unknown): value is string =>
+  typeof value === 'string' && PROJECT_KEY.test(value);
+
+function jiraPlace(value: unknown): JiraPlace {
+  if (!isRecord(value) || !onlyKeys(value, ['site', 'project'])) {
+    fail('jira must have the fields site and project');
+  }
+  const { site, project } = value;
+  if (!isJiraSite(site)) {
+    fail('jira.site must be an address like https://acme.atlassian.net');
+  }
+  if (!isJiraProject(project)) {
+    fail('jira.project must be the key of a Jira project, like ABC');
+  }
+  return { site, project };
+}
+
 const JOB_KEYS = ['max_turns', 'max_budget_usd', 'max_minutes', 'max_corrections'];
 
 /** A config from before there were limits for a whole job has no such block. */
@@ -294,6 +327,7 @@ const KEYS = [
   'verify',
   'explore',
   'retro',
+  'jira',
 ];
 
 /** Validates `.factory/config.json`; errors name the problem, never the file's content. */
@@ -319,5 +353,6 @@ export function parseFactoryConfig(text: string): FactoryConfig {
     verify,
     explore: exploreOf(value.explore, verify),
     retro: retroOf(value.retro),
+    jira: value.jira === undefined ? undefined : jiraPlace(value.jira),
   };
 }

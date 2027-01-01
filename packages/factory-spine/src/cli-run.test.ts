@@ -417,8 +417,8 @@ describe('xype-factory watch', { timeout: 120_000 }, () => {
     };
     expect(await cli(['watch'], { issues: source, stop })).toBe(0);
     expect(out.filter((l) => l.includes(' skipped: '))).toEqual([
-      'issue-6 skipped: issue 6 is not from GitHub, and jobs come only from there',
-      'issue-ABC-12 skipped: issue ABC-12 is not from GitHub, and jobs come only from there',
+      'issue-ABC-12 skipped: issue ABC-12 is neither from GitHub nor from Jira',
+      'issue-6 skipped: issue 6 is neither from GitHub nor from Jira',
     ]);
     expect(await cli(['list'])).toBe(0);
     expect(out.at(-1)).toBe('issue-5\tintake\tactive');

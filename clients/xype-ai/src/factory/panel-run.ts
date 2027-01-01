@@ -54,8 +54,10 @@ function hear(person: PanelPerson, tell: (message: FromPanel) => void) {
     person.say(text);
   };
   const message = (heard: unknown): void => {
-    const { say: text, ask, id, as, code } = heard as Readonly<Record<string, unknown>>;
+    const { say: text, show, ask, id, as, code } = heard as Readonly<Record<string, unknown>>;
     if (typeof text === 'string') say(text);
+    // Stands with the question only: the output is kept in a file.
+    if (typeof show === 'string') said.push(show);
     if (typeof code === 'string' && GITHUB_CODE.test(code)) person.showCode(code);
     if (typeof ask !== 'string' || typeof id !== 'number') return;
     const before = said;

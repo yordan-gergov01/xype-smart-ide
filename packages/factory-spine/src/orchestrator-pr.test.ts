@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { parsePull } from '#spine/code-host.ts';
 import { CodeHostError, FactoryError } from '#spine/errors.ts';
 import { gitValue } from '#spine/git.ts';
-import { requestSpecChanges } from '#spine/owner-decisions.ts';
+import { approveSpec, requestSpecChanges, specToApprove } from '#spine/owner-decisions.ts';
 import { sampleAnswers, SAMPLE_CHANGES, SAMPLE_SPEC } from '#spine/testing/fake-agents.ts';
 import { commitFiles } from '#spine/testing/git-repo.ts';
 import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
@@ -175,6 +175,23 @@ describe('the pull request stage', { timeout: 120_000 }, () => {
     expect(body).toContain('### security F1 (major): sample finding');
     expect(body).toContain('**high** (rules: medium)');
     expect(body).toContain('The final band is high because a security finding is contested.');
+  });
+
+  it('names the ticket of a job from Jira, and nowhere its site', async () => {
+    const spec = SAMPLE_SPEC.replace('sample change', 'greet as acme.atlassian.net does');
+    const { orchestrator, host } = await factory({ answers: { 'spec-writer': [spec] } });
+    const id = 'jira-abc-12';
+    await spine.create('ABC-12');
+    await orchestrator.run(id, live());
+    await approveSpec(spine, folder, id, await specToApprove(spine, folder, id));
+    expect((await orchestrator.run(id, live())).stage).toBe('merge');
+    const [pull] = host.pulls;
+    expect(pull?.title).toBe('feat: greet as [jira] does');
+    expect(pull?.body).toContain('Ticket: ABC-12');
+    const head = host.branches.get(`factory/${id}`) ?? '';
+    const message = await gitValue(repo, ['log', '-1', '--format=%B', head]);
+    expect(message).toContain('Refs: ABC-12');
+    expect(`${pull?.body ?? ''}${message}`).not.toContain('atlassian');
   });
 
   it('replaces its own branch and pull request after the person sends the work back', async () => {

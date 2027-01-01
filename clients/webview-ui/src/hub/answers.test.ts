@@ -49,10 +49,17 @@ test('the band of the rules counts until the risk is assessed', () => {
   expect(board.columns[0]?.jobs[0]?.band).toBe('medium');
 });
 
+test('a Jira ticket comes with its name alone', () => {
+  const board = readBoard(boardWith({ issue: 'ABC-12', issue_url: null }));
+  expect(board.columns[0]?.jobs[0]?.issue).toEqual({ key: 'ABC-12' });
+});
+
 describe('a job is refused', () => {
   test.each([
     ['a link to another host', { issue_url: 'https://github.com.evil.example/acme/shop/issues/3' }],
     ['a script link', { issue_url: 'javascript:alert(1)' }],
+    ['a Jira ticket with a link', { issue: 'ABC-12' }],
+    ['a ticket with words', { issue: 'Fix the login', issue_url: null }],
     ['a plain http link', { pr_url: 'http://github.com/acme/shop/pull/52' }],
     ['a link to another repository', { pr_url: 'https://github.com/acme/other/pull/52' }],
     ['a missing link', { pr_url: null }],

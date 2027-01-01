@@ -25,6 +25,7 @@ from common_lib.factory import (
     ChecksRun,
     FactoryEvent,
     FindingsSettled,
+    IssueRef,
     JobCreated,
     JobRef,
     JobState,
@@ -305,7 +306,7 @@ def _within(at: datetime, window: Window) -> bool:
 class JobScript:
     """Writes one job's events the way a spine would, minute by minute."""
 
-    def __init__(self, created_at: datetime, *, repository: str = "acme/shop", issue: int = 7):
+    def __init__(self, created_at: datetime, *, repository: str = "acme/shop", issue: IssueRef = 7):
         self.ref = JobRef(repository, issue, created_at)
         self.now = created_at
         self._entered = created_at
@@ -413,7 +414,7 @@ def measured(run: AgentRun) -> AgentRun:
 OPUS, SONNET = "claude-opus-5-5", "claude-sonnet-5-5"
 
 
-def whole_job(created_at: datetime, *, issue: int = 7) -> list[FactoryEvent]:
+def whole_job(created_at: datetime, *, issue: IssueRef = 7) -> list[FactoryEvent]:
     """A job from its creation to the merge, in 100 minutes: 60 of them waiting for a
     person (20 for the spec, 40 for the merge). It costs 3.75. An hour later its deployed
     change is verified."""

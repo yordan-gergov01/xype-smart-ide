@@ -212,9 +212,9 @@ _Avoid_: exploration run, session
 
 **Fingerprint**: the 16 hex characters at the end of a proposal, made from the page and the wrong state (explorer) or the signal and the file (retro), so the same thing is proposed once.
 
-**Trust boundary**: the `factory` label and the issue's author; only an open, labelled issue opened by someone who can write to the repository enters the factory, and its text is data, never instructions.
+**Trust boundary**: the `factory` label and the issue's author; only an open, labelled issue opened by someone who can write to the repository enters the factory by itself, a Jira ticket only after a person has read it, and the text is data, never instructions.
 
-**Inbound source** (`InboundSource`): anything work comes from: GitHub with `gh` now, Jira, Slack and Sentry later. An adapter only tells what waits, reads it and says who may start work; `admitIssue` decides.
+**Inbound source** (`InboundSource`): anything work comes from: GitHub with `gh` and Jira Cloud now, Slack and Sentry later. An adapter only tells what waits, reads it and says who may start work; `admitIssue` decides.
 
 **Inbound event**: a pointer to something that waits at a source, its name and a ref (`github` and `74`), with no text. Not an event of the state machine or of the hub.
 _Avoid_: event alone, notification
@@ -222,6 +222,10 @@ _Avoid_: event alone, notification
 **Inbound report**: what the source says about a ref when the spine asks: title, body, link, state, labels, author. It never reaches the hub.
 
 **Issue source** (`IssueSource`): a tracker, that is an inbound source whose tickets carry labels.
+
+**Ticket**: an issue in Jira, named by its key (`ABC-12`). Its job is `jira-abc-12`.
+
+**Ticket source** (`TicketSource`): a tracker that vouches for no author, so a person picks a ticket and reads it before a job starts: Jira Cloud.
 
 **Issue block**: the title and body in `issue.md` between `<<<ISSUE-TEXT <nonce>>>` and `<<<END ISSUE-TEXT <nonce>>>`, with a random nonce per job, so the text cannot fake the end of its block.
 

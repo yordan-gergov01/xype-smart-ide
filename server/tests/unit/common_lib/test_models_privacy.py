@@ -20,6 +20,7 @@ REVIEWED_TEXT_COLUMNS = {
     "users.client_secret_hash": "peppered HMAC-SHA256 of a random secret (ADR-0014)",
     # The run store (ADR-0047). A CHECK holds every one of them to its words or pattern.
     "projects.repository": "GitHub owner/name, lowercase (CHECK pattern: no spaces)",
+    "jobs.issue": "a GitHub number or a Jira key such as ABC-12: an id (CHECK pattern)",
     "jobs.stage": "enum (CHECK)",
     "jobs.status": "enum (CHECK)",
     "jobs.rule_band": "enum (CHECK)",

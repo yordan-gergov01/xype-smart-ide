@@ -159,7 +159,8 @@ function checkedParts({ coverage, testFiles, noTests, job }: Evidence): string {
 export function evidenceBody(evidence: Evidence): string {
   const { job, baseSha, published } = evidence;
   const parts = [
-    `Closes #${String(job.issue)}`,
+    // A key says enough to those who may see the ticket; its address names their company.
+    typeof job.issue === 'number' ? `Closes #${String(job.issue)}` : `Ticket: ${job.issue}`,
     `Made by the XYPE factory as job \`${job.id}\`. Text in code blocks was written by agents.`,
     `## Before you merge\n\n${WHO_DECIDES[job.riskBand]}\n\n${toDecide(evidence)}`,
     `## Read first\n\nThe spine lists the changed files with a risk rule of their own and those ` +

@@ -1,8 +1,10 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { GITHUB, JOBS, WATCH } from 'xype-config';
+import { GITHUB, JIRA, JOBS, WATCH } from 'xype-config';
 
 import { assertSubscription } from '#spine/claude-auth.ts';
+import { needsPerson } from '#spine/cli-agent.ts';
+import { jiraTickets } from '#spine/cli-jira.ts';
 import { requirePublishedBase } from '#spine/code-host.ts';
 import {
   claudeOf,
@@ -11,48 +13,109 @@ import {
   runPlan,
   type FactoryCommand,
 } from '#spine/cli-run.ts';
-import { FactoryError, IssueRefusedError, InboundSourceError } from '#spine/errors.ts';
+import {
+  FactoryError,
+  InboundSourceError,
+  IssueRefusedError,
+  JobExistsError,
+} from '#spine/errors.ts';
 import { eventKey, waitingAt, type InboundEvent, type InboundSource } from '#spine/inbound.ts';
-import { admitIssue, issueFile } from '#spine/issues.ts';
+import { admitIssue, issueFile, readIssue, type Issue } from '#spine/issues.ts';
 import { JobFolder } from '#spine/job-folder.ts';
-import type { Job } from '#spine/job.ts';
+import { issueTitle } from '#spine/job-view.ts';
+import { isJiraKey, jobIdFor, type IssueRef, type Job } from '#spine/job.ts';
 import { assertNothingRuns } from '#spine/owner-decisions.ts';
 import type { Orchestrator } from '#spine/orchestrator.ts';
+import { readable } from '#spine/printable.ts';
 
-/** The event a job began with: jobs are numbered like the issues of GitHub. */
-const beganWith = (issue: number): InboundEvent => ({ source: GITHUB.source, ref: String(issue) });
+/** The event a job began with: a number is GitHub's, a key is Jira's. */
+const beganWith = (issue: IssueRef): InboundEvent => ({
+  source: typeof issue === 'number' ? GITHUB.source : JIRA.source,
+  ref: String(issue),
+});
 
-/**
- * The number of the job for an event. Only here is a ref turned into a job, and only for
- * GitHub: the same number at another source would be another job's folder and branch.
- */
-function jobNumber(event: InboundEvent): number {
-  const issue = Number(event.ref);
-  if (!Number.isSafeInteger(issue) || eventKey(beganWith(issue)) !== eventKey(event)) {
-    throw new IssueRefusedError(
-      `issue ${event.ref} is not from GitHub, and jobs come only from there`,
-    );
+/** What the job for an event is about. Only here is a ref turned into a job. */
+function issueOf(event: InboundEvent): IssueRef {
+  const issue = isJiraKey(event.ref) ? event.ref : Number(event.ref);
+  const usable = typeof issue === 'string' || Number.isSafeInteger(issue);
+  // The number 6 of any other source would be the folder and the branch of GitHub's issue 6.
+  if (!usable || eventKey(beganWith(issue)) !== eventKey(event)) {
+    throw new IssueRefusedError(`issue ${event.ref} is neither from GitHub nor from Jira`);
   }
   return issue;
 }
 
-/**
- * A job for an issue the source admits: open, labelled `factory`, opened by a writer. Its
- * text is fetched once, here, into `issue.md`; later edits at the source never reach the job.
- */
-async function jobFor(source: InboundSource, ref: string, command: FactoryCommand): Promise<Job> {
-  const issue = jobNumber({ source: source.name, ref });
-  const text = issueFile(await admitIssue(source, ref, command.wiring.signal));
+const folded = (title: string): string =>
+  title
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/** An open job about something of the same title: the same work may have come in twice. */
+async function twinOf({ title }: Issue, command: FactoryCommand): Promise<string | undefined> {
+  const folder = new JobFolder(command.root);
+  const wanted = folded(title);
+  for (const { id, status } of await command.spine.list()) {
+    if (status === 'done' || status === 'rejected') continue;
+    const theirs = issueTitle((await folder.read(id, 'issue.md')) ?? '');
+    if (wanted !== '' && theirs !== undefined && folded(theirs) === wanted) return id;
+  }
+  return undefined;
+}
+
+/** The job for a text that may start one; later edits at the source never reach it. */
+async function begin(event: InboundEvent, text: string, command: FactoryCommand): Promise<Job> {
   const folder = new JobFolder(command.root);
   await assertNothingRuns(command.spine, folder);
-  const job = await command.spine.create(issue);
+  const job = await command.spine.create(issueOf(event));
   await folder.write(job.id, 'issue.md', text);
   return job;
 }
 
-/** `create <issue>` with the project's issue source. */
-export async function createFromIssue(issue: number, command: FactoryCommand): Promise<Job> {
-  return jobFor(await command.wiring.issues(command.root), String(issue), command);
+/** Says when the same work may have come in twice; the person decides. */
+async function tellTwin(issue: Issue, command: FactoryCommand): Promise<void> {
+  const twin = await twinOf(issue, command);
+  if (twin !== undefined) command.out(`${twin}, still open, has the same title.`);
+}
+
+/**
+ * A job from Jira. The source vouches for no author, so the person reads the text agents will
+ * get, with everything in it that would not show, and starts the job with their yes (ADR-0066).
+ */
+async function createFromTicket(ref: string, command: FactoryCommand): Promise<Job | undefined> {
+  const { spine, wiring, out } = command;
+  needsPerson(command, 'create for a Jira ticket');
+  const id = jobIdFor(ref);
+  if ((await spine.list()).some((job) => job.id === id)) throw new JobExistsError(id);
+  const source = await jiraTickets(command);
+  const issue = await readIssue(source, ref, wiring.signal);
+  const text = issueFile(issue);
+  out(`Read ${ref} to its end: agents will work from it, and anyone who can edit it may have`);
+  out('written it. What they make of it, the approved spec too, goes into the pull request.');
+  (wiring.show ?? out)(readable(text));
+  await tellTwin(issue, command);
+  if (!(await wiring.confirm(`Start a job from ${ref} as you just read it? [y/N] `))) {
+    out('No job was started.');
+    return undefined;
+  }
+  return begin({ source: source.name, ref }, text, command);
+}
+
+/**
+ * `create <issue>`: a number is an issue of GitHub, open, labelled `factory` and opened by a
+ * writer; a key is a ticket of the project's Jira. Undefined when the person said no.
+ */
+export async function createFromIssue(
+  ref: IssueRef,
+  command: FactoryCommand,
+): Promise<Job | undefined> {
+  if (typeof ref === 'string') return createFromTicket(ref, command);
+  const source = await command.wiring.issues(command.root);
+  const event = { source: source.name, ref: String(ref) };
+  const issue = await admitIssue(source, event.ref, command.wiring.signal);
+  await tellTwin(issue, command);
+  return begin(event, issueFile(issue), command);
 }
 
 interface Watch {
@@ -74,7 +137,15 @@ async function newJob(watch: Watch, event: InboundEvent): Promise<Job | undefine
   const { command } = watch;
   const key = eventKey(event);
   try {
-    return await jobFor(watch.source, event.ref, command);
+    issueOf(event);
+    const issue = await admitIssue(watch.source, event.ref, command.wiring.signal);
+    const twin = await twinOf(issue, command);
+    if (twin !== undefined) {
+      throw new IssueRefusedError(
+        `${twin}, still open, has the same title; if it is other work, start it with create`,
+      );
+    }
+    return await begin(event, issueFile(issue), command);
   } catch (error) {
     if (command.wiring.signal.aborted) throw error;
     if (error instanceof IssueRefusedError) {

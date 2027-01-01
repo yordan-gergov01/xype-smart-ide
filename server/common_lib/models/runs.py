@@ -26,6 +26,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from common_lib.factory import (
     INSTRUCTIONS_PATTERN,
+    ISSUE_PATTERN,
     MODEL_PATTERN,
     REPOSITORY_PATTERN,
     VERSION_PATTERN,
@@ -77,6 +78,7 @@ class Job(Base):
         UniqueConstraint(
             "project_id", "reported_by", "issue", "created_at", name="uq_jobs_identity"
         ),
+        CheckConstraint(f"issue ~ '{ISSUE_PATTERN}'", name="issue"),
         one_of("stage", Stage),
         one_of("status", Status),
         one_of("rule_band", RiskBand),
@@ -88,7 +90,8 @@ class Job(Base):
     id: Mapped[uuid_pk]
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id"))
     reported_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
-    issue: Mapped[int] = mapped_column(BigInteger)
+    # A GitHub number or a Jira key; `issue_of` in the store tells them apart.
+    issue: Mapped[str]
     # The spine's `createdAt`, part of the job's identity; not when the row was written.
     created_at: Mapped[datetime]
     seq: Mapped[int]

@@ -10,6 +10,7 @@ const SHAPES: readonly (readonly [string, RegExp])[] = [
   ['a Google key', /AIza[0-9A-Za-z_-]{35}/],
   ['a Slack token', /xox[abeprs]-[A-Za-z0-9-]{10}/],
   ['an npm token', /npm_[A-Za-z0-9]{36}/],
+  ['an Atlassian token', /ATATT3[A-Za-z0-9_=-]{20}/],
   ['a GitLab token', /glpat-[A-Za-z0-9_-]{20}/],
 ];
 

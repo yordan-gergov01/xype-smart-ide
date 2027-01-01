@@ -26,9 +26,9 @@ Chosen option: **1**. Spec: [inbound events](../../.claude/specs/inbound-events/
 - **Two events are about the same thing when source and ref are the same.** The spine checks the form of each and takes each once.
 - **One rule lets work in, for all sources** (`admitIssue`): open, the label `factory`, within size, an https link, an author who may start work. A report carries no field for trust; the rule asks the adapter. The answer covers everyone who can change the report, not only its author: where others can edit a ticket, the author alone proves nothing. A source that cannot vouch for this answers no, so Slack, Sentry and monitoring can lead to a proposal for a person and never straight to a job.
 - **Sources and agents do not know each other.** Only the composition root builds an adapter, and an adapter may import only the contract and its own tools; ESLint refuses the rest. The rule goes by the name of the file, so an adapter's file ends in `-source.ts`.
-- **Jobs stay as they are for now.** One function turns a ref into a job, for GitHub only. In 3.2 a job gets its source and ref, and files of today's jobs must stay readable; `issue-<n>` stays the id of a job from GitHub.
+- **Jobs.** One function turns a ref into a job; `issue-<n>` stays the id of a job from GitHub. Jira's jobs came with ADR-0066.
 
-Left for the slice that needs it: priority, mapping and duplicates (3.2), noting a source that does not answer as a trouble (3.2, open since ADR-0064), an id per delivery and a durable list of what was handled (3.3).
+Left for the slice that needs it: noting a source that does not answer as a trouble (3.3, open since ADR-0064), an id per delivery and a durable list of what was handled (3.3).
 
 Not chosen: 2 would bring texts to the hub, or need a second contract for webhooks, and a text could change between the check and its use. 3 ties every new source to every agent.
 

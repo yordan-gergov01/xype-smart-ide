@@ -37,6 +37,7 @@ from common_lib.auth import AccessClaims
 from common_lib.factory import (
     BAND_TRANSITIONS,
     INSTRUCTIONS_PATTERN,
+    JIRA_KEY_PATTERN,
     MODEL_PATTERN,
     REPOSITORY_PATTERN,
     VERSION_PATTERN,
@@ -83,9 +84,12 @@ type Time = Annotated[AwareDatetime, BeforeValidator(_iso_text), Field(ge=EARLIE
 type Number = Annotated[int, Field(strict=True, ge=1, le=9_999_999_999)]
 
 
+type JiraKey = Annotated[str, Field(strict=True, pattern=JIRA_KEY_PATTERN)]
+
+
 class JobRefBody(StrictBody):
     repository: str = Field(pattern=REPOSITORY_PATTERN)
-    issue: Number
+    issue: Number | JiraKey
     created_at: Time
 
     @field_validator("repository")

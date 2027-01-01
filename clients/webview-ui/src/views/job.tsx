@@ -21,7 +21,7 @@ import {
   STAGE_NAMES,
   STATUS_NAMES,
 } from '@/ui/format.ts';
-import { Github } from '@/ui/link.tsx';
+import { Github, IssueOf } from '@/ui/link.tsx';
 
 /** One job: what is known of it, step by step. */
 export function JobView({ hub, changes, address: { id } }: AskedProps) {
@@ -44,13 +44,15 @@ function OneJob({ hub, changes, id }: OneJobProps) {
   return <Answer answer={answer}>{(record) => <Record record={record} />}</Answer>;
 }
 
+/** The job's folder, as the spine names it. */
+const folderOf = ({ issue }: Job): string =>
+  'key' in issue ? `jira-${issue.key.toLowerCase()}` : `issue-${String(issue.number)}`;
+
 function Record({ record: { job, history } }: { readonly record: JobRecord }) {
   return (
     <>
       <h1>
-        <Github link={job.issue}>
-          {job.repository} #{job.issue.number}
-        </Github>
+        <IssueOf job={job} />
       </h1>
       <Facts job={job} />
       <p className="quiet">
@@ -58,7 +60,7 @@ function Record({ record: { job, history } }: { readonly record: JobRecord }) {
           ? 'There is no pull request yet, so no record of evidence.'
           : 'The pull request holds the record of evidence: the approved spec, the checks, the findings and the reasons for the risk.'}{' '}
         Specs, reviews and logs stay on the machine that ran the job, in the project’s folder
-        .factory/jobs/issue-{job.issue.number}; its page is in the Factory panel there.
+        .factory/jobs/{folderOf(job)}; its page is in the Factory panel there.
       </p>
       <History history={history} />
     </>

@@ -43,10 +43,15 @@ export interface GithubLink {
   readonly url: string;
 }
 
+/** A Jira ticket: its key only, since the hub does not know where it is. */
+export interface TicketKey {
+  readonly key: string;
+}
+
 export interface Job {
   readonly id: string;
   readonly repository: string;
-  readonly issue: GithubLink;
+  readonly issue: GithubLink | TicketKey;
   readonly pr: GithubLink | null;
   readonly stage: Stage;
   readonly status: Status;

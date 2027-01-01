@@ -10,6 +10,7 @@ from common_lib.errors import XypeError
 from common_lib.factory import (
     EventType,
     FactoryEvent,
+    IssueRef,
     JobState,
     Stage,
     Status,
@@ -57,7 +58,7 @@ class JobCard:
 
     id: uuid.UUID
     repository: str
-    issue: int
+    issue: IssueRef
     created_at: datetime
     state: JobState
 

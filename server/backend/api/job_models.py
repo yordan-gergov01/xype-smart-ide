@@ -18,6 +18,7 @@ from common_lib.factory import (
     ChecksRun,
     EventType,
     FindingsSettled,
+    IssueRef,
     JobCreated,
     Lens,
     ReviewVerdict,
@@ -55,8 +56,9 @@ class _Body(BaseModel):
 class JobBody(_Body):
     id: uuid.UUID
     repository: str
-    issue: int
-    issue_url: str
+    issue: IssueRef
+    # The hub never knows where a Jira ticket is.
+    issue_url: str | None
     pr: int | None
     pr_url: str | None
     stage: Stage
@@ -76,7 +78,7 @@ class JobBody(_Body):
             id=card.id,
             repository=card.repository,
             issue=card.issue,
-            issue_url=f"{base}/issues/{card.issue}",
+            issue_url=f"{base}/issues/{card.issue}" if isinstance(card.issue, int) else None,
             pr=state.pr,
             pr_url=None if state.pr is None else f"{base}/pull/{state.pr}",
             stage=state.stage,

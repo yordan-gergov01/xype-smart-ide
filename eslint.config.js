@@ -34,7 +34,7 @@ const SOURCES = {
 };
 // All a source may import: no agent, job, orchestrator or program of its own is in it.
 const BEYOND_A_SOURCE = {
-  regex: '^(?!(?:xype-config|#spine/(?:errors|fields|gh-cli|inbound|issues)\\.ts)$)',
+  regex: '^(?!(?:xype-config|#spine/(?:errors|fields|gh-cli|inbound|issues|jira-api)\\.ts)$)',
   message: 'A source only tells what waits and starts nothing (ADR-0065).',
 };
 const VSCODE_BAN = {

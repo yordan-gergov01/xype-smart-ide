@@ -30,7 +30,9 @@ import { GhIssueSource } from '#spine/gh-issue-source.ts';
 import { GhProposalHost } from '#spine/gh-proposal-host.ts';
 import type { ProposalHost } from '#spine/proposal-host.ts';
 import { gitValue } from '#spine/git.ts';
+import type { JiraAccess } from '#spine/cli-jira.ts';
 import { githubRepo } from '#spine/github-repo.ts';
+import { JiraTicketSource } from '#spine/jira-ticket-source.ts';
 import type { IssueSource } from '#spine/issues.ts';
 import { withoutHub } from '#spine/hub-settings.ts';
 import { BROWSER_PROGRAM, findBrowser, PlaywrightChecker } from '#spine/playwright-checker.ts';
@@ -188,6 +190,14 @@ export function askLine(
   });
 }
 
+function jiraAccess(): JiraAccess {
+  const windows = process.platform === 'win32';
+  return {
+    accounts: windows ? new WindowsAccountStore('xype-factory/jira/') : noAccountStore(),
+    open: (place, account) => new JiraTicketSource({ place, account, fetch }),
+  };
+}
+
 /**
  * The real adapters, built only by a composition root: the CLI's entry or the Factory panel.
  * Without a terminal, a sign-in shows itself only in the browser.
@@ -234,6 +244,7 @@ export function realWiring(all: Env, signal: AbortSignal, hasTerminal = true): F
     signal,
     watch: watchedFiles(env, home),
     issues: (root) => githubIssues(env, root),
+    jira: jiraAccess(),
     host: (root) => githubHost(env, root),
     proposals: (root) => githubProposals(env, root),
     watchEvery: WATCH.everyMs,

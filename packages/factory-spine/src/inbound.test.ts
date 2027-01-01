@@ -14,11 +14,11 @@ function telling(...events: readonly InboundEvent[]): MemoryIssueSource {
 }
 
 describe('waitingAt', () => {
-  it('gives each thing once, in the order of its numbers', async () => {
+  it('gives each thing once, in the order of the source', async () => {
     const refs = ['ABC-10', 'ABC-9', 'ABC-10'];
     const source = telling(...refs.map((ref) => ({ source: 'tracker', ref })));
     const waiting = await waitingAt(source, live());
-    expect(waiting.map(eventKey)).toEqual(['tracker/ABC-9', 'tracker/ABC-10']);
+    expect(waiting.map(eventKey)).toEqual(['tracker/ABC-10', 'tracker/ABC-9']);
   });
 
   it.each(['', '..', '../x', 'a/b', '-R', 'a b', 'a\nb', 'a\u001b[2J', 'x'.repeat(65)])(

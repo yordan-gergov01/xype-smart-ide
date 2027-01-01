@@ -17,8 +17,9 @@ import {
   type Spend,
   type Spending,
   type Spread,
+  type TicketKey,
 } from './hub.ts';
-import { ID, MODEL, REPOSITORY } from './params.ts';
+import { ID, JIRA_KEY, MODEL, REPOSITORY } from './params.ts';
 
 const TOKEN = /^[\x21-\x7e]{1,4096}$/;
 const DAY_MS = 86_400_000;
@@ -58,7 +59,7 @@ export function readJob(value: unknown): Job {
   return {
     id: text(job.id, 'id', ID),
     repository,
-    issue: link(job.issue, job.issue_url, `${repository}/issues`),
+    issue: issueOf(job.issue, job.issue_url, repository),
     pr: job.pr === null ? null : link(job.pr, job.pr_url, `${repository}/pull`),
     stage: oneOf(job.stage, 'stage', STAGES),
     status: oneOf(job.status, 'status', STATUSES),
@@ -68,6 +69,13 @@ export function readJob(value: unknown): Job {
     createdAt: time(job.created_at, 'created_at'),
     updatedAt: time(job.updated_at, 'updated_at'),
   };
+}
+
+/** A number is an issue on GitHub; a text is a Jira key, which comes without an address. */
+function issueOf(value: unknown, url: unknown, repository: string): GithubLink | TicketKey {
+  if (typeof value !== 'string') return link(value, url, `${repository}/issues`);
+  if (url !== null) throw new InvalidAnswerError('link');
+  return { key: text(value, 'issue', JIRA_KEY) };
 }
 
 /** Accepts one address only: https on github.com, of this job's own repository and number. */

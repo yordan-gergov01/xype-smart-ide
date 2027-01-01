@@ -6,7 +6,8 @@ import { IssueRefusedError } from '#spine/errors.ts';
 import { isRef, type InboundReport, type InboundSource } from '#spine/inbound.ts';
 
 /** An issue that may enter the factory. */
-export type Issue = Pick<InboundReport, 'ref' | 'title' | 'body' | 'url'>;
+export type Issue = Pick<InboundReport, 'ref' | 'title' | 'body' | 'url'> &
+  Partial<Pick<InboundReport, 'labels' | 'type' | 'priority'>>;
 
 /** A tracker: a source whose tickets carry labels, one of which lets them in. */
 export interface IssueSource extends InboundSource {
@@ -21,32 +22,65 @@ function refuse(ref: string, why: string): never {
   throw new IssueRefusedError(`issue ${ref} ${why}`);
 }
 
+/** Why nobody may work on this, whoever wrote it. */
+function unfit(report: InboundReport, ref: string): string | undefined {
+  const { title, body, url, duplicateOf } = report;
+  if (report.ref !== ref) return 'came back as another issue';
+  if (!report.open) return 'is closed';
+  if (!report.labels.includes(JOBS.label)) return `has no ${JOBS.label} label`;
+  if (title.length > INBOUND.maxTitle || body.length > INBOUND.maxBody) {
+    return 'is longer than the factory takes';
+  }
+  if (url.length > INBOUND.maxUrl || !LINK.test(url)) return 'has no usable https link';
+  if (duplicateOf === undefined) return undefined;
+  return `is marked as a duplicate of ${isRef(duplicateOf) ? duplicateOf : 'another'}`;
+}
+
 /**
- * The trust boundary, the same for every source: the issue is open, labelled `factory`,
- * within size, and written by someone the source lets start work. Only they (and others
- * with that right) can edit its text, so a label added by a triager or an issue template
- * never lets an outsider's text in.
+ * An issue as its source has it now, fit to work on: open, labelled `factory`, no duplicate
+ * and within size. It says nothing about who wrote it: nothing may start from this alone.
+ */
+export async function readIssue(
+  source: InboundSource,
+  ref: string,
+  signal: AbortSignal,
+): Promise<InboundReport> {
+  if (!isRef(ref)) throw new IssueRefusedError('an issue is named in an unknown form');
+  const report = await source.read(ref, signal);
+  const why = unfit(report, ref);
+  if (why !== undefined) refuse(ref, why);
+  return report;
+}
+
+/**
+ * The trust boundary for work that starts without a person reading it, the same for every
+ * source: written by someone the source lets start work. Only they (and others with that
+ * right) can edit its text, so a label added by a triager or an issue template never lets an
+ * outsider's text in. Where the source cannot vouch, a person reads the text (ADR-0066).
  */
 export async function admitIssue(
   source: InboundSource,
   ref: string,
   signal: AbortSignal,
 ): Promise<Issue> {
-  if (!isRef(ref)) throw new IssueRefusedError('an issue is named in an unknown form');
-  const report = await source.read(ref, signal);
-  if (report.ref !== ref) refuse(ref, 'came back as another issue');
-  if (!report.open) refuse(ref, 'is closed');
-  if (!report.labels.includes(JOBS.label)) refuse(ref, `has no ${JOBS.label} label`);
-  if (report.title.length > INBOUND.maxTitle || report.body.length > INBOUND.maxBody) {
-    refuse(ref, 'is longer than the factory takes');
-  }
-  if (report.url.length > INBOUND.maxUrl || !LINK.test(report.url)) {
-    refuse(ref, 'has no usable https link');
-  }
+  const report = await readIssue(source, ref, signal);
   if (!(await source.mayStart(report.author, signal))) {
     refuse(ref, 'was opened by someone without write access to the repository');
   }
-  return { ref: report.ref, title: report.title, body: report.body, url: report.url };
+  return report;
+}
+
+/** What the source knows besides the text; written by others too, so it goes into the block. */
+function facts({ type, priority, labels = [] }: Issue): readonly string[] {
+  const others = labels.filter((label) => label !== JOBS.label).join(', ');
+  return [
+    ['Type', type],
+    ['Priority', priority],
+    ['Labels', others],
+  ].flatMap(([name = '', value = '']) => {
+    const line = value.replace(/\s+/g, ' ').trim().slice(0, INBOUND.maxFact);
+    return line === '' ? [] : [`${name}: ${line}`];
+  });
 }
 
 /**
@@ -56,7 +90,8 @@ export async function admitIssue(
 export function issueFile(issue: Issue, nonce = randomBytes(16).toString('hex')): string {
   const begin = `<<<ISSUE-TEXT ${nonce}>>>`;
   const end = `<<<END ISSUE-TEXT ${nonce}>>>`;
-  if (`${issue.title}\n${issue.body}`.includes(nonce)) {
+  const about = facts(issue);
+  if ([issue.title, issue.body, ...about].some((text) => text.includes(nonce))) {
     refuse(issue.ref, 'contains the block marker');
   }
   return [
@@ -69,6 +104,7 @@ export function issueFile(issue: Issue, nonce = randomBytes(16).toString('hex'))
     '',
     begin,
     `Title: ${issue.title.replace(/[\r\n]+/g, ' ')}`,
+    ...about,
     '',
     issue.body.replace(/\r\n/g, '\n'),
     end,

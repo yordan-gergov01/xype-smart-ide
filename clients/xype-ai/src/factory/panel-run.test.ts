@@ -18,6 +18,10 @@ if (word === 'ask') {
   say(panel + ' ' + flag + ' ' + (root === process.cwd()));
   process.send({ ask: 'Go on? [y/N] ', id: 1 });
   process.on('message', ({ answer }) => { say('answer ' + answer); process.exitCode = answer ? 0 : 1; process.disconnect(); });
+} else if (word === 'show') {
+  process.send({ show: 'a ticket' });
+  process.send({ ask: 'Go on? [y/N] ', id: 1 });
+  process.on('message', () => process.disconnect());
 } else if (word === 'wait') {
   say('waiting');
   process.on('message', ({ stop }) => { if (stop) { say('stopped'); process.disconnect(); } });
@@ -95,6 +99,19 @@ describe('a run without a terminal', () => {
     const closed = await start('type');
     await closed.run.ended;
     expect(closed.said.at(-1)).toBe('got false');
+  });
+
+  it('keeps a text to read out of what was said, and gives it to the question', async () => {
+    const before: unknown[] = [];
+    const { run, said } = await start('show', {
+      confirm: (_question, shown) => {
+        before.push(...shown);
+        return Promise.resolve(true);
+      },
+    });
+    await run.ended;
+    expect(before).toEqual(['a ticket']);
+    expect(said).not.toContain('a ticket');
   });
 
   it('takes a dialog that failed for a no', async () => {

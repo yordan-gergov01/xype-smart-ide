@@ -1,11 +1,10 @@
-import { randomUUID } from 'node:crypto';
 import { appendFile, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { DOCUMENTS } from 'xype-config';
 
 import { JobLockedError, UnsafePathError } from '#spine/errors.ts';
-import { lstatIfAny, readIfAny, renameOver, writeNew } from '#spine/fs-paths.ts';
+import { lstatIfAny, readIfAny, replaceFile } from '#spine/fs-paths.ts';
 import { lockedHow, lockState, withLock, type LockState } from '#spine/held-lock.ts';
 import { assertJobId } from '#spine/job.ts';
 
@@ -38,9 +37,7 @@ export class JobFolder {
 
   async write(id: string, name: string, text: string): Promise<string> {
     const path = await this.#prepare(id, name);
-    const temp = `${path}.${randomUUID()}.tmp`;
-    await writeNew(temp, text);
-    await renameOver(temp, path);
+    await replaceFile(path, text);
     return path;
   }
 

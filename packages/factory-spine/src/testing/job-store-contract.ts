@@ -36,9 +36,30 @@ export function jobStoreContract(name: string, make: () => Promise<JobStore>): v
       await expect(store.update('issue-9', (j) => j)).rejects.toThrow(JobNotFoundError);
     });
 
-    it('refuses ids that are not issue-<n>', async () => {
+    it('keeps the job of a Jira ticket apart from an issue of the same number', async () => {
       const store = await make();
-      for (const id of ['../x', 'issue-1/../../x', 'issue-0', 'issue-01', 'ISSUE-1', '']) {
+      // A project may well be named ISSUE.
+      await store.create(newJob('ISSUE-1', T0));
+      await store.create(newJob(1, T1));
+      expect((await store.get('jira-issue-1')).issue).toBe('ISSUE-1');
+      expect((await store.get('issue-1')).issue).toBe(1);
+      expect((await store.list()).map((j) => j.id)).toEqual(['jira-issue-1', 'issue-1']);
+    });
+
+    it('refuses anything that is no job id', async () => {
+      const store = await make();
+      for (const id of [
+        '../x',
+        'issue-1/../../x',
+        'issue-0',
+        'issue-01',
+        'ISSUE-1',
+        'jira-ABC-1',
+        'jira-abc-01',
+        'jira-1-1',
+        'abc-1',
+        '',
+      ]) {
         await expect(store.get(id)).rejects.toThrow(InvalidJobIdError);
       }
     });

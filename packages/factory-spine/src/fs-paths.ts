@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
 import { lstat, open, readFile, rename, rm } from 'node:fs/promises';
 import type { Stats } from 'node:fs';
@@ -80,6 +81,13 @@ export async function writeNew(path: string, text: string, mode = 0o666): Promis
     throw error;
   }
   await handle.close();
+}
+
+/** Writes a file whole or not at all: a reader sees the old text or the new one. */
+export async function replaceFile(path: string, text: string): Promise<void> {
+  const temp = `${path}.${randomUUID()}.tmp`;
+  await writeNew(temp, text);
+  await renameOver(temp, path);
 }
 
 /** True for an existing regular file (links followed): for finding installed programs. */

@@ -58,7 +58,7 @@ export interface JobDetails extends JobSummary {
 }
 
 /** The first line after the block's start is the title the spine wrote (issues.ts). */
-function issueTitle(text: string): string | undefined {
+export function issueTitle(text: string): string | undefined {
   return /^<<<ISSUE-TEXT [0-9a-f]+>>>\nTitle: (.*)$/m.exec(text)?.[1];
 }
 

@@ -9,7 +9,6 @@ import * as vscode from 'vscode';
 import { realWiring, type ModelStep } from 'factory-spine';
 
 import { accountText } from '@/factory/account';
-import type { Decision } from '@/factory/decisions';
 import type { PanelPerson } from '@/factory/panel-run';
 import { unfinishedJobs } from '@/factory/project-jobs';
 import { rememberProject, trustedProjects } from '@/factory/trusted-projects';
@@ -18,10 +17,11 @@ import { BoardView } from './board-view.ts';
 import { provideChanges, showChanges } from './changes-view.ts';
 import { ClaudeAccount } from './claude-account.ts';
 import { Dashboard } from './dashboard.ts';
-import { showError, showInformation } from './dialogs.ts';
+import { showError } from './dialogs.ts';
 import { Factory } from './factory.ts';
 import { jobPanels, type JobCommands } from './job-panel.ts';
 import { chooseModels } from './model-picker.ts';
+import { createJob } from './new-job.ts';
 import { projectSetup } from './project-setup.ts';
 import { Runs, startProgram } from './runs.ts';
 import { SetupView } from './setup-view.ts';
@@ -147,7 +147,7 @@ function commandsOf(
     explore: () => runs.follow('Factory: looking for problems', 'explore'),
     retro: () => runs.follow('Factory: looking for improvements', 'retro'),
     ...projectSetup(factory, runs),
-    create: () => createJob(factory),
+    create: () => createJob(factory, runs),
     models: (of) => chooseModels(factory, account, stepOf(of)),
     resetModels: () => factory.chooseModel('all', undefined),
   };
@@ -165,20 +165,4 @@ async function chosenJob(factory: Factory, of: unknown): Promise<string | undefi
   }
   const ids = (await factory.jobs()).map(({ job }) => job.id);
   return vscode.window.showQuickPick(ids, { placeHolder: 'Which job?' });
-}
-
-async function take(factory: Factory, decision: Decision, done: string): Promise<boolean> {
-  const outcome = await factory.decide(decision);
-  if (!outcome.done) throw new Error(outcome.message);
-  void showInformation(done);
-  return true;
-}
-
-async function createJob(factory: Factory): Promise<void> {
-  const issue = await vscode.window.showInputBox({
-    prompt: 'The number of an open GitHub issue with the label factory',
-    validateInput: (text) => (/^[1-9][0-9]{0,9}$/.test(text) ? undefined : 'A positive number'),
-  });
-  if (issue === undefined) return;
-  await take(factory, { kind: 'create', issue }, `Job issue-${issue} is ready to run.`);
 }

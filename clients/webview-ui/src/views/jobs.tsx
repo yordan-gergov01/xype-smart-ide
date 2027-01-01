@@ -12,7 +12,7 @@ import type { Address } from '@/ui/address.ts';
 import { Answer } from '@/ui/answer.tsx';
 import { Table } from '@/ui/figures.tsx';
 import { askedOver, costOf, moment, STAGE_NAMES, STATUS_NAMES } from '@/ui/format.ts';
-import { Github, To } from '@/ui/link.tsx';
+import { Github, jobName, To } from '@/ui/link.tsx';
 
 /** The jobs behind a number of a report. */
 export function JobsView(props: AskedProps) {
@@ -117,9 +117,7 @@ function JobList({ jobs }: { readonly jobs: readonly Job[] }) {
         {jobs.map((job) => (
           <tr key={job.id}>
             <th scope="row">
-              <To address={{ view: 'job', id: job.id }}>
-                {job.repository} #{job.issue.number}
-              </To>
+              <To address={{ view: 'job', id: job.id }}>{jobName(job)}</To>
             </th>
             <td>
               {STATUS_NAMES[job.status]} <span className="quiet">{STAGE_NAMES[job.stage]}</span>

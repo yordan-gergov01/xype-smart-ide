@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { AgentName, ReviewLens } from 'factory-pack';
 
 import type { AgentRun, Answer, ChecksRun, ReviewWord } from '#spine/job-observer.ts';
-import type { Actor, Job, RiskBand, Stage, Status } from '#spine/job.ts';
+import type { Actor, IssueRef, Job, RiskBand, Stage, Status } from '#spine/job.ts';
 import type { LensTally } from '#spine/review-docs.ts';
 import { TOOL_WORDS, type BoxFacts, type ToolWord, type Trouble } from '#spine/run-facts.ts';
 import { BUSY, type Busy } from '#spine/runner.ts';
@@ -50,7 +50,8 @@ interface Common {
   readonly event_id: string;
   readonly job: {
     readonly repository: string;
-    readonly issue: number;
+    /** A number on GitHub, a key like `ABC-12` in Jira. */
+    readonly issue: IssueRef;
     readonly created_at: string;
   };
   readonly at: string;

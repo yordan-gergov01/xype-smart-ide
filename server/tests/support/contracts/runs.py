@@ -337,6 +337,19 @@ async def assert_recreated_jobs_stay_apart(world: World) -> None:
     assert second.ref == JobRef("acme/shop", 7, START + timedelta(days=1))
 
 
+async def assert_a_jira_ticket_is_a_job_of_its_own(world: World) -> None:
+    """A project may be named ISSUE: its ticket 7 is not GitHub's issue 7."""
+    who = await world.member()
+    ticket, numbered = whole_job(START, issue="ISSUE-7"), whole_job(START, issue=7)
+    await world.store.append(who, [*ticket, *numbered])
+    assert (await world.store.append(who, ticket)).ignored == len(ticket)
+    cards = await world.queries.jobs(who.team_id, ALL, after=None, limit=10)
+    assert {card.issue for card in cards} == {"ISSUE-7", 7}
+    (job,) = [card for card in cards if card.issue == "ISSUE-7"]
+    history = await world.queries.history(who.team_id, job.id, after=None, limit=100)
+    assert {entry.event.job for entry in history} == {ticket[0].job}
+
+
 CONTRACT: tuple[Callable[[World], Awaitable[None]], ...] = (
     assert_a_whole_job_is_stored,
     assert_the_verify_stage_is_stored,
@@ -354,4 +367,5 @@ CONTRACT: tuple[Callable[[World], Awaitable[None]], ...] = (
     assert_cycle_time_separates_work_from_waiting,
     assert_a_cycle_ends_with_the_merge,
     assert_recreated_jobs_stay_apart,
+    assert_a_jira_ticket_is_a_job_of_its_own,
 )

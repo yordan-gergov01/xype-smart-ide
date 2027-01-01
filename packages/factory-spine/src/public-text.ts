@@ -29,6 +29,10 @@ export function hideFolders(text: string, folders: readonly PrivateFolder[]): st
     .reduce((out, [path, shown]) => out.replace(patternOf(path), shown), text);
 }
 
+/** Agents know the address of a ticket, which names the company; its key says enough. */
+export const hideJira = (text: string): string =>
+  text.replace(/(?:https:\/\/)?[a-z0-9-]+\.atlassian\.net/gi, '[jira]');
+
 const MAX_BACKTICKS = 20;
 
 /** Cuts without leaving half of a character that takes two code units. */
