@@ -105,6 +105,8 @@ describe('the models a person chooses', { timeout: 60_000 }, () => {
       'review-high-risk',
       'refute',
       'risk',
+      // It has limits of its own, so a project need not name it.
+      'triage',
     ]);
     expect(settings.every(({ chosen, model, byDefault }) => !chosen && model === byDefault)).toBe(
       true,

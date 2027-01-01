@@ -21,6 +21,7 @@ const YES: Readonly<Record<string, string>> = {
   'check-preview': 'Check',
   explore: 'Yes',
   retro: 'Yes',
+  triage: 'Sort',
   create: 'Start Job',
   'connect-jira': 'Yes',
 };
@@ -43,6 +44,8 @@ export class Runs implements vscode.Disposable {
   readonly #stopped = new WeakSet<PanelRun>();
   /** Closes the box a program waits for, once that program is stopped. */
   readonly #boxes = new WeakMap<PanelRun, vscode.CancellationTokenSource>();
+  /** What a command said at its end, by its words. */
+  readonly #said = new Map<string, string>();
   #disposed = false;
 
   constructor(dist: string, root: string) {
@@ -81,6 +84,13 @@ export class Runs implements vscode.Disposable {
       });
       return (await run.ended) === 0;
     });
+  }
+
+  /** The same, and then shows the last thing it said: some commands find nothing to do. */
+  async followToEnd(title: string, ...words: readonly string[]): Promise<void> {
+    if (!(await this.follow(title, ...words))) return;
+    const said = this.#said.get(words.join(' '));
+    if (said !== undefined) void vscode.window.showInformationMessage(printable(said));
   }
 
   /**
@@ -168,6 +178,7 @@ export class Runs implements vscode.Disposable {
       gone.cancel();
       gone.dispose();
       this.#running.delete(name);
+      this.#said.set(name, last);
       if (this.#disposed) return;
       const stopped = closed || this.#stopped.has(run);
       this.#write(`> ${name}: ${stopped ? 'stopped' : code === 0 ? 'ended' : 'failed'}`);

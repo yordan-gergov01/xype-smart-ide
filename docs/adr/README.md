@@ -71,6 +71,7 @@ Measurement (Phase 9):
 | [0066](0066-jira-cloud.md) | Jira Cloud: everyone's own sign-in, and a person reads before a job starts | Proposed | §1.2, §2.8, §3.11, §5.1, §5.2, §6 |
 | [0067](0067-jira-writes.md) | Jira: the ticket follows its job, in a person's name and only with their yes | Proposed | §2.8, §3.11, §5.1, §5.2, §6 |
 | [0068](0068-tracker-webhooks.md) | Webhooks of Jira: a signed hint that a ticket changed, and nothing else of it | Proposed | §2.8, §3.11, §5.1, §6 |
+| [0069](0069-triage.md) | The triage: a first look at every report, and nothing happens by itself | Proposed | §1.2, §2.8, §3.11, §5.1, §5.2, §6 |
 
 Planned (written in the phase that makes the decision):
 

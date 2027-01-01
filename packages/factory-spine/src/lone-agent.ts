@@ -2,7 +2,12 @@ import { randomBytes } from 'node:crypto';
 
 import { agentDefinition, type AgentName } from 'factory-pack';
 
-import { DocumentRefusedError, RunnerError, StageOutputError } from '#spine/errors.ts';
+import {
+  DocumentRefusedError,
+  RunnerError,
+  SessionFailedError,
+  StageOutputError,
+} from '#spine/errors.ts';
 import type { StageLimits } from '#spine/factory-config.ts';
 import { leaksInJson } from '#spine/leaks.ts';
 import { runFailure, usedUp, type ClaudeRunner } from '#spine/runner.ts';
@@ -10,7 +15,7 @@ import { prepareExchange, readOutput } from '#spine/stage-io.ts';
 
 export interface LoneAgentDeps {
   readonly runner: ClaudeRunner;
-  /** An empty folder outside the project: the agent never sees code. */
+  /** A folder outside the project, empty or with a copy of a commit: nothing in it is kept. */
   readonly work: string;
   readonly systemPromptFile: string;
   /** One line for the person watching; never text of the agent or its inputs. */
@@ -74,7 +79,10 @@ export class LoneAgent {
     this.costUsd += result.estimatedCostUsd;
     report(`${label}: ${result.subtype}, ${String(result.numTurns)} turns`);
     if (usedUp(result.subtype)) return false;
-    if (result.isError) throw new RunnerError(runFailure(this.#name, model, result));
+    if (result.isError) {
+      const why = runFailure(this.#name, model, result);
+      throw result.estimatedCostUsd > 0 ? new SessionFailedError(why) : new RunnerError(why);
+    }
     return true;
   }
 

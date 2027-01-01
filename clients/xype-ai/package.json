@@ -74,6 +74,10 @@
           "name": "Jobs"
         },
         {
+          "id": "xype.factory.reports",
+          "name": "Reports"
+        },
+        {
           "id": "xype.factory.settings",
           "name": "Setup"
         }
@@ -104,6 +108,11 @@
         "view": "xype.factory.board",
         "contents": "No jobs yet. Start one from a GitHub issue with the label factory.\n[New Job from Issue](command:xype.factory.create)\n[Watch for Issues](command:xype.factory.watch)\n[Check the Setup](command:xype.factory.setup)",
         "when": "workspaceFolderCount > 0 && xype.factory.state == 'empty'"
+      },
+      {
+        "view": "xype.factory.reports",
+        "contents": "What people report, in one list: real or not, reported before, about security.\n[Sort New Reports](command:xype.factory.triage)\n[Add a Report from the Clipboard](command:xype.factory.addReport)",
+        "when": "workspaceFolderCount > 0 && xype.factory.state != 'new'"
       }
     ],
     "commands": [
@@ -213,6 +222,34 @@
         "enablement": "workspaceFolderCount > 0"
       },
       {
+        "command": "xype.factory.triage",
+        "title": "Sort New Reports",
+        "category": "XYPE Factory",
+        "icon": "$(inbox)",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.addReport",
+        "title": "Add a Report from the Clipboard",
+        "category": "XYPE Factory",
+        "icon": "$(add)",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.openReport",
+        "title": "Open Where It Was Reported",
+        "category": "XYPE Factory",
+        "icon": "$(link-external)",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.dropReport",
+        "title": "Delete Report",
+        "category": "XYPE Factory",
+        "icon": "$(trash)",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
         "command": "xype.factory.need",
         "title": "What to Do",
         "category": "XYPE Factory",
@@ -261,6 +298,14 @@
         {
           "command": "xype.factory.need",
           "when": "false"
+        },
+        {
+          "command": "xype.factory.openReport",
+          "when": "false"
+        },
+        {
+          "command": "xype.factory.dropReport",
+          "when": "false"
         }
       ],
       "view/title": [
@@ -288,6 +333,16 @@
           "command": "xype.factory.refresh",
           "when": "view == xype.factory.settings",
           "group": "navigation@1"
+        },
+        {
+          "command": "xype.factory.triage",
+          "when": "view == xype.factory.reports",
+          "group": "navigation@1"
+        },
+        {
+          "command": "xype.factory.addReport",
+          "when": "view == xype.factory.reports",
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [
@@ -310,6 +365,16 @@
           "command": "xype.factory.resetModels",
           "when": "view == xype.factory.settings && viewItem =~ /^models/",
           "group": "inline@2"
+        },
+        {
+          "command": "xype.factory.openReport",
+          "when": "view == xype.factory.reports && viewItem == report.linked",
+          "group": "inline@1"
+        },
+        {
+          "command": "xype.factory.dropReport",
+          "when": "view == xype.factory.reports && viewItem == report.typed",
+          "group": "inline@1"
         }
       ]
     }

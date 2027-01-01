@@ -96,6 +96,10 @@ export type {
   ProposalKind,
 } from '#spine/proposal-host.ts';
 export { main as runCli, type CliIo } from '#spine/cli.ts';
+export { projectReports } from '#spine/cli-triage.ts';
+export { ReportStore } from '#spine/report-store.ts';
+export type { SortedReport } from '#spine/sorted-report.ts';
+export { bySeverity, detailsOf, kindText, verdictText } from '#spine/sorted-view.ts';
 export { modelSettings, type ModelSetting } from '#spine/cli-models.ts';
 export type { ModelStep } from '#spine/model-choice.ts';
 export { mergeTarget } from '#spine/cli-decide.ts';
@@ -113,7 +117,13 @@ export { higherBand, parseRiskRules, ruleBand, type RuleBand } from '#spine/risk
 export type { GhOptions } from '#spine/gh-cli.ts';
 export { initProject } from '#spine/init.ts';
 export { githubRepo } from '#spine/github-repo.ts';
-export type { InboundEvent, InboundReport, InboundSource, TicketSource } from '#spine/inbound.ts';
+export type {
+  InboundEvent,
+  InboundReport,
+  InboundSource,
+  ReportSource,
+  TicketSource,
+} from '#spine/inbound.ts';
 export type { JiraPlace } from '#spine/factory-config.ts';
 export { admitIssue, issueFile, type Issue, type IssueSource } from '#spine/issues.ts';
 export { JobFolder } from '#spine/job-folder.ts';

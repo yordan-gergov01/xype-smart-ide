@@ -19,7 +19,7 @@ About 180 limits, times, sizes, images and addresses stood as constants in the m
 
 Chosen option: **1**.
 
-- `packages/config` (`xype-config`) has no dependencies and imports nothing; every TypeScript package and client may import it. Its groups are frozen, and a page is shipped only the groups it reads.
+- `packages/config` (`xype-config`; since ADR-0069 its `screens.ts` holds the values of the dashboard and the panel, `index.ts` all others) has no dependencies and imports nothing; every TypeScript package and client may import it. Its groups are frozen, and a page is shipped only the groups it reads.
 - `server/common_lib/tuning.py` is the same for the hub. Environment settings stay as ADR-0010 has them.
 - A test checks what has to fit together.
 - Not moved: what a project decides (`.factory/`), formats and names, limits both sides of the event API check, and the rules of the stage guard. A rule of security is no setting.

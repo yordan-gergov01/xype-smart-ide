@@ -38,6 +38,15 @@ function issueCommand(data) {
   if (args[1] === 'list') {
     const label = option('--label');
     const open = data.issues.filter((i) => i.state === 'OPEN');
+    if (label === undefined) {
+      if (option('--search') !== '-label:factory sort:updated-desc') return 4;
+      // All of them, as when GitHub's search has not heard of a label yet.
+      return print(
+        open
+          .slice(0, Number(option('--limit')))
+          .map(({ number, labels }) => ({ number, labels, updatedAt: '2026-12-30T10:00:00Z' })),
+      );
+    }
     const labelled = open.filter((i) => i.labels.some((l) => l.name === label));
     return print(labelled.map((i) => ({ number: i.number })));
   }

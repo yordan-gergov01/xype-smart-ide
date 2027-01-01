@@ -23,6 +23,7 @@ export const PANEL_COMMANDS: ReadonlySet<string> = new Set([
   'jira-sync',
   'explore',
   'retro',
+  'triage',
 ]);
 
 /** What a question wants: a yes, one line, one line that does not show, or several lines. */

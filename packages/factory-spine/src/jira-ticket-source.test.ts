@@ -30,6 +30,14 @@ inboundSourceContract('JiraTicketSource', ref, (broken) => {
 });
 
 describe('JiraTicketSource', () => {
+  it('says when its list of reports was cut', async () => {
+    const tickets = Array.from({ length: 101 }, (_, at) => ticket(at + 1, { labels: [] }));
+    const cut = await over(new FakeJira(tickets)).unsorted(live());
+    expect([cut.reports.length, cut.complete]).toEqual([100, false]);
+    const whole = await over(new FakeJira(tickets.slice(1))).unsorted(live());
+    expect(whole.complete).toBe(true);
+  });
+
   it('lists the most important tickets first, then the oldest', async () => {
     const jira = new FakeJira([
       ticket(1, { priority: 'Low' }),

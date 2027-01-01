@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-/** The `.factory/config.json` stage (or its `verify`, `explore` or `retro` block) whose model and limits an agent runs with. */
+/** The `.factory/config.json` stage (or its `verify`, `explore`, `retro` or `triage` block) whose model and limits an agent runs with. */
 export type AgentConfigStage =
   | 'intake'
   | 'spec'
@@ -11,7 +11,8 @@ export type AgentConfigStage =
   | 'risk'
   | 'verify'
   | 'explore'
-  | 'retro';
+  | 'retro'
+  | 'triage';
 
 export const REVIEW_LENSES = ['code', 'tests', 'security', 'ux'] as const;
 export type ReviewLens = (typeof REVIEW_LENSES)[number];
@@ -30,6 +31,7 @@ export const AGENT_NAMES = [
   'verifier',
   'explorer',
   'retro',
+  'triage',
 ] as const;
 export type AgentName = (typeof AGENT_NAMES)[number];
 
@@ -97,6 +99,8 @@ const AGENTS: Readonly<Record<AgentName, AgentDefinition>> = {
   explorer: readOnly('explorer', 'explore', 'explore.json'),
   // The same for the records of finished jobs.
   retro: readOnly('retro', 'retro', 'retro.json'),
+  // It reads what anyone may have written, next to a copy of the last commit.
+  triage: readOnly('triage', 'triage', 'triage.json'),
 };
 
 export function agentDefinition(name: AgentName): AgentDefinition {

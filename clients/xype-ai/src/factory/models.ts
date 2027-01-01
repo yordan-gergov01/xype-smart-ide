@@ -22,6 +22,7 @@ const STEPS: Readonly<Record<ModelStep, readonly [name: string, about: string]>>
   verify: ['Check in the browser', 'Writes the checks of the deployed change'],
   explore: ['Explore the project', 'Looks for problems at the test address'],
   retro: ['Improve the factory', 'Proposes better settings from past jobs'],
+  triage: ['Sort reports', 'Says what new reports are, and which are real'],
 };
 
 export const stepName = (step: ModelStep): string => STEPS[step][0];

@@ -22,6 +22,7 @@ export const MODEL_STEPS = [
   'verify',
   'explore',
   'retro',
+  'triage',
 ] as const;
 export type ModelStep = (typeof MODEL_STEPS)[number];
 
@@ -86,5 +87,6 @@ export function withChoices(config: FactoryConfig, choices: ModelChoices): Facto
     verify: config.verify && using(config.verify, choices.verify),
     explore: config.explore && using(config.explore, choices.explore),
     retro: config.retro && using(config.retro, choices.retro),
+    triage: using(config.triage, choices.triage),
   };
 }

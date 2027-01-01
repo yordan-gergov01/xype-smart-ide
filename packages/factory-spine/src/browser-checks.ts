@@ -96,7 +96,7 @@ export function text(value: unknown, what: string, max = BROWSER.maxText): strin
   return value;
 }
 
-function oneOf<T extends string>(values: readonly T[], value: unknown, what: string): T {
+export function oneOf<T extends string>(values: readonly T[], value: unknown, what: string): T {
   const known = values.find((item) => item === value);
   if (known === undefined) fail(`needs one of ${values.join(', ')} in ${what}`);
   return known;

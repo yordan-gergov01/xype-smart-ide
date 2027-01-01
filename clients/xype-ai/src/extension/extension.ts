@@ -22,6 +22,7 @@ import { Factory } from './factory.ts';
 import { jobPanels, type JobCommands } from './job-panel.ts';
 import { chooseModels } from './model-picker.ts';
 import { createJob } from './new-job.ts';
+import { addReport, dropReport, openReport, ReportsView } from './reports-view.ts';
 import { projectSetup } from './project-setup.ts';
 import { Runs, startProgram } from './runs.ts';
 import { SetupView } from './setup-view.ts';
@@ -60,10 +61,13 @@ export function activate(context: vscode.ExtensionContext): void {
   const setup = vscode.window.createTreeView('xype.factory.settings', {
     treeDataProvider: new SetupView(account, factory),
   });
+  const reports = vscode.window.createTreeView('xype.factory.reports', {
+    treeDataProvider: new ReportsView(factory),
+  });
   const view = vscode.window.createTreeView('xype.factory.board', {
     treeDataProvider: new BoardView(factory),
   });
-  context.subscriptions.push(setup, view);
+  context.subscriptions.push(setup, view, reports);
   // Also with Setup closed: the Jobs view offers the sign-in as a button.
   void account.known();
   register(context, commandsAnywhere(account, factory));
@@ -146,11 +150,25 @@ function commandsOf(
     watch: () => runs.follow('Factory: watching for new issues', 'watch'),
     explore: () => runs.follow('Factory: looking for problems', 'explore'),
     retro: () => runs.follow('Factory: looking for improvements', 'retro'),
+    triage: () => sortReports(factory, runs),
+    addReport: async () => {
+      if (!(await addReport(factory))) return;
+      factory.refresh();
+      await sortReports(factory, runs);
+    },
+    openReport,
+    dropReport: (of) => dropReport(factory, of),
     ...projectSetup(factory, runs),
     create: () => createJob(factory, runs),
     models: (of) => chooseModels(factory, account, stepOf(of)),
     resetModels: () => factory.chooseModel('all', undefined),
   };
+}
+
+/** What it finds stands in the view of the reports. */
+async function sortReports(factory: Factory, runs: Runs): Promise<void> {
+  await runs.followToEnd('Factory: sorting reports', 'triage');
+  factory.refresh();
 }
 
 /** The step of a clicked row; a menu passes the row above the steps. */
