@@ -21,7 +21,7 @@ Conventions:
 | dashboard      | `Hub`, `Host`                                                                                                           | `clients/webview-ui/src/hub/hub.ts`, `clients/webview-ui/src/host/host.ts` (ADR-0051); `HttpHub` adapter, `MemoryHub`, a loopback hub and the contract suite in `src/hub/testing/`; for the IDE `MessageHub`, `HubRelay` and `RememberingHub` with the seams `Port` and `CredentialStore` (ADR-0054) | implemented                           |
 | gate           | `Gate`                                                                                                                  | `packages/factory-spine`                                                                                                                                                                                                                                                                             | planned (3.6)                         |
 | risk           | `RiskRules`                                                                                                             | `packages/factory-spine` (ADR-0044)                                                                                                                                                                                                                                                                  | planned (3.6)                         |
-| inbound, issues | `InboundSource`, `InboundEvent`, `InboundReport`, `IssueSource`; `admitIssue`, `issueFile` | `packages/factory-spine/src/inbound.ts`, `issues.ts` (ADR-0042, ADR-0065); `GhIssueSource` adapter, `MemoryIssueSource`, `fake-gh.mjs` and the contract suites in `src/testing/` | implemented (GitHub; Jira in slice 3.2) |
+| inbound, issues | `InboundSource`, `InboundEvent`, `InboundReport`, `IssueSource`; `admitIssue`, `issueFile` | `packages/factory-spine/src/inbound.ts`, `issues.ts` (ADR-0042, ADR-0065); `GhIssueSource` adapter, `MemoryIssueSource`, `fake-gh.mjs` and the contract suites in `src/testing/` | implemented (GitHub; Jira in slices 3.2 and 3.3) |
 | code host      | `CodeHost`                                                                                                              | `packages/factory-spine/src/code-host.ts` (ADR-0042); `GhCodeHost` adapter, `MemoryCodeHost`, `fake-gh.mjs` and the contract suite in `src/testing/`                                                                                                                                                 | implemented (GitHub)                  |
 | browser checks | `BrowserChecker`, `BrowserExplorer`                                                                                     | `packages/factory-spine/src/browser-checker.ts` (ADR-0052); `PlaywrightChecker` adapter, `FakeBrowserChecker` and the contract suite in `src/testing/`                                                                                                                                               | implemented                           |
 | test account   | `TestAccountStore`                                                                                                      | `packages/factory-spine/src/test-account.ts` (ADR-0056); `WindowsAccountStore` adapter, `MemoryAccountStore` and the contract suite in `src/testing/`                                                                                                                                                | implemented (Windows)                 |
@@ -425,6 +425,9 @@ interface InboundReport {
   readonly type?: string;
   readonly priority?: string;
   readonly duplicateOf?: string; // the ref of the original
+  readonly remarks?: readonly Remark[]; // comments of people: day and text, no name; the newest that fit
+  readonly remarksLeft?: number;
+  readonly attachments?: readonly string[]; // names only
 }
 
 interface InboundSource {
@@ -447,8 +450,19 @@ interface TicketSource extends InboundSource {
   check(signal: AbortSignal): Promise<{ readonly limited: boolean }>; // fails when it cannot read here; limited: a token with scopes
 }
 
+interface TicketBoard {
+  // writes to a ticket (ADR-0067); every call can be made again and leaves one of each
+  closed(signal: AbortSignal): Promise<string | undefined>; // why nothing may be written in this project
+  statuses(signal: AbortSignal): Promise<readonly TicketStatus[]>;
+  state(ref: string, signal: AbortSignal): Promise<TicketState>;
+  move(ref: string, way: StatusChange, signal: AbortSignal): Promise<'done' | 'elsewhere' | 'no-way'>; // from, to; elsewhere: a person moved it meanwhile
+  comment(ref: string, own: OwnComment, text: string, signal: AbortSignal): Promise<string>; // its mark and id; gives the id
+  attach(ref: string, name: string, text: string, signal: AbortSignal): Promise<void>;
+  link(ref: string, mark: string, link: TicketLink, signal: AbortSignal): Promise<void>;
+}
+
 type Issue = Pick<InboundReport, 'ref' | 'title' | 'body' | 'url'> &
-  Partial<Pick<InboundReport, 'labels' | 'type' | 'priority'>>;
+  Partial<Pick<InboundReport, 'labels' | 'type' | 'priority' | 'remarks' | 'remarksLeft' | 'attachments'>>;
 
 // fit to work on; says nothing about who wrote it
 function readIssue(source: InboundSource, ref: string, signal: AbortSignal): Promise<InboundReport>;

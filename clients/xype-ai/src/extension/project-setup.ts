@@ -37,8 +37,9 @@ async function connectJira(factory: Factory, runs: Runs): Promise<void> {
   const [open, have] = ['Open Atlassian’s Page', 'I Have a Token'];
   const detail =
     'Sign in there as you always do, with your private or your work e-mail address. Create an ' +
-    'API token with scopes for Jira, with only the scope read:jira-work, and copy it. Then come ' +
-    'back here. The factory only reads with it.';
+    'API token with scopes for Jira, with the scope read:jira-work, and copy it. Add the scope ' +
+    'write:jira-work if the factory may also keep tickets up to date in your name; you are asked ' +
+    'about that. Then come back here.';
   const question = 'You need an API token of your own Atlassian account.';
   const picked = await vscode.window.showInformationMessage(
     question,
@@ -69,6 +70,10 @@ export function projectSetup(factory: Factory, runs: Runs): Readonly<Record<stri
       if (gone) void showInformation('No test account is kept for this project any more.');
     },
     connectJira: () => connectJira(factory, runs),
+    syncJira: async () => {
+      const done = await runs.follow('Factory: bringing Jira up to date', 'jira-sync');
+      if (done) void showInformation('The tickets in Jira show where their jobs stand.');
+    },
     disconnectJira: async () => {
       const gone = await runs.follow('Factory: deleting your sign-in to Jira', 'disconnect-jira');
       if (gone) void showInformation('Your sign-in to Jira is not on this computer any more.');

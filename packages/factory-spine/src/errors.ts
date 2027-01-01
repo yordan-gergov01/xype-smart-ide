@@ -254,6 +254,18 @@ export class InboundSourceError extends FactoryError {
   override name = 'InboundSourceError';
 }
 
+/** It may answer later: it asked to wait, was broken for a moment or out of reach. */
+export class SourceBusyError extends InboundSourceError {
+  override name = 'SourceBusyError';
+  /** How long it asked to be left alone. */
+  readonly afterMs: number;
+
+  constructor(message: string, afterMs = 0) {
+    super(message);
+    this.afterMs = afterMs;
+  }
+}
+
 /** The code host could not do what the spine asked (gh missing, signed out, offline, refused). */
 export class CodeHostError extends FactoryError {
   override name = 'CodeHostError';

@@ -20,6 +20,7 @@ const over = (jira: FakeJira, account = FAKE_ACCOUNT): JiraTicketSource =>
     place: { site: FAKE_SITE, project: 'ABC' },
     account,
     fetch: jira.fetch,
+    wait: () => Promise.resolve(),
   });
 
 inboundSourceContract('JiraTicketSource', ref, (broken) => {
@@ -57,7 +58,15 @@ describe('JiraTicketSource', () => {
   });
 
   it('reads a ticket with its type, its priority and what it repeats', async () => {
-    const full = ticket(5, { type: 'Story', priority: 'High', duplicateOf: 'ABC-2', body: '' });
+    const full = ticket(5, {
+      remarks: [],
+      remarksLeft: 0,
+      attachments: ['plan.png'],
+      type: 'Story',
+      priority: 'High',
+      duplicateOf: 'ABC-2',
+      body: '',
+    });
     await expect(over(new FakeJira([full])).read('ABC-5', live())).resolves.toEqual(full);
   });
 

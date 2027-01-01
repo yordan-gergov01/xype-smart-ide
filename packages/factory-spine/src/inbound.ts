@@ -11,6 +11,13 @@ export interface InboundEvent {
   readonly ref: string;
 }
 
+/** What somebody said about it later. */
+export interface Remark {
+  /** The day, `2027-01-01`. */
+  readonly on: string;
+  readonly text: string;
+}
+
 /** What a source says about a ref: data from outside, before anything is decided. */
 export interface InboundReport {
   readonly ref: string;
@@ -24,6 +31,12 @@ export interface InboundReport {
   /** Such as `Bug`, and how urgent it is, where a source knows these. */
   readonly type?: string;
   readonly priority?: string;
+  /** Comments of people, the oldest first; only the newest that fit. */
+  readonly remarks?: readonly Remark[];
+  /** How many more there are. */
+  readonly remarksLeft?: number;
+  /** The names of files that hang on it. */
+  readonly attachments?: readonly string[];
   /** The ref of the one it was marked to be a duplicate of. */
   readonly duplicateOf?: string;
 }

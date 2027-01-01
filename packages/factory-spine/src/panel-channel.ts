@@ -20,6 +20,7 @@ export const PANEL_COMMANDS: ReadonlySet<string> = new Set([
   'tickets',
   'connect-jira',
   'disconnect-jira',
+  'jira-sync',
   'explore',
   'retro',
 ]);

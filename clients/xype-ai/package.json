@@ -189,6 +189,12 @@
         "enablement": "workspaceFolderCount > 0"
       },
       {
+        "command": "xype.factory.syncJira",
+        "title": "Bring Jira Tickets Up to Date",
+        "category": "XYPE Factory",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
         "command": "xype.factory.disconnectJira",
         "title": "Delete Sign-In to Jira",
         "category": "XYPE Factory",

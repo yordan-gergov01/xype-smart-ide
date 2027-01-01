@@ -71,12 +71,21 @@ export interface JobLimits {
   readonly maxCorrections: number;
 }
 
+/** The ids of the statuses a ticket gets at three moments of its job; none: it is not moved. */
+export interface JiraStates {
+  readonly started?: string;
+  /** The pull request waits for a person. */
+  readonly review?: string;
+  readonly finished?: string;
+}
+
 /** The Jira project this project works for. Whose sign-in is used is not in the file. */
 export interface JiraPlace {
   /** An address like `https://acme.atlassian.net`. */
   readonly site: string;
   /** The `ABC` of `ABC-12`. */
   readonly project: string;
+  readonly states?: JiraStates;
 }
 
 /** A project's `.factory/config.json`, validated. */
@@ -289,8 +298,22 @@ export const isJiraSite = (value: unknown): value is string =>
 export const isJiraProject = (value: unknown): value is string =>
   typeof value === 'string' && PROJECT_KEY.test(value);
 
+export const MOMENTS = ['started', 'review', 'finished'] as const;
+
+function jiraStates(value: unknown): JiraStates {
+  if (!isRecord(value) || !onlyKeys(value, MOMENTS)) {
+    fail(`jira.states may have only the fields ${MOMENTS.join(', ')}`);
+  }
+  for (const id of Object.values(value)) {
+    if (typeof id !== 'string' || !/^[0-9]{1,20}$/.test(id)) {
+      fail('jira.states holds the ids of statuses, like "10001"');
+    }
+  }
+  return value;
+}
+
 function jiraPlace(value: unknown): JiraPlace {
-  if (!isRecord(value) || !onlyKeys(value, ['site', 'project'])) {
+  if (!isRecord(value) || !onlyKeys(value, ['site', 'project', 'states'])) {
     fail('jira must have the fields site and project');
   }
   const { site, project } = value;
@@ -300,7 +323,8 @@ function jiraPlace(value: unknown): JiraPlace {
   if (!isJiraProject(project)) {
     fail('jira.project must be the key of a Jira project, like ABC');
   }
-  return { site, project };
+  const { states } = value;
+  return { site, project, ...(states !== undefined && { states: jiraStates(states) }) };
 }
 
 const JOB_KEYS = ['max_turns', 'max_budget_usd', 'max_minutes', 'max_corrections'];

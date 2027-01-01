@@ -4,7 +4,7 @@ import type { BrowserStep } from '#spine/browser-checks.ts';
 import { fingerprintOf, type Finding } from '#spine/explore-docs.ts';
 import { leaksInJson } from '#spine/leaks.ts';
 import { markOf, type ProposalDraft } from '#spine/proposal-host.ts';
-import { escaped, hideFolders, quoted, type PrivateFolder } from '#spine/public-text.ts';
+import { escaped, hideFolders, hideJira, quoted, type PrivateFolder } from '#spine/public-text.ts';
 
 /** The text without the deployment's address, which the public has no use for. */
 export function hideAddress(text: string, address: string): string {
@@ -29,7 +29,7 @@ export interface Hidden {
 
 /** A text of the agent without the person's folders and the deployment's address. */
 export function hidden(text: string, { address, folders }: Hidden): string {
-  const shown = hideFolders(text, folders);
+  const shown = hideJira(hideFolders(text, folders));
   return address === undefined ? shown : hideAddress(shown, address);
 }
 

@@ -1,130 +1,34 @@
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFile, writeFile } from 'node:fs/promises';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import { main } from '#spine/cli.ts';
-import type { FactoryWiring } from '#spine/cli-run.ts';
-import { recordingPath } from '#spine/testing/runner-contract.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
 import { JobFolder } from '#spine/job-folder.ts';
-import { JiraTicketSource } from '#spine/jira-ticket-source.ts';
-import { fakeAgents } from '#spine/testing/fake-agents.ts';
-import { FakeBoxes } from '#spine/testing/fake-boxes.ts';
-import { FakeBrowserChecker } from '#spine/testing/fake-browser-checker.ts';
-import { FakeClaudeAuth } from '#spine/testing/fake-claude-auth.ts';
-import { FakeClaudeModels } from '#spine/testing/fake-claude-models.ts';
-import { FakeClock } from '#spine/testing/fake-clock.ts';
-import { FakeGate } from '#spine/testing/fake-gate.ts';
-import { FAKE_ACCOUNT, FAKE_SITE, FakeJira } from '#spine/testing/fake-jira.ts';
-import { FakeRunner } from '#spine/testing/fake-runner.ts';
-import { removeTestDir, sampleFactoryRepo } from '#spine/testing/git-repo.ts';
-import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
-import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
+import { FAKE_SITE, FakeJira } from '#spine/testing/fake-jira.ts';
 import { MemoryIssueSource, sampleIssue } from '#spine/testing/memory-issue-source.ts';
 
-let home: string;
-let repo: string;
-let jira: FakeJira;
-let accounts: MemoryAccountStore;
-let out: string[];
-let asked: string[];
+import {
+  accounts,
+  asked,
+  cli,
+  config,
+  configPath,
+  jira,
+  out,
+  repo,
+  said,
+  SIGN_IN,
+  useJira,
+  useJiraDesk,
+} from '#spine/testing/jira-desk.ts';
 
-beforeEach(async () => {
-  home = await mkdtemp(join(tmpdir(), 'xype-jira-'));
-  repo = await sampleFactoryRepo();
-  accounts = new MemoryAccountStore();
-  jira = new FakeJira([
-    sampleIssue('ABC-1', { title: 'Old', priority: 'Low' }),
-    sampleIssue('ABC-12', { title: 'Greet people', body: 'Say hello.\n', priority: 'High' }),
-    sampleIssue('ABC-13', { labels: [] }),
-    sampleIssue('ABC-20', { open: false }),
-    sampleIssue('ABC-21', { body: 'x'.repeat(65_537), priority: 'Lowest' }),
-    sampleIssue('ABC-22', { duplicateOf: 'ABC-1', priority: 'Lowest' }),
-  ]);
-  jira.moved.set('ABC-23', 'ABC-1');
-  out = [];
-  asked = [];
-});
-
-/** Whatever a command did, the token is in nothing it said. */
-afterEach(async () => {
-  expect(out.join('\n')).not.toContain(FAKE_ACCOUNT.token);
-  await Promise.all([removeTestDir(home), removeTestDir(repo)]);
-});
-
-interface Person {
-  readonly yes?: boolean;
-  readonly interactive?: boolean;
-  readonly types?: readonly string[];
-  /** Happens while the person reads the question. */
-  readonly meanwhile?: () => void;
-  readonly issues?: MemoryIssueSource;
-  readonly stop?: AbortController;
-}
-
-const issue12 = (): MemoryIssueSource => new MemoryIssueSource([sampleIssue(12)], ['writer']);
-
-function wiring({ yes = true, types = [], meanwhile, issues, stop }: Person): FactoryWiring {
-  const typed = [...types];
-  const unused = (): Promise<never> => Promise.reject(new Error('not used here'));
-  const runner = new FakeRunner(recordingPath('success'), fakeAgents({}).act);
-  return {
-    claude: {
-      auth: new FakeClaudeAuth({ loggedIn: true, method: 'claude.ai' }),
-      models: new FakeClaudeModels(),
-      runner,
-    },
-    boxes: new FakeBoxes(),
-    gate: new FakeGate('pass'),
-    browser: new FakeBrowserChecker(),
-    xypeHome: home,
-    login: unused,
-    confirm: (question) => {
-      asked.push(question);
-      meanwhile?.();
-      return Promise.resolve(yes);
-    },
-    ask: unused,
-    line: (question, hidden) => {
-      asked.push(`${hidden ? 'hidden: ' : ''}${question}`);
-      return Promise.resolve(typed.shift() ?? '');
-    },
-    accounts: new MemoryAccountStore(),
-    signal: (stop ?? new AbortController()).signal,
-    watch: new Map(),
-    issues: () => Promise.resolve(issues ?? issue12()),
-    jira: {
-      accounts,
-      open: (place, account) => new JiraTicketSource({ place, account, fetch: jira.fetch }),
-    },
-    host: () => Promise.resolve(new MemoryCodeHost()),
-    proposals: unused,
-    watchEvery: 0,
-  };
-}
-
-function cli(args: string[], person: Person = {}): Promise<number> {
-  const say = (text: string): void => {
-    out.push(text);
-  };
-  const { interactive = true } = person;
-  const io = { out: say, err: say, interactive, cwd: repo, clock: new FakeClock() };
-  return main(args, { ...io, wiring: wiring(person) });
-}
-
-const SIGN_IN = [`${FAKE_SITE.toUpperCase()}/`, 'abc', FAKE_ACCOUNT.email, FAKE_ACCOUNT.token];
-const configPath = (): string => join(repo, '.factory', 'config.json');
-const config = async (): Promise<Record<string, unknown>> =>
-  JSON.parse(await readFile(configPath(), 'utf8')) as Record<string, unknown>;
-const said = (): string => out.join('\n');
+useJiraDesk();
 
 describe('connect-jira', { timeout: 60_000 }, () => {
   it('signs a person in with their own account and names the project', async () => {
     const before = await config();
     expect(await cli(['connect-jira'], { types: SIGN_IN })).toBe(0);
-    expect(asked.at(-1)).toMatch(/^hidden: API token/);
+    expect(asked.some((question) => question.startsWith('hidden: API token'))).toBe(true);
     expect(await config()).toEqual({ ...before, jira: { site: FAKE_SITE, project: 'ABC' } });
     expect(await readFile(configPath(), 'utf8')).not.toContain('example.com');
     expect(accounts.saved.size).toBe(1);
@@ -134,8 +38,8 @@ describe('connect-jira', { timeout: 60_000 }, () => {
 
   it('uses one sign-in for every project at the same address', async () => {
     await cli(['connect-jira'], { types: SIGN_IN });
-    jira = new FakeJira([], { project: 'XYZ' });
-    asked = [];
+    useJira(new FakeJira([], { project: 'XYZ' }));
+    asked.length = 0;
     expect(await cli(['connect-jira'], { types: ['', 'XYZ'] })).toBe(0);
     expect(asked.some((question) => question.startsWith('hidden'))).toBe(false);
     expect(await config()).toMatchObject({ jira: { site: FAKE_SITE, project: 'XYZ' } });
@@ -168,7 +72,7 @@ describe('connect-jira', { timeout: 60_000 }, () => {
   });
 
   it('keeps a token with all rights only after a yes', async () => {
-    jira = new FakeJira([], { token: 'classic' });
+    useJira(new FakeJira([], { token: 'classic' }));
     expect(await cli(['connect-jira'], { types: SIGN_IN, yes: false })).toBe(0);
     expect(asked.at(-1)).toContain('Use this token all the same?');
     expect(accounts.saved.size).toBe(0);
@@ -227,8 +131,8 @@ describe('connect-jira', { timeout: 60_000 }, () => {
 describe('a job from Jira', { timeout: 60_000 }, () => {
   beforeEach(async () => {
     await cli(['connect-jira'], { types: SIGN_IN });
-    out = [];
-    asked = [];
+    out.length = 0;
+    asked.length = 0;
   });
 
   it('starts from the text the person read, whatever happens to the ticket meanwhile', async () => {
@@ -241,13 +145,13 @@ describe('a job from Jira', { timeout: 60_000 }, () => {
     expect(text).toContain('Title: Greet people\nType: Bug\nPriority: High\n\nSay hello.');
     expect(text).not.toContain('publish');
     expect(out.some((shown) => shown.includes('Priority: High\n\nSay hello.'))).toBe(true);
-    expect(out.at(-1)).toBe('jira-abc-12\tintake\tactive');
+    expect(out).toContain('jira-abc-12\tintake\tactive');
   });
 
   it('runs like any other job, in a worktree of its own', async () => {
     await cli(['create', 'ABC-12']);
     expect(await cli(['run', 'jira-abc-12'])).toBe(0);
-    expect(out.at(-1)).toBe('jira-abc-12\tspec-approval\twaiting-human');
+    expect(out).toContain('jira-abc-12\tspec-approval\twaiting-human');
     expect((await new FsJobStore(repo).get('jira-abc-12')).issue).toBe('ABC-12');
   });
 
@@ -275,7 +179,7 @@ describe('a job from Jira', { timeout: 60_000 }, () => {
     expect(await cli(['tickets'])).toBe(0);
     expect(out.slice(0, 2)).toEqual(['ABC-12\tHigh\tGreet people', 'ABC-1\tLow\tOld']);
     await cli(['create', 'ABC-12']);
-    out = [];
+    out.length = 0;
     await cli(['tickets']);
     expect(out[0]).toBe('ABC-1\tLow\tOld');
   });
@@ -319,12 +223,14 @@ describe('a job from Jira', { timeout: 60_000 }, () => {
   });
 
   it('says when an open job has the same title', async () => {
-    jira = new FakeJira([
-      sampleIssue('ABC-12'),
-      sampleIssue('ABC-14', { title: 'sample ISSUE abc-12.' }),
-    ]);
+    useJira(
+      new FakeJira([
+        sampleIssue('ABC-12'),
+        sampleIssue('ABC-14', { title: 'sample ISSUE abc-12.' }),
+      ]),
+    );
     await cli(['create', 'ABC-12']);
-    out = [];
+    out.length = 0;
     await cli(['create', 'ABC-14'], { yes: false });
     expect(out).toContain('jira-abc-12, still open, has the same title.');
   });

@@ -227,6 +227,12 @@ _Avoid_: event alone, notification
 
 **Ticket source** (`TicketSource`): a tracker that vouches for no author, so a person picks a ticket and reads it before a job starts: Jira Cloud.
 
+**Ticket board** (`TicketBoard`): what writes to a ticket: a status, one comment, a file, a link. Everything can be done again without standing there twice (ADR-0067).
+
+**Mark**: a random word of one job by which the factory finds again what it wrote at a ticket.
+
+**Moment**: one of three points of a job a project can give a status in its tracker: *started*, *review*, *finished*.
+
 **Issue block**: the title and body in `issue.md` between `<<<ISSUE-TEXT <nonce>>>` and `<<<END ISSUE-TEXT <nonce>>>`, with a random nonce per job, so the text cannot fake the end of its block.
 
 **Watch**: `xype-factory watch`; after one yes it polls for new `factory` issues and runs each new job up to spec approval, one at a time, at most five per session.

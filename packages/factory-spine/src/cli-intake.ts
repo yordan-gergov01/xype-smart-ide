@@ -4,7 +4,7 @@ import { GITHUB, JIRA, JOBS, WATCH } from 'xype-config';
 
 import { assertSubscription } from '#spine/claude-auth.ts';
 import { needsPerson } from '#spine/cli-agent.ts';
-import { jiraTickets } from '#spine/cli-jira.ts';
+import { jiraTickets, rememberTicket } from '#spine/cli-jira.ts';
 import { requirePublishedBase } from '#spine/code-host.ts';
 import {
   claudeOf,
@@ -99,7 +99,14 @@ async function createFromTicket(ref: string, command: FactoryCommand): Promise<J
     out('No job was started.');
     return undefined;
   }
-  return begin({ source: source.name, ref }, text, command);
+  const job = await begin({ source: source.name, ref }, text, command);
+  try {
+    await rememberTicket(command, job, issue);
+  } catch (error) {
+    if (!(error instanceof FactoryError)) throw error;
+    out(`The job has started, but its ticket will not follow it: ${error.message}`);
+  }
+  return job;
 }
 
 /**

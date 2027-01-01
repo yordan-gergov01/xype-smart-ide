@@ -14,7 +14,7 @@ Statuses: not started, in progress, blocked, implemented, tested, merged, verifi
 | 4 | 9.6 Evaluation of the agents | not started | `scores` and `retro` in the CLI; Board, Spending and Cycle time in the dashboard | the view, a version of the instructions per run, tool calls, box and lock events; every number with its definition and source |
 | 5 | 3.8 README | not started | module READMEs | the root README |
 | 6 | Installer and the first complete real job | not started | `ide-installer.yml`; real runs so far reached the build | fresh install, upgrade, removal, one real issue to a merged pull request with its evidence |
-| 7 | 6.2 Jira | in progress | reading tickets, each person's own sign-in, jobs with keys (roadmap 3.2, ADR-0066) | a try with a real Jira; states, comments, webhooks |
+| 7 | 6.2 Jira | in progress | reading tickets, each person's own sign-in, jobs with keys (roadmap 3.2, ADR-0066); tickets follow their jobs (3.3, ADR-0067) | a try with a real Jira; webhooks |
 | 8 | 9.7 Mathematical validation | not started | property tests, CrossHair, mutation testing, semgrep (ADR-0055) | a trial with planted mistakes, then an ADR |
 | 9 | 10 Many projects and teams | not started | any project on github.com (3.7) | its scope, written before the work |
 | 10 | 6.1, 6.3, 6.4 Inbox, Slack, Sentry | not started | the contract for all sources (roadmap 3.1, ADR-0065) | the adapters, proposals to a person |

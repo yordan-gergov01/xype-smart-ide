@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 import { resolve } from 'node:path';
 
-import { refuseAfterTrial } from '#spine/checks-trial.ts';
 import { decideWithText } from '#spine/cli-decide.ts';
 import { EXPLORE_COMMANDS, exploreCommand } from '#spine/cli-explore.ts';
+import { refuseUnsafeStart } from '#spine/cli-guard.ts';
 import { hubReporting, hubStatus } from '#spine/cli-hub.ts';
 import { createFromIssue, watchIssues } from '#spine/cli-intake.ts';
 import { JIRA_COMMANDS } from '#spine/cli-jira.ts';
+import { followTickets, syncTickets } from '#spine/cli-tickets.ts';
 import { ACCOUNT_COMMANDS, previewCommand } from '#spine/cli-preview.ts';
 import {
   factoryCommand,
@@ -21,15 +22,13 @@ import { showScores } from '#spine/cli-scores.ts';
 import { describeChecks, overlayFor, overlayWith, setUpProject } from '#spine/cli-setup.ts';
 import { realWiring } from '#spine/cli-wiring.ts';
 import { systemClock, type Clock } from '#spine/clock.ts';
-import { checkCutOffSteps, refuseHeld } from '#spine/cut-off-steps.ts';
+import { refuseHeld } from '#spine/cut-off-steps.ts';
 import { FactoryError } from '#spine/errors.ts';
-import { watchedBy } from '#spine/explore-state.ts';
 import { FsJobStore } from '#spine/fs-job-store.ts';
 import { initProject } from '#spine/init.ts';
 import { serializeJob } from '#spine/job-file.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { isJiraKey, type IssueRef } from '#spine/job.ts';
-import { assertNothingRuns } from '#spine/owner-decisions.ts';
 import {
   endWhenGone,
   PANEL_COMMANDS,
@@ -40,7 +39,6 @@ import {
 import { Spine } from '#spine/spine.ts';
 import { endNow, stopHandler } from '#spine/stop-signals.ts';
 import type { FactoryEvent } from '#spine/transitions.ts';
-import { Worktrees } from '#spine/worktrees.ts';
 
 export interface CliIo {
   readonly out: (text: string) => void;
@@ -73,6 +71,7 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
                                Jira ticket like ABC-12, once you have read it (human)
   tickets                      list the Jira tickets that wait, the most important first
   connect-jira                 sign in to Jira with your own account and name its project (human)
+  jira-sync                    bring the tickets of this project's jobs up to date now (human)
   disconnect-jira              delete your sign-in to Jira from this machine (human)
   watch                        run new factory issues up to spec approval, at most 5 (asks first)
   explore                      look for problems at the test deployment and propose issues
@@ -123,6 +122,7 @@ const NO_ARGUMENT = new Set([
   ...EXPLORE_COMMANDS,
   ...ACCOUNT_COMMANDS,
   ...JIRA_COMMANDS.keys(),
+  'jira-sync',
 ]);
 
 class UsageError extends Error {}
@@ -231,16 +231,11 @@ const CHANGES_JOBS = new Set([
 /** What the hub hears of; `recover` changes no job, but notes that a run was cut off. */
 const REPORTS = new Set([...CHANGES_JOBS, 'recover']);
 
-/** Before a command that changes jobs: nothing else runs and no step or trial left a doubt. */
-async function refuseUnsafeStart({ command, arg }: Parsed, wiring: FactoryCommand): Promise<void> {
-  const folder = new JobFolder(wiring.root);
-  await assertNothingRuns(wiring.spine, folder);
-  const trees = await Worktrees.open(wiring.root, wiring.wiring.xypeHome);
-  const watch = watchedBy(wiring.wiring, trees);
-  if (!ENDS_JOB.has(command)) await refuseAfterTrial(trees, watch);
-  await checkCutOffSteps({ folder, trees, watch, report: wiring.out });
+/** Before a command that changes jobs. */
+async function refuseUnsafe({ command, arg }: Parsed, wiring: FactoryCommand): Promise<void> {
+  await refuseUnsafeStart(wiring, { endsJob: ENDS_JOB.has(command) });
   if (arg !== undefined && NEEDS_CLEAN_RECORD.has(command)) {
-    await refuseHeld(folder, arg, await wiring.spine.list());
+    await refuseHeld(new JobFolder(wiring.root), arg, await wiring.spine.list());
   }
 }
 
@@ -252,6 +247,7 @@ const PROJECT_COMMANDS: ReadonlyMap<string, (command: FactoryCommand) => Promise
     ['setup', setUpProject],
     ['retro', retroCommand],
     ...JIRA_COMMANDS,
+    ['jira-sync', syncTickets],
   ],
 );
 
@@ -266,7 +262,7 @@ async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | u
   const { command, arg } = parsed;
   // Before the check below, which refuses while the lock it removes is there.
   if (command === 'recover') return recover(required(arg, '<id>'), wiring);
-  if (CHANGES_JOBS.has(command)) await refuseUnsafeStart(parsed, wiring);
+  if (CHANGES_JOBS.has(command)) await refuseUnsafe(parsed, wiring);
   if (command === 'create') {
     return create(issueRef(arg), wiring);
   }
@@ -288,6 +284,17 @@ async function jobCommand(spine: Spine, { command, arg }: Parsed, io: CliIo): Pr
   else throw new UsageError(`unknown command ${JSON.stringify(command)}`);
 }
 
+/** What follows a command that may have moved a job, also one that failed on the way. */
+async function afterwards(
+  about: string | undefined,
+  { wiring, clock = systemClock, out, interactive }: CliIo,
+  spine: Spine,
+  root: string,
+): Promise<void> {
+  if (wiring === undefined) return;
+  await followTickets({ spine, root, clock, out, interactive, wiring }, about);
+}
+
 /** Runs one CLI command; returns the exit code (0 ok, 1 refused or invalid, 2 usage). */
 export async function main(argv: readonly string[], io: CliIo): Promise<number> {
   try {
@@ -295,9 +302,14 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
     const root = resolve(io.cwd, parsed.root ?? '.');
     const hub = await hubReporting(root, REPORTS.has(parsed.command) ? io.wiring : undefined);
     const spine = new Spine(new FsJobStore(root), io.clock ?? systemClock, hub.observer);
+    // A command that was refused was about no job.
+    let about: string | undefined;
     try {
-      return await run(spine, parsed, io, root);
+      const code = await run(spine, parsed, io, root);
+      if (code === 0 && parsed.command !== 'create') about = parsed.arg;
+      return code;
     } finally {
+      if (REPORTS.has(parsed.command)) await afterwards(about, io, spine, root);
       // The command is over; what the hub does not take now waits for the next one.
       await hub.finish();
     }
