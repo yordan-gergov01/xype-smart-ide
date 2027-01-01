@@ -41,7 +41,8 @@ export function hubAccess(env: Env): HubAccess | undefined {
   }
 }
 
-async function repositoryOf(root: string): Promise<string | undefined> {
+/** GitHub `owner/name` of the project's origin; undefined for any other place. */
+export async function repositoryOf(root: string): Promise<string | undefined> {
   try {
     return githubRepo(await gitValue(root, ['remote', 'get-url', 'origin']));
   } catch (error) {

@@ -1,6 +1,6 @@
-# Start jobs from Jira (slice 3.2)
+# Jira: start jobs from tickets, and keep the tickets up to date
 
-For Jira Cloud (`https://<name>.atlassian.net`). Everyone signs in with their own account, a private or a work one; the factory sees what that account sees and only reads.
+For Jira Cloud (`https://<name>.atlassian.net`). Everyone signs in with their own account, a private or a work one; the factory sees what that account sees. It writes only if you agree.
 
 ## Before
 
@@ -10,11 +10,12 @@ For Jira Cloud (`https://<name>.atlassian.net`). Everyone signs in with their ow
 ## Connect
 
 1. In the Factory view, *Setup*, click **Jira** (or run `connect-jira`).
-2. *Open Atlassian's Page* and sign in there as you always do. Choose *Create API token with scopes*, a day it ends, the app Jira, and only the scope `read:jira-work`. Copy the token.
+2. *Open Atlassian's Page* and sign in there as you always do. Choose *Create API token with scopes*, a day it ends, the app Jira, and the scope `read:jira-work`. Add `write:jira-work` if the factory may also write to tickets. Copy the token.
 3. Back in the IDE, type the address of your Jira, the key of the project (the ABC of ABC-12), your e-mail address and the token.
-4. Commit `.factory/config.json`. It names the address and the project, not you. In a public repository everyone can see them.
+4. Say whether the factory may write to tickets of this project in your name. Everyone who sees a ticket then sees its comment and the evidence. The first who says yes also picks a status for three moments: work started, the pull request waits, the job is done. Leave one empty and the ticket is not moved then.
+5. Commit `.factory/config.json`. It names the address, the project and the statuses, not you. In a public repository everyone can see them.
 
-Next time, or in another project at the same address, your sign-in is there already. Each colleague does steps 1 to 3 once.
+Next time, or in another project at the same address, your sign-in is there already. Each colleague does steps 1 to 4 once. To change your answer or the statuses, connect again and keep the sign-in.
 
 ## Start a job
 
@@ -24,7 +25,18 @@ Next time, or in another project at the same address, your sign-in is there alre
 
 On the command line: `tickets`, then `create ABC-12`. The job is `jira-abc-12`.
 
-`watch` starts nothing from Jira, since nobody would read the text. Comments and attachments are not read, and nothing is written to Jira yet.
+`watch` starts nothing from Jira, since nobody would read the text. Comments are part of the text, the newest that fit; those that only some people may see are left out. Of attached files only the names are told.
+
+## What the ticket shows
+
+After each command that moved the job: its status, one comment that is kept up to date, a link to the pull request, and `evidence.md` as a file. Between two stops of a job nothing changes there.
+
+- A ticket that a person has moved is not moved any more. To let the factory go on, put it back to the status the factory gave it last.
+- A ticket that was moved to another project gets no more news.
+- Only jobs started on this computer are followed.
+- When somebody changes, comments or closes the ticket, the next command about the job tells you. The job keeps the text you read.
+- Without a connection the job goes on, and the next command, or *XYPE Factory: Bring Jira Tickets Up to Date* (`jira-sync`), does the rest.
+- In service projects (Jira Service Management) nothing is written, since customers might see it.
 
 ## When it does not work
 
@@ -36,10 +48,16 @@ On the command line: `tickets`, then `create ABC-12`. The job is `jira-abc-12`.
 | `This token has no scopes` | Make one with the scope `read:jira-work`, or say yes if your company allows only such tokens |
 | `asks to wait` | Try again in a few minutes |
 | `cannot be reached` | Your connection, or a proxy: the factory does not use one |
+| `does not let this account or token write here` | Make a token with the scope `write:jira-work` too, or ask for the right in Jira; then `jira-sync` |
+| `not the ones you agreed to` | A colleague changed the statuses: connect again and look at them |
+| `it has another key now` | The ticket was moved in Jira; the job goes on without it |
+| `a person moved it` | Nothing, or put the ticket back to the status the factory gave it |
+| `no way there from here without a form` | Move the ticket by hand, or pick another status with `connect-jira` |
+| `too many comments to look through` | The factory writes no comment there, so as not to write two |
 | `has no factory label` | Add the label in Jira |
 | `is marked as a duplicate of …` | Work on that one, or remove the link in Jira |
 | `came back as another issue` | The ticket was moved: use its new key |
 
 ## Remove
 
-*XYPE Factory: Delete Sign-In to Jira* (`disconnect-jira`) deletes it from this machine, for all your projects at that address. Revoke the token on [Atlassian's page](https://id.atlassian.com/manage-profile/security/api-tokens) too.
+*XYPE Factory: Delete Sign-In to Jira* (`disconnect-jira`) deletes it from this machine, with your yes to writing, for all your projects at that address. What stands in tickets stays. Revoke the token on [Atlassian's page](https://id.atlassian.com/manage-profile/security/api-tokens) too.

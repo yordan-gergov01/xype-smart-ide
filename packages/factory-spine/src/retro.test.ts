@@ -191,9 +191,12 @@ describe('retroDraft', () => {
   });
 
   it("hides the person's folder and the address, and holds back sign-in values", () => {
-    const told = { ...NOTE, problem: `C:\\work\\shop\\a.ts calls ${ADDRESS}/x` };
+    const told = {
+      ...NOTE,
+      problem: `C:\\work\\shop\\a.ts calls ${ADDRESS}/x for acme.atlassian.net`,
+    };
     const draft = retroDraft(told, { signals, jobs: 3 }, hide);
-    expect(JSON.stringify(draft)).not.toMatch(/work|test\.example/);
+    expect(JSON.stringify(draft)).not.toMatch(/work|test\.example|acme/);
     const leak = { ...NOTE, change: `use ghp_${'a'.repeat(36)}` };
     expect(retroDraft(leak, { signals, jobs: 3 }, hide)).toEqual({ leaks: ['a GitHub token'] });
   });

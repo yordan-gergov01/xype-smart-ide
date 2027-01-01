@@ -1,9 +1,16 @@
-import { JIRA, JOBS } from 'xype-config';
+import { INBOUND, JIRA, JOBS } from 'xype-config';
 
-import { InboundSourceError } from '#spine/errors.ts';
-import { isRecord, type Fields } from '#spine/fields.ts';
-import type { InboundEvent, InboundReport, TicketSource, WaitingTicket } from '#spine/inbound.ts';
+import { isRecord } from '#spine/fields.ts';
+import type {
+  InboundEvent,
+  InboundReport,
+  Remark,
+  TicketSource,
+  WaitingTicket,
+} from '#spine/inbound.ts';
 import { JiraApi, type JiraOptions } from '#spine/jira-api.ts';
+import { bad, list, record, ticketOf, words } from '#spine/jira-shapes.ts';
+import { isFactoryComment } from '#spine/tracker.ts';
 
 const READ = [
   'summary',
@@ -14,14 +21,8 @@ const READ = [
   'priority',
   'issuetype',
   'issuelinks',
+  'attachment',
 ];
-
-function bad(): never {
-  throw new InboundSourceError('Jira answered with a ticket in an unknown form');
-}
-
-const record = (value: unknown): Fields => (isRecord(value) ? value : bad());
-const words = (value: unknown): string => (typeof value === 'string' ? value : bad());
 
 /** The name of a priority or a type; a site can do without either. */
 function named(value: unknown): string | undefined {
@@ -37,6 +38,38 @@ function duplicateOf(links: unknown): string | undefined {
   }
   return undefined;
 }
+
+/** What people said, the newest that fit, and how much was left out. */
+type Remarks = Required<Pick<InboundReport, 'remarks' | 'remarksLeft'>>;
+
+/**
+ * Whole comments from the newest back, as many as fit. One that only some people may see is
+ * left out: what agents make of it becomes as public as the repository.
+ */
+function remarksOf(answer: unknown): Remarks {
+  const { comments, total } = record(answer);
+  if (typeof total !== 'number') return bad();
+  const all = list(comments).map(record);
+  const own = all.filter(({ body }) => isFactoryComment(words(body))).length;
+  const remarks: Remark[] = [];
+  let room: number = INBOUND.maxRemarks;
+  for (const { body, created, visibility, jsdPublic } of all) {
+    const text = words(body);
+    // A note among the agents of a service project is marked in a way of its own.
+    const forSome = visibility !== undefined || jsdPublic === false;
+    if (isFactoryComment(text) || forSome) continue;
+    if (text.length > room) break;
+    room -= text.length;
+    remarks.unshift({ on: words(created).slice(0, 10), text });
+  }
+  return { remarks, remarksLeft: Math.max(0, total - own - remarks.length) };
+}
+
+/** Names only: what is in them is for a person, and for the refinement agent later. */
+const namesOf = (attachments: unknown): readonly string[] =>
+  list(attachments ?? [])
+    .map((file) => words(record(file).filename))
+    .filter((name) => !name.startsWith(JIRA.evidenceName));
 
 /**
  * One project of a Jira Cloud site, read as the person whose token it is. Jira does not tell
@@ -97,25 +130,32 @@ export class JiraTicketSource implements TicketSource {
     return (await this.tickets(signal)).map(({ ref }) => ({ source: this.name, ref }));
   }
 
-  async read(ref: string, signal: AbortSignal): Promise<InboundReport> {
-    const path = `/issue/${this.#own(ref)}?fields=${READ.join(',')}`;
-    const { key, fields } = record(await this.#api.json(path, signal));
+  read(ref: string, signal: AbortSignal): Promise<InboundReport> {
+    return this.#api.again(() => this.#read(ref, signal), signal);
+  }
+
+  async #read(ref: string, signal: AbortSignal): Promise<InboundReport> {
+    const path = `/issue/${this.#own(ref)}`;
+    const ticket = await this.#api.json(`${path}?fields=${READ.join(',')}`, signal);
+    const { key, fields } = record(ticket);
     // A moved ticket comes back under its new name; whoever asks compares the two.
     const name = words(key);
     const all = record(fields);
-    const { labels } = all;
-    if (!Array.isArray(labels)) return bad();
     const type = named(all.issuetype);
     const priority = named(all.priority);
     const duplicate = duplicateOf(all.issuelinks);
+    const newest = `maxResults=${String(JIRA.commentsPerPage)}&orderBy=-created`;
+    const remarks = remarksOf(await this.#api.json(`${path}/comment?${newest}`, signal));
     return {
       ref: name,
       title: words(all.summary),
       body: all.description === null ? '' : words(all.description),
       url: `${this.#site}/browse/${name}`,
       open: record(record(all.status).statusCategory).key !== 'done',
-      labels: labels.map(words),
+      labels: list(all.labels).map(words),
       author: isRecord(all.creator) ? words(all.creator.accountId) : '',
+      ...remarks,
+      attachments: namesOf(all.attachment),
       ...(type !== undefined && { type }),
       ...(priority !== undefined && { priority }),
       ...(duplicate !== undefined && { duplicateOf: duplicate }),
@@ -132,10 +172,7 @@ export class JiraTicketSource implements TicketSource {
     return { limited: await this.#api.hasScopes() };
   }
 
-  /** Only tickets of this project: a name goes into an address and into a folder's name. */
   #own(ref: string): string {
-    const rest = ref.startsWith(`${this.#project}-`) ? ref.slice(this.#project.length + 1) : '';
-    if (/^[1-9][0-9]{0,9}$/.test(rest)) return ref;
-    throw new InboundSourceError(`only tickets of the Jira project ${this.#project} can be read`);
+    return ticketOf(this.#project, ref);
   }
 }

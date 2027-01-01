@@ -69,6 +69,7 @@ Measurement (Phase 9):
 | [0064](0064-evaluation-data.md) | What the evaluation counts: numbers and fixed words, noted where they happen | Proposed | §2.8, §3.11, §5.1 |
 | [0065](0065-inbound-events.md) | One contract for every source of work: an event points, the spine reads | Proposed | §1.2, §3.11, §5.1, §5.2, §6 |
 | [0066](0066-jira-cloud.md) | Jira Cloud: everyone's own sign-in, and a person reads before a job starts | Proposed | §1.2, §2.8, §3.11, §5.1, §5.2, §6 |
+| [0067](0067-jira-writes.md) | Jira: the ticket follows its job, in a person's name and only with their yes | Proposed | §2.8, §3.11, §5.1, §5.2, §6 |
 
 Planned (written in the phase that makes the decision):
 

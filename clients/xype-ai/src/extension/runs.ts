@@ -22,7 +22,7 @@ const YES: Readonly<Record<string, string>> = {
   explore: 'Yes',
   retro: 'Yes',
   create: 'Start Job',
-  'connect-jira': 'Keep',
+  'connect-jira': 'Yes',
 };
 
 /** A job at work, with the process its lock names. */
@@ -211,6 +211,7 @@ const SIGN_INS: ReadonlySet<string> = new Set([
   'connect-jira',
   'disconnect-jira',
   'tickets',
+  'jira-sync',
 ]);
 
 /** Starts the command line in `root` for the person who answers. */

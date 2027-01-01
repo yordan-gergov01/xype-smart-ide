@@ -1,6 +1,6 @@
 # 0066 — Jira Cloud: everyone's own sign-in, and a person reads before a job starts
 
-- Status: Proposed
+- Status: Proposed; writing added by [ADR-0067](0067-jira-writes.md)
 - Date: 2026-12-31
 - Deciders: project owner
 - Brief reference: §1.2, §2.8, §3.11, §5.1, §5.2, §6

@@ -265,7 +265,7 @@ The adapters are tested on sample manifests. Full jobs on projects of every kind
 | Docker | Engine 28 or newer |
 | Microsoft Edge, Google Chrome, Chromium | for the browser checks |
 | Open VSX | the IDE's extension gallery |
-| Jira Cloud | read-only, with each person's own account and API token ([how](docs/runbooks/jira.md)); jobs start from tickets, nothing is written back |
+| Jira Cloud | with each person's own account and API token ([how](docs/runbooks/jira.md)); jobs start from tickets, and with the person's yes a ticket shows its job: status, one comment, pull request, evidence. Not tried with a real Jira yet |
 | Slack, Sentry, GitLab, Jira Server | none |
 
 ## Hub, dashboard and observability
@@ -414,7 +414,7 @@ More: [new-project.md](docs/runbooks/new-project.md), [factory-panel.md](docs/ru
 
 ## Roadmap
 
-Planned, none of it present: writing to Jira, webhooks, triage and refinement agents; formal validation of agents' code; approved project profiles and more adapters; parallel jobs, many projects and staging; Slack and Sentry; macOS, and AWS as an option. Order, content and what proves each part: [slices.md](.claude/specs/roadmap/slices.md).
+Planned, none of it present: webhooks, triage and refinement agents; formal validation of agents' code; approved project profiles and more adapters; parallel jobs, many projects and staging; Slack and Sentry; macOS, and AWS as an option. Order, content and what proves each part: [slices.md](.claude/specs/roadmap/slices.md).
 
 ## Documentation
 

@@ -289,9 +289,11 @@ export const INBOUND = /* @__PURE__ */ settings({
   maxUrl: 2048,
   /** What a source says about it in one line: its type, its priority, its labels. */
   maxFact: 200,
+  /** Of all comments together; the newest count. */
+  maxRemarks: 16_384,
 });
 
-/** Jira Cloud, read as the person who signed in. */
+/** Jira Cloud, as the person who signed in. */
 export const JIRA = /* @__PURE__ */ settings({
   /** Its name as a source of work. */
   source: 'jira',
@@ -304,6 +306,23 @@ export const JIRA = /* @__PURE__ */ settings({
   /** One look at the project reads so many tickets, the most important first. */
   ticketsPerPage: 100,
   maxPages: 5,
+  commentsPerPage: 100,
+  /** So many of the newest tell whether something was said since the last look. */
+  comparedComments: 20,
+  /** So far back the factory looks for its own comment. */
+  maxCommentPages: 10,
+  /** How the files it attaches begin. */
+  evidenceName: 'xype-evidence-',
+  /** What did not work because Jira was busy is done again, after longer and longer waits. */
+  tries: 3,
+  retryMs: SECOND,
+  /** When it asks to wait for longer, the next command goes on. */
+  maxRetryMs: 15 * SECOND,
+  /** All that is written after one command, whatever Jira does. */
+  syncMs: 45 * SECOND,
+  /** So long a command waits for another one at the same ticket. */
+  lockMs: 5 * SECOND,
+  lockStepMs: 250,
 });
 
 /** GitHub, through the person's `gh`. */

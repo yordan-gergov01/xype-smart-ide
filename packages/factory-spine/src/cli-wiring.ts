@@ -32,6 +32,7 @@ import type { ProposalHost } from '#spine/proposal-host.ts';
 import { gitValue } from '#spine/git.ts';
 import type { JiraAccess } from '#spine/cli-jira.ts';
 import { githubRepo } from '#spine/github-repo.ts';
+import { JiraBoard } from '#spine/jira-board.ts';
 import { JiraTicketSource } from '#spine/jira-ticket-source.ts';
 import type { IssueSource } from '#spine/issues.ts';
 import { withoutHub } from '#spine/hub-settings.ts';
@@ -195,6 +196,7 @@ function jiraAccess(): JiraAccess {
   return {
     accounts: windows ? new WindowsAccountStore('xype-factory/jira/') : noAccountStore(),
     open: (place, account) => new JiraTicketSource({ place, account, fetch }),
+    board: (place, account) => new JiraBoard({ place, account, fetch }),
   };
 }
 

@@ -29,12 +29,14 @@ const HUB_ADAPTER = {
   message: 'Only a host builds the hub adapter; use the Hub interface.',
 };
 const SOURCES = {
-  group: ['**/*-source.ts'],
-  message: 'Only cli-wiring.ts builds a source of work; use InboundSource (ADR-0065).',
+  group: ['**/*-source.ts', '**/jira-board.ts'],
+  message:
+    'Only cli-wiring.ts builds a source of work or a board; use InboundSource, TicketBoard (ADR-0065).',
 };
 // All a source may import: no agent, job, orchestrator or program of its own is in it.
 const BEYOND_A_SOURCE = {
-  regex: '^(?!(?:xype-config|#spine/(?:errors|fields|gh-cli|inbound|issues|jira-api)\\.ts)$)',
+  regex:
+    '^(?!(?:xype-config|#spine/(?:errors|fields|gh-cli|inbound|issues|jira-api|jira-shapes|tracker)\\.ts)$)',
   message: 'A source only tells what waits and starts nothing (ADR-0065).',
 };
 const VSCODE_BAN = {

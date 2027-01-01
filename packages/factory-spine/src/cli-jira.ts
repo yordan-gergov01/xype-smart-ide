@@ -3,22 +3,29 @@ import { join } from 'node:path';
 import { JIRA, JOBS } from 'xype-config';
 
 import { needsPerson } from '#spine/cli-agent.ts';
+import { refuseUnsafeSignIn } from '#spine/cli-guard.ts';
+import { askWriting } from '#spine/cli-jira-states.ts';
 import type { FactoryCommand, FactoryWiring } from '#spine/cli-run.ts';
-import { refuseHeld } from '#spine/cut-off-steps.ts';
 import { ConfigInvalidError, FactoryError, InboundSourceError } from '#spine/errors.ts';
 import {
   isJiraProject,
   isJiraSite,
+  MOMENTS,
   parseFactoryConfig,
   type JiraPlace,
+  type JiraStates,
 } from '#spine/factory-config.ts';
 import { isRecord } from '#spine/fields.ts';
 import { readIfAny, replaceFile } from '#spine/fs-paths.ts';
 import type { TicketSource } from '#spine/inbound.ts';
 import type { JiraAccount } from '#spine/jira-api.ts';
-import { JobFolder } from '#spine/job-folder.ts';
+import type { Issue } from '#spine/issues.ts';
+import type { Job } from '#spine/job.ts';
+import { ticketDigest } from '#spine/ticket-follower.ts';
+import { TicketMemory } from '#spine/ticket-memory.ts';
 import { digestOf } from '#spine/owner-decisions.ts';
 import { printable } from '#spine/printable.ts';
+import type { TicketBoard } from '#spine/tracker.ts';
 import { checkedAccount, type TestAccountStore } from '#spine/test-account.ts';
 
 /** What the commands need to work with Jira; only a composition root builds it. */
@@ -26,6 +33,8 @@ export interface JiraAccess {
   /** The person's sign-ins, one per site, for all their projects on this machine. */
   readonly accounts: TestAccountStore;
   open(place: JiraPlace, account: JiraAccount): TicketSource;
+  /** Writes; used only once the person agreed to it. */
+  board(place: JiraPlace, account: JiraAccount): TicketBoard;
 }
 
 const configFile = (root: string): string => join(root, '.factory', 'config.json');
@@ -54,15 +63,61 @@ async function savedAccount(
   return saved === undefined ? undefined : { email: saved.name, token: saved.password };
 }
 
+/** Where the yes to writing is filed: beside the sign-in, for this person and this project. */
+const writingOf = ({ site, project }: JiraPlace): string =>
+  digestOf(JSON.stringify(['write', site, project]));
+
+/** The yes names the statuses too: a pulled change of the settings moves no ticket. */
+const yesTo = ({ states = {} }: JiraPlace): string =>
+  `yes ${digestOf(JSON.stringify(MOMENTS.map((moment) => states[moment] ?? '')))}`;
+
+/** The project's Jira after a command, for the person at work. */
+interface AtWork {
+  /** As `TicketMemory` names it. */
+  readonly site: string;
+  readonly source: TicketSource;
+  /** Undefined without this person's yes, given with this very account. */
+  readonly board: TicketBoard | undefined;
+  readonly states: JiraStates;
+  /** The settings name other statuses than the ones this person agreed to. */
+  readonly otherStates: boolean;
+}
+
+/** Undefined when the project has no Jira or nobody is signed in. */
+export async function jiraAtWork(command: FactoryCommand): Promise<AtWork | undefined> {
+  const access = accessOf(command.wiring);
+  const place = await projectJira(command.root);
+  if (place === undefined) return undefined;
+  await refuseUnsafeSignIn(command);
+  const account = await savedAccount(access, place);
+  if (account === undefined) return undefined;
+  const saved = await access.accounts.read(folderOf(place), writingOf(place));
+  const agreed = saved?.name === account.email && saved.password.startsWith('yes ');
+  const sameStates = saved?.password === yesTo(place);
+  return {
+    site: digestOf(place.site),
+    source: access.open(place, account),
+    board: agreed ? access.board(place, account) : undefined,
+    states: sameStates ? (place.states ?? {}) : {},
+    otherStates: agreed && !sameStates,
+  };
+}
+
+/** A job just started from a ticket: later looks are compared with what the person read. */
+export async function rememberTicket(
+  { root, wiring }: FactoryCommand,
+  job: Job,
+  issue: Issue,
+): Promise<void> {
+  const place = await projectJira(root);
+  if (place === undefined) return;
+  const memory = await TicketMemory.open(wiring.xypeHome, root);
+  await memory.begin(job, digestOf(place.site), ticketDigest(issue));
+}
+
 function accessOf({ jira }: FactoryWiring): JiraAccess {
   if (jira === undefined) throw new FactoryError('Jira cannot be used here');
   return jira;
-}
-
-/** What an earlier step changed could be the program that handles the token. */
-async function refuseChanged({ spine, root }: FactoryCommand): Promise<void> {
-  const [folder, jobs] = [new JobFolder(root), await spine.list()];
-  for (const id of ['', ...jobs.map((job) => job.id)]) await refuseHeld(folder, id, jobs);
 }
 
 /** The project's Jira as this person sees it; InboundSourceError says what is missing. */
@@ -72,7 +127,7 @@ export async function jiraTickets(command: FactoryCommand): Promise<TicketSource
   if (place === undefined) {
     throw new InboundSourceError('this project uses no Jira yet: connect it first (connect-jira)');
   }
-  await refuseChanged(command);
+  await refuseUnsafeSignIn(command);
   const account = await savedAccount(access, place);
   if (account === undefined) {
     throw new InboundSourceError(`you are not signed in to ${place.site}: connect Jira first`);
@@ -122,11 +177,12 @@ async function askAccount({ wiring, out }: FactoryCommand, place: JiraPlace): Pr
   [
     `Sign in to ${place.site} with your own Atlassian account, a private or a work one.`,
     `1. Open ${JIRA.tokenPage} and sign in there as you always do.`,
-    '2. Choose "Create API token with scopes", the app Jira, and only the scope read:jira-work.',
+    '2. Choose "Create API token with scopes", the app Jira, and the scope read:jira-work. To let',
+    '   the factory also write to tickets, if you agree to that later, add write:jira-work.',
     '3. Copy the token. It is no password; it ends on the day you choose, a year at most.',
-    'The factory only reads with it. It is kept in the Windows Credential Manager on this',
-    "machine, for all your projects at this address. Programs you run, the project's own code",
-    'among them, could read it there. A company can forbid such tokens: then ask your Jira admin.',
+    'It is kept in the Windows Credential Manager on this machine, for all your projects at this',
+    "address. Programs you run, the project's own code among them, could read it there. A company",
+    'can forbid such tokens: then ask your Jira admin.',
   ].forEach((line) => {
     out(line);
   });
@@ -151,33 +207,71 @@ async function savePlace(root: string, place: JiraPlace): Promise<void> {
 /** A token without scopes can do whatever its person can. */
 async function agreesToFullToken({ wiring, out }: FactoryCommand): Promise<boolean> {
   out('This token has no scopes: whoever gets it can change in Jira all that you can.');
-  out('The factory only reads, but a token with only the scope read:jira-work is safer.');
+  out('A token with only the scopes read:jira-work and write:jira-work is safer.');
   if (await wiring.confirm('Use this token all the same? [y/N] ')) return true;
   out('Nothing was saved.');
   return false;
 }
+
+/** Their sign-in to the site, saved before or typed now; undefined when they took it back. */
+async function signIn(
+  command: FactoryCommand,
+  access: JiraAccess,
+  place: JiraPlace,
+): Promise<JiraAccount | undefined> {
+  const { wiring } = command;
+  const check = (account: JiraAccount): Promise<{ readonly limited: boolean }> =>
+    access.open(place, account).check(wiring.signal);
+  // Only now: a question before this one may have waited for long.
+  await refuseUnsafeSignIn(command);
+  const saved = await savedAccount(access, place);
+  const keep = `You are signed in there as ${printable(saved?.email ?? '')}. Keep it? [y/N] `;
+  if (saved !== undefined && (await wiring.confirm(keep))) {
+    await check(saved);
+    return saved;
+  }
+  const account = await askAccount(command, place);
+  const purpose = digestOf(place.site);
+  const kept = checkedAccount({ name: account.email, password: account.token, purpose });
+  const { limited } = await check(account);
+  if (!limited && !(await agreesToFullToken(command))) return undefined;
+  await access.accounts.write(folderOf(place), kept);
+  return account;
+}
+
+/** Whether the factory may write for this person; the place with the statuses it then gives. */
+async function agreeOnWriting(
+  command: FactoryCommand,
+  access: JiraAccess,
+  account: JiraAccount,
+  { site, project, states: known }: JiraPlace,
+): Promise<JiraPlace> {
+  const place = { site, project };
+  const now = known === undefined ? place : { ...place, states: known };
+  const { agreed, states } = await askWriting(command, now, access.board(place, account));
+  const next = states === undefined ? place : { ...place, states };
+  const word = { name: account.email, password: agreed ? yesTo(next) : 'no' };
+  await access.accounts.write(folderOf(place), { ...word, purpose: writingOf(place) });
+  return next;
+}
+
+const isSame = (a: JiraPlace, b: JiraPlace | undefined): b is JiraPlace =>
+  a.site === b?.site && a.project === b.project;
 
 /** `connect-jira`: the person's own sign-in, and the Jira project this project works for. */
 async function connect(command: FactoryCommand): Promise<number> {
   const { root, wiring, out } = command;
   needsPerson(command, 'connect-jira');
   const access = accessOf(wiring);
-  await refuseChanged(command);
   const { jira: now } = parseFactoryConfig(await configText(root));
   const place = await askPlace(command, now);
-  const saved = await savedAccount(access, place);
-  const again =
-    saved !== undefined &&
-    (await wiring.confirm(`You are signed in there as ${printable(saved.email)}. Keep it? [y/N] `));
-  const account = again ? saved : await askAccount(command, place);
-  const purpose = digestOf(place.site);
-  const kept = checkedAccount({ name: account.email, password: account.token, purpose });
-  const { limited } = await access.open(place, account).check(wiring.signal);
-  if (!limited && !again && !(await agreesToFullToken(command))) return 0;
-  if (!again) await access.accounts.write(folderOf(place), kept);
+  const account = await signIn(command, access, place);
+  if (account === undefined) return 0;
   out(`Connected: ${place.project} at ${place.site}.`);
-  if (now?.site !== place.site || now.project !== place.project) {
-    await savePlace(root, place);
+  // Another project has other statuses.
+  const next = await agreeOnWriting(command, access, account, isSame(place, now) ? now : place);
+  if (JSON.stringify(next) !== JSON.stringify(now)) {
+    await savePlace(root, next);
     out('Commit .factory/config.json: it names the address and the project, never your sign-in.');
     out('Whoever can read the repository then sees them.');
   }
