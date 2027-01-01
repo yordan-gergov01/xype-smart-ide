@@ -9,6 +9,7 @@ from fastapi import Request
 from backend.services.auth import AuthService
 from backend.services.health import HealthService
 from backend.services.runs import JobFeed, RunService
+from backend.services.webhooks import WebhookService
 
 
 def get_health_service(request: Request) -> HealthService:
@@ -29,3 +30,8 @@ def get_run_service(request: Request) -> RunService:
 def get_job_feed(request: Request) -> JobFeed:
     feed: JobFeed = request.app.state.job_feed
     return feed
+
+
+def get_webhook_service(request: Request) -> WebhookService:
+    service: WebhookService = request.app.state.webhook_service
+    return service

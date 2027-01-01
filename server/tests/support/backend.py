@@ -28,6 +28,7 @@ from support.auth import (
 )
 from support.runs import FakeRunStore
 from support.tls import ca_file
+from support.webhooks import FakeWebhookStore
 
 
 class FakeProbe:
@@ -112,11 +113,13 @@ class Harness:
         self.settings = make_settings(**settings)
         self.auth = FakeAuth(self.settings)
         self.runs = FakeRunStore()
+        self.webhooks = FakeWebhookStore()
         self.app = create_app(
             self.settings,
             probes=probes,
             auth=self.auth.deps,
             runs=RunDependencies(self.runs, self.runs),
+            webhooks=self.webhooks,
             feed_policy=FeedPolicy(poll_seconds=0.01),
             clock=clock,
         )

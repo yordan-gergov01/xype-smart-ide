@@ -28,6 +28,7 @@ import { FsJobStore } from '#spine/fs-job-store.ts';
 import { initProject } from '#spine/init.ts';
 import { serializeJob } from '#spine/job-file.ts';
 import { JobFolder } from '#spine/job-folder.ts';
+import type { JobObserver } from '#spine/job-observer.ts';
 import { isJiraKey, type IssueRef } from '#spine/job.ts';
 import {
   endWhenGone,
@@ -288,11 +289,10 @@ async function jobCommand(spine: Spine, { command, arg }: Parsed, io: CliIo): Pr
 async function afterwards(
   about: string | undefined,
   { wiring, clock = systemClock, out, interactive }: CliIo,
-  spine: Spine,
-  root: string,
+  { spine, root, observer }: { spine: Spine; root: string; observer: JobObserver },
 ): Promise<void> {
   if (wiring === undefined) return;
-  await followTickets({ spine, root, clock, out, interactive, wiring }, about);
+  await followTickets({ spine, root, clock, out, interactive, wiring }, about, observer);
 }
 
 /** Runs one CLI command; returns the exit code (0 ok, 1 refused or invalid, 2 usage). */
@@ -309,7 +309,9 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
       if (code === 0 && parsed.command !== 'create') about = parsed.arg;
       return code;
     } finally {
-      if (REPORTS.has(parsed.command)) await afterwards(about, io, spine, root);
+      if (REPORTS.has(parsed.command)) {
+        await afterwards(about, io, { spine, root, observer: hub.observer });
+      }
       // The command is over; what the hub does not take now waits for the next one.
       await hub.finish();
     }

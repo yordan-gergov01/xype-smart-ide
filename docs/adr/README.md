@@ -70,9 +70,10 @@ Measurement (Phase 9):
 | [0065](0065-inbound-events.md) | One contract for every source of work: an event points, the spine reads | Proposed | §1.2, §3.11, §5.1, §5.2, §6 |
 | [0066](0066-jira-cloud.md) | Jira Cloud: everyone's own sign-in, and a person reads before a job starts | Proposed | §1.2, §2.8, §3.11, §5.1, §5.2, §6 |
 | [0067](0067-jira-writes.md) | Jira: the ticket follows its job, in a person's name and only with their yes | Proposed | §2.8, §3.11, §5.1, §5.2, §6 |
+| [0068](0068-tracker-webhooks.md) | Webhooks of Jira: a signed hint that a ticket changed, and nothing else of it | Proposed | §2.8, §3.11, §5.1, §6 |
 
 Planned (written in the phase that makes the decision):
 
 | Topic | Phase |
 |---|---|
-| Webhooks through the hub, and proposals from Slack and Sentry | roadmap 3.3 and 7.1 |
+| Proposals from Slack and Sentry | roadmap 7.1 |

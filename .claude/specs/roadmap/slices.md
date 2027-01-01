@@ -28,7 +28,7 @@ Approved by the owner on 2026-12-30. Every one of the owner's 797 points has exa
 |---|---|---|---|
 | 3.1 | One event contract for every source | merged (PR 89); the same tests pass for each source ([spec](../inbound-events/spec.md)) | 3.7 (13); 3.11 (2 to 4) |
 | 3.2 | Jira in: sign-in, mapping, priorities, duplicates; GitHub Issues stay equal | merged (PR 90); tests with a fake Jira ([spec](../jira-in/spec.md)), a real test project later by hand | 3.7 (1 to 2, 8 to 11) |
-| 3.3 | Jira out: states, comments, evidence, attachments, links, webhooks, retries | in progress ([spec](../jira-out/spec.md)): writing first, then webhooks; a cut connection or a repeated webhook does nothing twice | 3.7 (3 to 7, 12) |
+| 3.3 | Jira out: states, comments, evidence, attachments, links, webhooks, retries | in progress ([spec](../jira-out/spec.md)): writing merged (PR 91), webhooks in review; a cut connection or a repeated webhook does nothing twice | 3.7 (3 to 7, 12) |
 | 3.4 | Triage agent; runs no code | reports with known answers, and attempts to mislead it | 5; 5.1 (1, 4 to 5, 8 to 17) |
 | 3.5 | Refinement agent: reproduces in a browser with made-up data, with pictures and video, and writes the ticket | it reproduces a planted fault, and the ticket holds the evidence | 5.2 |
 | 3.6 | Prioritizer agent: seven outcomes, always with the reason | an example with a known answer for each outcome | 5.3 |

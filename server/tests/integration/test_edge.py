@@ -74,6 +74,7 @@ def test_everything_else_is_not_found(edge: httpx.Client, path: str) -> None:
         ("GET", "/api/v1/stream"),
         ("POST", "/api/v1/auth/token"),
         ("POST", "/api/v1/auth/refresh"),
+        ("POST", "/api/v1/webhooks/jira/1"),
     ],
 )
 def test_the_api_still_goes_to_the_backend(edge: httpx.Client, method: str, path: str) -> None:
@@ -99,6 +100,16 @@ def test_too_many_sign_ins_are_refused_like_the_backend_does(edge: httpx.Client)
     assert refused
     assert refused[0].json() == {"error": "rate_limited"}
     assert refused[0].headers["retry-after"] == "2"
+
+
+def test_a_burst_of_webhooks_passes_and_a_flood_does_not(edge: httpx.Client) -> None:
+    """Jira sends one for each ticket of a bulk edit, from a few addresses."""
+    answers = [edge.post("/api/v1/webhooks/jira/1") for _ in range(60)]
+    assert {answer.status_code for answer in answers} == {httpx.codes.BAD_GATEWAY}
+    flood = (edge.post("/api/v1/webhooks/jira/1") for _ in range(2000))
+    refused = next(a for a in flood if a.status_code != httpx.codes.BAD_GATEWAY)
+    assert refused.status_code == httpx.codes.TOO_MANY_REQUESTS
+    assert refused.json() == {"error": "rate_limited"}
 
 
 def test_browsers_get_http_2(edge: httpx.Client) -> None:

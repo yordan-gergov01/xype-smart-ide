@@ -1,10 +1,12 @@
 """The admin's commands, from the command line to the stores (fakes, no I/O)."""
 
 import re
+import uuid
 
 import pytest
 from support.auth import FakeUserStore
 from support.backend import FakeAuth, make_settings
+from support.webhooks import FakeWebhookStore
 
 from backend import admin_cli
 from backend.core.auth import peppers
@@ -19,6 +21,13 @@ def auth(monkeypatch: pytest.MonkeyPatch) -> FakeAuth:
     # It would replace the logging of every later test.
     monkeypatch.setattr(admin_cli, "configure_logging", lambda **_: None)
     return auth
+
+
+@pytest.fixture
+def webhooks(auth: FakeAuth, monkeypatch: pytest.MonkeyPatch) -> FakeWebhookStore:
+    store = FakeWebhookStore()
+    monkeypatch.setattr(admin_cli, "SqlWebhookStore", lambda _sessions: store)
+    return store
 
 
 @pytest.fixture
@@ -80,6 +89,27 @@ def test_a_client_is_disabled_and_gets_another_secret(
     assert admin_cli.main(["disable-client", client_id]) == 0
     assert str(users.users[client_id].user_id) in capsys.readouterr().out
     assert not users.users[client_id].is_active
+
+
+def test_a_webhook_is_made_for_a_team_and_disabled(
+    users: FakeUserStore, webhooks: FakeWebhookStore, capsys: pytest.CaptureFixture[str]
+) -> None:
+    admin_cli.main(["create-team", "Web"])
+    capsys.readouterr()
+    assert admin_cli.main(["create-webhook", "--team", "Web"]) == 0
+    printed = capsys.readouterr().out
+    webhook_id = _value(printed, "webhook_id")
+    assert _value(printed, "path") == f"/api/v1/webhooks/jira/{webhook_id}"
+    made = webhooks.hooks[uuid.UUID(webhook_id)]
+    assert made.team_id == users.teams["Web"]
+    # Long enough to be no guess, and kept nowhere.
+    assert re.fullmatch("[0-9a-f]{64}", _value(printed, "secret"))
+    assert _value(printed, "secret") not in repr(webhooks.hooks)
+    assert admin_cli.main(["disable-webhook", webhook_id]) == 0
+    assert not made.active
+    assert admin_cli.main(["disable-webhook", str(uuid.uuid4())]) == 1
+    assert admin_cli.main(["create-webhook", "--team", "Nobody"]) == 1
+    assert list(webhooks.hooks) == [uuid.UUID(webhook_id)]
 
 
 def test_a_refusal_ends_with_an_error_and_changes_nothing(

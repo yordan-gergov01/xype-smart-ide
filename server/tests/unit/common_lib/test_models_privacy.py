@@ -48,8 +48,12 @@ REVIEWED_TEXT_COLUMNS = {
     "checked_answers.agent": "enum (CHECK)",
     "verdicts.lens": "enum (CHECK)",
     "verdicts.verdict": "enum (CHECK)",
+    # Webhooks (ADR-0068), CHECKed as the run store is.
+    "webhooks.source": "enum (CHECK)",
+    "webhook_deliveries.issue": "a Jira key such as ABC-12: an id (CHECK pattern)",
+    "webhook_deliveries.kind": "enum (CHECK)",
 }
-RUN_STORE = (
+CHECKED_TABLES = (
     "projects",
     "jobs",
     "job_events",
@@ -61,6 +65,8 @@ RUN_STORE = (
     "troubles",
     "settled_findings",
     "checked_answers",
+    "webhooks",
+    "webhook_deliveries",
 )
 
 
@@ -103,10 +109,10 @@ def test_no_column_holds_bytes() -> None:
     assert _columns_of((LargeBinary,)) == set()
 
 
-def test_every_run_store_text_column_has_a_check() -> None:
+def test_every_text_column_that_others_fill_has_a_check() -> None:
     """These rows come from many machines: the database itself refuses free text."""
     for column in REVIEWED_TEXT_COLUMNS:
         table, name = column.split(".")
-        if table in RUN_STORE:
+        if table in CHECKED_TABLES:
             checks = {c.name for c in Base.metadata.tables[table].constraints}
             assert f"ck_{table}_{name}" in checks, column

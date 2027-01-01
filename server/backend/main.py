@@ -28,15 +28,18 @@ from backend.api.middleware import (
     UnhandledErrorMiddleware,
 )
 from backend.api.reports import router as reports_router
-from backend.core.auth import auth_dependencies, auth_service
+from backend.api.webhooks import router as webhooks_router
+from backend.core.auth import auth_dependencies, auth_service, peppers
 from backend.core.connections import Database, create_database, create_redis_client
 from backend.core.metrics import PrometheusFactoryMetrics
 from backend.core.settings import BackendSettings
 from backend.dal.health import DatabaseProbe, RedisProbe
 from backend.dal.runs import SqlRunQueries, SqlRunStore
+from backend.dal.webhooks import SqlWebhookStore
 from backend.services.auth import AuthDependencies
 from backend.services.health import DependencyProbe, HealthService
 from backend.services.runs import FeedPolicy, JobFeed, RunDependencies, RunService
+from backend.services.webhooks import WebhookService, WebhookStore
 from common_lib.clock import Clock, SystemClock
 from common_lib.logging_config import configure_logging
 from common_lib.settings import load_settings
@@ -85,6 +88,7 @@ def create_app(
     probes: Sequence[DependencyProbe] | None = None,
     auth: AuthDependencies | None = None,
     runs: RunDependencies | None = None,
+    webhooks: WebhookStore | None = None,
     feed_policy: FeedPolicy | None = None,
     clock: Clock | None = None,
 ) -> FastAPI:
@@ -114,6 +118,12 @@ def create_app(
         events_per_minute=settings.event_limit_per_minute,
     )
     app.state.job_feed = JobFeed(runs.queries, metrics=metrics, clock=clock, policy=feed_policy)
+    app.state.webhook_service = WebhookService(
+        webhooks or SqlWebhookStore(database.write_sessions),
+        peppers=peppers(settings),
+        limiter=auth.limiter,
+        clock=clock,
+    )
     _mount(app, tracer, HttpMetrics(registry), max_body_bytes=settings.max_body_bytes)
     return app
 
@@ -146,6 +156,7 @@ def _mount(app: FastAPI, tracer: Tracer, metrics: HttpMetrics, *, max_body_bytes
     app.include_router(events_router)
     app.include_router(jobs_router)
     app.include_router(reports_router)
+    app.include_router(webhooks_router)
     register_error_handlers(app)
     # Starlette runs the last added middleware first, so this list is innermost first.
     app.add_middleware(BodyLimitMiddleware, max_bytes=max_body_bytes)

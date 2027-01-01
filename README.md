@@ -414,7 +414,7 @@ More: [new-project.md](docs/runbooks/new-project.md), [factory-panel.md](docs/ru
 
 ## Roadmap
 
-Planned, none of it present: webhooks, triage and refinement agents; formal validation of agents' code; approved project profiles and more adapters; parallel jobs, many projects and staging; Slack and Sentry; macOS, and AWS as an option. Order, content and what proves each part: [slices.md](.claude/specs/roadmap/slices.md).
+Planned, none of it present: triage and refinement agents; formal validation of agents' code; approved project profiles and more adapters; parallel jobs, many projects and staging; Slack and Sentry; macOS, and AWS as an option. Order, content and what proves each part: [slices.md](.claude/specs/roadmap/slices.md).
 
 ## Documentation
 

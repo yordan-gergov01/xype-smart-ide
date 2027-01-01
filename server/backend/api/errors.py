@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from common_lib.auth import InvalidCredentialsError, InvalidTokenError, RateLimitedError
 from common_lib.errors import DependencyUnavailableError, InvalidValueError
 from common_lib.runs import InvalidRunRequestError, JobNotFoundError
+from common_lib.webhooks import InvalidDeliveryError, WebhookRefusedError
 
 NO_STORE = {"Cache-Control": "no-store"}
 
@@ -44,6 +45,10 @@ async def _invalid_token(_: Request, __: Exception) -> JSONResponse:
     return error("invalid_token", status.HTTP_401_UNAUTHORIZED, headers)
 
 
+async def _webhook_refused(_: Request, __: Exception) -> JSONResponse:
+    return error("webhook_refused", status.HTTP_401_UNAUTHORIZED)
+
+
 async def _rate_limited(_: Request, exc: Exception) -> JSONResponse:
     retry_after = exc.retry_after_seconds if isinstance(exc, RateLimitedError) else 1.0
     headers = {"Retry-After": str(max(1, math.ceil(retry_after)))}
@@ -70,6 +75,8 @@ def register_error_handlers(app: FastAPI) -> None:
     # A store refused a value the API let through: the caller's data, not our failure.
     app.add_exception_handler(InvalidValueError, _invalid_request)
     app.add_exception_handler(RequestValidationError, _invalid_request)
+    app.add_exception_handler(InvalidDeliveryError, _invalid_request)
+    app.add_exception_handler(WebhookRefusedError, _webhook_refused)
     app.add_exception_handler(InvalidCredentialsError, _invalid_credentials)
     app.add_exception_handler(InvalidTokenError, _invalid_token)
     app.add_exception_handler(RateLimitedError, _rate_limited)

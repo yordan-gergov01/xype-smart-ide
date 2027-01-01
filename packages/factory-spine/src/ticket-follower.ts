@@ -24,6 +24,8 @@ export interface Followed {
   readonly job: Job;
   readonly known: Remembered;
   readonly view: TicketView;
+  /** The number of a change the hub told of that nobody has looked at yet. */
+  readonly told?: number | undefined;
 }
 
 export interface FollowerDeps {
@@ -63,7 +65,7 @@ export class TicketFollower {
       const at = await now();
       if (at === undefined) return true;
       const { job, known, view } = at;
-      if (!isOver(job) && !(await this.#look(job, known))) return false;
+      if (!isOver(job) && !(await this.#look(at))) return false;
       const shown = viewDigest(view);
       if (known.shown === shown && !again) return true;
       // Without a yes an open job waits for one; what is over is not told later.
@@ -75,7 +77,7 @@ export class TicketFollower {
   }
 
   /** Reads the ticket again, and tells what changed; false when it cannot be read any more. */
-  async #look(job: Job, known: Remembered): Promise<boolean> {
+  async #look({ job, known, told = known.told }: Followed): Promise<boolean> {
     const { source, memory, say, signal } = this.#deps;
     let report: InboundReport;
     try {
@@ -86,7 +88,7 @@ export class TicketFollower {
     } catch (error) {
       if (!isRefusal(error)) throw error;
       if (known.unread !== true) say(error.message);
-      await memory.note(job, { unread: true });
+      await memory.note(job, { unread: true, told });
       return false;
     }
     const read = ticketDigest(report);
@@ -95,7 +97,7 @@ export class TicketFollower {
     }
     const closed = !report.open && !(await this.#closedByUs(report, known));
     if (closed && known.closed !== true) say('somebody closed it. The job is still open.');
-    await memory.note(job, { read, closed, unread: false });
+    await memory.note(job, { read, closed, unread: false, told });
     return true;
   }
 

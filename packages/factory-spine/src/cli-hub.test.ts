@@ -24,6 +24,7 @@ import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
 import { MemoryEventSink } from '#spine/testing/memory-event-sink.ts';
 import { MemoryIssueSource, sampleIssue } from '#spine/testing/memory-issue-source.ts';
+import { MemoryTicketNews } from '#spine/testing/memory-ticket-news.ts';
 import { verifyConfig } from '#spine/testing/orchestrator-harness.ts';
 import { recordingPath } from '#spine/testing/runner-contract.ts';
 
@@ -40,7 +41,7 @@ async function setUp(): Promise<void> {
   home = await mkdtemp(join(tmpdir(), 'xype-home-'));
   out = [];
   sink = new MemoryEventSink();
-  hub = { sink, account: 'a', address: 'https://hub.example.com' };
+  hub = { sink, news: new MemoryTicketNews(), account: 'a', address: 'https://hub.example.com' };
   const host = new MemoryCodeHost();
   const source = new MemoryIssueSource([sampleIssue(5)], ['writer']);
   wiring = {

@@ -130,7 +130,7 @@ source_modules = [
     "common_lib.auth", "common_lib.clock", "common_lib.correlation", "common_lib.errors",
     "common_lib.factory",
     "common_lib.logging_config", "common_lib.runs", "common_lib.secret_bytes", "common_lib.settings",
-    "common_lib.tls", "common_lib.tracing",
+    "common_lib.tls", "common_lib.tracing", "common_lib.webhooks",
 ]
 forbidden_modules = [
     "backend", "common_lib.models", "fastapi", "starlette", "asyncpg", "redis", "httpx",
@@ -191,3 +191,18 @@ protected_modules = [
     "backend.dal.runs.store",
 ]
 allowed_importers = ["backend.dal.runs"]
+
+[[tool.importlinter.contracts]]
+name = "The webhooks' service is used through its public package"
+type = "protected"
+protected_modules = [
+    "backend.services.webhooks.jira", "backend.services.webhooks.ports",
+    "backend.services.webhooks.service",
+]
+allowed_importers = ["backend.services.webhooks"]
+
+[[tool.importlinter.contracts]]
+name = "The webhooks' adapter is used through its public package"
+type = "protected"
+protected_modules = ["backend.dal.webhooks.store"]
+allowed_importers = ["backend.dal.webhooks"]

@@ -35,6 +35,8 @@ export interface Remembered {
   readonly closed?: boolean | undefined;
   /** It could not be read any more, and the person was told. */
   readonly unread?: boolean | undefined;
+  /** The number of the last change the hub told of that was looked at. */
+  readonly told?: number | undefined;
 }
 
 export type Noted = Partial<Omit<Remembered, 'createdAt' | 'mark' | 'site'>>;
@@ -51,7 +53,7 @@ function parsed(raw: string): Remembered | undefined {
     return undefined;
   }
   if (!isRecord(value)) return undefined;
-  const { createdAt, mark, site } = value;
+  const { createdAt, mark, site, told } = value;
   if (typeof createdAt !== 'string' || typeof site !== 'string') return undefined;
   if (typeof mark !== 'string' || !MARK.test(mark)) return undefined;
   const known = value;
@@ -59,6 +61,7 @@ function parsed(raw: string): Remembered | undefined {
     createdAt,
     mark,
     site,
+    ...(typeof told === 'number' && { told }),
     ...Object.fromEntries(
       TEXTS.flatMap((name) => (typeof known[name] === 'string' ? [[name, known[name]]] : [])),
     ),

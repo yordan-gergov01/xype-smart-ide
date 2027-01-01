@@ -1310,6 +1310,11 @@
         "jobs": 0,
         "of": null
       },
+      "tracker": {
+        "times": 0,
+        "jobs": 0,
+        "of": null
+      },
       "install_failed": {
         "times": 0,
         "jobs": 0,
@@ -1402,6 +1407,11 @@
         "of": null
       },
       "lock": {
+        "times": 0,
+        "jobs": 0,
+        "of": null
+      },
+      "tracker": {
         "times": 0,
         "jobs": 0,
         "of": null

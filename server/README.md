@@ -27,6 +27,7 @@ Spines post factory events to `POST /api/v1/events`; the dashboard reads `/board
 | `common_lib/runs.py` | What the reads return, and the feature's errors |
 | `backend/api/events.py`, `jobs.py`, `job_models.py` | The strict event bodies; the reads and the stream; their answers |
 | `backend/services/runs/` | Seams, `RunService` (limits, windows, metrics) and `JobFeed` (the live feed) |
+| `backend/services/webhooks/` | Signed hints of Jira that a ticket changed (ADR-0068); `backend/dal/webhooks/` keeps them |
 | `backend/dal/runs/` | The ledger's writer and the queries |
 | `backend/core/metrics.py` | The factory metrics |
 

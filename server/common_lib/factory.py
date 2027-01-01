@@ -146,6 +146,7 @@ class Trouble(StrEnum):
     BROWSER = "browser"
     CLAUDE = "claude"
     LOCK = "lock"
+    TRACKER = "tracker"
 
 
 class Lens(StrEnum):

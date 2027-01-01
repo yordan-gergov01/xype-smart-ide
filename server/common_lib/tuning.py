@@ -16,6 +16,11 @@ CLOCK_SKEW_SECONDS = 30
 CLOCK_AHEAD = timedelta(minutes=10)
 LOCK_TIMEOUT_MS = 5000
 
+# Webhooks. One edit of many tickets sends one for each of them; what is refused for now comes
+# again for about an hour. A delivery is kept far longer than that, to know it again.
+WEBHOOKS_PER_MINUTE = 600
+WEBHOOK_KEEP = timedelta(days=30)
+
 # Reports. Spending names this many models; a client could invent more than a report should hold.
 TOP_MODELS = 20
 DEFAULT_WINDOW_DAYS = 30

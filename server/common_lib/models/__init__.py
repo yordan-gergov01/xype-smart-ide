@@ -17,6 +17,7 @@ from common_lib.models.runs import (
     TroubleRecorded,
 )
 from common_lib.models.tenancy import RefreshToken, Team, User
+from common_lib.models.webhooks import Webhook, WebhookDelivery
 
 __all__ = [
     "AgentRun",
@@ -34,4 +35,6 @@ __all__ = [
     "Team",
     "TroubleRecorded",
     "User",
+    "Webhook",
+    "WebhookDelivery",
 ]
