@@ -15,7 +15,7 @@ import {
   STATUS_NAMES,
   whole,
 } from '@/ui/format.ts';
-import { Github, To } from '@/ui/link.tsx';
+import { Github, IssueOf, To } from '@/ui/link.tsx';
 
 const MINUTE_MS = 60_000;
 
@@ -79,9 +79,7 @@ function JobCard({ job, now }: { readonly job: Job; readonly now: number }) {
   return (
     <article className="job">
       <h3>
-        <Github link={job.issue}>
-          {job.repository} #{job.issue.number}
-        </Github>
+        <IssueOf job={job} />
       </h3>
       <p className={`status ${job.status}`}>{STATUS_NAMES[job.status]}</p>
       <p className="quiet">

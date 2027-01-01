@@ -3,7 +3,7 @@
 
 import * as vscode from 'vscode';
 
-import { printable, type JobSummary } from 'factory-spine';
+import { issueName, printable, type JobSummary } from 'factory-spine';
 
 import { board, groupOf, stateOf, type BoardGroup, type Group } from '@/factory/board';
 
@@ -35,7 +35,7 @@ function jobItem(summary: JobSummary): vscode.TreeItem {
   const { job, title } = summary;
   const group = groupOf(summary);
   const name = printable(title ?? '');
-  const item = new vscode.TreeItem(name === '' ? job.id : `#${String(job.issue)} ${name}`);
+  const item = new vscode.TreeItem(name === '' ? job.id : `${issueName(job.issue)} ${name}`);
   item.id = job.id;
   item.description = stateOf(summary);
   item.tooltip = `${job.id}: ${group}, ${stateOf(summary)}`;

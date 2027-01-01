@@ -287,6 +287,23 @@ export const INBOUND = /* @__PURE__ */ settings({
   maxTitle: 256,
   maxBody: 65_536,
   maxUrl: 2048,
+  /** What a source says about it in one line: its type, its priority, its labels. */
+  maxFact: 200,
+});
+
+/** Jira Cloud, read as the person who signed in. */
+export const JIRA = /* @__PURE__ */ settings({
+  /** Its name as a source of work. */
+  source: 'jira',
+  /** Where a token with scopes works; one without works at the site itself. */
+  gateway: 'https://api.atlassian.com',
+  /** Where a person makes and revokes a token. */
+  tokenPage: 'https://id.atlassian.com/manage-profile/security/api-tokens',
+  timeoutMs: 30 * SECOND,
+  maxAnswer: 4 * MIB,
+  /** One look at the project reads so many tickets, the most important first. */
+  ticketsPerPage: 100,
+  maxPages: 5,
 });
 
 /** GitHub, through the person's `gh`. */

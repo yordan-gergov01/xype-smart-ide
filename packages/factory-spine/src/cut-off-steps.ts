@@ -1,7 +1,7 @@
 import { IntegrityHoldError } from '#spine/errors.ts';
 import { takeSnapshot, type IntegrityScope } from '#spine/integrity.ts';
 import type { JobFolder } from '#spine/job-folder.ts';
-import type { Job } from '#spine/job.ts';
+import { JOB_ID_PATTERN, type Job } from '#spine/job.ts';
 import { printable } from '#spine/printable.ts';
 import { RUNS_FILE } from '#spine/run-lines.ts';
 import { StepRecord } from '#spine/step-record.ts';
@@ -9,6 +9,8 @@ import type { Worktrees } from '#spine/worktrees.ts';
 
 /** Written when the integrity check fails; `run` refuses while it exists. */
 export const HOLD_FILE = 'integrity-hold.txt';
+
+const OF_JOB = new RegExp(`^jobs/(${JOB_ID_PATTERN})/`);
 
 export interface IntegrityDeps {
   readonly folder: JobFolder;
@@ -41,7 +43,7 @@ export async function holdJobs(
   changed: readonly string[],
 ): Promise<void> {
   const names = [...new Set(changed)].join(', ');
-  const touched = changed.flatMap((name) => /^jobs\/(issue-\d+)\//.exec(name)?.[1] ?? []);
+  const touched = changed.flatMap((name) => OF_JOB.exec(name)?.[1] ?? []);
   for (const id of new Set([at.id, ...touched])) await folder.write(id, HOLD_FILE, `${names}\n`);
   report(`${at.id} ${at.step}: failed: changed outside the job: ${names}`);
 }

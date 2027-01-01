@@ -18,7 +18,10 @@ An issue becomes a job only if all of these hold. Otherwise `watch` prints `issu
 | Opened by someone with write, maintain or admin access | Only writers can edit its text; a label added by a triager or an issue template is not enough |
 | At most 256 characters in the title and 65,536 in the text, with an https link | Strict parsing |
 | No job for it yet | One job per issue; a cancelled or rejected job is not retried |
+| No open job with the same title | The same work may have come in twice; `create <n>` starts it anyway |
 | An issue, not a pull request, in the repository `origin` names on github.com | `gh` is always told the host and repository |
+
+`watch` starts nothing from [Jira](jira.md): a person reads each ticket first.
 
 To bring in someone else's issue, open it again yourself and label that one.
 

@@ -6,6 +6,7 @@ import { decideWithText } from '#spine/cli-decide.ts';
 import { EXPLORE_COMMANDS, exploreCommand } from '#spine/cli-explore.ts';
 import { hubReporting, hubStatus } from '#spine/cli-hub.ts';
 import { createFromIssue, watchIssues } from '#spine/cli-intake.ts';
+import { JIRA_COMMANDS } from '#spine/cli-jira.ts';
 import { ACCOUNT_COMMANDS, previewCommand } from '#spine/cli-preview.ts';
 import {
   factoryCommand,
@@ -27,6 +28,7 @@ import { FsJobStore } from '#spine/fs-job-store.ts';
 import { initProject } from '#spine/init.ts';
 import { serializeJob } from '#spine/job-file.ts';
 import { JobFolder } from '#spine/job-folder.ts';
+import { isJiraKey, type IssueRef } from '#spine/job.ts';
 import { assertNothingRuns } from '#spine/owner-decisions.ts';
 import {
   endWhenGone,
@@ -67,7 +69,11 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
                                <step>=default goes back to the project's (human)
   run <id>                     run a job until it needs you (asks first; uses your Claude plan)
   create <issue>               start a job for GitHub issue <issue> (open, labelled factory,
-                               opened by someone who can write to the repository)
+                               opened by someone who can write to the repository), or for a
+                               Jira ticket like ABC-12, once you have read it (human)
+  tickets                      list the Jira tickets that wait, the most important first
+  connect-jira                 sign in to Jira with your own account and name its project (human)
+  disconnect-jira              delete your sign-in to Jira from this machine (human)
   watch                        run new factory issues up to spec approval, at most 5 (asks first)
   explore                      look for problems at the test deployment and propose issues
                                (asks before it starts and before it creates any)
@@ -116,6 +122,7 @@ const NO_ARGUMENT = new Set([
   'retro',
   ...EXPLORE_COMMANDS,
   ...ACCOUNT_COMMANDS,
+  ...JIRA_COMMANDS.keys(),
 ]);
 
 class UsageError extends Error {}
@@ -152,10 +159,12 @@ function required(arg: string | undefined, what: string): string {
   return arg;
 }
 
-function issueNumber(arg: string | undefined): number {
+function issueRef(arg: string | undefined): IssueRef {
   const text = required(arg, '<issue>');
-  if (!/^[1-9][0-9]{0,9}$/.test(text)) throw new UsageError('<issue> must be a positive number');
-  return Number(text);
+  if (/^[1-9][0-9]{0,9}$/.test(text)) return Number(text);
+  const key = text.toUpperCase();
+  if (isJiraKey(key)) return key;
+  throw new UsageError('<issue> must be a positive number, or a Jira key like ABC-12');
 }
 
 async function run(spine: Spine, parsed: Parsed, io: CliIo, root: string): Promise<number> {
@@ -216,6 +225,7 @@ const CHANGES_JOBS = new Set([
   // They change none, but use the same guard and plan as a job.
   ...EXPLORE_COMMANDS,
   'save-test-account',
+  'connect-jira',
 ]);
 
 /** What the hub hears of; `recover` changes no job, but notes that a run was cut off. */
@@ -241,8 +251,15 @@ const PROJECT_COMMANDS: ReadonlyMap<string, (command: FactoryCommand) => Promise
     ['hub', hubStatus],
     ['setup', setUpProject],
     ['retro', retroCommand],
+    ...JIRA_COMMANDS,
   ],
 );
+
+async function create(issue: IssueRef, command: FactoryCommand): Promise<number> {
+  const job = await createFromIssue(issue, command);
+  if (job !== undefined) command.out(jobLine(job));
+  return 0;
+}
 
 /** The commands that need the real adapters; undefined for the others. */
 async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | undefined> {
@@ -251,8 +268,7 @@ async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | u
   if (command === 'recover') return recover(required(arg, '<id>'), wiring);
   if (CHANGES_JOBS.has(command)) await refuseUnsafeStart(parsed, wiring);
   if (command === 'create') {
-    wiring.out(jobLine(await createFromIssue(issueNumber(arg), wiring)));
-    return 0;
+    return create(issueRef(arg), wiring);
   }
   const other =
     (await PROJECT_COMMANDS.get(command)?.(wiring)) ??
@@ -263,7 +279,7 @@ async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | u
 }
 
 async function jobCommand(spine: Spine, { command, arg }: Parsed, io: CliIo): Promise<void> {
-  if (command === 'create') io.out(jobLine(await spine.create(issueNumber(arg))));
+  if (command === 'create') io.out(jobLine(await spine.create(issueRef(arg))));
   else if (command === 'show') io.out(serializeJob(await spine.get(required(arg, '<id>'))));
   else if (command === 'list')
     (await spine.list()).forEach((job) => {
@@ -345,7 +361,7 @@ async function program(words: readonly string[]): Promise<number> {
   const panel = openPanel(onSignal, say);
   if (panel === undefined) return 2;
   say = panel.say;
-  const asked = { ...wiring, ...panel.questions, showCode: panel.showCode };
+  const asked = { ...wiring, ...panel.questions, showCode: panel.showCode, show: panel.show };
   try {
     return await main(words.slice(1), {
       out: say,

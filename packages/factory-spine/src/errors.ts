@@ -8,7 +8,7 @@ export class InvalidJobIdError extends FactoryError {
   readonly value: string;
 
   constructor(value: string) {
-    super(`Not a job id: ${JSON.stringify(value)}. Expected issue-<number>.`);
+    super(`Not a job id: ${JSON.stringify(value)}. Expected issue-<number> or jira-<key>.`);
     this.value = value;
   }
 }

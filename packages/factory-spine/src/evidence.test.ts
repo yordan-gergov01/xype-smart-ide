@@ -4,7 +4,7 @@ import { DocumentRefusedError } from '#spine/errors.ts';
 import { evidenceBody, type Evidence } from '#spine/evidence.ts';
 import { newJob } from '#spine/job.ts';
 import { leaksIn, leaksOf } from '#spine/leaks.ts';
-import { hideFolders, pullTitle, quoted } from '#spine/public-text.ts';
+import { hideFolders, hideJira, pullTitle, quoted } from '#spine/public-text.ts';
 import { T0 } from '#spine/testing/apply.ts';
 import { SAMPLE_SPEC } from '#spine/testing/fake-agents.ts';
 
@@ -34,6 +34,11 @@ const sample = (change: Partial<Evidence> = {}): Evidence => ({
 /** The body without its code blocks: what GitHub reads as Markdown. */
 const outside = (body: string): string => body.replace(/^(`{3,})text\n[\s\S]*?\n\1$/gm, '');
 
+it('hides whose Jira a ticket is in, and keeps its key', () => {
+  const text = 'See https://acme.atlassian.net/browse/ABC-12 and Acme.Atlassian.net.';
+  expect(hideJira(text)).toBe('See [jira]/browse/ABC-12 and [jira].');
+});
+
 describe('evidenceBody', () => {
   it('keeps every agent text inside a code block it cannot leave', () => {
     const text =
@@ -54,6 +59,13 @@ describe('evidenceBody', () => {
     );
     expect(outside(body)).not.toMatch(/someone|#7|<!--|!\[/);
     expect(outside(body)).toContain('Closes #5');
+  });
+
+  it('names a Jira ticket and closes no issue of the same number', () => {
+    const job = { ...newJob('ABC-12', T0), reviewRound: 1, ruleBand: 'low', riskBand: 'low' };
+    const body = evidenceBody(sample({ job: job as Evidence['job'] }));
+    expect(body).toMatch(/^Ticket: ABC-12\n/);
+    expect(outside(body)).not.toMatch(/closes|#12|atlassian/i);
   });
 
   it('shows hidden characters and cuts between whole characters', () => {

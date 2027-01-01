@@ -88,7 +88,7 @@ async def _jobs(session: AsyncSession, reporter: Principal, refs: set[JobRef]) -
     if not refs:
         return {}
     projects = await _projects(session, reporter.team_id, (ref.repository for ref in refs))
-    keys = {(projects[ref.repository], ref.issue, ref.created_at): ref for ref in refs}
+    keys = {(projects[ref.repository], str(ref.issue), ref.created_at): ref for ref in refs}
     await session.execute(
         upsert(Job)
         .values(

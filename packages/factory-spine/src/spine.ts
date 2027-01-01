@@ -1,6 +1,6 @@
 import type { Clock } from '#spine/clock.ts';
 import { NO_OBSERVER, type JobObserver } from '#spine/job-observer.ts';
-import { newJob, type Actor, type Job } from '#spine/job.ts';
+import { newJob, type Actor, type IssueRef, type Job } from '#spine/job.ts';
 import type { JobStore } from '#spine/job-store.ts';
 import { applyEvent, type FactoryEvent } from '#spine/transitions.ts';
 
@@ -21,7 +21,7 @@ export class Spine {
     this.#clock = clock;
   }
 
-  async create(issue: number): Promise<Job> {
+  async create(issue: IssueRef): Promise<Job> {
     const job = newJob(issue, this.#clock.now());
     await this.#store.create(job);
     await this.observer.created(job);

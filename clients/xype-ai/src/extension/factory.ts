@@ -21,8 +21,10 @@ import {
   Spine,
   systemClock,
   type ActivityLine,
+  type FactoryConfig,
   type JobChanges,
   type JobDetails,
+  type JiraPlace,
   type JobSummary,
   type ModelSetting,
   type ModelStep,
@@ -115,15 +117,23 @@ export class Factory implements vscode.Disposable {
     if (this.#needs.length > 0) await this.checkNeeds();
   }
 
+  /** Undefined for missing or broken settings, which have a row of their own. */
+  #config(): FactoryConfig | undefined {
+    try {
+      return parseFactoryConfig(readFileSync(join(this.root, '.factory', 'config.json'), 'utf8'));
+    } catch {
+      return undefined;
+    }
+  }
+
   /** Whether the browser checks sign in, so a test account is of use. */
   signsIn(): boolean {
-    try {
-      const text = readFileSync(join(this.root, '.factory', 'config.json'), 'utf8');
-      return parseFactoryConfig(text).verify?.signIn !== undefined;
-    } catch {
-      // Missing or broken settings have a row of their own.
-      return false;
-    }
+    return this.#config()?.verify?.signIn !== undefined;
+  }
+
+  /** The Jira project this project works for. */
+  jira(): JiraPlace | undefined {
+    return this.#config()?.jira;
   }
 
   jobs(): Promise<readonly JobSummary[]> {

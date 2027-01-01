@@ -16,6 +16,7 @@ from common_lib.factory import (
     ChecksRun,
     FactoryEvent,
     FindingsSettled,
+    IssueRef,
     JobCreated,
     JobRef,
     JobState,
@@ -59,8 +60,13 @@ def state_of(job: Job) -> JobState:
     )
 
 
+def issue_of(text: str) -> IssueRef:
+    """GitHub counts its issues; every other name of one is a Jira key."""
+    return int(text) if text.isdecimal() else text
+
+
 def card_of(job: Job, repository: str) -> JobCard:
-    return JobCard(job.id, repository, job.issue, job.created_at, state_of(job))
+    return JobCard(job.id, repository, issue_of(job.issue), job.created_at, state_of(job))
 
 
 def event_of(

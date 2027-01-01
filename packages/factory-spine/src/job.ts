@@ -23,6 +23,9 @@ export type RiskBand = (typeof RISK_BANDS)[number];
 
 export type Actor = 'spine' | 'human';
 
+/** What a job is about: the number of a GitHub issue, or the key of a Jira ticket (`ABC-12`). */
+export type IssueRef = number | string;
+
 /** 2 adds `ruleBand`; no real jobs existed before it, so version 1 files are refused. */
 export const SCHEMA_VERSION = 2;
 
@@ -38,7 +41,7 @@ export interface HistoryEntry {
 export interface Job {
   readonly schemaVersion: typeof SCHEMA_VERSION;
   readonly id: string;
-  readonly issue: number;
+  readonly issue: IssueRef;
   readonly stage: Stage;
   readonly status: Status;
   readonly reviewRound: number;
@@ -51,13 +54,28 @@ export interface Job {
   readonly history: readonly HistoryEntry[];
 }
 
-const JOB_ID = /^issue-([1-9][0-9]{0,9})$/;
+const JIRA_KEY = /^[A-Z][A-Z0-9_]{1,19}-[1-9][0-9]{0,9}$/;
+/**
+ * Every job id, for a pattern. A key has a word of its own in front: without it the ticket 12
+ * of a Jira project named ISSUE would be the job of GitHub's issue 12.
+ */
+export const JOB_ID_PATTERN = '(?:issue-[1-9][0-9]{0,9}|jira-[a-z][a-z0-9_]{1,19}-[1-9][0-9]{0,9})';
+const JOB_ID = new RegExp(`^${JOB_ID_PATTERN}$`);
+
+export function isJiraKey(value: string): boolean {
+  return JIRA_KEY.test(value);
+}
+
+/** An issue as people write it: `#5` on GitHub, `ABC-12` in Jira. */
+export function issueName(issue: IssueRef): string {
+  return typeof issue === 'number' ? `#${String(issue)}` : issue;
+}
 
 export function isJobId(value: string): boolean {
   return JOB_ID.test(value);
 }
 
-/** Refuses anything but `issue-<n>`: the id becomes a folder name and a branch name. */
+/** Refuses anything else: the id becomes a folder name and a branch name. */
 export function assertJobId(value: string): string {
   if (!isJobId(value)) {
     throw new InvalidJobIdError(value);
@@ -65,11 +83,14 @@ export function assertJobId(value: string): string {
   return value;
 }
 
-export function jobIdFor(issue: number): string {
-  return assertJobId(`issue-${String(issue)}`);
+/** Jira's keys are all capitals, so nothing is lost in a folder name without them. */
+export function jobIdFor(issue: IssueRef): string {
+  if (typeof issue === 'number') return assertJobId(`issue-${String(issue)}`);
+  if (!isJiraKey(issue)) throw new InvalidJobIdError(issue);
+  return assertJobId(`jira-${issue.toLowerCase()}`);
 }
 
-export function newJob(issue: number, now: Date): Job {
+export function newJob(issue: IssueRef, now: Date): Job {
   const at = now.toISOString();
   return {
     schemaVersion: SCHEMA_VERSION,

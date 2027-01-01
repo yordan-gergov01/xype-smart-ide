@@ -21,6 +21,7 @@ import { watchedBy } from '#spine/explore-state.ts';
 import type { GateRunner } from '#spine/gate.ts';
 import { NO_GH } from '#spine/gh-cli.ts';
 import type { GitHubAccess } from '#spine/gh-login.ts';
+import type { JiraAccess } from '#spine/cli-jira.ts';
 import type { IssueSource } from '#spine/issues.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { allowedFor, usageOf, usageText, type Usage } from '#spine/job-usage.ts';
@@ -52,6 +53,8 @@ export interface FactoryWiring {
   readonly login: () => Promise<number>;
   /** The person's sign-in to GitHub; undefined without `gh`. */
   readonly github?: GitHubAccess | undefined;
+  /** Shows a text to read before the next question where no log keeps it; without it, `out`. */
+  readonly show?: ((text: string) => void) | undefined;
   /** Shows the short code the person types on GitHub's own page. */
   readonly showCode?: ((code: string) => void) | undefined;
   readonly confirm: (question: string) => Promise<boolean>;
@@ -67,6 +70,8 @@ export interface FactoryWiring {
   readonly watch: ReadonlyMap<string, string>;
   /** The project's issue source; InboundSourceError when it has none (no gh, not GitHub). */
   readonly issues: (root: string) => Promise<IssueSource>;
+  /** Reads the project's Jira as the person who signed in. */
+  readonly jira?: JiraAccess | undefined;
   /** Where the project's work is published; CodeHostError when it has no such place. */
   readonly host: (root: string) => Promise<CodeHost>;
   /** Where the explorer's proposals go; CodeHostError when the project has no such place. */

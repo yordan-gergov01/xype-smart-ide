@@ -65,7 +65,7 @@ Two properties follow from this split:
 
 ## Life of a job
 
-A job is `<project>/.factory/jobs/issue-<n>/`. Its `job.json` holds a stage, a status and the history of events:
+A job is `<project>/.factory/jobs/issue-<n>/`, or `jira-<key>/` for a Jira ticket. Its `job.json` holds a stage, a status and the history of events:
 
 ```ts
 // packages/factory-spine/src/job.ts (shortened)
@@ -73,7 +73,8 @@ type Stage = 'intake' | 'spec' | 'spec-approval' | 'tests' | 'build' | 'gate'
            | 'review' | 'risk' | 'pr' | 'merge' | 'verify';
 type Status = 'active' | 'waiting-human' | 'needs-human' | 'done' | 'rejected';
 interface Job {
-  id: string; issue: number; stage: Stage; status: Status;
+  id: string; issue: number | string;  // 74 on GitHub, 'ABC-12' in Jira
+  stage: Stage; status: Status;
   reviewRound: number;
   ruleBand: 'low' | 'medium' | 'high' | null;  // from the rules; never drops
   riskBand: 'low' | 'medium' | 'high' | null;  // final; never below ruleBand
@@ -117,7 +118,7 @@ stateDiagram-v2
 | An agent repeats the same tool call 8 times with nothing new written | The run is stopped |
 | A run is cut off (crash, power) | `recover` makes the job ready again |
 
-Each job works in its own git worktree on the branch `factory/issue-<n>`, under `~/.xype` (or `XYPE_HOME`), from a base commit that must be on GitHub's default branch. The overlay is read from that base commit, so a build cannot change `checks.sh`, the box or the risk rules. It can change what they call, such as package scripts, linter settings and tests; that raises the risk band instead.
+Each job works in its own git worktree on the branch `factory/<job id>`, under `~/.xype` (or `XYPE_HOME`), from a base commit that must be on GitHub's default branch. The overlay is read from that base commit, so a build cannot change `checks.sh`, the box or the risk rules. It can change what they call, such as package scripts, linter settings and tests; that raises the risk band instead.
 
 ### Orchestration
 
@@ -148,7 +149,7 @@ Code and issue text can be hostile, and an agent can be misled by them. The desi
 
 | Layer | Rule | Where |
 |---|---|---|
-| Entry | Only an open issue with the label `factory`, opened by someone with write access. Its text is saved once, between markers with a random nonce, and reaches agents as quoted data. The same rule holds for every source of work; GitHub is the only one so far | `issues.ts`, `inbound.ts` |
+| Entry | Only an open issue with the label `factory`, opened by someone with write access. Its text is saved once, between markers with a random nonce, and reaches agents as quoted data. A Jira ticket enters only after a person has read its text and said yes | `issues.ts`, `inbound.ts` |
 | Tools | No agent has a shell, the web or subagents. File tools stay inside the worktree and never open `.env` files. They cannot write `.factory/`, `.git/`, `.mcp.json`, or Claude Code's settings and hooks. A tool the guard does not know is refused | `stage-guard-policy.mjs` |
 | Commands | The test writer and the builder run commands only in the box, and only by name | `box/server.ts`, `.factory/box.json` |
 | Decisions | Approving a spec or sending it back, merging, raising limits, resuming and cancelling are events only a person may send | `transitions.ts` |
@@ -264,7 +265,8 @@ The adapters are tested on sample manifests. Full jobs on projects of every kind
 | Docker | Engine 28 or newer |
 | Microsoft Edge, Google Chrome, Chromium | for the browser checks |
 | Open VSX | the IDE's extension gallery |
-| Jira, Slack, Sentry, GitLab | none |
+| Jira Cloud | read-only, with each person's own account and API token ([how](docs/runbooks/jira.md)); jobs start from tickets, nothing is written back |
+| Slack, Sentry, GitLab, Jira Server | none |
 
 ## Hub, dashboard and observability
 
@@ -412,7 +414,7 @@ More: [new-project.md](docs/runbooks/new-project.md), [factory-panel.md](docs/ru
 
 ## Roadmap
 
-Planned, none of it present: Jira with triage and refinement agents; formal validation of agents' code; approved project profiles and more adapters; parallel jobs, many projects and staging; Slack and Sentry; macOS, and AWS as an option. Order, content and what proves each part: [slices.md](.claude/specs/roadmap/slices.md).
+Planned, none of it present: writing to Jira, webhooks, triage and refinement agents; formal validation of agents' code; approved project profiles and more adapters; parallel jobs, many projects and staging; Slack and Sentry; macOS, and AWS as an option. Order, content and what proves each part: [slices.md](.claude/specs/roadmap/slices.md).
 
 ## Documentation
 

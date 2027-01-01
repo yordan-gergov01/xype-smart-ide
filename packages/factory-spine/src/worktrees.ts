@@ -9,7 +9,7 @@ import { lstatIfAny, REMOVE_ALL } from '#spine/fs-paths.ts';
 import { commonGitDir, git, gitValue } from '#spine/git.ts';
 import { addedLines, type ChangedLines } from '#spine/escape-hatches.ts';
 import type { ProjectCode } from '#spine/import-graph.ts';
-import { assertJobId } from '#spine/job.ts';
+import { assertJobId, JOB_ID_PATTERN } from '#spine/job.ts';
 import {
   commitWork,
   filesOf,
@@ -29,6 +29,7 @@ export const EXCHANGE_DIRS = ['.xype-in', '.xype-out'] as const;
 export const DIFF_CUT = '[the diff was cut here]\n';
 
 const SHA = /^[0-9a-f]{40}$/;
+const STEP_OF_JOB = new RegExp(`^(${JOB_ID_PATTERN})\\.step\\.json$`);
 
 export interface Worktree {
   readonly path: string;
@@ -93,7 +94,7 @@ export class Worktrees {
   async recorded(): Promise<string[]> {
     if ((await lstatIfAny(this.#base)) === undefined) return [];
     const names = await readdir(this.#base);
-    return names.flatMap((name) => /^(issue-\d+)\.step\.json$/.exec(name)?.[1] ?? []);
+    return names.flatMap((name) => STEP_OF_JOB.exec(name)?.[1] ?? []);
   }
 
   /** The job's worktree, created from `baseSha` (or its existing branch) when missing. */

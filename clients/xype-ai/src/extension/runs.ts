@@ -21,6 +21,8 @@ const YES: Readonly<Record<string, string>> = {
   'check-preview': 'Check',
   explore: 'Yes',
   retro: 'Yes',
+  create: 'Start Job',
+  'connect-jira': 'Keep',
 };
 
 /** A job at work, with the process its lock names. */
@@ -79,6 +81,23 @@ export class Runs implements vscode.Disposable {
       });
       return (await run.ended) === 0;
     });
+  }
+
+  /**
+   * What a command that asks nothing answers, line by line. It is not written to the output,
+   * which the IDE keeps in a file. Fails with the command's last line.
+   */
+  async answer(...words: readonly string[]): Promise<readonly string[]> {
+    const lines: string[] = [];
+    const no = (): Promise<undefined> => Promise.resolve(undefined);
+    const run = await startProgram(this.#dist, this.#root, words, {
+      say: (text) => lines.push(text),
+      confirm: () => Promise.resolve(false),
+      type: no,
+      showCode: () => undefined,
+    });
+    if ((await run.ended) === 0) return lines;
+    throw new Error(lines.at(-1) ?? `${words.join(' ')} was cut off before its end`);
   }
 
   /** Tells the program to stop, as the person asked: how it ends is no error. */
@@ -186,7 +205,13 @@ function runEnvironment(env: NodeJS.ProcessEnv): Record<string, string> {
 }
 
 /** They have no use for the hub's secret. */
-const SIGN_INS: ReadonlySet<string> = new Set(['login', 'github-login']);
+const SIGN_INS: ReadonlySet<string> = new Set([
+  'login',
+  'github-login',
+  'connect-jira',
+  'disconnect-jira',
+  'tickets',
+]);
 
 /** Starts the command line in `root` for the person who answers. */
 export async function startProgram(

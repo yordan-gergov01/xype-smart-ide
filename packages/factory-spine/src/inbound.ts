@@ -21,6 +21,11 @@ export interface InboundReport {
   readonly labels: readonly string[];
   /** The account that wrote it, in the source's own words. */
   readonly author: string;
+  /** Such as `Bug`, and how urgent it is, where a source knows these. */
+  readonly type?: string;
+  readonly priority?: string;
+  /** The ref of the one it was marked to be a duplicate of. */
+  readonly duplicateOf?: string;
 }
 
 /**
@@ -29,7 +34,7 @@ export interface InboundReport {
  */
 export interface InboundSource {
   readonly name: string;
-  /** What waits for the factory now; a limited number of events, in any order. */
+  /** What waits for the factory now, in the order to take it; a limited number of events. */
   waiting(signal: AbortSignal): Promise<readonly InboundEvent[]>;
   /** The report behind a ref; InboundSourceError when there is none. */
   read(ref: string, signal: AbortSignal): Promise<InboundReport>;
@@ -39,6 +44,24 @@ export interface InboundSource {
    * a job by itself.
    */
   mayStart(author: string, signal: AbortSignal): Promise<boolean>;
+}
+
+/** A ticket a person can choose to start a job from. */
+export interface WaitingTicket {
+  readonly ref: string;
+  readonly title: string;
+  readonly priority?: string;
+}
+
+/** A tracker whose tickets a person picks and reads before a job starts from one. */
+export interface TicketSource extends InboundSource {
+  /** What `waiting` tells of, with what a person needs to choose. */
+  tickets(signal: AbortSignal): Promise<readonly WaitingTicket[]>;
+  /**
+   * Fails, and says why, when this account cannot read here; else whether its sign-in can do
+   * no more than it was made for.
+   */
+  check(signal: AbortSignal): Promise<{ readonly limited: boolean }>;
 }
 
 const SOURCE = /^[a-z][a-z0-9-]{0,31}$/;
@@ -55,7 +78,7 @@ export function eventKey({ source, ref }: InboundEvent): string {
   return `${source}/${ref}`;
 }
 
-/** What waits at a source, checked: only its own, well-formed refs, each once and in order. */
+/** What waits at a source, checked: only its own, well-formed refs, each once. */
 export async function waitingAt(
   source: InboundSource,
   signal: AbortSignal,
@@ -68,5 +91,5 @@ export async function waitingAt(
     // Copied, so nothing else an adapter put there travels on.
     found.set(eventKey(event), { source: event.source, ref: event.ref });
   }
-  return [...found.values()].sort((a, b) => a.ref.localeCompare(b.ref, 'en', { numeric: true }));
+  return [...found.values()];
 }

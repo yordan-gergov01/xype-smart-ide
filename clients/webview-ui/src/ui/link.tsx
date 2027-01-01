@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { hrefOf, type Address } from './address.ts';
 
-import type { GithubLink } from '@/hub/hub.ts';
+import type { GithubLink, Job } from '@/hub/hub.ts';
 
 interface ToProps {
   readonly address: Partial<Address>;
@@ -41,4 +41,15 @@ export function Github({ link, children }: GithubProps) {
       {children}
     </a>
   );
+}
+
+/** A job by its repository and issue, as people write them. */
+export function jobName({ repository, issue }: Job): string {
+  return `${repository} ${'key' in issue ? issue.key : `#${String(issue.number)}`}`;
+}
+
+/** The job's name, as a link where there is an address to go to. */
+export function IssueOf({ job }: { readonly job: Job }) {
+  const name = jobName(job);
+  return 'key' in job.issue ? <>{name}</> : <Github link={job.issue}>{name}</Github>;
 }

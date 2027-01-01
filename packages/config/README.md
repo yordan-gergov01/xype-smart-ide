@@ -9,6 +9,7 @@ The one place for the values of XYPE's TypeScript code: limits, times, sizes, im
 | `BOX` | The closed box: images, registries, memory, times, what may come back |
 | `CLAUDE`, `PROGRAMS`, `GITHUB` | Programs the spine starts |
 | `INBOUND` | The size of what comes in from any source of work |
+| `JIRA` | Jira Cloud: Atlassian's addresses and the limits of an answer |
 | `DOCUMENTS`, `PROJECT` | Sizes of documents, and what is read of a project |
 | `WATCH`, `BROWSER`, `EXPLORER`, `RETRO` | The commands of these names, and the browser checks |
 | `HUB`, `DASHBOARD`, `PANEL` | Reporting to the hub, the dashboard, the IDE's pages |

@@ -72,7 +72,7 @@ def test_a_job_row_is_the_card_of_its_state() -> None:
         state = state.after(event)
     row = Job(
         id=uuid.uuid4(),
-        issue=7,
+        issue="7",
         created_at=NOW,
         seq=state.seq,
         stage="verify",

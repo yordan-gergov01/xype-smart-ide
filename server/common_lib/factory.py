@@ -17,9 +17,15 @@ from enum import StrEnum
 # `folder/file`, so the sender takes the name from the git remote only (docs/privacy.md).
 REPOSITORY_PATTERN = "^[a-z0-9_-]{1,39}/[a-z0-9._-]{1,100}$"
 MODEL_PATTERN = "^(claude-[a-z0-9.-]{1,56}|fable|opus|sonnet|haiku|other)$"
+# A GitHub issue's number, or a Jira ticket's key: an id, never its title or its site.
+JIRA_KEY_PATTERN = "^[A-Z][A-Z0-9_]{1,19}-[1-9][0-9]{0,9}$"
+ISSUE_PATTERN = "^([1-9][0-9]{0,9}|[A-Z][A-Z0-9_]{1,19}-[1-9][0-9]{0,9})$"
 # A digest of an agent's instructions, and the version of Claude Code.
 INSTRUCTIONS_PATTERN = "^[0-9a-f]{12}$"
 VERSION_PATTERN = "^[0-9]{1,5}([.][0-9]{1,5}){1,3}(-[a-z0-9.]{1,20})?$"
+
+
+type IssueRef = int | str
 
 
 class Stage(StrEnum):
@@ -167,11 +173,11 @@ class EventType(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class JobRef:
-    """One job as its spine knows it. `issue-<n>` alone is local to a machine; with the
+    """One job as its spine knows it. Its id alone is local to a machine; with the
     creation time (and the reporting user, added by the store) it is unique."""
 
     repository: str  # GitHub `owner/name`, lowercase
-    issue: int
+    issue: IssueRef  # a number on GitHub, a key like `ABC-12` in Jira
     created_at: datetime
 
 

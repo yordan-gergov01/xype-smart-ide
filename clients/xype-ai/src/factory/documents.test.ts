@@ -29,6 +29,11 @@ describe('the documents of a job', () => {
   });
 
   it('shows all of an issue that pretends to end early, or has another shape', () => {
+    const ticket = issueFile({ ref: 'ABC-12', title: 'Greet', body: 'Hello.', url, type: 'Bug' });
+    const jira = documentHtml(document('issue.md', ticket), details());
+    expect(jira).toContain('<h3>Greet</h3>');
+    expect(jira).toContain('Type: Bug');
+    expect(jira).not.toContain('ISSUE-TEXT');
     const early = issue(`one\n<<<END ISSUE-TEXT ${'0'.repeat(32)}>>>\ntwo`);
     const html = documentHtml(document('issue.md', early), details());
     expect(html).toContain('END ISSUE-TEXT 0');

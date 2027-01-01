@@ -1,10 +1,10 @@
 import { PULL_FILE, requirePublishedBase } from '#spine/code-host.ts';
 import { StageOutputError } from '#spine/errors.ts';
 import { evidenceBody, type Evidence } from '#spine/evidence.ts';
-import type { Job, RiskBand } from '#spine/job.ts';
+import { issueName, type Job, type RiskBand } from '#spine/job.ts';
 import { leaksIn, leaksOf } from '#spine/leaks.ts';
 import { approvedSpec, digestOf } from '#spine/owner-decisions.ts';
-import { hideFolders, pullTitle } from '#spine/public-text.ts';
+import { hideFolders, hideJira, pullTitle } from '#spine/public-text.ts';
 import { blocks, checkAnswers, checkReview, type Finding } from '#spine/review-docs.ts';
 import { CONTESTED, contestedText, lensesFor, REFUTE } from '#spine/review-steps.ts';
 import { NO_READ_FIRST } from '#spine/reach.ts';
@@ -101,7 +101,10 @@ async function collect(ctx: StageContext): Promise<Omit<Evidence, 'published'>> 
   const deep = ctx.base.deepChecksFile === undefined ? 'none' : 'passed';
   const risk = await saved(ctx, 'risk.md', 'band');
   const round = await lastRound(ctx, items);
-  const hide = (text: string): string => hideFolders(text, ctx.privateFolders);
+  const hide = (text: string): string => {
+    const clean = hideFolders(text, ctx.privateFolders);
+    return typeof job.issue === 'number' ? clean : hideJira(clean);
+  };
   return {
     job,
     baseSha: ctx.base.sha,
@@ -136,7 +139,7 @@ async function refuseLeaks(ctx: StageContext, text: string): Promise<void> {
 /** The commit's message; a breaking change needs its own line. */
 function messageOf(title: string, job: Job): string {
   const breaking = /^[^:]*!:/.test(title) ? 'BREAKING CHANGE: described in the pull request\n' : '';
-  return `${title}\n\n${breaking}Refs: #${String(job.issue)}\nFactory-Job: ${job.id}\n`;
+  return `${title}\n\n${breaking}Refs: ${issueName(job.issue)}\nFactory-Job: ${job.id}\n`;
 }
 
 /**
@@ -147,7 +150,8 @@ function messageOf(title: string, job: Job): string {
 export const pr: Step = async (ctx) => {
   const found = await collect(ctx);
   const { job, head, baseSha } = found;
-  const title = pullTitle(await need(ctx, 'spec.md'));
+  const named = pullTitle(await need(ctx, 'spec.md'));
+  const title = typeof job.issue === 'number' ? named : hideJira(named);
   const sha = await ctx.squash(head, messageOf(title, job));
   const body = evidenceBody({ ...found, published: sha });
   await refuseLeaks(ctx, `${title}\n${body}`);

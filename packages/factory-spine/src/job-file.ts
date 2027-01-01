@@ -7,7 +7,9 @@ import {
   SCHEMA_VERSION,
   STAGES,
   STATUSES,
+  isJiraKey,
   isJobId,
+  jobIdFor,
   type Job,
   type RiskBand,
 } from '#spine/job.ts';
@@ -44,6 +46,12 @@ function isCount(value: unknown, max: number): value is number {
   return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
 }
 
+/** The issue is one, and the id is the one it gives. */
+function namesItsIssue({ id, issue }: Fields): boolean {
+  if (typeof issue === 'string') return isJiraKey(issue) && id === jobIdFor(issue);
+  return isCount(issue, 9_999_999_999) && id === `issue-${String(issue)}`;
+}
+
 function historyProblem(entry: unknown, index: number): string | undefined {
   if (!isRecord(entry)) return `history[${String(index)}] is not an object`;
   const ok =
@@ -60,7 +68,7 @@ function historyProblem(entry: unknown, index: number): string | undefined {
 const CHECKS: readonly (readonly [string, (v: Fields) => boolean])[] = [
   ['schemaVersion', (v) => v.schemaVersion === SCHEMA_VERSION],
   ['id', (v) => typeof v.id === 'string' && isJobId(v.id)],
-  ['issue', (v) => isCount(v.issue, 9_999_999_999) && v.id === `issue-${String(v.issue)}`],
+  ['issue', namesItsIssue],
   ['stage', (v) => isOneOf(STAGES, v.stage)],
   ['status', (v) => isOneOf(STATUSES, v.status)],
   ['reviewRound', (v) => isCount(v.reviewRound, JOBS.maxReviewRounds)],

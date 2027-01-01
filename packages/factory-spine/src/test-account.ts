@@ -26,7 +26,7 @@ export interface TestAccountStore {
 /** A store that refuses, for systems without an adapter yet. */
 export function noAccountStore(): TestAccountStore {
   const refuse = (): Promise<never> =>
-    Promise.reject(new AccountStoreError('a test account can be kept on Windows only so far'));
+    Promise.reject(new AccountStoreError('a sign-in can be kept on Windows only so far'));
   return { read: refuse, write: refuse, remove: refuse };
 }
 

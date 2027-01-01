@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from backend.dal.runs.evaluation import evaluation
 from backend.dal.runs.job_facts import ended_jobs, job_facts
 from backend.dal.runs.reports import cycle_time, spending
-from backend.dal.runs.rows import card_of, event_of
+from backend.dal.runs.rows import card_of, event_of, issue_of
 from backend.dal.runs.system import shows, system_report
 from backend.dal.transactions import report, transaction
 from common_lib.evaluation import Behind, Evaluation, EvaluationFilter
@@ -183,7 +183,7 @@ class SqlRunQueries:
                 ledger.position,
                 event_of(
                     ledger,
-                    JobRef(name, issue, created),
+                    JobRef(name, issue_of(issue), created),
                     next((detail for detail in details if detail is not None), None),
                     box,
                 ),

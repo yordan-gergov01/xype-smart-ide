@@ -6,8 +6,9 @@ import { AGENTS, MEASURES, SIGNS } from './reports.ts';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-// As the hub checks them (`REPOSITORY_PATTERN`, `MODEL_PATTERN`).
+// As the hub checks them (`REPOSITORY_PATTERN`, `MODEL_PATTERN`, `JIRA_KEY_PATTERN`).
 export const REPOSITORY = /^[a-z0-9_-]{1,39}\/(?!\.{1,2}$)[a-z0-9._-]{1,100}$/;
+export const JIRA_KEY = /^[A-Z][A-Z0-9_]{1,19}-[1-9][0-9]{0,9}$/;
 export const MODEL = /^(claude-[a-z0-9.-]{1,56}|fable|opus|sonnet|haiku|other)$/;
 
 const like =

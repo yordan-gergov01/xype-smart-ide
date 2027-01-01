@@ -48,6 +48,16 @@ async def _get(
     return response.json()
 
 
+async def test_a_jira_ticket_has_a_key_and_no_address(hub: Harness) -> None:
+    headers = await bearer(hub)
+    async with hub.client() as http:
+        await http.post(
+            "/api/v1/events", json=batch(whole_job(START, issue="ABC-12")), headers=headers
+        )
+        (job,) = (await _get(http, headers, "jobs"))["jobs"]
+    assert (job["issue"], job["issue_url"]) == ("ABC-12", None)
+
+
 async def test_the_board_shows_open_jobs_by_stage(hub: Harness) -> None:
     headers = await bearer(hub)
     async with hub.client() as http:

@@ -41,7 +41,9 @@ export function inboundSourceContract(
     it('reads the report behind a ref', async () => {
       const source = make(false);
       const reports = contractReports(ref);
-      await expect(source.read(ref(1), live())).resolves.toEqual(reports[0]);
+      // Each source has addresses of its own, and may know more than the others.
+      const url: unknown = expect.stringMatching(/^https:\/\//);
+      await expect(source.read(ref(1), live())).resolves.toMatchObject({ ...reports[0], url });
       await expect(source.read(ref(3), live())).resolves.toMatchObject({ open: false });
       await expect(source.read(ref(4), live())).resolves.toMatchObject({
         author: 'outsider',

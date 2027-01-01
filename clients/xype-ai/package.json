@@ -183,6 +183,18 @@
         "enablement": "workspaceFolderCount > 0"
       },
       {
+        "command": "xype.factory.connectJira",
+        "title": "Connect Jira",
+        "category": "XYPE Factory",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
+        "command": "xype.factory.disconnectJira",
+        "title": "Delete Sign-In to Jira",
+        "category": "XYPE Factory",
+        "enablement": "workspaceFolderCount > 0"
+      },
+      {
         "command": "xype.factory.explore",
         "title": "Look for Problems in the Deployed Project",
         "category": "XYPE Factory",

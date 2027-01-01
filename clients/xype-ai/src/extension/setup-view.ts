@@ -3,7 +3,13 @@
 
 import * as vscode from 'vscode';
 
-import { ModelChoiceError, printable, type ModelSetting, type Need } from 'factory-spine';
+import {
+  ModelChoiceError,
+  printable,
+  type JiraPlace,
+  type ModelSetting,
+  type Need,
+} from 'factory-spine';
 
 import { accountText, type ClaudeState, type SignIn } from '@/factory/account';
 import { modelLabel, modelsSummary, stepAbout, stepName } from '@/factory/models';
@@ -20,6 +26,7 @@ export type SetupNode =
   | { readonly kind: 'models'; readonly models: Models }
   | { readonly kind: 'step'; readonly setting: ModelSetting }
   | { readonly kind: 'project' }
+  | { readonly kind: 'jira'; readonly place: JiraPlace | undefined }
   | { readonly kind: 'need'; readonly need: Need }
   | { readonly kind: 'test-account' };
 
@@ -97,6 +104,16 @@ function projectItem(factory: Factory): vscode.TreeItem {
   return item;
 }
 
+function jiraItem(place: JiraPlace | undefined): vscode.TreeItem {
+  const words = place === undefined ? 'Not used · Connect' : `${place.project} · Sign in or change`;
+  const item = row('Jira', words, 'tasklist', 'xype.factory.connectJira');
+  item.tooltip =
+    place === undefined
+      ? 'Click to start jobs from Jira tickets, with your own Atlassian account'
+      : `${place.site}, project ${place.project}. Everyone signs in with their own account.`;
+  return item;
+}
+
 /** What a click on a missing thing does; the rest say what to do. */
 const NEEDS: Readonly<Record<NonNullable<Need['by']>, readonly [string, string]>> = {
   claude: ['xype.factory.login', 'Sign in'],
@@ -139,6 +156,7 @@ export class SetupView implements vscode.TreeDataProvider<SetupNode> {
     if (node.kind === 'models') return modelsItem(node.models);
     if (node.kind === 'step') return stepItem(node.setting);
     if (node.kind === 'need') return needItem(node.need);
+    if (node.kind === 'jira') return jiraItem(node.place);
     if (node.kind === 'test-account') {
       const words = 'For the browser checks · Save';
       return row('Test account', words, 'key', 'xype.factory.testAccount');
@@ -163,6 +181,7 @@ export class SetupView implements vscode.TreeDataProvider<SetupNode> {
     const needs = (this.#factory?.needs ?? []).map((need): SetupNode => ({ kind: 'need', need }));
     const first: SetupNode[] = [claude, { kind: 'project' }, ...needs];
     if (this.#factory?.isSetUp() !== true) return first;
+    first.push({ kind: 'jira', place: this.#factory.jira() });
     if (this.#factory.signsIn()) first.push({ kind: 'test-account' });
     const models = await this.#factory.models().then(
       (settings): Models => ({ settings }),

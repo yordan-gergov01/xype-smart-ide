@@ -98,6 +98,12 @@ describe('GhIssueSource', () => {
     await expect(source.read('6', live())).rejects.toBeInstanceOf(InboundSourceError);
   });
 
+  it('takes the oldest issue first, by its number', async () => {
+    const { source } = fakeGh(false, {}, [sampleIssue(10), sampleIssue(9)]);
+    const refs = (await source.waiting(live())).map(({ ref }) => ref);
+    expect(refs).toEqual(['1', '4', '9', '10']);
+  });
+
   it('matches the repository without regard to case', async () => {
     const { source } = fakeGh(false, {}, [], 'Sample/Repo');
     await expect(source.read('1', live())).resolves.toMatchObject({ ref: '1' });

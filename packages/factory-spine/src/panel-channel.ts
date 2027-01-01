@@ -16,6 +16,10 @@ export const PANEL_COMMANDS: ReadonlySet<string> = new Set([
   'github-login',
   'save-test-account',
   'forget-test-account',
+  'create',
+  'tickets',
+  'connect-jira',
+  'disconnect-jira',
   'explore',
   'retro',
 ]);
@@ -26,6 +30,8 @@ export type AnswerKind = 'yes' | 'line' | 'hidden' | 'lines';
 /** What the program tells the panel. */
 export type FromProgram =
   | { readonly say: string }
+  /** A text to read before the next question; not a line of the output, which is kept. */
+  | { readonly show: string }
   | { readonly ask: string; readonly id: number; readonly as: AnswerKind }
   /** The short code for GitHub's sign-in page; never a line of the output. */
   | { readonly code: string };
@@ -45,6 +51,7 @@ export interface Channel {
 
 export interface PanelSide {
   readonly say: (text: string) => void;
+  readonly show: (text: string) => void;
   readonly questions: Pick<FactoryWiring, 'confirm' | 'ask' | 'line'>;
   readonly showCode: (code: string) => void;
   /** Waits until everything was sent, and closes the channel, which would keep the program alive. */
@@ -131,6 +138,9 @@ export function panelSide(channel: Channel, stop: () => void): PanelSide {
   return {
     say: (text) => {
       tell({ say: text });
+    },
+    show: (text) => {
+      tell({ show: text });
     },
     questions: {
       confirm: (ask) => open.confirm(ask),

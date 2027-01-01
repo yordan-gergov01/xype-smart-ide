@@ -113,7 +113,8 @@ export { higherBand, parseRiskRules, ruleBand, type RuleBand } from '#spine/risk
 export type { GhOptions } from '#spine/gh-cli.ts';
 export { initProject } from '#spine/init.ts';
 export { githubRepo } from '#spine/github-repo.ts';
-export type { InboundEvent, InboundReport, InboundSource } from '#spine/inbound.ts';
+export type { InboundEvent, InboundReport, InboundSource, TicketSource } from '#spine/inbound.ts';
+export type { JiraPlace } from '#spine/factory-config.ts';
 export { admitIssue, issueFile, type Issue, type IssueSource } from '#spine/issues.ts';
 export { JobFolder } from '#spine/job-folder.ts';
 export {
@@ -140,9 +141,12 @@ export {
   RISK_BANDS,
   STAGES,
   STATUSES,
+  isJiraKey,
   isJobId,
+  issueName,
   type Actor,
   type HistoryEntry,
+  type IssueRef,
   type Job,
   type RiskBand,
   type Stage,

@@ -5,6 +5,8 @@ import * as vscode from 'vscode';
 
 import type { Need } from 'factory-spine';
 
+import { JIRA } from 'xype-config';
+
 import { showInformation } from './dialogs.ts';
 import type { Factory } from './factory.ts';
 import type { Runs } from './runs.ts';
@@ -30,6 +32,27 @@ async function explain(factory: Factory, of: unknown): Promise<void> {
   if (picked === again) await factory.checkNeeds();
 }
 
+/** A person needs a token of their own first; it is made on Atlassian's page, not here. */
+async function connectJira(factory: Factory, runs: Runs): Promise<void> {
+  const [open, have] = ['Open Atlassian’s Page', 'I Have a Token'];
+  const detail =
+    'Sign in there as you always do, with your private or your work e-mail address. Create an ' +
+    'API token with scopes for Jira, with only the scope read:jira-work, and copy it. Then come ' +
+    'back here. The factory only reads with it.';
+  const question = 'You need an API token of your own Atlassian account.';
+  const picked = await vscode.window.showInformationMessage(
+    question,
+    { modal: true, detail },
+    open,
+    have,
+  );
+  if (picked === undefined) return;
+  if (picked === open) await vscode.env.openExternal(vscode.Uri.parse(JIRA.tokenPage));
+  const done = await runs.follow('Factory: connecting Jira', 'connect-jira');
+  factory.refresh();
+  if (done) void showInformation('Jira is connected. Commit .factory/config.json if it changed.');
+}
+
 export function projectSetup(factory: Factory, runs: Runs): Readonly<Record<string, Command>> {
   return {
     setup: () => setUp(factory, runs),
@@ -44,6 +67,11 @@ export function projectSetup(factory: Factory, runs: Runs): Readonly<Record<stri
     forgetTestAccount: async () => {
       const gone = await runs.follow('Factory: deleting the account', 'forget-test-account');
       if (gone) void showInformation('No test account is kept for this project any more.');
+    },
+    connectJira: () => connectJira(factory, runs),
+    disconnectJira: async () => {
+      const gone = await runs.follow('Factory: deleting your sign-in to Jira', 'disconnect-jira');
+      if (gone) void showInformation('Your sign-in to Jira is not on this computer any more.');
     },
     need: (of) => explain(factory, of),
   };
