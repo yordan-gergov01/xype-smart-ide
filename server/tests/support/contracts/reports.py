@@ -159,7 +159,9 @@ async def assert_the_system_report_matches_a_count_by_hand(world: World) -> None
     none, both = SignCount(0, 0, None), SignCount(2, 2, 2)
     assert report.signs == {
         SystemSign.DOCKER: SignCount(2, 2, None),
-        **dict.fromkeys(("git", "code-host", "browser", "claude", "lock", "job_limit"), none),
+        **dict.fromkeys(
+            ("git", "code-host", "browser", "claude", "lock", "tracker", "job_limit"), none
+        ),
         SystemSign.INSTALL_FAILED: SignCount(0, 0, 4),
         SystemSign.OUT_OF_MEMORY: SignCount(0, 0, 2),
         # Eleven runs, two of which told all.

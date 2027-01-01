@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { HubClient } from '#spine/hub-client.ts';
 import { HubEventSink } from '#spine/hub-event-sink.ts';
 import type { HubSettings } from '#spine/hub-settings.ts';
 import { eventSinkContract, sampleEvent } from '#spine/testing/event-sink-contract.ts';
@@ -25,21 +26,22 @@ beforeEach(async () => {
 
 afterEach(() => hub.stop());
 
-const settings = (over: Partial<HubSettings> = {}): HubSettings => ({
-  origin,
-  clientId: CLIENT_ID,
-  clientSecret: CLIENT_SECRET,
-  caFile: undefined,
-  ...over,
-});
+const sinkFor = (over: Partial<HubSettings> = {}, limits?: { timeoutMs: number }): HubEventSink => {
+  const settings = {
+    origin,
+    clientId: CLIENT_ID,
+    clientSecret: CLIENT_SECRET,
+    caFile: undefined,
+    ...over,
+  };
+  return new HubEventSink(new HubClient(settings, limits));
+};
 
 eventSinkContract('HubEventSink', (scenario) => {
-  const sink = new HubEventSink(
-    settings({
-      ...(scenario === 'down' && { origin: 'http://127.0.0.1:1' }),
-      ...(scenario === 'signed-out' && { clientSecret: `xcs_${'x'.repeat(43)}` }),
-    }),
-  );
+  const sink = sinkFor({
+    ...(scenario === 'down' && { origin: 'http://127.0.0.1:1' }),
+    ...(scenario === 'signed-out' && { clientSecret: `xcs_${'x'.repeat(43)}` }),
+  });
   return Promise.resolve({ sink, stored: () => hub.stored });
 });
 
@@ -53,7 +55,7 @@ eventSinkContract('MemoryEventSink', (scenario) => {
 
 describe('HubEventSink', () => {
   it('signs in once and again when the token is refused or about to end', async () => {
-    const sink = new HubEventSink(settings());
+    const sink = sinkFor();
     await sink.send([sampleEvent()], live());
     await sink.send([sampleEvent()], live());
     expect(hub.logins).toBe(1);
@@ -90,13 +92,13 @@ describe('HubEventSink', () => {
     ['an endless answer', FakeHub.reply(200, 'x'.repeat(100_000)), { trouble: 'unreachable' }],
   ])('keeps the events after %s', async (_, reply, expected) => {
     hub.instead = reply;
-    const result = await new HubEventSink(settings()).send([sampleEvent()], live());
+    const result = await sinkFor().send([sampleEvent()], live());
     expect(result).toEqual({ outcome: 'later', ...expected });
   });
 
   it('takes the word of a proxy that finds the batch too large', async () => {
     hub.instead = FakeHub.page(413);
-    const result = await new HubEventSink(settings()).send([sampleEvent()], live());
+    const result = await sinkFor().send([sampleEvent()], live());
     expect(result).toEqual({ outcome: 'refused' });
   });
 
@@ -111,7 +113,7 @@ describe('HubEventSink', () => {
     });
     await new Promise<void>((done) => strange.listen(0, '127.0.0.1', done));
     const port = String((strange.address() as AddressInfo).port);
-    const sink = new HubEventSink(settings({ origin: `http://127.0.0.1:${port}` }));
+    const sink = sinkFor({ origin: `http://127.0.0.1:${port}` });
     expect(await sink.check(live())).toBe('unreachable');
     strange.close();
   });
@@ -120,9 +122,7 @@ describe('HubEventSink', () => {
     const silent = createServer();
     await new Promise<void>((done) => silent.listen(0, '127.0.0.1', done));
     const port = String((silent.address() as AddressInfo).port);
-    const sink = new HubEventSink(settings({ origin: `http://127.0.0.1:${port}` }), {
-      timeoutMs: 50,
-    });
+    const sink = sinkFor({ origin: `http://127.0.0.1:${port}` }, { timeoutMs: 50 });
     expect(await sink.check(live())).toBe('unreachable');
     silent.close();
   });
@@ -130,7 +130,7 @@ describe('HubEventSink', () => {
   it('never talks to an HTTPS hub its CA did not sign, or without its CA file', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'xype-ca-'));
     const caFile = join(dir, 'ca.crt');
-    const sink = new HubEventSink(settings({ origin: origin.replace('http', 'https'), caFile }));
+    const sink = sinkFor({ origin: origin.replace('http', 'https'), caFile });
     expect(await sink.check(live())).toBe('unreachable');
     await writeFile(caFile, 'not a certificate');
     expect(await sink.check(live())).toBe('unreachable');

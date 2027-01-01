@@ -65,6 +65,11 @@ class PepperRing:
         """Under every pepper, current first: a token issued before a rotation matches."""
         return [p.digest(token) for p in self._peppers.values()]
 
+    def derived(self, purpose: str) -> list[str]:
+        """Secrets the hub can work out again and so need not store, current pepper first. The
+        prefix keeps them apart from the hashes above: no secret or token we issue begins so."""
+        return [p.digest(f"derived:{purpose}".encode()) for p in self._peppers.values()]
+
 
 def new_client_id() -> str:
     return CLIENT_ID_PREFIX + secrets.token_hex(8)

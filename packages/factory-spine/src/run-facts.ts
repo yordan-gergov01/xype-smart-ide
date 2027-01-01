@@ -117,7 +117,15 @@ export function allBoxes(boxes: readonly BoxFacts[]): BoxFacts | undefined {
 }
 
 /** What outside the agents' work failed, or had to be mended. */
-export const TROUBLES = ['docker', 'git', 'code-host', 'browser', 'claude', 'lock'] as const;
+export const TROUBLES = [
+  'docker',
+  'git',
+  'code-host',
+  'browser',
+  'claude',
+  'lock',
+  'tracker',
+] as const;
 export type Trouble = (typeof TROUBLES)[number];
 
 const KINDS: readonly (readonly [new (...args: never[]) => Error, Trouble])[] = [

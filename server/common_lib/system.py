@@ -22,6 +22,7 @@ class SystemSign(StrEnum):
     BROWSER = "browser"
     CLAUDE = "claude"
     LOCK = "lock"
+    TRACKER = "tracker"
     INSTALL_FAILED = "install_failed"
     OUT_OF_MEMORY = "out_of_memory"
     JOB_LIMIT = "job_limit"

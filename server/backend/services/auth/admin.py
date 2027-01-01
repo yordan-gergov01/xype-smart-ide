@@ -35,13 +35,17 @@ class ClientAdmin:
         logger.info("auth.team.created", team_id=str(team_id))
         return team_id
 
+    async def find_team(self, name: str) -> uuid.UUID:
+        team_id = await self._users.find_team(name)
+        if team_id is None:
+            raise UnknownClientError("unknown team")
+        return team_id
+
     async def create_client(
         self, *, team: str, email: str, display_name: str, role: Role = "developer"
     ) -> NewClient:
         """A new user with fresh client credentials. The secret is returned once."""
-        team_id = await self._users.find_team(team)
-        if team_id is None:
-            raise UnknownClientError("unknown team")
+        team_id = await self.find_team(team)
         client_id, secret = new_client_id(), new_client_secret()
         user_id = await self._users.create_user(
             team_id=team_id,

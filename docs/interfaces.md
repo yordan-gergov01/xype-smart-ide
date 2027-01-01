@@ -162,8 +162,8 @@ type FactoryEventBody = Common &
     | {
         type: 'trouble.recorded'; // something outside the agents' work failed
         stage: Stage;
-        trouble: 'docker' | 'git' | 'code-host' | 'browser' | 'claude' | 'lock';
-      } // lock: recovered
+        trouble: 'docker' | 'git' | 'code-host' | 'browser' | 'claude' | 'lock' | 'tracker';
+      } // lock: recovered; tracker: Jira gave no answer, or was busy
     | {
         type: 'verdict.recorded'; // one lens of one review round
         lens: ReviewLens;
@@ -221,6 +221,7 @@ How the spine sends them: "events" below. A new word in the spine (an event, sta
 | `GET /api/v1/cycle-time?from=&to=`              | Median and 90th percentile of the jobs merged in the window, up to the merge (`verify` is not counted): `total`, `waiting` (for a person), and working and waiting time per stage |
 | `GET /api/v1/evaluation?from=&to=&…` | How the jobs that ended in the window went, below |
 | `GET /api/v1/system?from=&to=&repository=` | How the machinery around the agents did, below |
+| `GET /api/v1/tickets/changes?key=&key=` | The newest change of each of 1 to 50 tickets that a webhook told of, below |
 
 Page sizes go up to 100. Windows are whole UTC days, both included, at most 366; the last 30 days by default. A report that takes longer than 12 seconds, its wait for a free place included, answers 503. A missing job and another team's job both answer 404 `not_found`.
 
@@ -296,7 +297,7 @@ The signs overlap: a run that is out of time can also be what ended its job's li
 
 | Sign | Source |
 | --- | --- |
-| `docker`, `git`, `code-host`, `browser`, `claude`, `lock` | `trouble.recorded`. `docker` and `git` can also come from the project or from what an agent left |
+| `docker`, `git`, `code-host`, `browser`, `claude`, `lock`, `tracker` | `trouble.recorded`. `docker` and `git` can also come from the project or from what an agent left |
 | `install_failed`, `out_of_memory` | `box` of a run or of the checks |
 | `job_limit` | `limit.reached` |
 | `max_turns`, `max_budget`, `time_limit` | `outcome` of an agent run; `time_limit` only from a spine since 2026-12-30 |
@@ -318,6 +319,20 @@ event: job            data: { type, at, job }   job as in GET /jobs/{id}, as it 
 - Read it with `fetch`: `EventSource` cannot send the token, and the token never goes in the URL.
 - The stream ends when the access token expires (at most 15 minutes) or the store fails. Refresh the token and reconnect with the last `id`. At most 10 streams per user and hub process.
 
+### Webhooks (ADR-0068)
+
+`POST /api/v1/webhooks/jira/{webhook_id}` takes what Jira Cloud sends, without an access token. Headers: `X-Hub-Signature: sha256=<hex>`, the HMAC of the body with the webhook's secret, and `X-Atlassian-Webhook-Identifier`.
+
+| Answer | Meaning |
+| --- | --- |
+| 200 `{"stored": true}` | New, and about a ticket |
+| 200 `{"stored": false}` | Known already, or about no ticket |
+| 401 `webhook_refused` | Wrong signature, or no such webhook: the same answer, before anything is read. Also a disabled one that tells of a ticket |
+| 413, 422 | Too long, no id, or not the documented form; Jira does not send it again |
+| 429, 503 | Jira sends it again |
+
+`GET /api/v1/tickets/changes` answers `{"changes": [{"key": "ABC-12", "kind": "changed" | "closed" | "deleted", "number": 42}]}` for the caller's team. Another number than last time means that the ticket changed since. A ticket that is missing says nothing: a webhook can get lost, and what is older than 30 days is deleted.
+
 ### Seams
 
 ```python
@@ -331,6 +346,9 @@ class FactoryMetrics(Protocol):          # fixed labels only (rule 08)
     def accepted(self, event: FactoryEvent) -> None: ...
     def ignored(self, count: int) -> None: ...
     def streams(self, open_streams: int) -> None: ...
+
+class WebhookStore(Protocol):            # create, disable, add, latest (ADR-0068)
+    async def add(self, webhook_id: UUID, change: TicketChange, *, delivery_hash: str, at: datetime, keep_after: datetime) -> bool | None: ...
 ```
 
 ## overlay and config (ADR-0043)
@@ -496,9 +514,14 @@ type SinkResult =
   | { outcome: 'refused' } // the same batch would be refused again
   | { outcome: 'later'; trouble: SinkTrouble; afterMs?: number };
 type SinkTrouble = 'unreachable' | 'busy' | 'sign-in';
+
+interface TicketNews {
+  // which tickets a webhook told of (ADR-0068): the number of the newest change; undefined without an answer
+  latest(refs: readonly string[], signal: AbortSignal): Promise<ReadonlyMap<string, number> | undefined>;
+}
 ```
 
-`new Spine(store, clock, observer?)`; the orchestrator uses the spine's observer. `HubReporter` is the observer that turns changes into events; `HubSender` saves them in the `EventOutbox` and sends them in the background; `FactoryWiring.hub` holds the sink, undefined when no hub is set up. Use: `docs/runbooks/hub-events.md`.
+`new Spine(store, clock, observer?)`; the orchestrator uses the spine's observer. `HubReporter` is the observer that turns changes into events; `HubSender` saves them in the `EventOutbox` and sends them in the background; `FactoryWiring.hub` holds the sink and the ticket news, which share one `HubClient` and its sign-in, undefined when no hub is set up. Use: `docs/runbooks/hub-events.md`.
 
 ## runner (ADR-0041)
 

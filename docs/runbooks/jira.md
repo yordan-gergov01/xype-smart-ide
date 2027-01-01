@@ -38,6 +38,24 @@ After each command that moved the job: its status, one comment that is kept up t
 - Without a connection the job goes on, and the next command, or *XYPE Factory: Bring Jira Tickets Up to Date* (`jira-sync`), does the rest.
 - In service projects (Jira Service Management) nothing is written, since customers might see it.
 
+## Hear of changes sooner (an admin, optional)
+
+With a [hub](hub-events.md) on a public https address, Jira can tell it that a ticket changed. Then any command that changes a job tells you, not only one about that job. The hub keeps the ticket's key and one word, nothing else. Not tried with a real Jira yet.
+
+1. Make the webhook at the hub. It prints a path and a secret, once:
+
+```bash
+docker compose -f deploy/docker-compose.yml --env-file deploy/env/.env exec backend python -m backend.admin_cli create-webhook --team "Web"
+```
+
+2. In Jira, as an administrator: *Settings*, *System*, *WebHooks*, *Create a WebHook*. The URL is the hub's address with that path; type the secret too.
+3. Name the tickets it is for, so that the hub hears of no others: `project = ABC AND labels = factory`.
+4. Choose issue *created*, *updated*, *deleted* and comment *created*, *updated*, *deleted*. Leave *Exclude body* off.
+
+To stop, delete it in Jira and run `disable-webhook <webhook_id>`. For a new secret, make a new webhook the same way.
+
+Everything works without it, and when a webhook gets lost: a command about the job, and `jira-sync`, read the ticket themselves.
+
 ## When it does not work
 
 | You see | Do |

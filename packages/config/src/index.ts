@@ -428,6 +428,10 @@ export const HUB = /* @__PURE__ */ settings({
   restMs: 30 * SECOND,
   /** How long a command waits at its end for what is still being sent. */
   finishMs: 3 * SECOND,
+  /** Whether tickets changed is only a hint: a command waits no longer for it. */
+  newsMs: 3 * SECOND,
+  /** So many tickets the hub takes in one question. */
+  ticketsAsked: 50,
   /** Months of work without the hub; beyond it new events are dropped, never old ones. */
   maxWaiting: 10_000,
   heldTries: 6,

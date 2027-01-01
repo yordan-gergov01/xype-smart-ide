@@ -76,7 +76,7 @@ export const MEASURE_WORDS: Readonly<Record<Measure, Words>> = {
   trouble: {
     name: 'Something around the agents failed',
     meaning:
-      'Docker, git, GitHub, the browser, Claude or a lock, of the jobs that would tell. A trouble with Docker or git can also come from the project or from what an agent left.',
+      'Docker, git, GitHub, the browser, Claude, a lock or Jira, of the jobs that would tell. A trouble with Docker or git can also come from the project or from what an agent left.',
   },
   install_failed: {
     name: 'The project’s install failed',
@@ -131,6 +131,7 @@ export const SIGN_WORDS: Readonly<Record<Sign, Words>> = {
   browser: { name: 'The browser', meaning: 'The checks of a deployed change could not run.' },
   claude: { name: 'Claude', meaning: 'A run that broke off or could not begin.' },
   lock: { name: 'A run that was cut off', meaning: 'Its lock was released and the job recovered.' },
+  tracker: { name: 'Jira', meaning: 'A ticket could not follow its job yet: no answer, or busy.' },
   install_failed: { name: 'Install failed', meaning: 'The project’s install script in a box.' },
   out_of_memory: { name: 'Out of memory', meaning: 'A box ended something for want of memory.' },
   job_limit: { name: 'Limits of a job', meaning: 'Its turns, money or time were used up.' },

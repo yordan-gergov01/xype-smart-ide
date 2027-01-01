@@ -12,13 +12,16 @@ import {
   configPath,
   home,
   jira,
+  news,
   out,
   repo,
   said,
   SIGN_IN,
+  sink,
   useJira,
   useJiraDesk,
 } from '#spine/testing/jira-desk.ts';
+import { gitValue } from '#spine/git.ts';
 import { withLock } from '#spine/held-lock.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { sampleIssue } from '#spine/testing/memory-issue-source.ts';
@@ -33,6 +36,10 @@ const writes = (): number =>
 /** In Progress, In Review, Done, by their place in the list. */
 const connect = (): Promise<number> =>
   cli(['connect-jira'], { types: [...SIGN_IN, '2', '3', '4'] });
+
+/** Only a project on GitHub is reported to the hub. */
+const reported = (): Promise<string> =>
+  gitValue(repo, ['remote', 'add', 'origin', 'https://github.com/Acme/Shop.git']);
 
 describe('tickets that follow their jobs', { timeout: 60_000 }, () => {
   it('asks each person, and once for the project which statuses it uses', async () => {
@@ -195,6 +202,79 @@ describe('tickets that follow their jobs', { timeout: 60_000 }, () => {
     expect(await cli(['cancel', 'jira-abc-12'])).toBe(0);
     expect(out.at(-1)).toContain('Jira was not brought up to date');
     expect(out.at(-1)).not.toContain(repo);
+  });
+
+  it('looks at a ticket the hub heard of, whatever command ran, and only once', async () => {
+    await reported();
+    await cli(['connect-jira'], { types: [...SIGN_IN, '2', '3', '4'] });
+    await cli(['connect-jira'], { yes: false, types: SIGN_IN });
+    await cli(['create', 'ABC-12']);
+    jira.edit('ABC-12', { title: 'Greet nobody' });
+    await cli(['create', '12']);
+    expect(said()).not.toContain('its text changed');
+    expect(news.asked.at(-1)).toEqual(['ABC-12']);
+    news.changes.set('ABC-12', 7);
+    jira.offline = true;
+    await cli(['cancel', 'issue-12']);
+    expect(said()).not.toContain('its text changed');
+    jira.offline = false;
+    await cli(['cancel', 'issue-12']);
+    expect(out.filter((line) => line.includes('its text changed'))).toHaveLength(1);
+    jira.calls.length = 0;
+    await cli(['cancel', 'issue-12']);
+    expect(jira.calls).toEqual([]);
+    news.changes.set('ABC-12', 8);
+    await cli(['cancel', 'issue-12']);
+    expect(jira.calls.length).toBeGreaterThan(0);
+    expect(writes()).toBe(0);
+  });
+
+  it('goes on without the hub, and asks it about open jobs only', async () => {
+    await reported();
+    await connect();
+    news.silent = true;
+    await cli(['create', 'ABC-12']);
+    expect(news.asked).toEqual([['ABC-12']]);
+    expect(jira.board('ABC-12').comments).toHaveLength(1);
+    news.silent = false;
+    news.down = true;
+    expect(await cli(['cancel', 'jira-abc-12'])).toBe(0);
+    expect(jira.board('ABC-12').comments[0]?.body).toContain('cancelled by a person');
+    news.asked.length = 0;
+    await cli(['create', '12']);
+    expect(news.asked).toEqual([]);
+  });
+
+  it('reports that Jira gave no answer, in one word', async () => {
+    await connect();
+    await reported();
+    await cli(['create', 'ABC-12']);
+    jira.offline = true;
+    await cli(['cancel', 'jira-abc-12']);
+    const troubles = sink.stored.filter(({ type }) => type === 'trouble.recorded');
+    expect(troubles).toMatchObject([{ trouble: 'tracker', job: { issue: 'ABC-12' } }]);
+  });
+
+  it('tells the hub no key of a project that is not reported', async () => {
+    await connect();
+    await cli(['create', 'ABC-12']);
+    await cli(['create', '12']);
+    expect(news.asked).toEqual([]);
+  });
+
+  it('counts a command that a person stopped as no trouble of Jira', async () => {
+    await reported();
+    await connect();
+    await cli(['create', 'ABC-12']);
+    const stop = new AbortController();
+    const offline = (): Promise<never> => {
+      stop.abort();
+      return Promise.reject(new Error('stopped'));
+    };
+    Object.defineProperty(jira, 'fetch', { value: offline });
+    expect(await cli(['cancel', 'jira-abc-12'], { stop })).toBe(0);
+    expect(stop.signal.aborted).toBe(true);
+    expect(sink.stored.filter(({ type }) => type === 'trouble.recorded')).toEqual([]);
   });
 
   it('asks for no right to write in a project of customers', async () => {

@@ -21,11 +21,13 @@ async function textOf(request: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-/** The hub's two routes the spine uses, on this machine, as docs/interfaces.md has them. */
+/** The hub's routes the spine uses, on this machine, as docs/interfaces.md has them. */
 export class FakeHub {
   readonly stored: HubEvent[] = [];
+  /** The number of the newest change of a ticket, as a webhook told it. */
+  readonly changes = new Map<string, number>();
   logins = 0;
-  /** Replaces the answer of the event route, as a proxy or a broken hub would. */
+  /** Replaces every answer but the one to a sign-in, as a proxy or a broken hub would. */
   instead: Reply | undefined;
   /** Seconds the next tokens live. */
   lifetime = 900;
@@ -61,11 +63,12 @@ export class FakeHub {
   }
 
   async #answer(request: IncomingMessage): Promise<Reply> {
-    const body = JSON.parse(await textOf(request)) as Record<string, unknown>;
+    const body = JSON.parse((await textOf(request)) || '{}') as Record<string, unknown>;
     if (request.url === '/api/v1/auth/token') return this.#login(body);
     if (this.instead !== undefined) return this.instead;
     const token = (request.headers.authorization ?? '').replace('Bearer ', '');
     if (!this.#tokens.has(token)) return json(401, { error: 'invalid_token' });
+    if (request.method === 'GET') return this.#changesOf(request.url ?? '');
     const events = body.events as HubEvent[];
     if (events.some((event) => event.job.issue === 0))
       return json(422, { error: 'invalid_request' });
@@ -73,6 +76,15 @@ export class FakeHub {
     const fresh = events.filter((event) => !known.has(event.event_id));
     this.stored.push(...fresh);
     return json(200, { accepted: fresh.length, ignored: events.length - fresh.length });
+  }
+
+  #changesOf(path: string): Reply {
+    const refs = new URL(path, 'http://hub').searchParams.getAll('key');
+    if (refs.length === 0 || refs.length > 50) return json(422, { error: 'invalid_request' });
+    const changes = [...this.changes].filter(([ref]) => refs.includes(ref));
+    return json(200, {
+      changes: changes.map(([key, number]) => ({ key, kind: 'changed', number })),
+    });
   }
 
   #login(body: Record<string, unknown>): Reply {

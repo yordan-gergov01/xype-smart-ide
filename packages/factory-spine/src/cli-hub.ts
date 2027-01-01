@@ -6,18 +6,22 @@ import { EventOutbox } from '#spine/event-outbox.ts';
 import type { EventSink, SinkTrouble } from '#spine/event-sink.ts';
 import type { Env } from '#spine/find-program.ts';
 import { gitValue } from '#spine/git.ts';
+import { HubClient } from '#spine/hub-client.ts';
 import { HubEventSink } from '#spine/hub-event-sink.ts';
+import { HubTicketNews } from '#spine/hub-ticket-news.ts';
 import { HubReporter } from '#spine/hub-reporter.ts';
 import { HubSender } from '#spine/hub-sender.ts';
 import { hubSettings } from '#spine/hub-settings.ts';
 import { githubRepo } from '#spine/github-repo.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { NO_OBSERVER, type JobObserver } from '#spine/job-observer.ts';
+import type { TicketNews } from '#spine/ticket-news.ts';
 
 /** The hub this user reports to, or what is wrong with its variables. */
 export type HubAccess =
   | {
       readonly sink: EventSink;
+      readonly news: TicketNews;
       /** Hub and client: events saved for one never go to another. */
       readonly account: string;
       readonly address: string;
@@ -30,8 +34,11 @@ export function hubAccess(env: Env): HubAccess | undefined {
     const settings = hubSettings(env);
     if (settings === undefined) return undefined;
     const { origin, clientId } = settings;
+    // One for both, so that a command signs in once.
+    const client = new HubClient(settings);
     return {
-      sink: new HubEventSink(settings),
+      sink: new HubEventSink(client),
+      news: new HubTicketNews(client),
       account: `${origin} ${clientId}`,
       address: origin,
     };

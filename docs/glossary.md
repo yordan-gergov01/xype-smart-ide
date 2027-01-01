@@ -61,7 +61,7 @@ _Avoid_: orchestrator agent
 
 **Mutant**: a copy of the code with one deliberate mistake; a test must fail on it. The **mutation score** is the share of mutants the tests noticed.
 
-**Trouble**: something outside the agents' work that failed or had to be mended (Docker, git, the code host, the browser, Claude, a lock), kept as one word with its stage.
+**Trouble**: something outside the agents' work that failed or had to be mended (Docker, git, the code host, the browser, Claude, a lock, the tracker), kept as one word with its stage.
 
 **Instructions digest**: twelve digits that stand for the text an agent was given to work by; another digest means other instructions.
 
@@ -267,6 +267,12 @@ _Avoid_: job store (that is the spine's local `JobStore`)
 **Live stream**: the server-sent events of `GET /api/v1/stream`: a team's jobs as they change.
 
 **Cycle time**: the time from a job's creation to its merge, whether or not the merged work is verified yet; waiting time is the part it waited for a person (waiting-human or needs-human), working time is the rest.
+
+**Webhook**: an address at the hub where a tracker tells, signed, that a ticket changed. An admin makes one per team with `create-webhook`; its secret is stored nowhere (ADR-0068).
+
+**Delivery**: one request of a webhook; the same one sent again counts once.
+
+**Hint**: the number of a ticket's newest change, as the hub heard of it. It makes the spine read the ticket; it never stands for the ticket's text or status.
 
 **Inbox**: proposals from outside (Jira, Slack, Sentry) waiting for a human to turn them into tickets or reject them.
 

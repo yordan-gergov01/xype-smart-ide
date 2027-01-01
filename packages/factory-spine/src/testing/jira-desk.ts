@@ -21,12 +21,16 @@ import { FakeRunner } from '#spine/testing/fake-runner.ts';
 import { removeTestDir, sampleFactoryRepo } from '#spine/testing/git-repo.ts';
 import { MemoryAccountStore } from '#spine/testing/memory-account-store.ts';
 import { MemoryCodeHost } from '#spine/testing/memory-code-host.ts';
+import { MemoryEventSink } from '#spine/testing/memory-event-sink.ts';
+import { MemoryTicketNews } from '#spine/testing/memory-ticket-news.ts';
 import { MemoryIssueSource, sampleIssue } from '#spine/testing/memory-issue-source.ts';
 
 export let home: string;
 export let repo: string;
 export let jira: FakeJira;
 export let accounts: MemoryAccountStore;
+export let sink: MemoryEventSink;
+export let news: MemoryTicketNews;
 export let out: string[];
 export let asked: string[];
 
@@ -41,6 +45,8 @@ export function useJiraDesk(): void {
     home = await mkdtemp(join(tmpdir(), 'xype-jira-'));
     repo = await sampleFactoryRepo();
     accounts = new MemoryAccountStore();
+    sink = new MemoryEventSink();
+    news = new MemoryTicketNews();
     jira = new FakeJira([
       sampleIssue('ABC-1', { title: 'Old', priority: 'Low' }),
       sampleIssue('ABC-12', { title: 'Greet people', body: 'Say hello.\n', priority: 'High' }),
@@ -112,6 +118,7 @@ export function wiring({ yes = true, types = [], meanwhile, issues, stop }: Pers
     host: () => Promise.resolve(new MemoryCodeHost()),
     proposals: unused,
     watchEvery: 0,
+    hub: { sink, news, account: 'a', address: 'https://hub.example.com' },
   };
 }
 

@@ -1,6 +1,6 @@
 # 0067 — Jira: the ticket follows its job, in a person's name and only with their yes
 
-- Status: Proposed
+- Status: Proposed; a hint when a ticket changed added by [ADR-0068](0068-tracker-webhooks.md)
 - Date: 2027-01-01
 - Deciders: project owner
 - Brief reference: §2.8, §3.11, §5.1, §5.2, §6

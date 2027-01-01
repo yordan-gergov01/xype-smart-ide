@@ -2,7 +2,7 @@
 
 Slice 3.3 of the [roadmap](../roadmap/slices.md): 3.7 (3 to 7, 12). Builds on [Jira in](../jira-in/spec.md) and [ADR-0066](../../../docs/adr/0066-jira-cloud.md). Status: approved 2027-01-01, in progress.
 
-Two pull requests: **A** writes to Jira from the person's machine, **B** takes Jira's webhooks into the hub. Each gets its ADR.
+Two pull requests: **A** (merged, PR 91) writes to Jira from the person's machine, **B** takes Jira's webhooks into the hub. Each gets its ADR.
 
 ## A: what a ticket shows of its job
 
@@ -38,11 +38,11 @@ Also here: drafts of `retro` leave out the address of the Jira site, as pull req
 | Point | How |
 |---|---|
 | Webhook (3.7-12) | `POST /api/v1/webhooks/jira/{hook}`; signature over the raw body, compared in constant time; size and rate limits; unknown hook and wrong signature get the same answer |
-| What is kept | delivery id, source, key, kind (changed, closed, deleted), time. Never a title, text, person or site |
+| What is kept, for 30 days | a digest of the delivery id, source, key, kind (changed, closed, deleted), time. Never a title, text, person or site |
 | Why not a webhook without a body | the key would then stand only in the address, which the signature does not cover; so the body is taken, checked and dropped |
 | Repeated delivery | the delivery id is unique per hook: answered 200, stored once |
 | Secret | derived from the hub's own secret and the hook's id, shown once by the admin command, stored nowhere |
-| Use | a hint to look now. The full look at Jira stays, only less often: a webhook can be lost, or be longer than the hub takes |
+| Use | a hint to look now, which only ever adds a look. No look is left out for want of a hint: a webhook can be lost, be longer than the hub takes, or not be set up at all, and the hub cannot tell. (Planned was to look less often; silence does not allow that.) |
 | A source that does not answer | a new word `tracker` among the troubles: hub, migration, dashboard and spine |
 
 Jira reaches only a public https address, so B is tested with signed requests and works for real once the hub is hosted (6.5).

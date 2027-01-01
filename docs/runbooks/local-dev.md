@@ -156,7 +156,7 @@ access tokens already issued expire within 15 minutes.
 | Rotate | How |
 |---|---|
 | Signing key | Move the current value to `AUTH_SIGNING_KEY_PREVIOUS`, set a new `AUTH_SIGNING_KEY_CURRENT`, restart. Remove the previous key after 15 minutes. |
-| Pepper | Move the current value to `AUTH_PEPPER_PREVIOUS`, set a new `AUTH_PEPPER_CURRENT`, restart. Secrets and refresh tokens hashed under the previous pepper keep working. Removing it forces those clients to log in again with a rotated secret. |
+| Pepper | Move the current value to `AUTH_PEPPER_PREVIOUS`, set a new `AUTH_PEPPER_CURRENT`, restart. Secrets and refresh tokens hashed under the previous pepper keep working. Removing it forces those clients to log in again with a rotated secret, and silences webhooks made under it: make [new ones](jira.md) before. |
 
 ## TLS and the dev CA
 

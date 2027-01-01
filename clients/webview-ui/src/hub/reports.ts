@@ -51,6 +51,7 @@ export const SIGNS = [
   'browser',
   'claude',
   'lock',
+  'tracker',
   'install_failed',
   'out_of_memory',
   'job_limit',
