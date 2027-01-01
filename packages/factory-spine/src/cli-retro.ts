@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { RETRO } from 'xype-config';
@@ -9,6 +9,8 @@ import {
   needsPerson,
   privateFolders,
   readyForAgent,
+  removeLook,
+  removeOldLooks,
   withoutLeaks,
 } from '#spine/cli-agent.ts';
 import { claudeOf, planLine, type FactoryCommand } from '#spine/cli-run.ts';
@@ -17,7 +19,6 @@ import { ConfigInvalidError, FactoryError } from '#spine/errors.ts';
 import { choicesFor } from '#spine/cli-models.ts';
 import { withChoices } from '#spine/model-choice.ts';
 import { parseFactoryConfig, type RetroConfig } from '#spine/factory-config.ts';
-import { lstatIfAny, REMOVE_ALL } from '#spine/fs-paths.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { ofKind, type ProposalDraft, type ProposalHost } from '#spine/proposal-host.ts';
 import { OVERLAY_FILES, retroDraft } from '#spine/retro-docs.ts';
@@ -96,21 +97,6 @@ function showPlan(
   );
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** What a retro that was cut off left behind: job texts nobody would ever remove. */
-async function removeOldLooks(parent: string, out: FactoryCommand['out']): Promise<void> {
-  for (const name of await readdir(parent)) {
-    const path = join(parent, name);
-    // A younger one may belong to a retro that still runs.
-    const info = await lstatIfAny(path);
-    if (info === undefined || Date.now() - info.mtimeMs < DAY_MS) continue;
-    await rm(path, REMOVE_ALL).catch(() => {
-      out(`an earlier retro left ${path}, which cannot be removed; delete it by hand`);
-    });
-  }
-}
-
 /** Runs the agent in an empty folder of its own; what the jobs said does not stay there. */
 async function look(
   plan: RetroPlan,
@@ -122,7 +108,7 @@ async function look(
   const known = new Set(earlier.map(({ fingerprint }) => fingerprint));
   const parent = join(wiring.xypeHome, 'retro');
   await mkdir(parent, { recursive: true });
-  await removeOldLooks(parent, out);
+  await removeOldLooks(parent, 'retro', out);
   const place = await mkdtemp(join(parent, 'look-'));
   try {
     const work = join(place, 'work');
@@ -132,7 +118,7 @@ async function look(
     const deps = { runner: claudeOf(wiring).runner, work, systemPromptFile, report: out };
     return await retro(deps, plan.limits, { ...plan, known }, wiring.signal);
   } finally {
-    await rm(place, REMOVE_ALL);
+    await removeLook(place, 'retro', out);
   }
 }
 

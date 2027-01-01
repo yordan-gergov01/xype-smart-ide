@@ -1,5 +1,5 @@
 import { InboundSourceError } from '#spine/errors.ts';
-import type { InboundEvent, InboundReport } from '#spine/inbound.ts';
+import type { InboundEvent, InboundReport, UnsortedReports } from '#spine/inbound.ts';
 import type { IssueSource } from '#spine/issues.ts';
 
 const LABEL = 'factory';
@@ -41,6 +41,23 @@ export class MemoryIssueSource implements IssueSource {
     );
   }
 
+  /** Changes that a test notes by hand; else every issue was changed once. */
+  readonly changed = new Map<string, string>();
+
+  /** Refs it tells of and cannot read. */
+  readonly unreadable = new Set<string>();
+  /** How many it tells of at once. */
+  page = Number.POSITIVE_INFINITY;
+
+  unsorted(): Promise<UnsortedReports> {
+    return this.#answer(() => {
+      const all = this.#issues
+        .filter((i) => i.open && !i.labels.includes(LABEL))
+        .map(({ ref }) => ({ ref, changed: this.changed.get(ref) ?? 'once' }));
+      return { reports: all.slice(0, this.page), complete: all.length <= this.page };
+    });
+  }
+
   hasLabel(label: string): Promise<boolean> {
     return this.#answer(() => this.labels.has(label));
   }
@@ -53,7 +70,7 @@ export class MemoryIssueSource implements IssueSource {
 
   read(ref: string): Promise<InboundReport> {
     return this.#answer(() => {
-      const found = this.#issues.find((i) => i.ref === ref);
+      const found = this.#issues.find((i) => i.ref === ref && !this.unreadable.has(ref));
       if (found === undefined) throw new InboundSourceError(`no issue ${ref}`);
       return found;
     });

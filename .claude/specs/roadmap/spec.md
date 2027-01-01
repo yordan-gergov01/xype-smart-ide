@@ -28,7 +28,7 @@ Statuses: not started, in progress, blocked, implemented, tested, merged, verifi
 | Stop when there is no progress | the same call again and again, or checks that fail in the same way after a build (4.9, ADR-0061) | none |
 | Project profile from discovery, approved by a person | `setup` finds the toolchains, proposes checks, the box and the commands, and tries them | grows with slices 7 to 9; unknown toolchains already end in a question, not in a guess |
 | Layers of settings, security never weakened | the pack's stage guard and `FIXED_DENY` are above the project's `.factory/` | organization and user layers with Phase 10 |
-| Triage, refinement and prioritizer agents | the explorer finds problems of a deployed project; intake checks one issue | with the inbox (6.1) |
+| Triage, refinement and prioritizer agents | the triage sorts reports (3.4, ADR-0069); the explorer finds problems of a deployed project; intake checks one issue | with the inbox (6.1) |
 | Least privilege for MCP servers | an agent gets file tools and the box, no other server | a list per agent, when a project first needs one |
 | Independent reviewer and refuter | done (4.4); reviewers read only and never see the builder's session | the refuter cannot override a check: keep |
 | Risk by reach, not by size | done (3.6, 9.5) | rules for payments and migrations are the project's `risk.json` |

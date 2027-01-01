@@ -456,13 +456,20 @@ interface InboundSource {
   mayStart(author: string, signal: AbortSignal): Promise<boolean>; // and all who can edit; GitHub: write, maintain or admin
 }
 
-interface IssueSource extends InboundSource {
+interface ReportSource {
+  // what nobody let into the factory; the triage reads it (ADR-0069)
+  readonly name: string;
+  unsorted(signal: AbortSignal): Promise<UnsortedReports>; // `reports`: ref and when it changed last, at most 100; `complete`: whether these are all
+  read(ref: string, signal: AbortSignal): Promise<InboundReport>;
+}
+
+interface IssueSource extends InboundSource, ReportSource {
   // a tracker
   hasLabel(label: string, signal: AbortSignal): Promise<boolean>;
   addLabel(label: string, about: string, signal: AbortSignal): Promise<void>; // only `setup`, after a yes
 }
 
-interface TicketSource extends InboundSource {
+interface TicketSource extends InboundSource, ReportSource {
   // Jira: a person picks a ticket and reads it (ADR-0066)
   tickets(signal: AbortSignal): Promise<readonly WaitingTicket[]>; // ref, title, priority
   check(signal: AbortSignal): Promise<{ readonly limited: boolean }>; // fails when it cannot read here; limited: a token with scopes

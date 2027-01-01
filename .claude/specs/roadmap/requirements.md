@@ -32,7 +32,7 @@ The stages are in [docs/plan.md](../../../docs/plan.md), their slices in [slices
 | 4 | Nothing assumed about language, tools or tracker; a project is discovered, its profile proposed and approved by a person; layers of settings with a said order; what is unknown gets a careful general way | 38 | 5 | partly there: `setup` |
 | 4a | One contract for what a technology can do, from build to deployment, with its commands and evidence; a missing part does not stop the rest | 16 | 5 | partly there: `toolchains.ts` |
 | 5 | Three more agents, each with a contract of its own | 2 | 3 | not started |
-| 5.1 | Triage: takes reports from every source, puts them in one form, finds duplicates, says what is real and what touches security; runs no code | 17 | 3; Sentry and Slack reports in 7 | not started |
+| 5.1 | Triage: takes reports from every source, puts them in one form, finds duplicates, says what is real and what touches security; runs no code | 17 | 3; Sentry and Slack reports in 7 | reports of GitHub, Jira and people (ADR-0069), tested with a fake agent; how well it judges is not measured yet; missing: Sentry, Slack, monitoring, logs of production |
 | 5.2 | Refinement: reproduces a report in a browser with made-up data, with steps, pictures and video; says which parts are touched, how large it is and what is missing; writes the ticket | 18 | 3 | partly there: the explorer |
 | 5.3 | Prioritizer: weighs value, harm, risk, cost and readiness; ready, unclear, blocked, duplicate, later or urgent, always with the reason | 20 | 3 | not started |
 | 6 | The builder gets approved instructions, docs, skills and servers; the least rights per agent, project, action and stage | 13 | 5 (skills, MCP permissions) | partly there |

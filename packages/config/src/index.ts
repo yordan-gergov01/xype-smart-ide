@@ -6,19 +6,9 @@
 // place: `server/backend/core/settings.py` and `server/common_lib/tuning.py`. What a project
 // decides stands in its `.factory/` folder.
 
-// Frozen; marked pure where it is used, so a page is shipped only the groups it reads.
-function settings<T extends object>(values: T): Readonly<T> {
-  for (const value of Object.values(values) as unknown[]) {
-    if (typeof value === 'object' && value !== null) settings(value);
-  }
-  return Object.freeze(values);
-}
+import { HOUR, KIB, MIB, MINUTE, SECOND, settings } from './units.ts';
 
-const SECOND = 1000;
-const MINUTE = 60 * SECOND;
-const HOUR = 60 * MINUTE;
-const KIB = 1024;
-const MIB = 1024 * KIB;
+export { DASHBOARD, PANEL } from './screens.ts';
 
 /** The models and caps a new project starts with; its `.factory/config.json` then decides. */
 export const PROJECT_DEFAULTS = /* @__PURE__ */ settings({
@@ -43,6 +33,8 @@ export const PROJECT_DEFAULTS = /* @__PURE__ */ settings({
     refute: { model: 'claude-sonnet-5-6', max_turns: 30, max_budget_usd: 1.5 },
     risk: { model: 'claude-opus-5-6', max_turns: 30, max_budget_usd: 1 },
   },
+  /** One look at the new reports; what is left waits for the next one. */
+  triage: { model: 'claude-sonnet-5-6', max_turns: 60, max_budget_usd: 2, max_reports: 15 },
 });
 
 /** The stages of a job. */
@@ -418,6 +410,31 @@ export const RETRO = /* @__PURE__ */ settings({
   maxBlock: 24_000,
 });
 
+/** `triage`, the first look at what was reported. */
+export const TRIAGE = /* @__PURE__ */ settings({
+  /** The source of what people type or paste themselves. */
+  typedSource: 'typed',
+  /** The reports of one source a look hears of, those changed last. */
+  maxListed: 100,
+  /** Sorted reports beyond such a list that a look asks about one by one. */
+  maxChecked: 20,
+  /** After so many that cannot be read a look goes on with what it has. */
+  maxUnreadable: 10,
+  /** What a project may set as the reports of one look. */
+  maxReports: 50,
+  /** Of one report's own text; its end says how much was cut. */
+  maxReportChars: 12_000,
+  /** Jobs, and as many sorted reports of each source, a new one is compared with. */
+  maxKnown: 100,
+  tries: 2,
+  maxTitle: 100,
+  maxText: 500,
+  maxAreas: 8,
+  maxArea: 300,
+  maxQuestions: 3,
+  maxQuestion: 200,
+});
+
 /** Reporting jobs to the hub. */
 export const HUB = /* @__PURE__ */ settings({
   timeoutMs: 10 * SECOND,
@@ -435,58 +452,4 @@ export const HUB = /* @__PURE__ */ settings({
   /** Months of work without the hub; beyond it new events are dropped, never old ones. */
   maxWaiting: 10_000,
   heldTries: 6,
-});
-
-/** The dashboard. */
-export const DASHBOARD = /* @__PURE__ */ settings({
-  boardRefreshMs: 2 * SECOND,
-  /** The hub runs two reports at a time for everyone, so a busy factory must not flood it. */
-  reportRefreshMs: 10 * SECOND,
-  /** Longer than the hub works on a report (`REPORT_SECONDS`, server/common_lib/tuning.py). */
-  answerMs: 15 * SECOND,
-  /** With fewer jobs on either side a difference between two periods says nothing. */
-  minCompared: 5,
-  /** Three of the hub's keep-alives. */
-  silenceMs: 45 * SECOND,
-  maxRetryAfterSeconds: 300,
-  /** A connection that lasted this long starts its waits from the shortest again. */
-  steadyMs: 20 * SECOND,
-  maxWaitMs: 30 * SECOND,
-  /** The first wait after a lost connection and after a failed question; each next is double. */
-  followRetryMs: 500,
-  askRetryMs: SECOND,
-  /**
-   * Requests at once from the tab in the IDE. It needs three; a page that asks for more must
-   * not use up the person's requests or the IDE's connections.
-   */
-  maxCalls: 16,
-  /** The part of a token's life after which it is renewed. */
-  renewAfter: 0.8,
-});
-
-/** The Factory panel and the home page of the IDE. */
-export const PANEL = /* @__PURE__ */ settings({
-  /** How long a message stays in the status bar. */
-  messageMs: 5 * SECOND,
-  /** Changes on disk this close together are read once. */
-  quietMs: 300,
-  /** Unfinished jobs shown of another project, and the length of a title. */
-  jobsShown: 10,
-  maxTitle: 200,
-  maxText: 20_000,
-  /** What a dialog shows in full; a longer text opens in the editor before the question. */
-  dialogChars: 2500,
-  dialogLines: 30,
-  /** The newest lines of what a run does, on the job's page. */
-  activityShown: 200,
-  /** The end of a log on a job's page, in lines, and lines that look like trouble. */
-  logTail: 40,
-  maxTrouble: 20,
-  trustedProjects: 50,
-  /** A hidden page is unloaded, so nothing is read while nobody looks. */
-  homeRefreshMs: 10 * SECOND,
-  /** `xype-ai` answers from memory; a person who has just signed in should see it. */
-  signInRefreshMs: 2 * SECOND,
-  jobsWaitMs: SECOND,
-  recentProjects: 8,
 });

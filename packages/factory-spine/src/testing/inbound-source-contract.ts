@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { InboundSourceError } from '#spine/errors.ts';
-import { waitingAt, type InboundReport, type InboundSource } from '#spine/inbound.ts';
+import {
+  waitingAt,
+  type InboundReport,
+  type InboundSource,
+  type ReportSource,
+} from '#spine/inbound.ts';
 import { sampleIssue } from '#spine/testing/memory-issue-source.ts';
 
 /** The reports every adapter under contract is given; `ref` names the n-th as the source would. */
@@ -24,7 +29,7 @@ const live = (): AbortSignal => new AbortController().signal;
 export function inboundSourceContract(
   name: string,
   ref: (n: number) => string,
-  make: MakeSource<InboundSource>,
+  make: MakeSource<InboundSource & ReportSource>,
 ): void {
   describe(`InboundSource contract: ${name}`, () => {
     it('tells what waits: its own name and a ref, and nothing of the text', async () => {
@@ -36,6 +41,14 @@ export function inboundSourceContract(
     it('tells the same again when asked again', async () => {
       const source = make(false);
       expect(await waitingAt(source, live())).toEqual(await waitingAt(source, live()));
+    });
+
+    it('tells what is open and not in the factory, and since when it is as it is', async () => {
+      const found = await make(false).unsorted(live());
+      expect(found.reports.map((report) => report.ref)).toEqual([ref(2)]);
+      expect(found.complete).toBe(true);
+      expect(found.reports[0]?.changed).toMatch(/./);
+      await expect(make(true).unsorted(live())).rejects.toBeInstanceOf(InboundSourceError);
     });
 
     it('reads the report behind a ref', async () => {

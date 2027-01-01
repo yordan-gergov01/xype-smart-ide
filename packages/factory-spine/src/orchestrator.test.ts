@@ -80,7 +80,15 @@ describe('Orchestrator', { timeout: 120_000 }, () => {
         },
       },
     });
-    const others = ['refuter', 'reviewer-security', 'reviewer-ux', 'verifier', 'explorer', 'retro'];
+    const others = [
+      'refuter',
+      'reviewer-security',
+      'reviewer-ux',
+      'verifier',
+      'explorer',
+      'retro',
+      'triage',
+    ];
     expect([...seen.keys()].sort()).toEqual(
       AGENT_NAMES.filter((name) => !others.includes(name)).sort(),
     );

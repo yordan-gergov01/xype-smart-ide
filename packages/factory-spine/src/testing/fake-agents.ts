@@ -79,6 +79,7 @@ export const GOOD_ANSWERS: Required<Answers> = {
   verifier: [SAMPLE_CHECKS],
   explorer: ['{"visits":[],"findings":[]}'],
   retro: ['{"proposals":[]}'],
+  triage: ['{"reports":[]}'],
 };
 
 function agentOf(stage: StageRun): AgentName {

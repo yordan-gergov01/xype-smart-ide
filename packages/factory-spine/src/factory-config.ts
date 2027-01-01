@@ -1,5 +1,5 @@
 import type { AgentConfigStage } from 'factory-pack';
-import { DOCUMENTS, EXPLORER, JOBS, PROJECT_DEFAULTS, RETRO } from 'xype-config';
+import { DOCUMENTS, EXPLORER, JOBS, PROJECT_DEFAULTS, RETRO, TRIAGE } from 'xype-config';
 
 import { ConfigInvalidError } from '#spine/errors.ts';
 import { isRecord, onlyKeys, type Fields } from '#spine/fields.ts';
@@ -62,6 +62,11 @@ export interface RetroConfig extends StageLimits {
   readonly maxProposals: number;
 }
 
+/** The limits of one look at the new reports. */
+export interface TriageConfig extends StageLimits {
+  readonly maxReports: number;
+}
+
 /** What all runs of a job may use together, whatever is tried again. */
 export interface JobLimits {
   readonly maxTurns: number;
@@ -101,13 +106,15 @@ export interface FactoryConfig {
   readonly explore: ExploreConfig | undefined;
   /** Undefined when the project does not want proposals from its own jobs. */
   readonly retro: RetroConfig | undefined;
+  readonly triage: TriageConfig;
   /** Undefined when the project's work comes from GitHub alone. */
   readonly jira: JiraPlace | undefined;
 }
 
 /** The model and caps an agent runs with. */
 export function limitsFor(config: FactoryConfig, stage: AgentConfigStage): StageLimits {
-  if (stage !== 'verify' && stage !== 'explore' && stage !== 'retro') return config.stages[stage];
+  const own = stage === 'verify' || stage === 'explore' || stage === 'retro' || stage === 'triage';
+  if (!own) return config.stages[stage];
   return config[stage] ?? fail(`it has no block "${stage}"`);
 }
 
@@ -289,6 +296,17 @@ function retroOf(value: unknown): RetroConfig | undefined {
   };
 }
 
+/** A config from before the triage has no such block. */
+function triageOf(value: unknown = PROJECT_DEFAULTS.triage): TriageConfig {
+  if (!isRecord(value) || !onlyKeys(value, [...LIMIT_KEYS, 'max_reports'])) {
+    fail('triage has unknown fields');
+  }
+  return {
+    ...limitsOf(value, 'triage'),
+    maxReports: integer(value.max_reports, 1, TRIAGE.maxReports, 'triage.max_reports'),
+  };
+}
+
 /** Atlassian's own addresses only: a person's sign-in goes there. */
 const SITE = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.atlassian\.net$/;
 const PROJECT_KEY = /^[A-Z][A-Z0-9_]{1,19}$/;
@@ -351,6 +369,7 @@ const KEYS = [
   'verify',
   'explore',
   'retro',
+  'triage',
   'jira',
 ];
 
@@ -377,6 +396,7 @@ export function parseFactoryConfig(text: string): FactoryConfig {
     verify,
     explore: exploreOf(value.explore, verify),
     retro: retroOf(value.retro),
+    triage: triageOf(value.triage),
     jira: value.jira === undefined ? undefined : jiraPlace(value.jira),
   };
 }

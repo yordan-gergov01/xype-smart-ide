@@ -1,4 +1,4 @@
-import { INBOUND, JIRA, JOBS } from 'xype-config';
+import { INBOUND, JIRA, JOBS, TRIAGE } from 'xype-config';
 
 import { isRecord } from '#spine/fields.ts';
 import type {
@@ -6,6 +6,7 @@ import type {
   InboundReport,
   Remark,
   TicketSource,
+  UnsortedReports,
   WaitingTicket,
 } from '#spine/inbound.ts';
 import { JiraApi, type JiraOptions } from '#spine/jira-api.ts';
@@ -128,6 +129,26 @@ export class JiraTicketSource implements TicketSource {
 
   async waiting(signal: AbortSignal): Promise<readonly InboundEvent[]> {
     return (await this.tickets(signal)).map(({ ref }) => ({ source: this.name, ref }));
+  }
+
+  async unsorted(signal: AbortSignal): Promise<UnsortedReports> {
+    const found = await this.#api.json('/search/jql', signal, {
+      // A ticket without any label matches no `!=`.
+      jql:
+        `project = "${this.#project}" AND (labels IS EMPTY OR labels != "${JOBS.label}") ` +
+        'AND statusCategory != Done ORDER BY updated DESC',
+      fields: ['updated', 'labels'],
+      maxResults: TRIAGE.maxListed,
+    });
+    const { issues, nextPageToken } = record(found);
+    const reports = list(issues).flatMap((issue) => {
+      const { key, fields } = record(issue);
+      const { updated, labels } = record(fields);
+      // `!=` also finds a ticket that has another label next to the factory's.
+      if (list(labels).includes(JOBS.label)) return [];
+      return [{ ref: this.#own(words(key)), changed: words(updated) }];
+    });
+    return { reports, complete: typeof nextPageToken !== 'string' };
   }
 
   read(ref: string, signal: AbortSignal): Promise<InboundReport> {

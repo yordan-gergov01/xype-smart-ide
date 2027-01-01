@@ -5,7 +5,12 @@ import {
   FactoryError,
   ModelChoiceError,
 } from '#spine/errors.ts';
-import { modelName, parseFactoryConfig, type FactoryConfig } from '#spine/factory-config.ts';
+import {
+  modelName,
+  parseFactoryConfig,
+  type AgentStage,
+  type FactoryConfig,
+} from '#spine/factory-config.ts';
 import {
   MODEL_STEPS,
   modelsFile,
@@ -40,8 +45,11 @@ function modelOf(
   config: FactoryConfig,
   step: ModelStep,
 ): { readonly model: string; readonly maxBudgetUsd: number } | undefined {
-  if (step === 'verify' || step === 'explore' || step === 'retro') return config[step];
-  if (step !== 'review-high-risk') return config.stages[step];
+  if (step !== 'review-high-risk') {
+    return step in config.stages
+      ? config.stages[step as AgentStage]
+      : config[step as Exclude<ModelStep, AgentStage | 'review-high-risk'>];
+  }
   const { model, modelHighRisk, maxBudgetUsd } = config.stages.review;
   return { model: modelHighRisk ?? model, maxBudgetUsd };
 }

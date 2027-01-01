@@ -1,9 +1,9 @@
-import { GITHUB, JOBS } from 'xype-config';
+import { GITHUB, JOBS, TRIAGE } from 'xype-config';
 
 import { InboundSourceError } from '#spine/errors.ts';
 import { isRecord } from '#spine/fields.ts';
 import { GhCli, type GhOptions } from '#spine/gh-cli.ts';
-import type { InboundEvent, InboundReport } from '#spine/inbound.ts';
+import type { InboundEvent, InboundReport, UnsortedReports } from '#spine/inbound.ts';
 import type { IssueSource } from '#spine/issues.ts';
 
 const NUMBER = /^[1-9][0-9]{0,9}$/;
@@ -55,6 +55,32 @@ export class GhIssueSource implements IssueSource {
       return value;
     });
     return numbers.sort((a, b) => a - b).map((n) => ({ source: this.name, ref: String(n) }));
+  }
+
+  async unsorted(signal: AbortSignal): Promise<UnsortedReports> {
+    const repo = `${GITHUB.host}/${this.#gh.repo}`;
+    const list = await this.#gh.json(
+      [
+        ...['issue', 'list', '--repo', repo, '--state', 'open'],
+        ...['--search', `-label:${JOBS.label} sort:updated-desc`],
+        ...['--limit', String(TRIAGE.maxListed), '--json', 'number,updatedAt,labels'],
+      ],
+      signal,
+    );
+    const bad = (): never => {
+      throw new InboundSourceError('gh issue list printed an issue in an unknown shape');
+    };
+    if (!Array.isArray(list)) return bad();
+    const reports = list.flatMap((item: unknown) => {
+      const { number, updatedAt, labels } = isRecord(item) ? item : {};
+      if (typeof number !== 'number' || typeof updatedAt !== 'string' || !Array.isArray(labels)) {
+        return bad();
+      }
+      // GitHub's search can be behind a label that was just given.
+      const inside = labels.some((label) => isRecord(label) && label.name === JOBS.label);
+      return inside ? [] : [{ ref: String(number), changed: updatedAt }];
+    });
+    return { reports, complete: list.length < TRIAGE.maxListed };
   }
 
   async hasLabel(label: string, signal: AbortSignal): Promise<boolean> {

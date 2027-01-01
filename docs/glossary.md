@@ -223,6 +223,14 @@ _Avoid_: event alone, notification
 
 **Issue source** (`IssueSource`): a tracker, that is an inbound source whose tickets carry labels.
 
+**Report**: what somebody, or a tool, says is wrong or wanted, before anything in the factory starts from it: an open issue or ticket without the label `factory`, or a text a person adds. Not an inbound event, which points to something that was let in.
+
+**Report source** (`ReportSource`): where reports wait: GitHub, Jira, and what was typed on this computer.
+
+**Triage**: the agent, and the command, that put new reports into one form: kind, real or not, duplicate, the parts it touches, security, and what a person has to find out. It changes nothing (ADR-0069).
+
+**Sorted report** (`SortedReport`): a report after the triage, kept on this computer only.
+
 **Ticket**: an issue in Jira, named by its key (`ABC-12`). Its job is `jira-abc-12`.
 
 **Ticket source** (`TicketSource`): a tracker that vouches for no author, so a person picks a ticket and reads it before a job starts: Jira Cloud.

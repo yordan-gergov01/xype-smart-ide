@@ -21,12 +21,18 @@ export interface FakeCall {
   readonly init: RequestInit;
 }
 
+const UNSORTED =
+  'project = "ABC" AND (labels IS EMPTY OR labels != "factory") AND statusCategory != Done ' +
+  'ORDER BY updated DESC';
+
 /** A Jira Cloud of one project behind `fetch`, in the shapes of its REST API 2. */
 export class FakeJira {
   readonly calls: FakeCall[] = [];
   /** Answers every signed question with this instead. */
   refuses: (() => Response) | undefined;
   offline = false;
+  /** When every ticket was changed last. */
+  updated = '2026-12-30T10:00:00.000+0000';
   /** Old names of tickets that were moved, with the new ones. */
   readonly moved = new Map<string, string>();
   /** What Jira's edge answers when it is asked for the site's id. */
@@ -157,7 +163,21 @@ export class FakeJira {
     return Response.json({ ...answer, fields: { ...answer.fields, ...more } });
   }
 
-  /** Understands the one question the factory asks. */
+  /** Every open ticket, as Jira's own `!=` finds those with a second label too. */
+  #unsorted(fields: string[], maxResults: number): Response {
+    const open = this.#tickets.filter((ticket) => ticket.open);
+    const issues = open.slice(0, maxResults).map((ticket) => ({
+      key: ticket.ref,
+      fields: Object.fromEntries(
+        Object.entries({ ...shape(ticket).fields, updated: this.updated }).filter(([name]) =>
+          fields.includes(name),
+        ),
+      ),
+    }));
+    return Response.json({ issues, ...(open.length > maxResults && { nextPageToken: 'more' }) });
+  }
+
+  /** Understands the two questions the factory asks. */
   #search(body: unknown): Response {
     const { jql, fields, maxResults, nextPageToken } = JSON.parse(String(body)) as {
       jql: string;
@@ -165,6 +185,7 @@ export class FakeJira {
       maxResults: number;
       nextPageToken?: string;
     };
+    if (jql === UNSORTED.replace('ABC', this.#project)) return this.#unsorted(fields, maxResults);
     const wanted =
       `project = "${this.#project}" AND labels = "factory" AND statusCategory != Done ` +
       'ORDER BY priority DESC, created ASC';

@@ -20,6 +20,7 @@ import { recover } from '#spine/cli-recover.ts';
 import { retroCommand } from '#spine/cli-retro.ts';
 import { showScores } from '#spine/cli-scores.ts';
 import { describeChecks, overlayFor, overlayWith, setUpProject } from '#spine/cli-setup.ts';
+import { dropReport, TRIAGE_COMMANDS } from '#spine/cli-triage.ts';
 import { realWiring } from '#spine/cli-wiring.ts';
 import { systemClock, type Clock } from '#spine/clock.ts';
 import { refuseHeld } from '#spine/cut-off-steps.ts';
@@ -79,6 +80,11 @@ export const USAGE = `Usage: xype-factory <command> [--root <dir>]
                                (asks before it starts and before it creates any)
   allow-unattended-explore     let explore-unattended create issues without asking (human)
   explore-unattended           explore without questions, for a schedule you make by hand
+  triage                       put new reports into one form: real or not, seen before, security
+                               (asks before it starts; changes no ticket) (human)
+  reports                      show the sorted reports, those about security first
+  report                       add a report yourself: what somebody told you (human)
+  drop-report <ref>            delete a report you added (human)
   show <id>                    print a job
   list                         list jobs
   hub                          show whether jobs are reported to the hub, and send what waits
@@ -123,6 +129,7 @@ const NO_ARGUMENT = new Set([
   ...EXPLORE_COMMANDS,
   ...ACCOUNT_COMMANDS,
   ...JIRA_COMMANDS.keys(),
+  ...TRIAGE_COMMANDS.keys(),
   'jira-sync',
 ]);
 
@@ -225,6 +232,7 @@ const CHANGES_JOBS = new Set([
   'retro',
   // They change none, but use the same guard and plan as a job.
   ...EXPLORE_COMMANDS,
+  'triage',
   'save-test-account',
   'connect-jira',
 ]);
@@ -248,6 +256,7 @@ const PROJECT_COMMANDS: ReadonlyMap<string, (command: FactoryCommand) => Promise
     ['setup', setUpProject],
     ['retro', retroCommand],
     ...JIRA_COMMANDS,
+    ...TRIAGE_COMMANDS,
     ['jira-sync', syncTickets],
   ],
 );
@@ -258,16 +267,21 @@ async function create(issue: IssueRef, command: FactoryCommand): Promise<number>
   return 0;
 }
 
+/** Commands about one issue or one report. */
+function aboutOne({ command, arg }: Parsed, wiring: FactoryCommand): Promise<number> | undefined {
+  if (command === 'create') return create(issueRef(arg), wiring);
+  if (command === 'drop-report') return dropReport(required(arg, '<ref>'), wiring);
+  return undefined;
+}
+
 /** The commands that need the real adapters; undefined for the others. */
 async function wired(parsed: Parsed, wiring: FactoryCommand): Promise<number | undefined> {
   const { command, arg } = parsed;
   // Before the check below, which refuses while the lock it removes is there.
   if (command === 'recover') return recover(required(arg, '<id>'), wiring);
   if (CHANGES_JOBS.has(command)) await refuseUnsafe(parsed, wiring);
-  if (command === 'create') {
-    return create(issueRef(arg), wiring);
-  }
   const other =
+    (await aboutOne(parsed, wiring)) ??
     (await PROJECT_COMMANDS.get(command)?.(wiring)) ??
     (await exploreCommand(command, wiring)) ??
     (await previewCommand(command, arg, wiring));

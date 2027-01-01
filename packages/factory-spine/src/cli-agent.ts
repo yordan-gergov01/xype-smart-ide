@@ -1,4 +1,6 @@
+import { readdir, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import type { AgentName } from 'factory-pack';
 
@@ -6,6 +8,7 @@ import { assertSubscription } from '#spine/claude-auth.ts';
 import { claudeOf, type FactoryCommand } from '#spine/cli-run.ts';
 import { refuseHeld } from '#spine/cut-off-steps.ts';
 import { FactoryError } from '#spine/errors.ts';
+import { lstatIfAny, REMOVE_ALL } from '#spine/fs-paths.ts';
 import { withNotes } from '#spine/job-base.ts';
 import { JobFolder } from '#spine/job-folder.ts';
 import { printable } from '#spine/printable.ts';
@@ -14,7 +17,7 @@ import type { Publishable } from '#spine/proposals.ts';
 import type { PrivateFolder } from '#spine/public-text.ts';
 import type { Worktrees } from '#spine/worktrees.ts';
 
-// What the commands that run an agent outside a job share: `explore` and `retro`.
+// What the commands that run an agent outside a job share: `explore`, `retro` and `triage`.
 
 export function needsPerson({ interactive }: FactoryCommand, name: string): void {
   if (!interactive) throw new FactoryError(`${name} needs a person at an interactive terminal`);
@@ -25,6 +28,34 @@ export async function readyForAgent({ wiring, spine, root }: FactoryCommand): Pr
   assertSubscription(await claudeOf(wiring).auth.status(wiring.signal));
   // What an earlier step may have changed for all jobs (the stage guard) is used here too.
   await refuseHeld(new JobFolder(root), '', await spine.list());
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Deletes the folder of a look; a file somebody holds open must not cost what the look found. */
+export async function removeLook(
+  place: string,
+  name: string,
+  out: FactoryCommand['out'],
+): Promise<void> {
+  await rm(place, REMOVE_ALL).catch(() => {
+    out(`the ${name} left ${place}, which cannot be removed; delete it by hand`);
+  });
+}
+
+/** What a look that was cut off left behind: texts nobody would ever remove. */
+export async function removeOldLooks(
+  parent: string,
+  name: string,
+  out: FactoryCommand['out'],
+): Promise<void> {
+  for (const entry of await readdir(parent)) {
+    const path = join(parent, entry);
+    // A younger one may belong to a command that still runs.
+    const info = await lstatIfAny(path);
+    if (info === undefined || Date.now() - info.mtimeMs < DAY_MS) continue;
+    await removeLook(path, name, out);
+  }
 }
 
 /** The agent's instructions with the project's committed notes. */

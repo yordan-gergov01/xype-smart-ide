@@ -10,6 +10,7 @@ export type Recording =
   | 'success'
   | 'max-turns'
   | 'budget'
+  | 'failed'
   | 'no-result'
   | 'api-key'
   | 'no-init'

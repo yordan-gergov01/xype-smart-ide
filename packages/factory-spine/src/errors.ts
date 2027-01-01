@@ -117,6 +117,11 @@ export class RunnerError extends FactoryError {
   }
 }
 
+/** The session did work and then ended with an error: what it was given can be the reason. */
+export class SessionFailedError extends RunnerError {
+  override name = 'SessionFailedError';
+}
+
 export interface RunnerEnding {
   readonly exitCode?: number | null;
   readonly signal?: string | null;

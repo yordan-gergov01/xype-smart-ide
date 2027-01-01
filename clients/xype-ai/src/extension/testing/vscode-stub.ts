@@ -1,6 +1,6 @@
 /** Enough of `vscode` to activate; it records what the extension registers. */
 export const VSCODE_STUB = `
-const made = { asked: [], output: [], commands: [], views: [], contexts: [], panels: [], run: {}, settings: {}, changed: [], opened: [], picks: [], offered: [], typed: '', types: [], boxes: [], copied: [], texts: {}, read: [], titles: [], buttons: [], cancel: () => {} };
+const made = { asked: [], output: [], commands: [], views: [], contexts: [], panels: [], run: {}, settings: {}, changed: [], opened: [], picks: [], offered: [], typed: '', clipboard: '', types: [], boxes: [], copied: [], texts: {}, read: [], titles: [], buttons: [], cancel: () => {} };
 const panel = () => {
   const on = { gone: [], heard: [] };
   return {
@@ -27,7 +27,7 @@ module.exports = {
     cancel() { for (const tell of this.#gone.splice(0)) tell(); }
     dispose() {}
   },
-  env: { remoteName: undefined, openExternal: async ({ address }) => { made.opened.push(address); return true; }, clipboard: { writeText: async (text) => { made.copied.push(text); } } },
+  env: { remoteName: undefined, openExternal: async ({ address }) => { made.opened.push(address); return true; }, clipboard: { writeText: async (text) => { made.copied.push(text); }, readText: async () => made.clipboard } },
   Uri: { file: (fsPath) => ({ fsPath }), parse: (address) => ({ address }), from: (parts) => parts },
   ViewColumn: { Active: -1 },
   RelativePattern: class {},
@@ -104,6 +104,8 @@ export interface Stub {
     types: (string | undefined)[];
     boxes: { password?: boolean; prompt: string }[];
     copied: string[];
+    /** What another program left on the clipboard. */
+    clipboard: string;
     /** Texts opened in the editor. */
     read: string[];
     /** The titles of the lists that were shown. */

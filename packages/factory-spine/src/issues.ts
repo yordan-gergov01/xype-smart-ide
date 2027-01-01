@@ -3,7 +3,12 @@ import { randomBytes } from 'node:crypto';
 import { INBOUND, JOBS } from 'xype-config';
 
 import { IssueRefusedError } from '#spine/errors.ts';
-import { isRef, type InboundReport, type InboundSource } from '#spine/inbound.ts';
+import {
+  isRef,
+  type InboundReport,
+  type InboundSource,
+  type ReportSource,
+} from '#spine/inbound.ts';
 
 /** An issue that may enter the factory. */
 export type Issue = Pick<InboundReport, 'ref' | 'title' | 'body' | 'url'> &
@@ -12,7 +17,7 @@ export type Issue = Pick<InboundReport, 'ref' | 'title' | 'body' | 'url'> &
   >;
 
 /** A tracker: a source whose tickets carry labels, one of which lets them in. */
-export interface IssueSource extends InboundSource {
+export interface IssueSource extends InboundSource, ReportSource {
   hasLabel(label: string, signal: AbortSignal): Promise<boolean>;
   addLabel(label: string, about: string, signal: AbortSignal): Promise<void>;
 }

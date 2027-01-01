@@ -140,6 +140,7 @@ Every agent run is one `claude -p` process with a prompt, a list of allowed tool
 | `verifier` | verify | `checks.json`: browser checks as data; the spine's program runs them | no |
 | `explorer` | outside jobs | proposed issues from a look at the test deployment | no |
 | `retro` | outside jobs | proposed changes to `.factory/` from past jobs | no |
+| `triage` | outside jobs | a list of new reports: kind, real or not, duplicates, security | no |
 
 The definitions are typed in [`agents.ts`](packages/factory-pack/src/agents.ts), the prompts are in [`src/agents/`](packages/factory-pack/src/agents). A project can add text to a prompt with `.factory/agents/<agent>.md`; it cannot replace one. The agents of a job read the project's own documentation first (README, `CLAUDE.md`, contributing rules, ADRs).
 
@@ -215,7 +216,7 @@ These are tests and judgments, not proofs, and the pull request says so.
 
 | File | Decides |
 |---|---|
-| `config.json` | Models and limits per stage, limits of a whole job, and the optional blocks `verify`, `explore` and `retro` |
+| `config.json` | Models and limits per stage, limits of a whole job, and the optional blocks `verify`, `explore`, `retro` and `triage` |
 | `checks.sh` | What "correct" means here. It fails until it is filled in |
 | `install.sh` | How libraries get into the box; the only script that reaches the registries |
 | `box.Dockerfile` | The image: the tools of the project |
@@ -236,7 +237,7 @@ Each value has one place. Only the model of a step can be set in two, and then t
 | A project | `.factory/config.json` on the base commit | `stages.build.max_turns` |
 | An installation | Environment: `XYPE_HOME`, `XYPE_CLAUDE_PATH`, `XYPE_HUB_URL`, `XYPE_HUB_CLIENT_ID`, `XYPE_HUB_CLIENT_SECRET`, `XYPE_HUB_CA_FILE`; for the hub [`deploy/env/.env.example`](deploy/env/.env.example) | where the hub is |
 | The IDE | Settings `xype.hub.url` and `xype.hub.caFile` | the dashboard's address |
-| The product | [`packages/config/src/index.ts`](packages/config/src/index.ts), [`server/common_lib/tuning.py`](server/common_lib/tuning.py) | highest limit a project may set |
+| The product | [`packages/config/src/`](packages/config/src/index.ts), [`server/common_lib/tuning.py`](server/common_lib/tuning.py) | highest limit a project may set |
 
 Rules of security (the stage guard, the fixed deny list, the pack's risk rules) are not settings.
 
@@ -414,7 +415,7 @@ More: [new-project.md](docs/runbooks/new-project.md), [factory-panel.md](docs/ru
 
 ## Roadmap
 
-Planned, none of it present: triage and refinement agents; formal validation of agents' code; approved project profiles and more adapters; parallel jobs, many projects and staging; Slack and Sentry; macOS, and AWS as an option. Order, content and what proves each part: [slices.md](.claude/specs/roadmap/slices.md).
+Planned, none of it present: refinement and prioritizer agents; formal validation of agents' code; approved project profiles and more adapters; parallel jobs, many projects and staging; Slack and Sentry; macOS, and AWS as an option. Order, content and what proves each part: [slices.md](.claude/specs/roadmap/slices.md).
 
 ## Documentation
 

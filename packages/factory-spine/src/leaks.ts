@@ -17,6 +17,9 @@ const SHAPES: readonly (readonly [string, RegExp])[] = [
 const ENV_FILE =
   /(?:^|\/)(?:\.env(?!\.(?:example|sample|template)$)(?:\.[^/]*)?|\.envrc|[^/]+\.env)$/i;
 
+/** Whether a file is one for settings of a machine, which often hold secrets. */
+export const isEnvFile = (path: string): boolean => ENV_FILE.test(path);
+
 /** The kinds of sign-in values a text holds; never the values. */
 export function leaksIn(text: string): readonly string[] {
   return SHAPES.filter(([, shape]) => shape.test(text)).map(([kind]) => kind);
@@ -46,7 +49,7 @@ export function leaksOf(added: AddedLines, existing: readonly string[]): readonl
   const known = new Set(existing);
   const found = new Set<string>();
   for (const [path, lines] of added) {
-    if (ENV_FILE.test(path) && !known.has(path)) found.add('a new environment file');
+    if (isEnvFile(path) && !known.has(path)) found.add('a new environment file');
     for (const kind of leaksIn(lines.join('\n'))) found.add(kind);
   }
   return [...found].sort();

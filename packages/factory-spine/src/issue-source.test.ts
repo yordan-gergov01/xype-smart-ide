@@ -89,6 +89,15 @@ describe('GhIssueSource', () => {
     }
   });
 
+  it('says when its list of reports was cut', async () => {
+    // Three more are open, two of them with the label, which GitHub's search may not know yet.
+    const more = Array.from({ length: 97 }, (_, at) => sampleIssue(at + 5, { labels: [] }));
+    const cut = await fakeGh(false, {}, more).source.unsorted(live());
+    expect([cut.reports.length, cut.complete]).toEqual([98, false]);
+    const whole = await fakeGh(false, {}, more.slice(1)).source.unsorted(live());
+    expect(whole.complete).toBe(true);
+  });
+
   it('refuses an answer for another repository or a pull request', async () => {
     const { source } = fakeGh(false, {}, [
       sampleIssue(5, { url: 'https://github.com/sample/repo/pull/5' }),

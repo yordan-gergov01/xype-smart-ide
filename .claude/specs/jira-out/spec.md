@@ -1,6 +1,6 @@
 # Jira out
 
-Slice 3.3 of the [roadmap](../roadmap/slices.md): 3.7 (3 to 7, 12). Builds on [Jira in](../jira-in/spec.md) and [ADR-0066](../../../docs/adr/0066-jira-cloud.md). Status: approved 2027-01-01, in progress.
+Slice 3.3 of the [roadmap](../roadmap/slices.md): 3.7 (3 to 7, 12). Builds on [Jira in](../jira-in/spec.md) and [ADR-0066](../../../docs/adr/0066-jira-cloud.md). Status: done 2027-01-01 (PR 91 and 92).
 
 Two pull requests: **A** (merged, PR 91) writes to Jira from the person's machine, **B** takes Jira's webhooks into the hub. Each gets its ADR.
 

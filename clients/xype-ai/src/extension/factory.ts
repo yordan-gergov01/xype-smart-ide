@@ -17,6 +17,7 @@ import {
   modelSettings,
   parseFactoryConfig,
   projectNeeds,
+  projectReports,
   realWiring,
   Spine,
   systemClock,
@@ -29,12 +30,20 @@ import {
   type ModelSetting,
   type ModelStep,
   type Need,
+  type ReportStore,
+  type SortedReport,
 } from 'factory-spine';
 import { PANEL } from 'xype-config';
 
 import { decide, type Decision, type Outcome } from '@/factory/decisions';
 import { chooseModel } from '@/factory/models';
 import { projectJobs } from '@/factory/project-jobs';
+
+/** A report a person added. */
+export interface TypedReport {
+  readonly ref: string;
+  readonly title: string;
+}
 
 export class Factory implements vscode.Disposable {
   readonly root: string;
@@ -138,6 +147,31 @@ export class Factory implements vscode.Disposable {
 
   jobs(): Promise<readonly JobSummary[]> {
     return projectJobs(this.root);
+  }
+
+  #store(): Promise<ReportStore> {
+    return projectReports(this.root, realWiring(process.env, this.#stop.signal).xypeHome);
+  }
+
+  /** What the triage made of the reports, as it was left. */
+  async reports(): Promise<readonly SortedReport[]> {
+    return (await this.#store()).sorted();
+  }
+
+  /** What a person added and no triage has sorted yet. */
+  async notSorted(): Promise<readonly TypedReport[]> {
+    return (await this.#store()).notSorted();
+  }
+
+  async addReport(words: string): Promise<void> {
+    await (await this.#store()).add(words);
+  }
+
+  async dropReport(ref: string): Promise<void> {
+    const gone = await (await this.#store()).drop(ref);
+    this.refresh();
+    if (!gone)
+      throw new Error('Only a report you added can be deleted; close others at their source.');
   }
 
   /** The model the next run of each step uses. */

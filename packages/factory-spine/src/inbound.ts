@@ -59,6 +59,25 @@ export interface InboundSource {
   mayStart(author: string, signal: AbortSignal): Promise<boolean>;
 }
 
+/** A report nobody has let into the factory; only a pointer, like an event. */
+export interface UnsortedReport {
+  readonly ref: string;
+  /** When it was last changed, in the source's own words: another text, another state. */
+  readonly changed: string;
+}
+
+export interface UnsortedReports {
+  readonly reports: readonly UnsortedReport[];
+  /** What is not among them is closed or in the factory; false when the list was cut. */
+  readonly complete: boolean;
+}
+
+/** Where people and tools report things. The triage reads them; nothing starts from one. */
+export interface ReportSource extends Pick<InboundSource, 'name' | 'read'> {
+  /** What is open and not in the factory, those changed last first, `TRIAGE.maxListed` at most. */
+  unsorted(signal: AbortSignal): Promise<UnsortedReports>;
+}
+
 /** A ticket a person can choose to start a job from. */
 export interface WaitingTicket {
   readonly ref: string;
@@ -67,7 +86,7 @@ export interface WaitingTicket {
 }
 
 /** A tracker whose tickets a person picks and reads before a job starts from one. */
-export interface TicketSource extends InboundSource {
+export interface TicketSource extends InboundSource, ReportSource {
   /** What `waiting` tells of, with what a person needs to choose. */
   tickets(signal: AbortSignal): Promise<readonly WaitingTicket[]>;
   /**

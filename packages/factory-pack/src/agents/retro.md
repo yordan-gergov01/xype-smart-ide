@@ -44,7 +44,7 @@ Write `.xype-out/retro.json`: only JSON, no text around it. At most 10 proposals
 ```
 
 - `signal` and `jobs` come from `signals.md`; name at least two jobs, and only those that show this cause.
-- `file` is one of `config.json`, `risk.json`, `checks.sh`, `deep-checks.sh`, `install.sh`, `box.Dockerfile`, `box.json` (the commands agents can run in their box) and `agents/<name>.md` with the name of an agent of the factory: intake, spec-writer, test-writer, builder, reviewer-code, reviewer-tests, reviewer-security, reviewer-ux, refuter, risk-assessor, verifier, explorer, retro.
+- `file` is one of `config.json`, `risk.json`, `checks.sh`, `deep-checks.sh`, `install.sh`, `box.Dockerfile`, `box.json` (the commands agents can run in their box) and `agents/<name>.md` with the name of an agent of the factory: intake, spec-writer, test-writer, builder, reviewer-code, reviewer-tests, reviewer-security, reviewer-ux, refuter, risk-assessor, verifier, explorer, retro, triage.
 - `title` is one line of at most 100 characters without a mention, issue number, link or whole path. `problem` (at most 800 characters) and `change` (at most 1500) are one line each, without line breaks; `change` says exactly what to add, change or take out.
 - The text becomes public. Say what happened in your own words: never copy code, logs, the person's notes, names of people, addresses or anything that looks like a sign-in value.
 
